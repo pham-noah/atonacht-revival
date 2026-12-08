@@ -416,6 +416,18 @@ mod tests {
     }
 
     #[test]
+    fn a_checkbox_keeps_the_line_ending_the_file_has() {
+        // A vault edited on Windows is CRLF; Syncthing and git both see a file
+        // that changed every line if the task layer rewrites the endings.
+        let src = "# t\r\n\r\n- [ ] Ship it\r\n- [ ] Other\r\n";
+        let out = toggle(src, 2, Some("2026-12-08"), RepeatFrom::Due);
+        assert_eq!(out, "# t\r\n\r\n- [x] Ship it @done(2026-12-08)\r\n- [ ] Other\r\n");
+        assert_eq!(out.len(), src.len() + " @done(2026-12-08)".len());
+        let undone = toggle(&out, 2, None, RepeatFrom::Due);
+        assert_eq!(undone, src, "and unchecking gives the file back");
+    }
+
+    #[test]
     fn a_note_yields_its_tasks_and_code_fences_yield_none() {
         let tasks = parse_tasks("a.md", NOTE);
         assert_eq!(tasks.len(), 3);
