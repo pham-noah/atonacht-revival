@@ -221,7 +221,7 @@ fn versions_are_saved_named_deleted_and_copied() {
 
 /// 文档信息, a document's own settings (图标, 封面, 页宽, 阅读模式 …) and 转换为 Markdown.
 #[test]
-fn info_props_and_convert() {
+fn info_and_props() {
     let lib = library(&[("Plan", "你好 world 2025")]);
     let i = json(&lib, &["info", "Plan"]);
     assert_eq!((i["words"].as_u64(), i["kind"].as_str()), (Some(5), Some("doc")), "{i}");
@@ -236,12 +236,6 @@ fn info_props_and_convert() {
     let xml = std::fs::read_to_string(lib.join("Plan.xml")).unwrap();
     assert!(xml.contains("icon=\"📝\"") && xml.contains("cover=\".assets/"), "{xml}");
     assert_eq!(fails(&lib, &["props", "Plan", "--icon", "word"]).0, "bad_args");
-    // An icon is lost as Markdown: --force says go ahead.
-    assert_eq!(fails(&lib, &["convert", "Plan", "--to", "md"]).0, "confirm");
-    ok(&lib, &["convert", "Plan", "--to", "md", "--force"]);
-    assert!(lib.join("Plan.md").is_file() && !lib.join("Plan.xml").exists());
-    ok(&lib, &["convert", "Plan", "--to", "doc"]);
-    assert!(lib.join("Plan.xml").is_file());
     ok(&lib, &["mkdir", "F"]);
     assert_eq!(json(&lib, &["info", "F/"])["kind"], "folder");
     let _ = std::fs::remove_dir_all(&lib);

@@ -95,8 +95,6 @@ pub(crate) enum Pending {
     CleanAssets { top: String, names: Vec<String> },
     /// What the index keeps of a document's look: 页宽, 阅读模式, 引用列表, 目录, 文档信息 row.
     Props { id: String, width: Option<fdl_core::store::PageWidth>, reading: Option<bool>, refs: Option<bool>, outline: Option<bool>, info: Option<fdl_core::store::InfoRow> },
-    /// 转换为 Markdown (`markdown`) / 转换为 Quiet 文档.
-    Convert { id: String, markdown: bool },
 }
 
 /// What a `Pending::Version` does to a document's 版本历史.
@@ -551,7 +549,6 @@ impl Session {
             "assets_clean" => self.assets_clean(a),
             "info" => self.doc_info(a),
             "props" => self.props(a),
-            "convert" => self.convert(a),
             "export" => self.export(a),
             "replace_text" => self.replace_text(a),
             "comments" => self.comments_list(a),
@@ -914,7 +911,7 @@ impl Session {
         };
         let (wrap, nowrap) = (wrap_cols("wrap")?, wrap_cols("nowrap")?);
         let looks = align.is_some() || bg.is_some() || fg.is_some() || mark.is_some();
-        if looks && self.docs[i].kind == "md" { return Err(fail("bad_kind", "a Markdown file keeps no colors or alignment").hint("convert it first: quiet convert DOC --to doc")); }
+        if looks && self.docs[i].kind == "md" { return Err(fail("bad_kind", "a Markdown file keeps no colors or alignment").hint("DocxXML is read-only here: write the document as Markdown")); }
         if text.is_none() && done.is_none() && kind.is_none() && seq_auto.is_none() && !looks && wrap.is_none() && nowrap.is_none() { return Err(fail("bad_args", "set needs text, done, kind, seq_auto, align, bg, color, highlight, wrap or nowrap")); }
         if seq_auto.is_some() && self.docs[i].kind == "md" {
             return Err(fail("bad_kind", format!("{} is a Markdown page, which cannot keep heading auto-numbering", self.docs[i].path)).hint("auto-numbering is stored in DocxXML documents only"));
@@ -1173,7 +1170,7 @@ impl Session {
         for p in &self.pending {
             match p {
                 Pending::Create { key, .. } => if let Some(d) = self.docs.iter().find(|d| &d.key == key) { out.push((d.top.clone(), d.id.clone().unwrap_or_default())); },
-                Pending::Rename { id, .. } | Pending::Trash { id } | Pending::Convert { id, .. } | Pending::RestoreTable { id, .. } | Pending::Version { id, .. } =>
+                Pending::Rename { id, .. } | Pending::Trash { id } | Pending::RestoreTable { id, .. } | Pending::Version { id, .. } =>
                     if let Some(t) = top_of(id) { out.push((t, id.clone())); },
                 Pending::Move { id, top, .. } => { if let Some(t) = top_of(id) { out.push((t, id.clone())); } out.push((top.clone(), id.clone())); }
                 Pending::Untrash { top, id, .. } => out.push((top.clone(), id.clone())),
@@ -1396,12 +1393,6 @@ impl Session {
                     }
                     report.push(json!({ "path": path, "action": "settings saved" }));
                 }
-                Pending::Convert { id, markdown } => {
-                    let from = self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default();
-                    self.lib_of(&id)?.convert(&id, markdown).map_err(|e| fail("io", format!("{from}: {e:#}")))?;
-                    self.refresh();
-                    report.push(json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": if markdown { "converted to Markdown" } else { "converted to a Quiet document" }, "from": from }));
-                }
                 Pending::RestoreTable { id, version } => {
                     self.lib_of(&id)?.restore_version(&id, &version).map_err(|e| fail("io", format!("{e:#}")))?;
                     let path = self.entry_by_id(&id).map(|e| e.meta.rel.clone()).unwrap_or_default();
@@ -1448,7 +1439,6 @@ impl Session {
                 VersionOp::Copy(n, t) => json!({ "path": t, "action": "would create from version", "source": format!("{} {n}", rel(id)) }),
             },
             Pending::Props { id, .. } => json!({ "path": rel(id), "action": "would save settings" }),
-            Pending::Convert { id, markdown } => json!({ "path": rel(id), "action": if *markdown { "would convert to Markdown" } else { "would convert to a Quiet document" } }),
             Pending::CleanAssets { top, names } => json!({ "path": self.full_path(top, fdl_core::store::ASSETS), "action": format!("would move {} unused file(s) out", names.len()), "changes": names }),
         })
     }

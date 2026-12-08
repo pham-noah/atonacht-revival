@@ -380,7 +380,7 @@ fn random_documents_round_trip_docxml() {
 }
 
 /// What a Markdown file can't hold and keeps as words, which may take more than one round to
-/// settle: a paragraph's or heading's indented blocks (losses() says so), an equation right
+/// settle: a paragraph's or heading's indented blocks (Markdown has no place for them), an equation right
 /// next to a word or another (`a$x$`, `$x$$y$`, which no reader takes for one, money being
 /// written so).
 fn lossy(blocks: &[Block]) -> bool {

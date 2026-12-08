@@ -155,8 +155,11 @@ impl DocKind {
     pub fn is_doc(&self) -> bool { *self == DocKind::Doc }
 
     /// The file extension. A document's is always `md`: DocxXML is an importer only.
-    pub fn ext(self, _markdown: bool) -> &'static str {
+    pub fn ext(self, markdown: bool) -> &'static str {
         match self {
+            // DocxXML is an importer: a document the app makes is Markdown. `.xml` is only
+            // ever read (the shipped guides), never named by this.
+            DocKind::Doc if !markdown => "xml",
             DocKind::Doc => "md",
             DocKind::Board => "excalidraw",
             DocKind::Table => "sqlite",
@@ -3584,7 +3587,7 @@ impl Store {
     pub(crate) fn keep_version(&self, id: &str, previous: &str, force: bool, budget: bool) {
         // As a save keeps them: not a 本机文件's, a 数据表 its own way.
         if self.index.get(id).is_none_or(Meta::local) || self.kind(id) == DocKind::Table { return }
-        let ext = "md";
+        let ext = self.index.get(id).map(ext_of).unwrap_or("md");
         let base = self.history_base();
         let _ = crate::versions::snapshot_unbudgeted(&base, id, ext, previous.as_bytes(), crate::time::now_ms(), self.settings().history_limit(), force);
         if budget { crate::versions::fit_budget(&base); }
@@ -3814,7 +3817,7 @@ impl Store {
                 && previous != xml.as_str()
                 && !self.index.get(id).is_some_and(Meta::local)
             {
-                let ext = "md";
+                let ext = self.index.get(id).map(ext_of).unwrap_or("md");
                 let limit = self.settings().history_limit();
                 // The interval only spaces this library's own saves of an editing session: a text it
                 // read (opened, written by another device or program) is always kept (#488).
@@ -4585,7 +4588,7 @@ impl Store {
         }
         let text = self.version_text(id, name)?;
         let current = crate::vfs::read_to_string(self.path(id)).unwrap_or_default();
-        let ext = "md";
+        let ext = self.index.get(id).map(ext_of).unwrap_or("md");
         let _ = crate::versions::snapshot(&self.history_base(), id, ext, &current, crate::time::now_ms(), self.settings().history_limit(), true);
         self.parse_version(id, name, &text)
     }
@@ -4596,7 +4599,7 @@ impl Store {
     pub fn save_version_now(&self, id: &str) -> Result<bool> {
         if self.kind(id) == DocKind::Table { return self.snapshot_table(id, true); }
         let text = crate::vfs::read_to_string(self.path(id))?;
-        let ext = "md";
+        let ext = self.index.get(id).map(ext_of).unwrap_or("md");
         let before = self.versions(id).len();
         crate::versions::snapshot(&self.history_base(), id, ext, &text, crate::time::now_ms(), self.settings().history_limit(), true)?;
         Ok(self.versions(id).len() > before)
@@ -5478,10 +5481,9 @@ mod tests {
         assert_eq!(s.load(&id).unwrap().title.text, "Renamed");
     }
 
-    /// 属性 as the editor changes them: only their lines in a Markdown file; kept
-    /// through 转换为 both ways.
+    /// 属性 as the editor changes them: only their lines in a Markdown file.
     #[test]
-    fn properties_save_and_convert() {
+    fn properties_save() {
         let lib = Lib::new("props");
         let mut s = lib.open();
         let src = "---\n# 读书\ntitle: 三体\nnested:\n  x: 1\n---\n\nbody\n";
@@ -5492,11 +5494,6 @@ mod tests {
         d.props = Some(crate::props::set(d.props.as_deref().unwrap(), "评分", &crate::props::Value::Number("5".into())));
         s.save(&id, &d).unwrap();
         assert_eq!(crate::vfs::read_to_string(&file).unwrap(), "---\n# 读书\ntitle: 三体\nnested:\n  x: 1\n评分: 5\n---\n\nbody\n");
-        s.convert(&id, false).unwrap();
-        let x = crate::vfs::read_to_string(lib.0.join("Note.xml")).unwrap();
-        assert!(x.contains("<property name=\"评分\" type=\"number\">5</property>"), "{x}");
-        s.convert(&id, true).unwrap();
-        assert_eq!(crate::vfs::read_to_string(&file).unwrap(), "---\ntitle: 三体\nnested:\n  x: 1\n评分: 5\n---\nbody\n");
         // removing them all removes the block
         let mut d = s.load_for_edit(&id, false).unwrap();
         d.props = Some(String::new());
@@ -5504,54 +5501,24 @@ mod tests {
         assert_eq!(crate::vfs::read_to_string(&file).unwrap(), "body\n");
     }
 
-    /// 转换为 Markdown and back: same id, folder, settings; the file before
-    /// in the 回收站 and in the history; a taken name numbered, except for a
-    /// folder's own page.
+    /// A task line toggled: the file changes on that line alone, `- [ ]` to `- [x]`.
     #[test]
-    fn convert_between_markdown_and_docxml() {
-        let lib = Lib::new("convert");
+    fn toggling_a_task_rewrites_one_line() {
+        let lib = Lib::new("todo");
         let mut s = lib.open();
-        let work = s.create_folder("工作", None).unwrap();
-        let mut d = doc("周报");
-        d.blocks = vec![crate::model::Block::text("正文 one")];
-        let id = s.create_from_in(&d, Some(&work)).unwrap();
-        s.set_pinned(&id, true).unwrap();
-        let mention = s.create_from(&linking("乙", &[(&id, "周报")])).unwrap();
-        s.list();
-        s.convert(&id, true).unwrap();
-        assert!(lib.0.join("工作/周报.md").fs_is_file() && !lib.0.join("工作/周报.xml").fs_exists());
-        // Mentions of it follow it to the new file.
-        assert!(crate::vfs::read_to_string(s.abs("乙.xml")).unwrap().contains("href=\"工作/周报.md\""));
-        assert!(s.list().into_iter().find(|e| e.id == mention).unwrap().links.iter().any(|l| l.target == id));
-        assert_eq!(crate::vfs::read_to_string(lib.0.join("工作/周报.md")).unwrap(), "正文 one\n");
-        let e = s.list().into_iter().find(|e| e.id == id).unwrap();
-        assert!(e.meta.markdown && e.meta.pinned);
-        assert_eq!((e.title.as_str(), e.meta.parent.as_deref()), ("周报", Some(work.as_str())));
-        let trash = s.list_trash();
-        assert_eq!((trash.len(), trash[0].title.as_str()), (1, "周报"));
-        // The DocxXML version still opens as what it was.
-        let v = s.versions(&id);
-        assert!(v[0].name.ends_with(".xml"));
-        assert_eq!(s.version_document(&id, &v[0].name).unwrap().blocks[0].text.text, "正文 one");
-        // Back, beside a 周报.xml made meanwhile: numbered.
-        s.create_from_in(&doc("周报"), Some(&work)).unwrap();
-        s.convert(&id, false).unwrap();
-        assert!(lib.0.join("工作/周报 (2).xml").fs_is_file() && !lib.0.join("工作/周报.md").fs_exists());
-        let back = s.load(&id).unwrap();
-        assert_eq!((back.title.text.as_str(), back.blocks[0].text.text.as_str()), ("周报", "正文 one"));
-        assert_eq!(s.list_trash().len(), 2);
-        // The old file comes back from the 回收站 as a page of its own (the
-        // .md one: both old files are titled 周报).
-        let md = s.list_trash().into_iter().find(|t| lib.0.join(format!(".quiet/trash/{}.md", t.id)).fs_is_file()).map(|t| t.id).unwrap();
-        s.restore(&md).unwrap();
-        assert!(lib.0.join("工作/周报.md").fs_is_file());
-        // A folder's 正文 stays DocxXML: as Markdown it would be a page of its own.
-        let own = s.create_from_in(&doc("工作"), Some(&work)).unwrap();
-        s.list();
-        assert_eq!(s.note_of(&work).as_deref(), Some(own.as_str()));
-        assert!(s.convert(&own, true).is_err());
-        assert!(lib.0.join("工作/工作.xml").fs_is_file() && !lib.0.join("工作/工作.md").fs_exists());
-        assert_eq!(s.note_of(&work).as_deref(), Some(own.as_str()));
+        let src = "# t\n\nbefore\n\n- [ ] Task TARGET\n\nafter\n";
+        let id = s.create_markdown(&crate::markdown::parse_file(src, "t", None), crate::markdown::front_matter(src).0).unwrap();
+        let file = lib.0.join("t.md");
+        let before = crate::vfs::read_to_string(&file).unwrap();
+        assert_eq!(before, src);
+        let mut d = s.load_for_edit(&id, false).unwrap();
+        let todo = d.blocks.iter_mut().find(|b| matches!(b.kind, crate::model::BlockKind::Todo { .. })).expect("a Todo block");
+        todo.kind = crate::model::BlockKind::Todo { done: true };
+        s.save(&id, &d).unwrap();
+        let after = crate::vfs::read_to_string(&file).unwrap();
+        assert_eq!(after, "# t\n\nbefore\n\n- [x] Task TARGET\n\nafter\n");
+        let changed: Vec<(&str, &str)> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
+        assert_eq!(changed, vec![("- [ ] Task TARGET", "- [x] Task TARGET")]);
     }
 
     /// Into a folder outside a batch (a 本机文件 dragged onto a sidebar folder):

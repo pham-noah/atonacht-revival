@@ -238,27 +238,9 @@ impl Session {
             "info_row": if row.hidden { json!("off") } else { json!([row.created.then_some("created"), row.modified.then_some("modified")].into_iter().flatten().collect::<Vec<_>>()) } }))
     }
 
-    /// 转换为 Markdown / 转换为 Quiet 文档: what would be lost is listed first, and `force` goes ahead.
-    pub(crate) fn convert(&mut self, a: &Value) -> R<Value> {
-        let it = self.item(a)?;
-        let markdown = match arg(a, "to") { Some("md" | "markdown") => true, Some("doc" | "quiet" | "xml") => false, x => return Err(fail("usage", format!("to: {x:?}; use md or doc"))) };
-        if !matches!(it.kind, "doc" | "md") { return Err(fail("bad_args", format!("{} is a {}: only documents convert", it.path, it.kind))); }
-        if (it.kind == "md") == markdown { return Ok(json!({ "path": it.path, "to": if markdown { "md" } else { "doc" }, "unchanged": true })); }
-        let i = self.doc_arg(&json!({ "doc": it.id }))?;
-        let lost: Vec<fdl_core::markdown::Loss> = if markdown { fdl_core::markdown::losses(&self.docs[i].doc) } else if self.lib(&it.top)?.front_matter_of(&it.id).trim().is_empty() { vec![] } else { vec![fdl_core::markdown::Loss::FrontMatter] };
-        let names: Vec<String> = lost.iter().map(|l| snake(&format!("{l:?}"))).collect();
-        if !names.is_empty() && !flag_of(a, "force") && !flag_of(a, "dry_run") {
-            return Err(fail("confirm", format!("{} would lose: {}", it.path, names.join(", "))).hint("add --force to convert anyway (its text before is kept as a version)"));
-        }
-        self.pending.push(Pending::Convert { id: it.id.clone(), markdown });
-        Ok(json!({ "path": it.path, "to": if markdown { "md" } else { "doc" }, "loses": names }))
-    }
 }
 
 fn flag_of(a: &Value, k: &str) -> bool { a.get(k).and_then(Value::as_bool).unwrap_or(false) }
-
-/// `IconCover` as `icon_cover`.
-fn snake(s: &str) -> String { let mut o = String::new(); for (i, c) in s.chars().enumerate() { if c.is_uppercase() { if i > 0 { o.push('_'); } o.extend(c.to_lowercase()); } else { o.push(c); } } o }
 
 impl Session {
     /// 下载为 → Markdown (仅文本, or 所有内容 with `all`: pictures, files and 画板 beside it in
