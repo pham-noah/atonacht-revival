@@ -29,7 +29,7 @@ Tasks are Atonacht's, verbatim:
    `yearly`. **Already written and green** (8 tests). Build on `crate::time`
    (`days_from_civil`, `civil_from_days`, `days_in_month`) — do not add a date crate.
 2. **`crates/core/src/tasks.rs`** — parse, toggle, set mark, remove, edit, add, group.
-   **Already written and green** (11 tests). Text-in/text-out and line-surgical: it never
+   **Already written and green** (12 tests). Text-in/text-out and line-surgical: it never
    builds a document model, because a checked task must stay a one-line diff.
 3. **`crates/core/src/task_index.rs`** — *your work starts here.* The Tasks screen cannot
    re-parse a whole vault on every keystroke, and the editor cannot re-parse a note on every
