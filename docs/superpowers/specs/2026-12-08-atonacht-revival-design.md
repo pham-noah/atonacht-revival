@@ -198,5 +198,6 @@ quiet's whiteboards cover v1, and the vault has none today).
   own 224k LOC. Docs are ~2.5× behind the code (ARCHITECTURE.md says "90,000 lines").
 - quiet's markdown writer inserts a blank line after headings on read; harmless but must
   not become a write-side change (would fight Syncthing diffs).
-- Dangling `[[links]]` are a hard error in quiet's write path; Atonacht tolerates them.
-  Task lines and notes must never fail to save because a link target is missing.
+- Dangling `[[links]]` — resolved, not a risk: milestone 1's e2e saved a note whose link
+  targets nothing with the link intact, and `store::tests::a_task_toggle_through_the_store_
+  writes_the_one_line` keeps a task save working in a file that has one.
