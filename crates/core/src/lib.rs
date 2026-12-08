@@ -47,6 +47,7 @@ pub mod spacing;
 pub mod spell;
 pub mod store;
 pub mod sync_base;
+pub mod task_index;
 pub mod tasks;
 pub mod table;
 pub mod time;
