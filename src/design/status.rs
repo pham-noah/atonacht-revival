@@ -1,13 +1,13 @@
 //! Where something stands (shadcn's `Progress`, `Avatar`, `Spinner`, `Alert`), plus the dot that
-//! says a thing needs the person: cloud sync's pieces (Settings › Sync, the sidebar's icons, the
-//! conflict bar) and anything else that reports a state.
+//! says a thing needs the person: the sidebar's icons, the conflict bar, and anything else that
+//! reports a state.
 //!
 //! ```ignore
 //! Progress::new(0.15).then(0.02)        // used, and a second lighter run after it
 //! Progress::new(p).id("upload")          // moving to each new value instead of jumping
 //! Avatar::new("H").picture(url)          // the initial under the picture
 //! Spinner::new(12.)                       // a thin ring turning
-//! Notice::new("Cloud storage is full.").action(button)
+//! Notice::new("That folder was moved.").action(button)
 //! ```
 
 use super::base::label;

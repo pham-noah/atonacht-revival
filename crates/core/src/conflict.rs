@@ -1,14 +1,14 @@
-//! Conflict records (cloud-sync.md §6.5): where cloud sync puts "theirs"
-//! when both devices changed the same blocks, instead of the conflict copy
-//! GitHub sync writes next to the file. A record lives only on the device
-//! that found the conflict, in the app's data (never in the folder, so it is
-//! never synced); the editor shows a bar over each region it names and
-//! [`apply`]s the person's pick, then the record goes.
+//! Conflict records (docs/design/agent-safety-net.md): where a save merged with a change made
+//! outside the app (another program, an agent, a script) and both changed the same blocks, the
+//! record keeps the outside side instead of writing over it. A record lives only on the device
+//! that found the conflict, in the app's data (never in the folder, so it is never synced); the
+//! editor shows a bar over each region it names and [`apply`]s the person's pick, then the
+//! record goes.
 //!
 //! `<app data>/roots/<folder key>/conflicts/<path id>/<time>.json`, the path
 //! id being a hash of the file's path in the folder.
 
-use super::super::{Error, Result};
+use crate::remote::{Error, Result};
 use crate::merge::Conflict as Place;
 use crate::merge_file::{self, Kind};
 use crate::model::{Block, Document};
@@ -166,15 +166,13 @@ pub fn save(app_data: &Path, root_key: &str, c: &Conflict) -> Result<PathBuf> {
     Ok(p)
 }
 
-/// The ids this device goes by in `app_data`: one per service it signed in to (`local::Config`), and
-/// the one its metadata goes by (`meta::device`, `device.json`), which is all a browser's page has.
+/// The ids this device goes by in `app_data`: the one its metadata goes by (`meta::device`,
+/// `device.json`), which is all a save's conflict records have.
 fn own_ids(app_data: &Path) -> Vec<String> {
     #[derive(Deserialize)]
     struct Config { #[serde(default, alias = "id")] device_id: String }
-    let read = |p: PathBuf| serde_json::from_slice::<Config>(&crate::vfs::read(p).ok()?).ok();
-    crate::vfs::read_dir(app_data.join("cloud")).into_iter().flatten().flatten().filter_map(|e| read(e.path().join("config.json")))
-        .chain(read(app_data.join("device.json")))
-        .map(|c| c.device_id).filter(|id| !id.is_empty()).collect()
+    serde_json::from_slice::<Config>(&crate::vfs::read(app_data.join("device.json")).unwrap_or_default())
+        .ok().map(|c| c.device_id).filter(|id| !id.is_empty()).into_iter().collect()
 }
 
 /// Whether a record was never anything to decide, and goes as it is found:

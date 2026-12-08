@@ -154,10 +154,10 @@ pub enum DocKind {
 impl DocKind {
     pub fn is_doc(&self) -> bool { *self == DocKind::Doc }
 
-    /// The file extension (a document's is `md` when it is Markdown).
-    pub fn ext(self, markdown: bool) -> &'static str {
+    /// The file extension. A document's is always `md`: DocxXML is an importer only.
+    pub fn ext(self, _markdown: bool) -> &'static str {
         match self {
-            DocKind::Doc => if markdown { "md" } else { "xml" },
+            DocKind::Doc => "md",
             DocKind::Board => "excalidraw",
             DocKind::Table => "sqlite",
         }
@@ -1097,7 +1097,8 @@ fn local_base(root: &Path) -> PathBuf {
 }
 
 /// This computer's application data folder (`quiet-md/`), a temporary one
-/// for tests and each scripted run's home (`QUIET_MD_HOME`): cloud sync keeps its state there.
+/// for tests and each scripted run's home (`QUIET_MD_HOME`): history, conflict records
+/// and the rest of its state live there.
 pub fn local_data_dir() -> PathBuf { local_base(Path::new("")) }
 
 const BAD_ID: &str = "无效的文档编号";
@@ -1454,7 +1455,7 @@ impl Store {
 
     /// A top-level folder inside another library (workspaces.md 2.6) shows pictures and
     /// attachments its pages name from that library's asset folder (`library_tops`), but a copy
-    /// of it alone (in the cloud, on the web or a phone) has only its own. These are the ones it
+    /// of it alone (on another computer or a phone) has only its own. These are the ones it
     /// borrows: named by its pages, in an outer library's asset folder (the innermost that has
     /// it), not in its own. Each as its name in the asset folder (`x.png`, `files/<id>/<name>`)
     /// and where it is. Found by name as `unused_assets_at` does; nothing is written.
@@ -3583,7 +3584,7 @@ impl Store {
     pub(crate) fn keep_version(&self, id: &str, previous: &str, force: bool, budget: bool) {
         // As a save keeps them: not a 本机文件's, a 数据表 its own way.
         if self.index.get(id).is_none_or(Meta::local) || self.kind(id) == DocKind::Table { return }
-        let ext = if self.is_markdown(id) { "md" } else { "xml" };
+        let ext = "md";
         let base = self.history_base();
         let _ = crate::versions::snapshot_unbudgeted(&base, id, ext, previous.as_bytes(), crate::time::now_ms(), self.settings().history_limit(), force);
         if budget { crate::versions::fit_budget(&base); }
@@ -3675,9 +3676,9 @@ impl Store {
         if !regions.is_empty() {
             let rel = self.index.get(id).map(|m| m.rel.clone()).unwrap_or_default();
             let written = crate::vfs::read(self.path(id)).unwrap_or_default();
-            let mut c = crate::remote::cloud::conflict::from_found(&rel, &written, disk.as_bytes(), &regions, &by, crate::time::now_ms());
+            let mut c = crate::conflict::from_found(&rel, &written, disk.as_bytes(), &regions, &by, crate::time::now_ms());
             c.outside = true;
-            if let Err(e) = crate::remote::cloud::conflict::save(&local_data_dir(), &self.key, &c) { self.warnings.push(format!("冲突记录 {rel}：{e}")); }
+            if let Err(e) = crate::conflict::save(&local_data_dir(), &self.key, &c) { self.warnings.push(format!("冲突记录 {rel}：{e}")); }
         }
         self.outside.borrow_mut().insert(id.to_string(), OutsideMerge { doc: merged, conflicts: regions.len(), by });
         Ok(Some(meta))
@@ -3813,7 +3814,7 @@ impl Store {
                 && previous != xml.as_str()
                 && !self.index.get(id).is_some_and(Meta::local)
             {
-                let ext = if self.is_markdown(id) { "md" } else { "xml" };
+                let ext = "md";
                 let limit = self.settings().history_limit();
                 // The interval only spaces this library's own saves of an editing session: a text it
                 // read (opened, written by another device or program) is always kept (#488).
@@ -4584,7 +4585,7 @@ impl Store {
         }
         let text = self.version_text(id, name)?;
         let current = crate::vfs::read_to_string(self.path(id)).unwrap_or_default();
-        let ext = if self.is_markdown(id) { "md" } else { "xml" };
+        let ext = "md";
         let _ = crate::versions::snapshot(&self.history_base(), id, ext, &current, crate::time::now_ms(), self.settings().history_limit(), true);
         self.parse_version(id, name, &text)
     }
@@ -4595,7 +4596,7 @@ impl Store {
     pub fn save_version_now(&self, id: &str) -> Result<bool> {
         if self.kind(id) == DocKind::Table { return self.snapshot_table(id, true); }
         let text = crate::vfs::read_to_string(self.path(id))?;
-        let ext = if self.is_markdown(id) { "md" } else { "xml" };
+        let ext = "md";
         let before = self.versions(id).len();
         crate::versions::snapshot(&self.history_base(), id, ext, &text, crate::time::now_ms(), self.settings().history_limit(), true)?;
         Ok(self.versions(id).len() > before)
@@ -4686,47 +4687,6 @@ impl Store {
         Ok(meta)
     }
 
-    /// 转换为 Markdown / 转换为 Quiet 文档: the document written in the
-    /// other format (as a Markdown file saves it, or as DocxXML) to a file of
-    /// the same name beside it, numbered when that name is taken. It keeps
-    /// its id, so its place, settings and history stay; its text before is
-    /// kept as a version, and the old file goes to the 回收站 as a page of its
-    /// own. A folder's 正文 (`Plan/Plan.xml`) stays DocxXML.
-    pub fn convert(&mut self, id: &str, markdown: bool) -> Result<()> {
-        let _lock = self.begin_write()?;
-        let m = self.index.get(id).cloned().ok_or_else(|| anyhow::anyhow!("文档不存在"))?;
-        anyhow::ensure!(!self.flat && m.folder.is_none() && m.kind.is_doc() && !m.local() && !m.rel.is_empty(), "这篇文档不能转换格式");
-        if m.markdown == markdown { return Ok(()); }
-        // A folder's 正文 is DocxXML (`subdocs::note_shape`): as Markdown it would be a page of its own.
-        anyhow::ensure!(!(markdown && subdocs::note_shape(&m)), "文件夹的正文不能转换为 Markdown");
-        let text = self.read_doc_text(id)?;
-        let doc = self.parse_doc(id, &text)?;
-        let dir = parent_rel(&m.rel).to_string();
-        let stem = stem_of(base_name(&m.rel)).to_string();
-        let name = self.free_name(&dir, &stem, Some(DocKind::Doc.ext(markdown)), None);
-        anyhow::ensure!(base_name(&dir) != stem || stem_of(&name) == stem, "文件夹里已有同名文件：{stem}.{}", DocKind::Doc.ext(markdown));
-        // A move to the new name, as a rename is: mentions, links and `[[…]]` naming its file
-        // follow it there (`relocate`), and the index takes the new format from the name.
-        self.relocate(&[(id.to_string(), join_rel(&dir, &name))])?;
-        let body = self.serialize_doc(id, &doc, None);
-        if let Err(e) = self.write_file(&self.path(id), body.as_bytes()) {
-            // Back to the old name, which still holds the old text.
-            let _ = self.relocate(&[(id.to_string(), m.rel.clone())]);
-            return Err(e);
-        }
-        self.loaded.borrow_mut().remove(id);
-        self.parsed.remove(id);
-        let limit = self.settings().history_limit();
-        if let Err(e) = crate::versions::snapshot(&self.history_base(), id, if m.markdown { "md" } else { "xml" }, &text, crate::time::now_ms(), limit, true) {
-            self.warnings.push(format!("保存版本历史失败：{e}"));
-        }
-        // The old file, under an id of its own, for the 回收站; its 置顶 stays with the converted page.
-        let old = uuid::Uuid::new_v4().to_string();
-        crate::vfs::write(self.abs(&m.rel), text.as_bytes())?;
-        self.index.insert(old.clone(), Meta { pinned: false, pin_order: None, pinned_at: 0, order: 0, top_order: None, ..m });
-        derive_tree(&mut self.index);
-        self.trash_one(&old, None)
-    }
 
     /// Note that `id` was just opened (this computer only); on disk at the
     /// next [`Self::flush_view_state`] or with any other write of the index.
@@ -5784,11 +5744,11 @@ mod tests {
         let m = s.take_outside_merge(&id).unwrap();
         assert_eq!((m.conflicts, m.by.as_str()), (1, "另一个程序"));
         let rel = s.index[&id].rel.clone();
-        let records = crate::remote::cloud::conflict::load(&local_data_dir(), s.key(), &rel);
+        let records = crate::conflict::load(&local_data_dir(), s.key(), &rel);
         assert_eq!(records.len(), 1);
         assert!(records[0].1.regions[0].theirs.contains("Agent 改的第一段"));
         assert!(s.versions(&id).iter().any(|v| s.version_text(&id, &v.name).is_ok_and(|t| t.contains("Agent 改的第一段"))), "their text is a version too");
-        for (f, _) in records { crate::remote::cloud::conflict::resolve(&f).unwrap(); }
+        for (f, _) in records { crate::conflict::resolve(&f).unwrap(); }
     }
 
     #[test]

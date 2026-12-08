@@ -884,7 +884,7 @@ fn a_first_download_tells_the_remote_its_next_batch_before_writing() {
 // ------------------------------------------------------------ a push whose answer was lost
 
 impl Device {
-    /// A sync as cloud sync makes one: documents merged by block, conflicts recorded (their paths
+    /// A sync as the app makes one: documents merged by block, conflicts recorded (their paths
     /// kept in `found`), this device's own metadata under `.quiet/meta/<its name>/`; `big`: the
     /// push in small requests (a first upload's way).
     fn cloud_sync(&self, r: &dyn SyncRemote, found: &RefCell<Vec<String>>, big: bool) -> Result<Outcome> {

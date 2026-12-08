@@ -204,12 +204,10 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Start recording a folder: the repository (in the folder, or beside it in the app's data
-    /// for a cloud folder) and a first commit of what is there.
+    /// Start recording a folder: the repository and a first commit of what is there.
     pub(crate) fn history_start(&mut self, dir: PathBuf, lib: String, cx: &mut Context<Self>) {
-        let synced = self.store.top_keys_dirs().into_iter().find(|(_, d)| *d == dir).is_some_and(|(k, _)| crate::cloud::Cloud::folder(&k, cx).is_some());
         let task = cx.background_spawn(async move {
-            let h = History::init(&dir, &lib, synced)?;
+            let h = History::init(&dir, &lib, false)?;
             h.commit("你", &git_history::start_message())?;
             anyhow::Ok(())
         });
@@ -355,13 +353,12 @@ impl Workspace {
     }
 
     /// 设置 › 改动记录.
-    /// 「你」 as the account shows the user (their picture when signed in); an agent on a solid circle
-    /// of its own colour under its initial, the colour the comments give the same name.
+    /// 「你」 on this computer; an agent on a solid circle of its own colour under its initial,
+    /// the colour the comments give the same name.
     fn author_avatar(&self, author: &str, cx: &App) -> Avatar {
-        use fdl_core::remote::cloud::status::AccountState;
+        let _ = cx;
         if author == "你" {
-            let picture = match &crate::cloud::Cloud::status(cx).account { AccountState::SignedIn { picture, .. } => picture.clone(), _ => None };
-            return Avatar::new(&author_name(author)).picture(picture).sized(24.)
+            return Avatar::new(&author_name(author)).sized(24.)
         }
         Avatar::new(author).tinted(author).sized(24.)
     }
@@ -451,7 +448,7 @@ impl Workspace {
         }
         for ed in parked { ed.update(cx, |e, cx| e.receive_external(&m.doc, cx)); }
         self.refresh_conflict_bars(id, cx);
-        let by = crate::cloud::ui::conflict::outside_name(&m.by);
+        let by = crate::conflict::outside_name(&m.by);
         let t = if m.conflicts == 0 { crate::localized_format!("已合并{}的改动", "Merged the change from {}", by) }
             else { crate::localized_format!("已合并{}的改动，有 {} 处两边都改了", "Merged the change from {}; {} places changed on both sides", by, m.conflicts) };
         self.show_toast_kind(crate::ui::ToastKind::Info, &t, cx);

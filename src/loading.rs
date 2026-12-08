@@ -82,9 +82,9 @@ impl Global for Load {}
 impl Load {
     pub fn phase(&self) -> Phase { Phase::at(self.started, self.done, self.fading, Instant::now()) }
     /// (documents gone through, of how many; 0 until the folders are scanned).
-    /// The line under the title: how far the listing got, or the web client's download.
+    /// The line under the title: how far the listing got, or a library read in whole over the network.
     pub fn line(&self) -> String {
-        if self.remote { return tr("正在从云端下载…", "Downloading from the cloud…").to_string() }
+        if self.remote { return tr("正在载入…", "Loading…").to_string() }
         let (done, total) = self.counts();
         progress_line(done, total)
     }
@@ -119,8 +119,8 @@ pub fn remote(cx: &App) -> bool { cx.try_global::<Load>().is_some_and(|l| l.remo
 /// A folder being added: the sidebar keeps its rows.
 pub fn adding(cx: &App) -> bool { cx.try_global::<Load>().is_some_and(|l| l.over) }
 
-/// The web client's first download of a library (src/cloud/web.rs): the same layer while it
-/// comes down, and its fade once it is here.
+/// A library read in whole over the network (the web demo, `src/web.rs`): the layer while it
+/// arrives, and its fade once it is here.
 #[cfg(target_family = "wasm")]
 pub fn begin_remote(cx: &mut App) {
     cx.set_global(Load { started: Instant::now(), done: None, fading: None, frames: 0, progress: Arc::default(), over: false, remote: true });

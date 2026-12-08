@@ -1,18 +1,27 @@
-//! The conflict bar (cloud-sync.md §0.1, §6.5): where both computers changed the same blocks, the
-//! page keeps this computer's and a bar sits over them — 这一段在 <设备> 上也改过 — with 保留这台
-//! 设备的 / 用 <设备> 的 / 都保留, and a fold showing the other side. Nothing is lost by leaving it:
-//! the bar stays until a pick. The pick goes to [`Cloud::resolve`], which applies it to the file
-//! and drops the record; the page then reloads from the file like any outside change.
-//! The other way round, where this computer's blocks were the ones replaced: 这里换成了 <设备> 的修改,
-//! with 知道了 / 恢复我的 / 都保留 and a fold showing this computer's.
+//! The conflict bar: a save merged the page with a change made outside it — another app, an
+//! agent, a script, the command line (`Store::save_editor_since`, docs/design/agent-safety-net.md).
+//! Where both changed the same blocks the page keeps this side's and a bar sits over them —
+//! 这一段在 <谁> 上也改过 — with 保留我的 / 用 <谁> 的 / 都保留, and a fold showing the other side.
+//! Nothing is lost by leaving it: the bar stays until a pick. The pick goes to
+//! [`Workspace::resolve_conflict`], which applies it to the file and drops the record; the page
+//! then reloads from the file like any outside change. The other way round, where this side's
+//! blocks were the ones replaced: 这里换成了 <谁> 的修改, with 知道了 / 恢复我的 / 都保留.
+//!
+//! Records live only on this computer, in the app's data (never in the folder, so it is never
+//! synced): `<data>/roots/<folder key>/conflicts/<path id>/<time>.json` (`fdl_core::conflict`).
 
-use super::*;
-use crate::cloud::Keep;
+use crate::app::Workspace;
 use crate::design::{Button, ButtonSize, R, StatusDot, color, geo};
+use crate::settings::tr;
+use fdl_core::conflict::Conflict;
 use fdl_core::merge_file::{self, Kind};
 use fdl_core::model::{Block, BlockId, Document};
-use fdl_core::remote::cloud::conflict::Conflict;
 use gpui::prelude::FluentBuilder;
+use gpui::*;
+
+/// Which side a bar's button keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keep { Mine, Theirs, Both }
 
 /// Where a bar goes.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,18 +35,18 @@ pub enum Place {
     Blocks { parent: Vec<usize>, start: usize, len: usize, ours: String },
 }
 
-/// One bar: the record it settles, the other computer, where it goes, and the other side's words.
+/// One bar: the record it settles, who changed it outside, where it goes, and the other side's words.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Bar {
-    pub record: PathBuf,
+    pub record: std::path::PathBuf,
     pub device: String,
     pub place: Place,
     /// Their version there, as plain text (the fold).
     pub theirs: String,
     /// How many places the record names (a pick settles them all).
     pub places: usize,
-    /// The other way round (§6.5): the page already has the other computer's blocks, and the
-    /// fold shows this computer's, which lost.
+    /// The other way round: the page already has the other side's blocks, and the fold shows
+    /// this side's, which lost.
     pub reverse: bool,
     /// A program on this computer changed it while it was edited here (`Conflict::outside`).
     pub outside: bool,
@@ -49,18 +58,17 @@ fn blocks_text(blocks: &[Block]) -> String {
 
 fn fragment(blocks: &[Block]) -> String { fdl_core::docxml::serialize(&Document { blocks: blocks.to_vec(), ..Default::default() }) }
 
-/// A document's bars from its records (oldest first): one per region, one for a whole file.
 /// Who made a change outside, as the interface names them: an agent by its own name, the store's
 /// 「另一个程序」 (nobody known) and the CLI in the interface's language.
 pub fn outside_name(who: &str) -> String {
     match who {
-        "另一个程序" | "其他程序" => crate::settings::tr("另一个程序", "another app").to_string(),
-        "命令行" => crate::settings::tr("命令行", "the command line").to_string(),
+        "另一个程序" | "其他程序" => tr("另一个程序", "another app").to_string(),
+        "命令行" => tr("命令行", "the command line").to_string(),
         w => w.to_string(),
     }
 }
 
-pub fn bars(records: &[(PathBuf, Conflict)]) -> Vec<Bar> {
+pub fn bars(records: &[(std::path::PathBuf, Conflict)]) -> Vec<Bar> {
     let mut out = vec![];
     for (file, c) in records {
         let blocks: Vec<_> = c.regions.iter().filter(|r| !r.head).collect();
@@ -176,7 +184,7 @@ pub fn bar_el(id: impl Into<SharedString>, bar: &Bar, open: bool, can_edit: bool
         .when(open && has_theirs, |d| d.child(div().px(px(12.)).py(px(8.)).rounded(px(R - 4.)).bg(color::card()).text_color(color::muted_foreground()).whitespace_normal()
             .child(crate::ui::ui_para(bar.theirs.chars().take(2000).collect::<String>()))))
         .when(bar.reverse, |d| d.child(toggle_end(div().flex().flex_wrap().items_center().gap(px(8.))
-            // the file already has theirs: Mine leaves it, Theirs brings this computer's back
+            // the file already has theirs: Mine leaves it, Theirs brings this side's back
             .child(button("mine", tr("知道了", "Got it").to_string(), Keep::Mine, false))
             .when(can_edit, |d| d
                 .child(button("theirs", tr("恢复我的", "Restore mine").to_string(), Keep::Theirs, false))
@@ -189,37 +197,25 @@ pub fn bar_el(id: impl Into<SharedString>, bar: &Bar, open: bool, can_edit: bool
 }
 
 impl Workspace {
-    /// Bring the open document's conflict bars up to date: when another document opens, or the
-    /// folder's count of records changes.
+    /// Bring the open document's conflict bars up to date: when another document opens.
     pub(crate) fn sync_conflicts(&mut self, cx: &mut Context<Self>) {
         let Some(ed) = self.editor.clone() else { self.conflicts_for = None; return };
         let Some(id) = self.current.clone() else { return };
-        let key = self.store.top_of(&id);
-        let count = key.as_deref().and_then(|k| Cloud::folder(k, cx)).map_or(0, |f| f.conflicts);
-        let now = Some((id.clone(), count));
-        if self.conflicts_for == now { return }
-        self.conflicts_for = now;
-        let records = self.conflict_records(&id, count);
-        ed.update(cx, |e, cx| e.set_cloud_bars(bars(&records), cx));
+        if self.conflicts_for.as_ref().is_some_and(|(c, _)| *c == id) { return }
+        let records = self.conflict_records(&id);
+        self.conflicts_for = Some((id, records.len()));
+        ed.update(cx, |e, cx| e.set_conflict_bars(bars(&records), cx));
     }
 
-    /// `id`'s conflict records: the sync's (when `count` says it has any) and this computer's from
-    /// saves that merged a change made outside.
-    fn conflict_records(&self, id: &str, count: usize) -> Vec<(PathBuf, Conflict)> {
-        let key = self.store.top_of(id);
-        let rel = key.as_ref().zip(self.store.file_path(id)).and_then(|(key, file)| {
-            let dir = self.store.top_keys_dirs().into_iter().find(|(k, _)| k == key).map(|(_, d)| d)?;
+    /// `id`'s conflict records: this computer's, from saves that merged a change made outside.
+    fn conflict_records(&self, id: &str) -> Vec<(std::path::PathBuf, Conflict)> {
+        let Some(key) = self.store.top_of(id) else { return vec![] };
+        let rel = self.store.file_path(id).and_then(|file| {
+            let dir = self.store.top_keys_dirs().into_iter().find(|(k, _)| *k == key).map(|(_, d)| d)?;
             file.strip_prefix(&dir).ok().map(|r| r.to_string_lossy().replace('\\', "/"))
         });
-        let mut records = match (&key, &rel) { (Some(key), Some(rel)) if count > 0 => Cloud::conflicts(key, rel), _ => vec![] };
-        // A save that merged a change made outside keeps its records in this computer's data, synced or
-        // not (`Store::save_editor_since`, docs/design/agent-safety-net.md).
-        if let (Some(key), Some(rel)) = (&key, &rel) {
-            for r in fdl_core::remote::cloud::conflict::load(&fdl_core::store::local_data_dir(), key, rel) {
-                if !records.iter().any(|(f, _)| *f == r.0) { records.push(r) }
-            }
-        }
-        records
+        let Some(rel) = rel else { return vec![] };
+        fdl_core::conflict::load(&fdl_core::store::local_data_dir(), &key, &rel)
     }
 
     /// Every page showing `id` takes its bars afresh: this tab, the tabs and panes behind (a
@@ -227,37 +223,34 @@ impl Workspace {
     pub(crate) fn refresh_conflict_bars(&mut self, id: &str, cx: &mut Context<Self>) {
         self.conflicts_for = None;
         self.sync_conflicts(cx);
-        let count = self.store.top_of(id).as_deref().map_or(0, |k| Cloud::folder(k, cx).map_or(0, |f| f.conflicts));
-        let records = self.conflict_records(id, count);
+        let records = self.conflict_records(id);
         let mut parked = self.parked_editors(id);
         for peer in Self::other_workspaces(cx) {
             parked.extend(peer.read(cx).parked_editors(id));
             if peer.read(cx).current.as_deref().is_some_and(|c| self.store.same_file(c, id)) { peer.update(cx, |w, cx| { w.conflicts_for = None; w.sync_conflicts(cx) }) }
         }
-        for ed in parked { ed.update(cx, |e, cx| e.set_cloud_bars(bars(&records), cx)) }
+        for ed in parked { ed.update(cx, |e, cx| e.set_conflict_bars(bars(&records), cx)) }
     }
 
-    /// A pick on a bar: what is typed is written first, then the runtime applies the pick to the file.
-    pub(crate) fn resolve_conflict(&mut self, record: PathBuf, keep: Keep, cx: &mut Context<Self>) {
+    /// A pick on a bar: what is typed is written first, then the pick is applied to the file.
+    pub(crate) fn resolve_conflict(&mut self, record: std::path::PathBuf, keep: Keep, cx: &mut Context<Self>) {
         if !self.flush(cx) { self.confirm = Some(crate::app::Confirm::SaveFailed); cx.notify(); return }
-        // A save's merge with a change made outside settles here, on this computer.
-        if self.resolve_local_conflict(&record, keep) { if let Some(id) = self.current.clone() { self.refresh_conflict_bars(&id, cx) } cx.notify(); return }
-        Cloud::resolve(&record, keep, cx);
+        self.resolve_local_conflict(&record, keep);
+        if let Some(id) = self.current.clone() { self.refresh_conflict_bars(&id, cx) }
         self.conflicts_for = None;
         cx.notify();
     }
 
     /// A record of a save's merge with a change made outside (`Store::save_editor_since`), in this
-    /// computer's data rather than the sync's: the pick goes to the file here, the record goes, and
-    /// the page takes the file in as any outside change. False: not one of those (the sync's own).
+    /// computer's data: the pick goes to the file here, the record goes, and the page takes the
+    /// file in as any outside change.
     fn resolve_local_conflict(&mut self, record: &std::path::Path, keep: Keep) -> bool {
-        use fdl_core::remote::cloud::conflict::{self, Pick};
+        use fdl_core::conflict::{self, Pick};
         if !record.starts_with(fdl_core::store::local_data_dir().join("roots")) { return false }
         // `<data>/roots/<key>/conflicts/<id>/<time>.json`
         let Some(key) = record.ancestors().nth(3).and_then(|p| p.file_name()).map(|n| n.to_string_lossy().into_owned()) else { return false };
         let Some(dir) = self.store.top_keys_dirs().into_iter().find(|(k, _)| *k == key).map(|(_, d)| d) else { return false };
         let Ok(c) = std::fs::read(record).map_err(anyhow::Error::from).and_then(|b| Ok(serde_json::from_slice::<Conflict>(&b)?)) else { return false };
-        // the sync's and Feishu's own records may sit in the same data: those go to their runtime
         if !c.outside { return false }
         let pick = match keep { Keep::Mine => Pick::Mine, Keep::Theirs => Pick::Theirs, Keep::Both => Pick::Both };
         use fdl_core::remote::engine::Folder;

@@ -12,7 +12,7 @@ use crate::blocks;
 use crate::fail::{R, fail};
 use crate::session::{Session, arg, flag, need};
 
-/// Who writes: `author`, else `QUIET_AUTHOR`, else the account's name.
+/// Who writes: `author`, else `QUIET_AUTHOR`, else the system user's name.
 pub(crate) fn author(a: &Value) -> String {
     arg(a, "author").map(str::to_string).filter(|s| !s.trim().is_empty())
         .or_else(|| std::env::var("QUIET_AUTHOR").ok().filter(|s| !s.trim().is_empty()))

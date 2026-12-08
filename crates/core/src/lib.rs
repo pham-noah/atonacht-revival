@@ -11,6 +11,7 @@ pub mod board;
 pub mod changes;
 pub mod clip_html;
 pub mod comments;
+pub mod conflict;
 pub mod data_images;
 pub mod diff;
 pub mod doc_stats;

@@ -54,8 +54,8 @@ pub enum EditorEvent {
     LibraryChanged,
     /// A note edited in a 数据库's record panel was saved: its row follows.
     NoteSaved(Box<crate::table::NoteSaved>),
-    /// A pick on a cloud sync conflict bar: the record it settles and what to keep.
-    CloudPick(std::path::PathBuf, crate::cloud::Keep),
+    /// A pick on a conflict bar: the record it settles and what to keep.
+    ConflictPick(std::path::PathBuf, crate::conflict::Keep),
 }
 
 /// A child page shown by 子页面列表 blocks.
@@ -384,11 +384,11 @@ pub struct Editor {
     pub history_drawer: bool,
     /// Blocks this snapshot added or rewrote, tinted while 显示改动 is on.
     pub diff_marks: Option<std::collections::HashMap<BlockId, fdl_core::changes::Change>>,
-    /// Cloud sync's conflict bars over this document (`cloud::ui::conflict`), which show the other
-    /// side, and where each sits as last placed (`cloud_place`).
-    pub cloud_bars: Vec<crate::cloud::ui::conflict::Bar>,
-    pub cloud_open: std::collections::HashSet<usize>,
-    pub(super) cloud_place: CloudPlace,
+    /// The conflict bars over this document (`crate::conflict`), which show the change made outside
+    /// side, and where each sits as last placed (`conflict_place`).
+    pub conflict_bars: Vec<crate::conflict::Bar>,
+    pub conflict_open: std::collections::HashSet<usize>,
+    pub(super) conflict_place: ConflictPlace,
     /// The 文档信息 row under the title.
     pub info: crate::store::InfoRow,
     /// Where that row was drawn: its menu hangs off it.
@@ -411,53 +411,53 @@ impl EventEmitter<EditorEvent> for Editor {}
 /// Where the conflict bars sit: over (or, `true`, under) a block, or over the title; worked out
 /// again when the document or the bars change (the key).
 #[derive(Default)]
-pub struct CloudPlace { pub key: Option<(u64, u64)>, pub at: rustc_hash::FxHashMap<BlockId, Vec<(usize, bool)>>, pub head: Vec<usize>, pub bars: u64 }
+pub struct ConflictPlace { pub key: Option<(u64, u64)>, pub at: rustc_hash::FxHashMap<BlockId, Vec<(usize, bool)>>, pub head: Vec<usize>, pub bars: u64 }
 
 impl Editor {
     /// New conflict bars for this document (none: they all go).
-    pub fn set_cloud_bars(&mut self, bars: Vec<crate::cloud::ui::conflict::Bar>, cx: &mut Context<Self>) {
-        if bars == self.cloud_bars { return }
-        self.cloud_bars = bars;
-        self.cloud_open.clear();
-        self.cloud_place.bars = self.cloud_place.bars.wrapping_add(1);
+    pub fn set_conflict_bars(&mut self, bars: Vec<crate::conflict::Bar>, cx: &mut Context<Self>) {
+        if bars == self.conflict_bars { return }
+        self.conflict_bars = bars;
+        self.conflict_open.clear();
+        self.conflict_place.bars = self.conflict_place.bars.wrapping_add(1);
         cx.notify();
     }
 
     /// Place the bars on the document as it is now (`sync_items`); returns a value that changes
     /// whenever any bar moves, appears or opens, so the rows round them re-measure.
-    pub(super) fn place_cloud_bars(&mut self) -> u64 {
-        let open: u64 = self.cloud_open.iter().map(|i| 1u64 << (i % 64)).fold(0, |a, b| a ^ b);
-        let key = (self.core.generation, self.cloud_place.bars);
-        if self.cloud_place.key != Some(key) {
-            self.cloud_place.key = Some(key);
-            self.cloud_place.at.clear();
-            self.cloud_place.head.clear();
-            for (i, b) in self.cloud_bars.iter().enumerate() {
-                match crate::cloud::ui::conflict::locate(&self.core.doc, &b.place) {
-                    Some((id, after)) => self.cloud_place.at.entry(id).or_default().push((i, after)),
-                    None => self.cloud_place.head.push(i),
+    pub(super) fn place_conflict_bars(&mut self) -> u64 {
+        let open: u64 = self.conflict_open.iter().map(|i| 1u64 << (i % 64)).fold(0, |a, b| a ^ b);
+        let key = (self.core.generation, self.conflict_place.bars);
+        if self.conflict_place.key != Some(key) {
+            self.conflict_place.key = Some(key);
+            self.conflict_place.at.clear();
+            self.conflict_place.head.clear();
+            for (i, b) in self.conflict_bars.iter().enumerate() {
+                match crate::conflict::locate(&self.core.doc, &b.place) {
+                    Some((id, after)) => self.conflict_place.at.entry(id).or_default().push((i, after)),
+                    None => self.conflict_place.head.push(i),
                 }
             }
         }
-        if self.cloud_bars.is_empty() { 0 } else { self.cloud_place.bars.wrapping_mul(31) ^ open.wrapping_mul(0x9E37_79B9) ^ 1 }
+        if self.conflict_bars.is_empty() { 0 } else { self.conflict_place.bars.wrapping_mul(31) ^ open.wrapping_mul(0x9E37_79B9) ^ 1 }
     }
 
     /// The bars over (`after` false) or under block `id`, or over the title (`id` None).
-    pub(super) fn cloud_bars_el(&self, id: Option<BlockId>, after: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
-        if self.cloud_bars.is_empty() || self.preview { return None }
+    pub(super) fn conflict_bars_el(&self, id: Option<BlockId>, after: bool, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.conflict_bars.is_empty() || self.preview { return None }
         let list: Vec<usize> = match id {
-            Some(id) => self.cloud_place.at.get(&id)?.iter().filter(|(_, a)| *a == after).map(|(i, _)| *i).collect(),
-            None => self.cloud_place.head.clone(),
+            Some(id) => self.conflict_place.at.get(&id)?.iter().filter(|(_, a)| *a == after).map(|(i, _)| *i).collect(),
+            None => self.conflict_place.head.clone(),
         };
         if list.is_empty() { return None }
         let can_edit = true;
         let mut col = div().w_full().flex().flex_col();
         for i in list {
-            let bar = &self.cloud_bars[i];
+            let bar = &self.conflict_bars[i];
             let record = bar.record.clone();
-            let pick = cx.listener(move |_: &mut Editor, keep: &crate::cloud::Keep, _, cx| cx.emit(EditorEvent::CloudPick(record.clone(), *keep)));
-            let fold = cx.listener(move |e: &mut Editor, _: &(), _, cx| { if !e.cloud_open.remove(&i) { e.cloud_open.insert(i); } cx.notify(); });
-            col = col.child(crate::cloud::ui::conflict::bar_el(format!("cloud-bar-{}-{i}", cx.entity_id()), bar, self.cloud_open.contains(&i), can_edit,
+            let pick = cx.listener(move |_: &mut Editor, keep: &crate::conflict::Keep, _, cx| cx.emit(EditorEvent::ConflictPick(record.clone(), *keep)));
+            let fold = cx.listener(move |e: &mut Editor, _: &(), _, cx| { if !e.conflict_open.remove(&i) { e.conflict_open.insert(i); } cx.notify(); });
+            col = col.child(crate::conflict::bar_el(format!("conflict-bar-{}-{i}", cx.entity_id()), bar, self.conflict_open.contains(&i), can_edit,
                 move |keep, window, cx| pick(&keep, window, cx), move |window, cx| fold(&(), window, cx)));
         }
         Some(col.into_any_element())
@@ -689,9 +689,9 @@ impl Editor {
             preview: false,
             history_drawer: false,
             diff_marks: None,
-            cloud_bars: vec![],
-            cloud_open: Default::default(),
-            cloud_place: Default::default(),
+            conflict_bars: vec![],
+            conflict_open: Default::default(),
+            conflict_place: Default::default(),
             info: Default::default(),
             info_bounds: Default::default(),
             restore_top: None,

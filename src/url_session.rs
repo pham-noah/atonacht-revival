@@ -51,7 +51,7 @@ pub fn download(url: &str, to: &Path, testing: bool, received: impl Fn(u64)) -> 
     })
 }
 
-/// Cloud sync's [`Http`](fdl_core::remote::Http) on iOS: one NSURLSession for
+/// Syncing's [`Http`](fdl_core::remote::Http) on iOS: one NSURLSession for
 /// the whole run, so its connections are kept open between a sync's requests
 /// (what `UreqHttp` does on the desktop) and the system's proxy, VPN and
 /// cellular settings apply. No cookies, no cache: the API is reached with a

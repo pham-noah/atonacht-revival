@@ -1,4 +1,4 @@
-//! [`Http`] that keeps connections open (ureq over rustls), for cloud sync:
+//! [`Http`] that keeps connections open (ureq over rustls), for syncing:
 //! a sync is several small requests in a row, and a TLS handshake for each,
 //! as [`CurlHttp`](super::CurlHttp) does, costs a second apiece far away.
 

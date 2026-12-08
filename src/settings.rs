@@ -157,7 +157,7 @@ pub struct Preferences {
     /// 外观 › 文档大纲 右侧 (#518): the outline in the right margin instead of the left.
     #[serde(default)]
     pub outline_right: bool,
-    /// 评论署名: the name comments from this computer carry; empty: the account's.
+    /// 评论署名: the name comments from this computer carry; empty: the system user's.
     #[serde(default)]
     pub comment_author: String,
     /// The sidebar hidden by hand (⌘\\ or its button): new main windows open with it hidden (#510).
@@ -585,7 +585,7 @@ pub(crate) fn watch_themes(cx: &mut Context<Workspace>) {
 // ---- the view
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Page { #[default] General, Appearance, Editing, Shortcuts, Sync, Privacy, Agents, Changes, About }
+pub enum Page { #[default] General, Appearance, Editing, Shortcuts, Privacy, Agents, Changes, About }
 
 impl Page {
     fn title(self) -> &'static str {
@@ -594,7 +594,6 @@ impl Page {
             Page::Appearance => tr("外观", "Appearance"),
             Page::Editing => tr("编辑", "Editing"),
             Page::Shortcuts => tr("快捷键", "Shortcuts"),
-            Page::Sync => tr("同步", "Sync"),
             Page::Privacy => tr("网络与隐私", "Network & Privacy"),
             Page::Agents => tr("Agent", "Agent"),
             Page::Changes => tr("改动记录", "Changes"),
@@ -607,7 +606,6 @@ impl Page {
             Page::Appearance => "palette",
             Page::Editing => "pen-line",
             Page::Shortcuts => "keyboard",
-            Page::Sync => "cloud",
             Page::Privacy => "lock",
             Page::Agents => "code",
             Page::Changes => "restore",
@@ -619,7 +617,7 @@ impl Page {
 /// The sidebar list, one evenly spaced run (ten rows need no unlabelled
 /// groups); `None` is 回收站 (its own view, shown with this sidebar). 改动记录 only
 /// once some folder has a history (docs/design/agent-safety-net.md).
-const NAV: [Option<Page>; 10] = [Some(Page::General), Some(Page::Appearance), Some(Page::Editing), Some(Page::Agents), Some(Page::Shortcuts), Some(Page::Sync), Some(Page::Privacy), Some(Page::Changes), None, Some(Page::About)];
+const NAV: [Option<Page>; 10] = [Some(Page::General), Some(Page::Appearance), Some(Page::Editing), Some(Page::Agents), Some(Page::Shortcuts), None, Some(Page::Privacy), Some(Page::Changes), None, Some(Page::About)];
 
 // ---- controls (switch on the accent, 30pt buttons, grouped rows)
 
@@ -1210,28 +1208,9 @@ impl Workspace {
             }))
     }
 
-    /// A ⋯ button whose menu lists actions, the menu hung off it like a [`Self::select`]'s; `danger`
-    /// is the one drawn in red.
-    pub(crate) fn action_menu<L: Into<SharedString>>(&self, id: SharedString, labels: Vec<L>, danger: Option<usize>, on: impl Fn(&mut Workspace, usize, &mut Context<Workspace>) + 'static, cx: &mut Context<Self>) -> AnyElement {
-        let labels: Vec<SharedString> = labels.into_iter().map(Into::into).collect();
-        let open = self.pref_menu.as_ref().is_some_and(|m| m.id == id);
-        let anchors = self.pref_anchors.clone();
-        let on: std::rc::Rc<dyn Fn(&mut Workspace, usize, &mut Context<Workspace>)> = std::rc::Rc::new(on);
-        let key = id.clone();
-        div().relative().flex_none()
-            .child(Button::ghost(id.clone()).icon("ellipsis").has_popup().selected(open).tip(tr("更多", "More"), None)
-                .on_click(cx.listener(move |w, _, _, cx| {
-                    w.lang_menu = None;
-                    w.pref_menu = (!open).then(|| PrefMenu { id: id.clone(), labels: labels.clone(), actions: Some(danger), selected: usize::MAX, focused: 0, on: on.clone() });
-                    cx.notify();
-                })))
-            .child(canvas(move |b, _, _| { anchors.borrow_mut().insert(key.clone(), b); }, |_, _, _, _| {}).absolute().inset_0())
-            .into_any_element()
-    }
-
     pub(crate) fn render_pref_menu(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
         let m = self.pref_menu.as_ref()?;
-        if self.view != View::Settings || !matches!(self.settings_page, Page::General | Page::Editing | Page::Sync) { return None }
+        if self.view != View::Settings || !matches!(self.settings_page, Page::General | Page::Editing) { return None }
         let rows = m.labels.iter().enumerate().map(|(i, label)| {
             let g = SharedString::from(format!("{}-opt-{i}", m.id));
             let item = MenuItem::new(g).label(self::label(label)).selected(i == m.focused);
@@ -1774,9 +1753,8 @@ impl Workspace {
                     std::iter::once(r).chain(sep)
                 }))
         };
-        let mut main = vec![item(Some(Page::General), cx), item(Some(Page::Appearance), cx), item(Some(Page::Editing), cx)];
+        let main = vec![item(Some(Page::General), cx), item(Some(Page::Appearance), cx), item(Some(Page::Editing), cx)];
         // iOS: the account (space, sign out) has its page here too, besides the sidebar's account row.
-        if crate::cloud::sync_first() { main.push(item(Some(Page::Sync), cx)); }
         let more = vec![item(None, cx), item(Some(Page::About), cx)];
         div().flex_1().min_w_0().h_full().flex().flex_col().bg(Theme::bg_body()).text_color(Theme::text()).font_family(theme::ui_family())
             .child(div().h(px(crate::app::HEADER_H)).flex_none().flex().items_center().title_bar()
@@ -1800,7 +1778,6 @@ impl Workspace {
             Page::Editing => self.editing_page(cx),
             Page::Privacy => self.privacy_page(cx),
             Page::Shortcuts => self.shortcut_settings(cx),
-            Page::Sync => self.sync_page(cx),
             Page::Agents => crate::agent_connect::page(cx),
             Page::Changes => self.changes_page(cx),
             Page::About => self.about_page(cx),
@@ -1883,8 +1860,6 @@ impl Workspace {
                 Some(row(tr("匿名使用统计", "Anonymous usage statistics"), desc(tr("Quiet 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。", "Quiet and the quiet command line tool send anonymous usage counts once a day, such as how often the app was opened and each command ran. Only counts: no personal information, documents or file names.")),
                     switch("pref-usage-stats", p.usage_stats.unwrap_or(p.auto_update)).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.usage_stats = Some(!p.usage_stats.unwrap_or(p.auto_update)), cx)))).into_any_element()),
             ].into_iter().flatten().collect()))
-            // 网络代理: every request Quiet makes on its own goes through it (moved here from 同步, 2026-12-08)
-            .when(!cfg!(target_family = "wasm") && !cfg!(target_os = "ios"), |d| d.child(self.proxy_group(cx)))
             .into_any_element()
     }
 
@@ -2103,36 +2078,6 @@ impl Workspace {
             let _ = handle.update(cx, |ws, _, cx| { ws.history_limit = next; cx.notify() });
         }
         cx.notify();
-    }
-
-    /// 设置 › 同步's part that only this computer has: each top-level folder's place and its ⋯
-    /// (在访达中显示, 检查未使用资源, 移除…), and 添加文件夹. Every top-level folder alike, each with
-    /// its own 回收站 and history.
-    pub(crate) fn local_folders(&self, cx: &mut Context<Self>) -> crate::cloud::ui::page::Local {
-        let reveal = crate::local_folders::show_in_files();
-        let short = |root: &std::path::Path| if cfg!(target_os = "windows") { root.display().to_string() } else {
-            dirs::home_dir().and_then(|h| root.strip_prefix(h).ok().map(|r| format!("~/{}", r.display()))).unwrap_or_else(|| root.display().to_string())
-        };
-        // A test run's one top-level folder (`QUIET_MD_HOME`) is fixed.
-        let removable = std::env::var_os("QUIET_MD_HOME").is_none() || std::env::var_os("QUIET_MD_FOLDERS").is_some();
-        let mut drives = std::collections::HashMap::new();
-        let rows = self.store.top_folders().into_iter().map(|(key, name, path, error)| {
-            if let Some(d) = fdl_core::store::sync_drive(&path) { drives.insert(key.clone(), d); }
-            let place = match &error { Some(e) => format!("{} · {}", short(&path), diagnostic(e)), None => short(&path) };
-            let mut labels = vec![reveal, tr("检查未使用资源", "Check for Unused Assets")];
-            if removable { labels.push(tr("移除…", "Remove…")); }
-            let (k, n) = (key.clone(), name);
-            let menu = self.action_menu(SharedString::from(format!("folder-more-{key}")), labels, removable.then_some(2), move |w, i, cx| match i {
-                0 => cx.reveal_path(&path),
-                1 => w.check_unused(path.clone(), cx),
-                _ => { w.confirm = Some(crate::app::Confirm::RemoveFolder(k.clone(), n.clone())); cx.notify(); }
-            }, cx);
-            (key, (place, menu))
-        }).collect();
-        // A new folder is made in the system's own open panel (its 新建文件夹 button), not here.
-        let add = row(tr("添加文件夹", "Add a folder"), Some(tr("原位使用电脑上的文件夹，直接编辑里面的文件，显示在侧栏里；要新的文件夹，在选择窗口里新建。", "Uses a folder on your computer where it is, editing its files directly, and shows it in the sidebar; for a new one, make it in the picker.").into()),
-            button("open-folder", tr("添加…", "Add…")).on_click(cx.listener(|w, _, window, cx| w.open_folder_dialog(window, cx)))).into_any_element();
-        crate::cloud::ui::page::Local { rows, add, drives }
     }
 
     /// #237: the files in `root`'s asset folder no document (the Trash included) mentions; any, and

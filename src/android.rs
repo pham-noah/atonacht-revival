@@ -66,7 +66,7 @@ fn env_extras(env: &mut JNIEnv, activity: &JObject) -> Vec<(String, String)> {
         .filter(|(k, _)| k.starts_with("QUIET_")).collect()
 }
 
-/// The cloud session goes in the Android Keystore (SharedPreferences encrypted with a key
+/// The session key goes in the Android Keystore (SharedPreferences encrypted with a key
 /// that never leaves it); without it, the core falls back to a file only this app can read.
 fn keystore(env: &mut JNIEnv, activity: &JObject) {
     let Ok(ctx) = env.call_method(activity, "getApplicationContext", "()Landroid/content/Context;", &[]).and_then(|v| v.l()) else { let _ = env.exception_clear(); return };
@@ -126,20 +126,6 @@ fn call(method: &str, sig: &str, args: &[JValue]) -> bool {
     true
 }
 
-/// Sign in with Google's answer, from the account sheet (QuietActivity.googleSignIn).
-static GOOGLE: Mutex<Option<Result<String, String>>> = Mutex::new(None);
-
-/// Opens the system's Google account sheet (Credential Manager); the id token, or why not
-/// (`cancelled`, `unavailable`: no Google Play services or account provider), comes as
-/// [`take_google`].
-pub fn google_sign_in(nonce: &str) -> bool {
-    *GOOGLE.lock().unwrap_or_else(|e| e.into_inner()) = None;
-    let Some((vm, _)) = HOST.get() else { return false };
-    let Ok(env) = vm.attach_current_thread() else { return false };
-    let Ok(n) = env.new_string(nonce) else { return false };
-    call("googleSignIn", "(Ljava/lang/String;)V", &[JValue::Object(&n)])
-}
-
 /// Opens `url` in the browser (GpuiActivity.openUrl), from any thread.
 pub fn open_url(url: &str) {
     let Some((vm, _)) = HOST.get() else { return };
@@ -147,36 +133,3 @@ pub fn open_url(url: &str) {
     let Ok(u) = env.new_string(url) else { return };
     call("openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&u)]);
 }
-
-pub fn cancel_google_sign_in() { call("cancelGoogleSignIn", "()V", &[]); }
-
-pub fn take_google() -> Option<Result<String, String>> { GOOGLE.lock().unwrap_or_else(|e| e.into_inner()).take() }
-
-/// Whether this device has Google Play services, which the account sheet needs; without them
-/// (many phones sold in China) Google's page opens in the browser instead (the desktop's way).
-pub fn has_play_services() -> bool {
-    let Some((vm, activity)) = HOST.get() else { return false };
-    let Ok(mut env) = vm.attach_current_thread() else { return false };
-    match env.call_method(activity.as_obj(), "hasPlayServices", "()Z", &[]).and_then(|v| v.z()) {
-        Ok(v) => v,
-        Err(_) => { let _ = env.exception_clear(); false }
-    }
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_s1dashu_quietmd_QuietNative_google(mut env: JNIEnv, _: JClass, token: JString, error: JString) {
-    let text = |env: &mut JNIEnv, s: &JString| if s.is_null() { None } else { env.get_string(s).ok().map(String::from) };
-    let r = match (text(&mut env, &token), text(&mut env, &error)) {
-        (Some(t), _) if !t.is_empty() => Ok(t),
-        (_, e) => Err(e.unwrap_or_else(|| "cancelled".into())),
-    };
-    *GOOGLE.lock().unwrap_or_else(|e| e.into_inner()) = Some(r);
-}
-
-/// The device is back on a network (QuietActivity's network callback): sync now, not at the next retry.
-static ONLINE: AtomicBool = AtomicBool::new(false);
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_com_s1dashu_quietmd_QuietNative_online(_: JNIEnv, _: JClass) { ONLINE.store(true, Ordering::Relaxed) }
-
-pub fn take_online() -> bool { ONLINE.swap(false, Ordering::Relaxed) }

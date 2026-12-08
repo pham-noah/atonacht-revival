@@ -126,7 +126,7 @@ const MAX_TEXT: usize = 200;
 /// The type submenu of the slash / "+" menu: the menu's padding, its
 /// label and two rows (`design::menu`).
 pub const TYPE_MENU_H: f32 = dmenu::PAD + dmenu::LABEL_H + dmenu::ROW_H * 2. + dmenu::PAD;
-/// The actions a new button can take (关注文档更新 needs the cloud).
+/// The actions a new button can take.
 pub const ACTIONS: [ButtonAction; 2] = [ButtonAction::OpenLink, ButtonAction::DuplicatePage];
 
 fn action_icon(a: ButtonAction) -> &'static str {
