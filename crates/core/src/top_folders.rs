@@ -112,7 +112,7 @@ use crate::time::now;
 
 static WEB_LISTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The web client (app.quiet.md): the top-level folders are the cloud libraries open in this
+/// The web demo (the site's page): the top-level folders are the libraries open in this
 /// browser, which the page lists in `folders.json` as the desktop does and changes as they
 /// open and close; the app follows the list (the site's demo keeps its one fixed library).
 pub fn set_web_listed() { WEB_LISTED.store(true, std::sync::atomic::Ordering::Relaxed) }
@@ -153,7 +153,7 @@ impl TopFolders {
             let path = PathBuf::from(home);
             return (vec![TopFolderEntry { key: crate::store::library_key(&path), path, bookmark: None, added: 0 }], true);
         }
-        // The web client: the cloud libraries open in this browser, listed by the page. iOS
+        // The web demo: the libraries open in this browser, listed by the page.
         // likewise: a phone holds only cloud folders it has opened, so nothing is made for it.
         if web_listed() || cfg!(mobile) { return (Self::read_list(&Self::list_file()).unwrap_or_default(), false); }
         if cfg!(target_family = "wasm") {

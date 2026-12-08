@@ -930,8 +930,8 @@ pub fn device() -> Device {
 pub fn set_device_name(name: &str) { *NAME.write().unwrap_or_else(|e| e.into_inner()) = name.trim().to_string(); }
 static NAME: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
-/// A name for this computer, for 移除已停用的设备 later and the cloud's list of
-/// devices: the same for the app and `quiet` (one device). macOS's 电脑名称
+/// A name for this computer, for its notes on changes made elsewhere: the
+/// same for the app and `quiet` (one device). macOS's 电脑名称
 /// ("Alex's MacBook Pro"), Windows' computer name, else the host name.
 fn whoami_host() -> String {
     let env = std::env::var("COMPUTERNAME").or_else(|_| std::env::var("HOSTNAME")).unwrap_or_default();

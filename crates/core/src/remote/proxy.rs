@@ -1,5 +1,5 @@
 //! Which proxies to reach the internet through, for everything this app fetches itself
-//! (cloud sync and its sign-in, the live feed, fonts, updates). Many people reach Google
+//! (sync, the live feed, fonts, updates). Many people reach Google
 //! only through a proxy client (Clash, v2rayN, Shadowsocks…), which sets the system's
 //! proxy one of two ways: a manual one (Windows's Internet Options, macOS's network
 //! settings) or an automatic one, a PAC script. Neither ureq nor curl reads them, so:

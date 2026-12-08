@@ -166,7 +166,7 @@ fn doc_title(id: &str) -> Option<String> {
 /// When a reply was written, as 搜索's results say it: 刚刚, N 分钟前, 今天 14:05, 12月6日 14:05, 2025年12月6日.
 pub fn when(ms: u64) -> String { crate::ui::format_visit(ms / 1000) }
 
-/// Who writes from this computer: 设置 › 通用 › 评论署名, else the account's name.
+/// Who writes from this computer: 设置 › 通用 › 评论署名, else the system user's name.
 pub fn author() -> String {
     let n = crate::settings::prefs().comment_author.trim().to_string();
     if n.is_empty() { comments::system_author() } else { n }

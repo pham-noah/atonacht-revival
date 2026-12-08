@@ -25,7 +25,7 @@ pub const LARGE: u64 = 50 * 1024 * 1024;
 /// A first download's batches: files up to `BATCH_SMALL` come together, up to
 /// `BATCH_BYTES` and `BATCH_COUNT` a request (and that much in memory); larger ones alone, in pieces.
 pub const BATCH_SMALL: u64 = 8 << 20;
-// The cloud fetches a batch in several requests side by side (`client::PARALLEL`), up to 32
+// A sync fetches a batch in several requests side by side (`PARALLEL`), up to 32
 // files and about 4 MB each: on a slow link (a phone at 50 KB/s) each still comes inside a
 // request's time, and a batch cut short costs 16 MB, not the 64 MB that 0.2.1's phones fetched
 // again and again and never got (stuck at 9%). A computer takes eight at once (32 MB in memory
@@ -97,7 +97,7 @@ pub fn synced(path: &str) -> bool {
 }
 
 /// An empty folder goes to the remote as this file in it (`<folder>/.quiet-folder`, empty), so the
-/// folder is there on every device: git and the cloud keep files, not folders. On disk there is
+/// folder is there on every device: a remote keeps files, not folders. On disk there is
 /// no such file ([`Dir`] lists one for each empty folder, writing it makes the folder, removing it
 /// takes the folder away if it is still empty); builds before it skip the name (a dot), leaving
 /// the remote's as it is.
@@ -573,8 +573,8 @@ pub struct Options<'a> {
     pub too_large: u64,
     /// Files past this are uploaded with a word ([`LARGE`]).
     pub large: u64,
-    /// Where theirs goes when set (cloud sync, cloud-sync.md §6.5): a record
-    /// kept off the folder, instead of a conflict copy next to the file.
+    /// Where theirs goes when set: a record kept off the folder (the app's own
+    /// conflict records), instead of a conflict copy next to the file.
     pub record_conflict: Option<&'a dyn Fn(&Found) -> Result<()>>,
     /// Told how many files, and bytes, this round has taken from the remote so far (a first download's progress).
     pub on_file: Option<&'a dyn Fn(u64, u64)>,

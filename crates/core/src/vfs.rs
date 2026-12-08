@@ -17,7 +17,7 @@ pub use std::fs::*;
 pub use mem::*;
 
 /// Whether `path` is a placeholder whose contents are still only in the
-/// cloud (iCloud's optimized storage, #406): reading it blocks until it is
+/// iCloud (optimized storage, #406): reading it blocks until it is
 /// downloaded, so nothing reads one on the main thread or in a background
 /// scan; stat and listing a folder don't download. macOS: the stat flag
 /// `SF_DATALESS`; false elsewhere. The one place that decides it (sync 1d

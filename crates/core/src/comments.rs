@@ -80,7 +80,7 @@ impl Reply {
     }
 }
 
-/// A name to sign comments with when none is set: the account's (`USER`, `USERNAME`).
+/// A name to sign comments with when none is set: the system user's (`USER`, `USERNAME`).
 /// A reply's 回应 by emoji, in the order each was first given: who gave it.
 pub fn reactions_of(r: &Reply) -> Vec<(String, Vec<String>)> {
     let mut out: Vec<(String, Vec<String>)> = vec![];

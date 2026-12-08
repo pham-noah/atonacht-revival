@@ -17,9 +17,11 @@ mod shared_store;
 mod quick_note;
 mod assets;
 mod changelog;
+mod conflict;
 mod guides;
 mod clipboard;
-mod cloud;
+#[cfg(target_family = "wasm")]
+mod web;
 #[cfg(feature = "devtools")]
 mod devtools;
 /// Without the `devtools` feature (release builds) nothing reads FDL_SCRIPT;
@@ -112,8 +114,6 @@ mod font_downloads;
 mod url_session;
 #[cfg(target_os = "ios")]
 mod ios_auth;
-#[cfg(target_os = "ios")]
-mod ios_apple;
 #[cfg(target_os = "android")]
 mod android;
 mod gallery;
@@ -134,10 +134,6 @@ mod tree_writes;
 mod ui;
 mod update;
 mod usage;
-#[cfg(target_family = "wasm")]
-mod web;
-#[cfg(target_family = "wasm")]
-mod web_state;
 
 use fdl_core::{docxml, lang, markdown, model, palette, paste, store, time, whiteboard};
 
@@ -242,7 +238,6 @@ fn start(existed: bool, scripted: bool, opening: impl FnOnce() -> fdl_core::top_
     if !cfg!(target_family = "wasm") { quick_note::install(cx, !scripted); }
     app::set_menus(cx);
     update::init(cx);
-    cloud::init(cx);
     usage::init(cx);
     devtools::before_windows();
     // Started to open Markdown files: they may all be outside the library, each in a window of its own (#523).
@@ -323,10 +318,8 @@ fn main() {
     // opening the top-level folders (the guides come in the current format,
     // so a new library has nothing to upgrade) run beside GPUI's own
     // start-up, which takes longer; `start` waits for them.
-    // iOS holds only the account's cloud folders (`cloud::sync_first`): no library of its own, no guides.
-    let local = !cloud::sync_first() || fixed;
-    let seed = local && (fixed || !existed) && (!scripted || selftest::active());
-    let first = local && !existed && !scripted && !fixed;
+    let seed = (fixed || !existed) && (!scripted || selftest::active());
+    let first = !existed && !scripted && !fixed;
     let chinese = seed && settings::prefs().lang() == settings::Lang::Zh;
     let opening = std::thread::spawn(move || {
         if seed && let Err(err) = guides::initialize(&root, chinese) {

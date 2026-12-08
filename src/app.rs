@@ -363,28 +363,11 @@ pub enum Confirm {
     Migrate(crate::store::ConsentReason),
     /// 从侧栏移除 a top-level folder (key, name): the folder and its files stay.
     RemoveFolder(String, String),
-    /// Cloud sync's 从云端删除 for a top-level folder (key, name): its files here stay.
-    RemoveFromCloud(String, String),
     /// 管理空间's 清空回收站 for one top-level folder (key, name, how many items), then 检查未使用资源 there.
-    EmptyTrashOf(String, String, usize),
-    /// 管理空间's 清除历史版本 for a folder in the cloud (library id, name, the bytes it frees).
-    ClearHistory(String, String, u64),
-    /// 管理空间's 永久删除 for a folder removed from the cloud (library id, name).
-    PurgeLibrary(String, String),
-    /// The web client's session ended (signed out elsewhere, run out, the account deleted) with
-    /// these files not in the cloud: 重新登录 / 下载这些文件 / 清除 this browser's copies.
-    #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
-    ClearBrowser(Vec<String>),
-    /// Settings › Sync's 注销账号 (the account's email): everything in the cloud is deleted.
-    DeleteAccount(String),
-    /// 转换为 Markdown / 转换为 Quiet 文档 when the other format drops something.
-    Convert { id: String, markdown: bool, losses: Vec<crate::markdown::Loss> },
     /// Dropped on the sidebar from outside: import it into the library there?
     Import { what: DropImport, target: crate::sidebar_drop::SidebarDropAt },
     /// 添加文件夹… on a very big folder: add it? The first one is asked about.
     AddFolder(Vec<(std::path::PathBuf, fdl_core::shown::Survey)>),
-    /// The web's 新建文件夹 (its 添加文件夹…): the name typed.
-    NewFolder(Entity<crate::input::TextField>),
 }
 
 /// What a sidebar drop would import: files and folders from the Finder.
@@ -452,7 +435,6 @@ pub struct Workspace {
     pub quick_path_field: Entity<TextField>,
     pub quick_name_field: Entity<TextField>,
     /// 设置 › 网络与隐私 › 网络代理, saved as typed once it reads as a proxy's address.
-    pub sync_proxy_field: Entity<TextField>,
     /// 设置 › 编辑 › 评论署名.
     pub comment_author_field: Entity<TextField>,
     native_sidebar: crate::native_header::NativeSidebar,
@@ -490,8 +472,6 @@ pub struct Workspace {
     pub create_menu: Option<(Option<String>, Point<Pixels>, SharedString)>,
     /// The 新建 menu's keyboard and 导入 submenu.
     pub create_nav: crate::folders::CreateNav,
-    /// The account row's menu (web client, iOS), open: the row's bounds when it was pressed (`hang` places the menu).
-    pub account_menu: Option<Bounds<Pixels>>,
     /// A breadcrumb's "…" open: the crumbs it folds, where its menu hangs.
     pub crumb_menu: Option<(Vec<crate::folders::Crumb>, Point<Pixels>, Anchor)>,
     pub folder_drag: crate::sidebar_drag::SidebarDrag,
@@ -515,8 +495,6 @@ pub struct Workspace {
     pub(crate) tab_pending: Option<String>,
     pub status: SaveStatus,
     pub row_menu: Option<RowMenu>,
-    /// Cloud sync: the sidebar's amber dot explaining itself (folder key, where it hangs).
-    pub cloud_pop: Option<(String, Point<Pixels>)>,
     /// The document and its folder's count of conflict records the editor's bars were read for.
     pub conflicts_for: Option<(String, usize)>,
     pub rename: Option<Rename>,
@@ -539,8 +517,6 @@ pub struct Workspace {
     pub comments_page: Option<crate::comments_page::CommentsPage>,
     /// 改动记录 (`timeline.rs`).
     pub timeline: crate::timeline::State,
-    /// 用邮箱登录 under way (`cloud::ui::email`).
-    pub email_login: Option<crate::cloud::ui::email::EmailLogin>,
     /// 版本历史 drawer, open for `HistoryView::id`.
     pub history: Option<crate::history::HistoryView>,
     /// A snapshot is on screen: the editor state to put back, and which one.
@@ -674,8 +650,6 @@ impl Workspace {
         // 文档字体's download list shows progress and what arrived.
         cx.observe_global::<crate::font_downloads::Tick>(|ws, cx| if ws.font_menu.is_some() { cx.notify() }).detach();
         cx.observe_global::<crate::font_downloads::Changed>(|_, cx| cx.notify()).detach();
-        // cloud sync: Settings › Sync, the sidebar's marks and the conflict bars follow its status
-        if cx.has_global::<crate::cloud::Cloud>() { cx.observe_global::<crate::cloud::Cloud>(|_, cx| cx.notify()).detach(); }
         if !cx.has_global::<SharedStore>() { cx.set_global(SharedStore::open()); }
         let mut store = cx.global::<SharedStore>().clone();
         // A big library's first listing goes on in the background (`loading`).
@@ -700,7 +674,6 @@ impl Workspace {
         });
         let p = crate::settings::prefs();
         let (quick_path_field, quick_name_field) = (quick_field("YYYY/MM", &p.quick_note_path, cx), quick_field("YYYYMMDD", &p.quick_note_name, cx));
-        let sync_proxy_field = quick_field(crate::settings::tr("跟随系统", "System"), &p.sync_proxy, cx);
         let comment_author_field = quick_field(Box::leak(fdl_core::comments::system_author().into_boxed_str()), &p.comment_author, cx);
         // #497: the disk is looked at again at once when a window can be seen again (`disk_poll`).
         let subs = vec![
@@ -709,7 +682,6 @@ impl Workspace {
             cx.subscribe(&quick_path_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_path = t, cx); }),
             cx.subscribe(&quick_name_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_name = t, cx); }),
             cx.subscribe(&comment_author_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.comment_author = t, cx) }),
-            cx.subscribe(&sync_proxy_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { w.proxy_typed(f.read(cx).text.trim().to_string(), cx) }),
             // One opened unseen for files (`for_files`) has no frame of its own yet: Windows places a window only when it shows.
             cx.observe_window_bounds(window, |this, window, cx| if !this.for_files { crate::quick_note::remember(window, this.frame, cx) }),
             // What had the keys is gone (a menu closed under them): back to whoever had them before it,
@@ -737,7 +709,7 @@ impl Workspace {
                     }
                     // An attachment another program wrote meanwhile: its card says so.
                     if let Some(ed) = this.editor.clone() { ed.update(cx, |e, cx| e.files_changed(cx)); }
-                    crate::update::check_if_stale(cx); crate::usage::opened(); crate::cloud::Cloud::focused(cx); this.history_maybe_ask(cx); cx.notify();
+                    crate::update::check_if_stale(cx); crate::usage::opened(); this.history_maybe_ask(cx); cx.notify();
                 }
                 else if !this.store.file_task_busy() { this.cancel_card_drag(cx); this.end_folder_drag(true, cx); this.cancel_shortcut_recording(cx); if !this.tree_writes_pending() { this.flush(cx); } }
             }),
@@ -832,7 +804,6 @@ impl Workspace {
             settings_filter,
             quick_path_field,
             quick_name_field,
-            sync_proxy_field,
             comment_author_field,
             store,
             entries: entries.into(),
@@ -854,7 +825,6 @@ impl Workspace {
             folder_current: None,
             create_menu: None,
             create_nav: Default::default(),
-            account_menu: None,
             crumb_menu: None,
             folder_drag: Default::default(),
             tree_writes: Default::default(),
@@ -865,7 +835,6 @@ impl Workspace {
             preloaded: None,
             status: SaveStatus::Idle,
             row_menu: None,
-            cloud_pop: None,
             conflicts_for: None,
             rename: None,
             file_history: Default::default(),
@@ -879,7 +848,6 @@ impl Workspace {
             doc_info: None,
             comments_page: None,
             timeline: Default::default(),
-            email_login: None,
             history: None,
             preview: None,
             version_rename: None,
@@ -955,7 +923,7 @@ impl Workspace {
     /// visitors see the whole notebook first.
     fn open_start(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // iOS starts on a top-level folder's page (`start_top`, picked as the window draws: its folders may still be coming).
-        if crate::settings::prefs().start_folder || cfg!(target_family = "wasm") || crate::cloud::sync_first() { self.view = View::Default; return }
+        if crate::settings::prefs().start_folder || cfg!(target_family = "wasm") { self.view = View::Default; return }
         // the tabs and panes the window had when it closed (tabs.rs)
         if self.restore_tabs(window, cx) { return }
         // Nothing read yet (a first launch, the guides all at `opened == 0`): the default folder's
@@ -1327,7 +1295,7 @@ impl Workspace {
                     this.duplicate_doc(&id, window, cx);
                 }
             }
-            EditorEvent::CloudPick(record, keep) => { let (r, k) = (record.clone(), *keep); cx.defer_in(window, move |w, _, cx| w.resolve_conflict(r, k, cx)); }
+            EditorEvent::ConflictPick(record, keep) => { let (r, k) = (record.clone(), *keep); cx.defer_in(window, move |w, _, cx| w.resolve_conflict(r, k, cx)); }
             EditorEvent::Leave => cx.defer_in(window, |this, window, cx| this.leave_board(window, cx)),
             EditorEvent::Catalogue(pinned) => {
                 if let Some(id) = this.current.clone() {
@@ -2493,13 +2461,14 @@ pub(crate) const HEADER_INSET_L: f32 = 18.;
 pub(crate) const HEADER_ACTIONS_GAP: f32 = 2.;
 
 impl Workspace {
-    /// No page picked: the default folder's page (iOS: the top-level folder read in last, `start_top`);
+    /// No page picked: the default folder's page;
     /// with no folder open, the empty state. There is no page above the top-level folders.
     pub(crate) fn settle_default(&mut self, cx: &mut Context<Self>) {
-        if self.view == View::Default && let Some(row) = if crate::cloud::sync_first() { self.start_top(cx) } else { self.default_folder() } {
+        if self.view == View::Default && let Some(row) = self.default_folder() {
             self.folder_current = Some(row.clone());
             self.view = View::Folder;
             self.expanded.insert(row);
+            cx.notify();
         }
     }
 
@@ -2531,7 +2500,6 @@ impl Workspace {
                         .children(self.render_shortcuts(cx)),
                 )
                 .into_any_element(),
-            View::Default if crate::cloud::sync_first() => self.render_cloud_home(window, cx),
             View::Default => self.render_empty(cx),
             View::Folder if self.phone_pages(window) => self.render_phone_list(window, cx),
             View::Folder => self.render_folder(window, cx),
@@ -2547,10 +2515,6 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         crate::devtools::frame_begin();
-        // iOS, signed out: the sign-in page is the whole window (`cloud::ui::mobile`).
-        if let Some(gate) = self.sign_in_gate(cx) && (gate || !crate::cloud::Cloud::ready(cx)) {
-            return div().size_full().bg(crate::design::color::background()).child(self.render_sign_in(gate, window, cx)).into_any_element();
-        }
         // No page picked: the default folder's page (iOS: the top-level folder read in last, `start_top`);
         // with no folder open, the empty state. There is no page above the top-level folders.
         self.settle_default(cx);
@@ -2637,9 +2601,8 @@ impl Render for Workspace {
         let sidebar = sidebar.map(|s| if inset_top + inset_bottom > 0. { div().flex_none().h_full().pt(px(inset_top)).pb(px(if keyboard > 0. { 0. } else { inset_bottom })).child(s).into_any_element() } else { s });
         // A phone: over the note instead of beside it.
         let (sidebar, drawer_el) = if drawer { (None, sidebar.map(|s| self.render_drawer(s, window, cx))) } else { (sidebar, None) };
-        let mut row_menu = self.render_row_menu(window, cx);
-        row_menu.extend(self.render_cloud_pop(cx));
-        if cx.has_global::<crate::cloud::Cloud>() { self.sync_conflicts(cx); }
+        let row_menu = self.render_row_menu(window, cx);
+        self.sync_conflicts(cx);
         let phone_held = self.render_phone_held(window, cx);
         let resize = (self.sidebar_open && !drawer).then(|| self.render_resize_handle(window, cx));
         let resize_overlay = self.render_resize_overlay(cx);
@@ -2653,7 +2616,6 @@ impl Render for Workspace {
         let doc_info = self.render_doc_info(cx);
         let comments_page = self.render_comments_page(window, cx);
         let history_ask = self.render_history_ask(cx);
-        let email_login = self.render_email_login(window, cx);
         let history = self.render_history(cx);
         // The mouse's back / forward side buttons (and on a Mac the system's swipe between pages,
         // which GPUI reports as the same buttons): the same 后退 / 前进 as the 前往 menu and ⌘[ / ⌘].
@@ -2739,7 +2701,6 @@ impl Render for Workspace {
         // The web page's skeleton goes once the sidebar is drawn as it will stay (not its loading rows).
         #[cfg(target_family = "wasm")]
         if !crate::loading::phase(cx).moving() || crate::loading::remote(cx) { crate::web::drawn(); }
-        #[cfg(target_family = "wasm")] self.note_snap(window, cx);
         let load = crate::loading::phase(cx);
         if load.moving() { window.request_animation_frame(); }
         let cover = crate::loading::cover(cx);
@@ -2980,7 +2941,6 @@ impl Render for Workspace {
             .children(doc_info)
             .children(comments_page)
             .children(history_ask)
-            .children(email_login)
             .children(trash_menu)
             .children(page_menus)
             .children(theme_menu)

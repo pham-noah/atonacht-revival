@@ -96,7 +96,7 @@ impl Button {
     pub fn label(mut self, s: impl Into<SharedString>) -> Self { self.label = Some(s.into()); self }
     /// A glyph before the label; alone, the button is square.
     pub fn icon(mut self, name: impl Into<SharedString>) -> Self { let n = name.into(); if !n.is_empty() { self.icon = Some(n) } self }
-    /// A mark from the assets before the label, drawn in the text's colour like an icon (Sign in with Apple's logo).
+    /// A mark from the assets before the label, drawn in the text's colour like an icon (a provider's logo).
     pub fn mark(mut self, path: impl Into<SharedString>) -> Self { self.mark = Some(path.into()); self }
     /// The editor's glyph of that name before the label (its set draws the marks and block types).
     pub fn editor_icon(mut self, name: impl Into<SharedString>) -> Self { self.editor = true; self.icon(name) }

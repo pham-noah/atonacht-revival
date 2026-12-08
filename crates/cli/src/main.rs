@@ -17,7 +17,6 @@ mod library;
 mod mcp;
 mod output;
 mod session;
-mod sync;
 mod table_schema;
 mod tables;
 mod usage;
@@ -63,8 +62,6 @@ fn parse_as(raw: Vec<String>, table: bool) -> R<Args> {
             // `--stats` alone, or `--stats sum,average` / `--stats 页数=sum` (after DOC, any word: a wrong one is reported)
             Some(n) if table && n == "stats" && it.peek().is_some_and(|v| !v.starts_with("--") && (a.pos.len() >= 2 || v.contains('=') || v.split(',').all(|x| tables::stat_named(x).is_some()))) => { let v = it.next().unwrap(); a.opt.entry(n).or_default().push(v); }
             Some(n) if FLAGS.contains(&n.as_str()) && !(table && matches!(n.as_str(), "start" | "end")) => a.flags.push(n),
-            // `quiet sync login --email` asks for the address; `--email ADDRESS` names it.
-            Some(n) if n == "email" && it.peek().is_none_or(|v| v.starts_with("--")) => a.flags.push(n),
             Some(n) => { let v = it.next().ok_or_else(|| fail("usage", format!("--{n} needs a value")))?; a.opt.entry(n).or_default().push(v); }
             None => a.pos.push(s),
         }
@@ -561,9 +558,6 @@ pub fn execute(raw: Vec<String>, mut input: Input, out: &mut String) -> R<()> {
         _ if a.has("help") => { *out += &help::of(Some(&cmd))?; return Ok(()); }
         // The sidebar's list, which may be empty: no library to open first.
         "folders" => return app_control::folders(&a, out),
-        // Cloud sync: the account and the synced folders, no library to open first.
-        "sync" => return sync::sync(&a, out),
-        // Feishu sync: the account, and folders whose libraries it opens itself.
         _ => {}
     }
     let json_out = a.has("json");
