@@ -50,14 +50,14 @@ The `.xml` branch is shallower than it looks: `store.rs` (10,509 LOC) has only 6
 New core module `crates/core/src/tasks.rs`, mirroring `Atonacht/src/lib/tasks.ts` line for
 line in behaviour:
 
-- **Parse** — `^(indent)([-*+]) \[([ xX])\] ?(rest)$`; skip fenced code; skip `[>]` (callout
+- **Parse** — `^(indent)([-*+]) \[([ xX])\] ?(rest)$`; skip fenced code; skip `[>]` (moved
   marker). Attributes, each optional, order-free:
   `@due(YYYY-MM-DD)`, `@at(H:MM)`, `@done(YYYY-MM-DD)`, `@status(name)`,
   `@repeat(rule)`, `!(high|med|low)`, `#tag`, `[[link]]`.
   `title` = text with those tokens stripped and whitespace collapsed.
 - **Toggle** — check stamps `@done(date)`; a repeating task inserts the next occurrence
   directly below with the new `@due`, text otherwise identical. Uncheck removes `@done`.
-- **Drop** — `[>]` marker: task stays in the note, leaves every list.
+- **Moved** — `[>]` takes a task out of every list without deleting the line.
 - **Edit** — rewrites one line in canonical order
   (`title @due @at @repeat @status !prio @done`), preserves tags and links.
 - **Add** — appends under `## Plan` (creating the section if absent).
@@ -69,47 +69,94 @@ line in behaviour:
 
 **Index** (`crates/core/src/task_index.rs`): one incremental scan over vault files,
 refreshed by the existing file watcher and by in-app edits; a per-file parse result keyed
-by path + mtime + size. The index is memory-resident, rebuilt from scratch on launch.
+by path + mtime + size. Memory-resident, rebuilt on launch. When a document is open in an
+editor the index reads the **store's current text**, not the file on disk, so a view can
+never show a checkbox the buffer has already changed.
+
+**Writes** go through the store's single write path (`save_editor_since` and friends),
+never a raw atomic write. The task layer is a second writer to the same file; bypassing
+the store would let its block merge resurrect a line the task layer had just checked off.
 
 ## Views
 
 Registered the same way as quiet's existing workspace views (board view is the pattern):
 
-- **Today** — the five groups, checkboxes live (toggling writes the file), inline edit of
-  due/priority/repeat, drag between groups to set a due date.
-- **Calendar** — month grid, tasks placed by `@due`, click a day → that day's note.
-- **Weekly review** — the five groups plus the week's completed tasks (`@done` in range)
-  and a textarea that appends to the review note.
-- **Board** — columns derived from `@status` (absent = To do), drag writes `@status`.
-  Distinct from quiet's whiteboards, which stay as their own file kind.
+- **Today** — the five groups, live checkboxes, inline edit of due/priority/repeat, drag
+  between groups to set a due date, carry-over banner, quick add.
+- **Calendar** — month grid, tasks by `@due`, click a day → that day's note.
+- **Weekly review** — the five groups, this week's completed tasks (`@done` in range), and
+  the summary save described above. `weekStart` (`mon` default) drives labels here and in
+  Today's header.
+- **Board** — fixed **To do** and **Done** ends, the configured `kanbanColumns` in between
+  (`["Doing"]` default), a `@status` matching no column folding into To do, Done filtered
+  by `doneDays` (default 7, 0 = all). Drag writes `@status`. Columns are configured, not
+  discovered, so an empty column stays visible.
 - **Quick capture** — a small window/HUD: one line in, parsed, appended to today's note.
 - **Palette** — command palette with Atonacht's actions (new daily note, go to date, open
   board, quick capture) plus quiet's existing commands.
 
-## Daily notes and templates
+## Daily notes, carry-over, templates
 
-Filename = date, one convention: `Daily notes/YYYY-MM-DD.md`. Body from the template
-(`# Thursday, 29 October`, `## Plan`, `## Notes`, `## Done`), created on first open. The
-title line mirrors the date, and — unlike stock quiet — the **filename is not repeated as
-a document title** in the editor header.
+- **Path** — `<dailyDir>/YYYY-MM-DD.md`, `dailyDir` default `Daily notes`.
+- **Body** — `Templates/Daily note.md` from the vault when it exists, with `{{date}}`,
+  `{{long_date}}` and `{{title}}` substituted; otherwise the built-in
+  `# <long date>` + `## Plan` / `## Notes` / `## Done`. `Templates/` is created **only**
+  when the user creates the first daily note — never on launch.
+- **Title** — the heading mirrors the date, and — unlike stock quiet — the **filename is
+  not repeated as a document title** above the editor.
+- **Carry-over** (`carryOver` pref `ask` | `auto` | `off`, default `ask`): unfinished tasks
+  from the **most recent earlier** daily note are copied into today's `## Plan`, and those
+  source lines flip `[ ]` → `[>]` in the previous file. Dismissal is remembered per date
+  (`carryDismissed`). Two-file write, ordered inside one store transaction so a crash
+  cannot duplicate or drop tasks.
+- **Weekly review** — `Weekly reviews/<year>-W<nn>.md` (ISO week); body
+  `# Weekly review YYYY-Wnn`, the week label, `## Done (n)` / `## Still open (n)` as plain
+  bullets — never checkbox lines, so a review can never re-enter the task lists. Written
+  only when the user saves the summary, never on open.
+
+## Preferences
+
+All prefs are **device-local** (the base's existing settings file), never written into the
+vault: `carryOver`, `carryDismissed`, `kanbanColumns`, `boardSort`, `doneDays`,
+`weekStart`, `defaultDue`, `repeatFrom`, `dailyDir`, `autoCreateDaily`, `remind`. Two
+devices can differ in view settings while sharing every note — the same trade Atonacht
+makes, and it keeps the vault clean for Syncthing.
 
 ## Sync
 
-- **Syncthing** — a folder is a folder; the app just must not fight it. `.quiet/` written
-  into a vault is **device-local metadata** and carries its own `.gitignore`; nothing in
-  it is truth. Add: ignore `.stfolder`, `.stversions`, `.trash` as document paths (they
-  already are, verify).
-- **GitHub sync** — reuse `crates/core/src/remote/github.rs` + `remote/engine.rs`
-  (written in the base, never wired to the UI): file-level sync over a repo, no git
-  binary, no accounts. Wire it as a folder-level setting.
-- **Conflicts** — `merge_file.rs` / `merge.rs` on the markdown layer: line-based
-  three-way merge, conflict copies surfaced in a Conflicts view (Atonacht's behaviour).
+- **Syncthing** — a folder is a folder; the app must not fight it. `.quiet/` is
+  device-local metadata with its own `.gitignore`, and no truth lives in it. `.stfolder`,
+  `.stversions` and `.trash` are never document paths.
+- **GitHub sync** — reuse `crates/core/src/remote/github.rs` + `remote/engine.rs` (written
+  in the base, never wired to the UI): file-level sync over a repo, no git binary, no
+  accounts.
+- **Conflicts, in two places, deliberately different:**
+  - *Inside the app* — a file changed on disk under an open editor: the base's existing
+    block merge and in-editor conflict bar. No new merge code.
+  - *Remote sync* — Syncthing/GitHub races: Atonacht-style conflict **copies**
+    (`Name (sync-conflict …).md`) listed in a Conflicts view, with explicit "keep both" /
+    "keep mine". Line-level; never reserialised through the writer.
+  No third mechanism.
+
+## Reminders (my call: basic in v1)
+
+`@at(H:MM)` exists to schedule a notification, so the attribute is inert until this is
+built.
+
+- **v1** — task due reminders (pref default time, `@at` overrides, `daysBefore` 0|1),
+  quiet hours that defer rather than drop (22:00→07:00 crosses midnight), stable FNV-1a
+  ids so a changed plan replaces an old schedule, and a persisted "already fired" log so a
+  restart does not re-announce. Toasts through the path the base already uses — verify it
+  survives the cloud deletion.
+- **Deferred** — the daily-plan nudge, the weekly-review nudge, `swipeRight`/`swipeLeft`.
 
 ## Non-goals for v1
 
 Android (the vendored `gpui_android` path is proven but costs platform work), databases,
-rich documents, translations beyond English + the base's existing set, publishing,
-telemetry.
+rich documents, new translations, publishing, telemetry, and **board notes** (my call:
+defer — Obsidian `kanban-plugin: basic` files with columns as `##`, cards as list items,
+file order as card order, `%% kanban:settings` footer; the derived `@status` board plus
+quiet's whiteboards cover v1, and the vault has none today).
 
 ## Build and dev environment (verified)
 
@@ -117,26 +164,32 @@ telemetry.
 - **Requires the Windows SDK resource compiler**: `build.rs` fails with "rc.exe is
   required" unless `C:\Program Files (x86)\Windows Kits\10\bin\10.0.22621.0\x64` is on
   `PATH`. Document this; it is the only onboarding trap found.
-- Deps are heavy (~450 crates); put `CARGO_TARGET_DIR` off the project drive.
+- Deps are heavy (~450 crates): cold build 38m31s, GUI-only incremental 9m33s. Keep
+  `CARGO_TARGET_DIR` off the project drive (7.5 GB in debug).
+- Never pipe `cargo` through `tail` without `${PIPESTATUS[0]}`: it masks the failure and a
+  broken build looks like a pass.
 
 ## Testing
 
-- Unit tests for `tasks.rs` and recurrence ported from Atonacht's cases (its
-  `src/tests` is 4,989 LOC of jsdom tests; the task/date portions port directly as Rust
-  tests, the UI portions do not).
-- **Round-trip fuzz** on markdown: parse → serialise → byte compare, over a corpus
-  including the 15-file test vault used to validate quiet-md.
-- Golden test: the real vault opens, a checkbox toggle changes exactly one line.
-- Keep the base's suite green; deletions must delete their tests with them.
+- Unit tests for `tasks.rs`, recurrence, carry-over and the weekly summary ported from
+  Atonacht's `src/lib` cases (its 4,989 LOC of jsdom UI tests do not port; the logic ones
+  do, as Rust tests).
+- **Round-trip fuzz** on markdown: parse → serialise → byte compare, over a corpus that
+  includes the 15-file test vault used to validate quiet-md.
+- Golden tests: the real vault opens; a checkbox toggle changes exactly one line; a
+  carry-over run touches exactly two files.
+- Keep the base's suite green; deletions delete their tests with them.
 
 ## Milestones
 
 1. **Prune** (1–2 wks): cloud/accounts/web-sync out, docxml demoted to importer, `.md` the
    only kind, app still runs and opens the vault.
-2. **Task core** (1 wk): `tasks.rs`, `dates.rs`, `task_index.rs`, unit tests.
-3. **Today + daily notes** (1–2 wks): the view, capture, template, inline editing.
-4. **Calendar + board + weekly review** (2 wks).
-5. **Sync** (1–2 wks): GitHub engine wired, Syncthing hygiene, conflicts view.
+2. **Task core** (1–1.5 wks): `tasks.rs`, `dates.rs`, `task_index.rs`, store-integrated
+   writes, unit tests.
+3. **Daily notes, carry-over, Today** (1.5–2 wks).
+4. **Calendar, board, weekly review** (2 wks).
+5. **Reminders + sync** (2 wks): toasts and the fired-log; GitHub engine wired; Syncthing
+   hygiene; Conflicts view.
 6. **Android** (later, 1–2 wks): Kotlin activity + packaging on top of vendored gpui.
 
 ## Open risks
