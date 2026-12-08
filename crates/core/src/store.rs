@@ -3605,6 +3605,82 @@ impl Store {
         self.save_now(id, doc)
     }
 
+    /// Write a Markdown document's text as it stands, with the side effects of
+    /// any other save: a version of what it replaces, the index's time, the
+    /// editor's baseline, the listing read again.
+    ///
+    /// The task layer owns a checkbox line's text (`tasks::toggle`), so writing a
+    /// task back through the block model would be a second opinion about the same
+    /// line; this writes that text and leaves everything else alone.
+    pub fn save_markdown_text(&mut self, id: &str, text: &str) -> Result<Meta> {
+        anyhow::ensure!(self.is_markdown(id), "只有 Markdown 文档可以按文本保存");
+        let _lock = self.begin_write()?;
+        let path = self.path(id);
+        let disk = crate::vfs::read_to_string(&path).ok();
+        if let Some(previous) = self.loaded.borrow().get(id).cloned() {
+            let message = if self.index.get(id).is_some_and(Meta::local) {
+                "文件已在别处被修改，未覆盖磁盘内容。请另存副本或重新打开文件"
+            } else {
+                "文档已被另一个实例修改，未覆盖磁盘内容。请另存副本或重新载入磁盘版本"
+            };
+            anyhow::ensure!(disk.as_deref().is_some_and(|d| d == previous || d == text), "{message}");
+        }
+        let changed = disk.as_deref() != Some(text);
+        if changed {
+            self.write_file(&path, text.as_bytes())?;
+            if let Some(previous) = disk.as_deref()
+                && previous != text
+                && !self.index.get(id).is_some_and(Meta::local)
+            {
+                let ext = self.index.get(id).map(ext_of).unwrap_or("md");
+                let limit = self.settings().history_limit();
+                let ours = self.written.borrow().get(id) == Some(&true) && self.loaded.borrow().get(id).is_some_and(|l| l == previous);
+                if let Err(e) = crate::versions::snapshot(&self.history_base(), id, ext, previous, crate::time::now_ms(), limit, !ours) {
+                    self.warnings.push(format!("保存版本历史失败：{e}"));
+                }
+            }
+        }
+        let t = now();
+        // A checkbox line says nothing about table widths or folds: what the editor
+        // last set about them stays.
+        let Some(entry) = self.index.get_mut(id) else { anyhow::bail!("文档不存在") };
+        entry.modified = t;
+        let m = entry.clone();
+        self.save_index()?;
+        if changed {
+            self.parsed.remove(id);
+            self.note_file(id);
+        }
+        self.loaded.borrow_mut().insert(id.to_string(), text.to_string());
+        if changed {
+            self.written.borrow_mut().insert(id.to_string(), true);
+        } else {
+            self.written.borrow_mut().remove(id);
+        }
+        Ok(m)
+    }
+
+    /// Check or uncheck the task on `line` (0-based, as `tasks::parse_tasks`
+    /// counts it) through the same write path as every other save, and say
+    /// whether the file changed.
+    ///
+    /// The checkbox is written against the file. An editor holding text the file
+    /// does not have yet is a disagreement about which of the two is right, and a
+    /// checkbox does not get to decide it: that save comes first.
+    pub fn toggle_task(&mut self, id: &str, line: usize, done_on: Option<&str>, repeat_from: crate::tasks::RepeatFrom) -> Result<bool> {
+        anyhow::ensure!(self.is_markdown(id), "只有 Markdown 文档可以按文本保存");
+        let text = self.read_doc_text(id)?;
+        if let Some(previous) = self.loaded.borrow().get(id)
+            && *previous != text
+        {
+            anyhow::bail!("文件与编辑器内容不一致，可能已在别处修改，或有未保存的修改。请先保存或重新载入，再勾选任务");
+        }
+        let next = crate::tasks::toggle(&text, line, done_on, repeat_from);
+        if next == text { return Ok(false); }
+        self.save_markdown_text(id, &next)?;
+        Ok(true)
+    }
+
     /// A move rewrote the links to files in `id`'s file (`relocate`) while an
     /// editor held them as they were, and nothing else changed: take the file
     /// as the editor's baseline, and give each link as it was → as it is now,
@@ -5519,6 +5595,72 @@ mod tests {
         assert_eq!(after, "# t\n\nbefore\n\n- [x] Task TARGET\n\nafter\n");
         let changed: Vec<(&str, &str)> = before.lines().zip(after.lines()).filter(|(a, b)| a != b).collect();
         assert_eq!(changed, vec![("- [ ] Task TARGET", "- [x] Task TARGET")]);
+    }
+
+    /// A task checked through the task layer: one line written, a version of what
+    /// it replaced kept, and the next round of a repeating task below it.
+    #[test]
+    fn a_task_toggle_through_the_store_writes_the_one_line() {
+        let lib = Lib::new("task-toggle");
+        let mut s = lib.open();
+        let src = "# t\n\n- [ ] Ship it @due(2026-11-06) @repeat(weekly)\n- [ ] Other [[nothing here]]\n";
+        let id = s.create_markdown(&crate::markdown::parse_file(src, "t", None), crate::markdown::front_matter(src).0).unwrap();
+        let file = lib.0.join("t.md");
+        assert_eq!(crate::vfs::read_to_string(&file).unwrap(), src, "the file is what was written");
+        assert!(s.toggle_task(&id, 2, Some("2026-12-08"), crate::tasks::RepeatFrom::Due).unwrap());
+        let after = crate::vfs::read_to_string(&file).unwrap();
+        assert_eq!(
+            after,
+            "# t\n\n- [x] Ship it @due(2026-11-06) @repeat(weekly) @done(2026-12-08)\n- [ ] Ship it @due(2026-11-13) @repeat(weekly)\n- [ ] Other [[nothing here]]\n"
+        );
+        // A dangling `[[link]]` in the same file is not the task's business: the line
+        // after it is unchanged, and the save that follows it still works.
+        assert!(s.toggle_task(&id, 4, None, crate::tasks::RepeatFrom::Due).unwrap());
+        assert!(crate::vfs::read_to_string(&file).unwrap().ends_with("- [x] Other [[nothing here]]\n"));
+        // The version history has what it replaced, like any other save.
+        let versions = crate::versions::list(&s.history_base(), &id, false);
+        assert!(!versions.is_empty(), "a save keeps a version of what it replaced");
+        // Nothing left to do is not a write.
+        assert!(!s.toggle_task(&id, 0, None, crate::tasks::RepeatFrom::Due).unwrap());
+    }
+
+    /// A checkbox never decides a disagreement: an editor with unsaved text, and a
+    /// file changed by another program, both stop it instead of being overwritten.
+    #[test]
+    fn a_task_toggle_refuses_to_settle_someone_elses_text() {
+        let lib = Lib::new("task-conflict");
+        let mut s = lib.open();
+        let src = "# t\n\n- [ ] Ship it\n";
+        let id = s.create_markdown(&crate::markdown::parse_file(src, "t", None), crate::markdown::front_matter(src).0).unwrap();
+        let file = lib.0.join("t.md");
+        // The editor holds text the file does not have: that save comes first.
+        s.load_for_edit(&id, false).unwrap();
+        s.loaded.borrow_mut().get_mut(&id).unwrap().push_str("\n- [ ] Typed but unsaved\n");
+        let err = s.toggle_task(&id, 2, None, crate::tasks::RepeatFrom::Due).unwrap_err().to_string();
+        assert!(err.contains("不一致"), "{err}");
+        assert_eq!(crate::vfs::read_to_string(&file).unwrap(), src, "nothing was written");
+        // Once that text is the file's own — the editor saved and reopened — the
+        // checkbox goes through.
+        let typed = s.loaded.borrow().get(&id).cloned().unwrap();
+        crate::vfs::write(&file, &typed).unwrap();
+        s.load_for_edit(&id, false).unwrap();
+        assert!(s.toggle_task(&id, 4, None, crate::tasks::RepeatFrom::Due).unwrap());
+        assert_eq!(crate::vfs::read_to_string(&file).unwrap(), "# t\n\n- [ ] Ship it\n\n- [x] Typed but unsaved\n");
+        // Someone else writes the file while this one still holds its text.
+        crate::vfs::write(&file, "# t\n\n- [ ] Changed elsewhere\n").unwrap();
+        let err = s.toggle_task(&id, 2, None, crate::tasks::RepeatFrom::Due).unwrap_err().to_string();
+        assert!(err.contains("不一致"), "{err}");
+        assert_eq!(crate::vfs::read_to_string(&file).unwrap(), "# t\n\n- [ ] Changed elsewhere\n", "the other save stands");
+    }
+
+    /// A task line is text, and only a Markdown document has one.
+    #[test]
+    fn only_markdown_takes_a_task_toggle() {
+        let lib = Lib::new("task-nonmarkdown");
+        let mut s = lib.open();
+        let (id, _) = s.create().unwrap();
+        assert!(s.toggle_task(&id, 0, None, crate::tasks::RepeatFrom::Due).is_err());
+        assert!(s.save_markdown_text(&id, "x").is_err());
     }
 
     /// Into a folder outside a batch (a 本机文件 dragged onto a sidebar folder):
