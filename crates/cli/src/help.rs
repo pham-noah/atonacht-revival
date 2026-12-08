@@ -33,7 +33,6 @@ pub const HELP: &str = "quiet — read, search, edit and script a Quiet library
   quiet pin|unpin ITEM…                  the sidebar's 置顶 list
   quiet info ITEM                        文档信息: where, times, 字数, size
   quiet props DOC [--icon E] [--cover FILE] [--width W] [--reading on|off] [--refs on|off] …
-  quiet convert DOC --to md|doc [--force]   转换为 Markdown / Quiet 文档
   quiet export DOC --to FILE.md|FILE.svg [--all] [--force]   下载为
 
   quiet table DOC[#REF] [--view V] [--where 'F OP V']…   a 数据库's rows, filtered
@@ -429,12 +428,6 @@ in; -1…1 places it), 页宽, 阅读模式, 显示引用列表, the pinned 目�
 文档信息 row under the title. Icon and cover are a Quiet document's.
 
   quiet props 周报 --icon 📝 --width wide"),
-    (&["convert"], "quiet convert DOC --to md|doc [--force]
-
-转换为 Markdown / 转换为 Quiet 文档: the file changes format (its text before is
-kept as a version). What the other format cannot hold (colors, columns,
-icon and cover…; front matter the other way) is listed in error confirm;
---force goes ahead."),
     (&["export"], "quiet export DOC --to FILE.md [--all] [--force]
 quiet export BOARD --to FILE.svg|FILE.excalidraw
 
@@ -463,7 +456,7 @@ Any operation by its name with JSON arguments, as `lib.call` in a script.
 Operations: ls find load outline read blocks links check history trash_list
 info props settings assets (reading; props and settings also write);
 insert replace remove move set create mkdir rename mv trash pin unpin
-duplicate restore untrash import convert replace_text tidy_spacing
+duplicate restore untrash import replace_text tidy_spacing
 comments comment_add comment_reply comment_edit comment_react comment_solve
 comment_reopen comment_delete
 trash_purge version_save version_label version_delete version_copy

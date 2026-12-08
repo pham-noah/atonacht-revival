@@ -141,7 +141,7 @@ fn cells(a: &Args) -> R<Option<Value>> {
 
 const WRITES: &[&str] = &["insert", "replace", "remove", "move", "set", "create", "mkdir", "rename", "mv", "trash", "pin", "unpin", "duplicate", "restore", "untrash", "import", "table_add", "table_update", "table_delete",
     "table_field_add", "table_field_change", "table_field_delete", "table_view_add", "table_view_set", "table_view_rename", "table_view_delete", "table_new", "table_rename", "table_remove", "table_import", "board_add", "board_remove", "guide_import",
-    "trash_purge", "settings", "props", "convert", "replace_text", "tidy_spacing", "table_duplicate", "table_move", "table_field_duplicate", "board_act", "board_set", "version_save", "version_label", "version_delete", "version_copy", "assets_clean",
+    "trash_purge", "settings", "props", "replace_text", "tidy_spacing", "table_duplicate", "table_move", "table_field_duplicate", "board_act", "board_set", "version_save", "version_label", "version_delete", "version_copy", "assets_clean",
     "comment_add", "comment_reply", "comment_edit", "comment_react", "comment_solve", "comment_reopen", "comment_delete"];
 
 /// `--where` (repeatable), `--any`, `--view`: which rows of a 数据表.
@@ -336,13 +336,6 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
             for (o, k) in [("icon", "icon"), ("cover", "cover"), ("width", "width"), ("reading", "reading"), ("refs", "refs"), ("outline", "outline"), ("info-row", "info_row")] { put(&mut v, k, a.get(o)); }
             for (o, k) in [("cover-x", "cover_x"), ("cover-y", "cover_y")] { if let Some(x) = a.get(o) { v[k] = json!(x.parse::<f64>().map_err(|_| fail("bad_args", format!("--{o}: a number from -1 to 1")))?); } }
             "props"
-        }
-        ("convert", _) => {
-            with_doc(&mut v, false)?;
-            v["to"] = json!(a.get("to").or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "quiet convert DOC --to md|doc"))?);
-            if a.has("force") { v["force"] = json!(true); }
-            if a.has("dry-run") { v["dry_run"] = json!(true); }
-            "convert"
         }
         ("tidy-spacing" | "spacing", _) => { with_doc(&mut v, false)?; "tidy_spacing" }
         ("replace-text" | "substitute", _) => {

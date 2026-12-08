@@ -196,7 +196,7 @@ pub fn text(op: &str, v: &Value) -> String {
             if v["assets"].is_string() { o += &format!("pictures and files in {}\n", s(v, "assets")); }
             if v["missing"].as_u64().unwrap_or(0) > 0 { o += &format!("{} picture(s) or file(s) could not be copied\n", s(v, "missing")); }
         }
-        "version_save" | "version_label" | "version_delete" | "version_copy" | "convert" => {}
+        "version_save" | "version_label" | "version_delete" | "version_copy" => {}
         "info" => {
             o += &format!("{}  [{}]  in {}\n", s(v, "path"), s(v, "kind"), s(v, "folder"));
             if v.get("words").is_some() { o += &format!("{} words, {} characters, {} bytes, {} versions kept, rev {}\n", s(v, "words"), s(v, "chars"), s(v, "size"), s(v, "versions"), s(v, "rev")); }
