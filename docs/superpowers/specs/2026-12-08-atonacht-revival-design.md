@@ -82,7 +82,7 @@ the store would let its block merge resurrect a line the task layer had just che
 Registered the same way as quiet's existing workspace views (board view is the pattern):
 
 - **Today** — the five groups, live checkboxes, inline edit of due/priority/repeat, drag
-  between groups to set a due date, carry-over banner, quick add.
+  between groups to set a due date, quick add.
 - **Calendar** — month grid, tasks by `@due`, click a day → that day's note.
 - **Weekly review** — the five groups, this week's completed tasks (`@done` in range), and
   the summary save described above. `weekStart` (`mon` default) drives labels here and in
@@ -95,7 +95,7 @@ Registered the same way as quiet's existing workspace views (board view is the p
 - **Palette** — command palette with Atonacht's actions (new daily note, go to date, open
   board, quick capture) plus quiet's existing commands.
 
-## Daily notes, carry-over, templates
+## Daily notes and templates
 
 - **Path** — `<dailyDir>/YYYY-MM-DD.md`, `dailyDir` default `Daily notes`.
 - **Body** — `Templates/Daily note.md` from the vault when it exists, with `{{date}}`,
@@ -104,11 +104,11 @@ Registered the same way as quiet's existing workspace views (board view is the p
   when the user creates the first daily note — never on launch.
 - **Title** — the heading mirrors the date, and — unlike stock quiet — the **filename is
   not repeated as a document title** above the editor.
-- **Carry-over** (`carryOver` pref `ask` | `auto` | `off`, default `ask`): unfinished tasks
-  from the **most recent earlier** daily note are copied into today's `## Plan`, and those
-  source lines flip `[ ]` → `[>]` in the previous file. Dismissal is remembered per date
-  (`carryDismissed`). Two-file write, ordered inside one store transaction so a crash
-  cannot duplicate or drop tasks.
+- **No carry-over.** Tasks are never copied from one day's note to the next: 
+  yesterday's file is not rewritten and `[>]` is not used. Today and the board read 
+  every note, so a task written on Monday is still on Tuesday's list because it is 
+  still open. Copying would write two files every morning — the one pattern Syncthing 
+  turns into a conflict on two devices.
 - **Weekly review** — `Weekly reviews/<year>-W<nn>.md` (ISO week); body
   `# Weekly review YYYY-Wnn`, the week label, `## Done (n)` / `## Still open (n)` as plain
   bullets — never checkbox lines, so a review can never re-enter the task lists. Written
@@ -117,7 +117,7 @@ Registered the same way as quiet's existing workspace views (board view is the p
 ## Preferences
 
 All prefs are **device-local** (the base's existing settings file), never written into the
-vault: `carryOver`, `carryDismissed`, `kanbanColumns`, `boardSort`, `doneDays`,
+vault: `kanbanColumns`, `boardSort`, `doneDays`,
 `weekStart`, `defaultDue`, `repeatFrom`, `dailyDir`, `autoCreateDaily`, `remind`. Two
 devices can differ in view settings while sharing every note — the same trade Atonacht
 makes, and it keeps the vault clean for Syncthing.
@@ -171,13 +171,13 @@ quiet's whiteboards cover v1, and the vault has none today).
 
 ## Testing
 
-- Unit tests for `tasks.rs`, recurrence, carry-over and the weekly summary ported from
+- Unit tests for `tasks.rs`, recurrence, daily notes and the weekly summary ported from
   Atonacht's `src/lib` cases (its 4,989 LOC of jsdom UI tests do not port; the logic ones
   do, as Rust tests).
 - **Round-trip fuzz** on markdown: parse → serialise → byte compare, over a corpus that
   includes the 15-file test vault used to validate quiet-md.
 - Golden tests: the real vault opens; a checkbox toggle changes exactly one line; a
-  carry-over run touches exactly two files.
+  quick add writes exactly one line.
 - Keep the base's suite green; deletions delete their tests with them.
 
 ## Milestones
@@ -186,7 +186,7 @@ quiet's whiteboards cover v1, and the vault has none today).
    only kind, app still runs and opens the vault.
 2. **Task core** (1–1.5 wks): `tasks.rs`, `dates.rs`, `task_index.rs`, store-integrated
    writes, unit tests.
-3. **Daily notes, carry-over, Today** (1.5–2 wks).
+3. **Daily notes and Today** (1.5–2 wks).
 4. **Calendar, board, weekly review** (2 wks).
 5. **Reminders + sync** (2 wks): toasts and the fired-log; GitHub engine wired; Syncthing
    hygiene; Conflicts view.

@@ -12,6 +12,7 @@ pub mod changes;
 pub mod clip_html;
 pub mod comments;
 pub mod conflict;
+pub mod daily;
 pub mod data_images;
 pub mod dates;
 pub mod diff;
