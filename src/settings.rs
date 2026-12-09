@@ -141,6 +141,15 @@ pub struct Preferences {
     pub last_new: String,
     /// 网页搜索 engine: "baidu", "bing", "duckduckgo"; empty is Google.
     pub search_engine: String,
+    /// 任务提醒: a task with a due date announces itself (core `task_reminders`).
+    pub remind: bool,
+    /// The hour for a task that carries only a date, `HH:MM`.
+    pub remind_time: String,
+    /// 0, or 1 to announce the day before.
+    pub remind_days_before: i64,
+    /// Nothing is announced between these two, `HH:MM` each; a reminder there waits.
+    pub remind_quiet_from: String,
+    pub remind_quiet_to: String,
     /// 启动时打开: true shows the default folder's page; false returns to the
     /// document read last (#234). Named `start_home` in older files.
     #[serde(alias = "start_home")]
@@ -283,7 +292,7 @@ fn system_lang() -> Lang {
 impl Default for Preferences {
     fn default() -> Self {
         let lang = system_lang();
-        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
+        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
     }
 }
 
@@ -503,6 +512,18 @@ pub fn grammar_check() -> bool { GRAMMAR_CHECK.load(Ordering::Relaxed) }
 /// 拼写和语法 › 语言: empty for each paragraph's own.
 pub fn spell_lang() -> String { SPELL_LANG.read().unwrap_or_else(|e| e.into_inner()).clone() }
 
+/// What the reminder loop plans with: the saved switches, as core reads them.
+pub fn reminder_settings() -> fdl_core::task_reminders::Settings {
+    let p = prefs();
+    fdl_core::task_reminders::Settings {
+        enabled: p.remind,
+        time: if p.remind_time.is_empty() { "09:00".into() } else { p.remind_time.clone() },
+        days_before: p.remind_days_before,
+        quiet_from: if p.remind_quiet_from.is_empty() { "22:00".into() } else { p.remind_quiet_from.clone() },
+        quiet_to: if p.remind_quiet_to.is_empty() { "07:00".into() } else { p.remind_quiet_to.clone() },
+    }
+}
+
 pub fn prefs() -> Preferences {
     if PREFS.read().unwrap().is_none() { load(); }
     PREFS.read().unwrap().clone().unwrap_or_default()
@@ -585,7 +606,7 @@ pub(crate) fn watch_themes(cx: &mut Context<Workspace>) {
 // ---- the view
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Page { #[default] General, Appearance, Editing, Shortcuts, Privacy, Agents, Changes, About }
+pub enum Page { #[default] General, Appearance, Editing, Reminders, Shortcuts, Privacy, Agents, Changes, About }
 
 impl Page {
     fn title(self) -> &'static str {
@@ -593,6 +614,7 @@ impl Page {
             Page::General => tr("通用", "General"),
             Page::Appearance => tr("外观", "Appearance"),
             Page::Editing => tr("编辑", "Editing"),
+            Page::Reminders => tr("提醒", "Reminders"),
             Page::Shortcuts => tr("快捷键", "Shortcuts"),
             Page::Privacy => tr("网络与隐私", "Network & Privacy"),
             Page::Agents => tr("Agent", "Agent"),
@@ -605,6 +627,7 @@ impl Page {
             Page::General => "view-settings",
             Page::Appearance => "palette",
             Page::Editing => "pen-line",
+            Page::Reminders => "list-todo",
             Page::Shortcuts => "keyboard",
             Page::Privacy => "lock",
             Page::Agents => "code",
@@ -617,7 +640,7 @@ impl Page {
 /// The sidebar list, one evenly spaced run (ten rows need no unlabelled
 /// groups); `None` is 回收站 (its own view, shown with this sidebar). 改动记录 only
 /// once some folder has a history (docs/design/agent-safety-net.md).
-const NAV: [Option<Page>; 9] = [Some(Page::General), Some(Page::Appearance), Some(Page::Editing), Some(Page::Agents), Some(Page::Shortcuts), Some(Page::Privacy), Some(Page::Changes), None, Some(Page::About)];
+const NAV: [Option<Page>; 10] = [Some(Page::General), Some(Page::Appearance), Some(Page::Editing), Some(Page::Reminders), Some(Page::Agents), Some(Page::Shortcuts), Some(Page::Privacy), Some(Page::Changes), None, Some(Page::About)];
 
 // ---- controls (switch on the accent, 30pt buttons, grouped rows)
 
@@ -1775,6 +1798,7 @@ impl Workspace {
             Page::General => self.general_page(cx),
             Page::Appearance => self.appearance_page(cx),
             Page::Editing => self.editing_page(cx),
+            Page::Reminders => self.reminders_page(cx),
             Page::Privacy => self.privacy_page(cx),
             Page::Shortcuts => self.shortcut_settings(cx),
             Page::Agents => crate::agent_connect::page(cx),
@@ -1843,6 +1867,27 @@ impl Workspace {
                         |w, i, cx| w.set_pref(|p| p.search_engine = ["", "baidu", "bing", "duckduckgo"][i].into(), cx), cx)
                 }).into_any_element(),
             ]).collect()))
+            .into_any_element()
+    }
+
+    /// 提醒: a task with a due date announces itself once; when, and when not to.
+    fn reminders_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = prefs();
+        let field = |id: &'static str, f: &Entity<TextField>| Field::new(id).sized(FieldSize::Sm).w(px(96.)).child(div().flex_1().min_w_0().child(f.clone()));
+        div().w_full().flex().flex_col().gap(px(crate::design::geo().section_gap))
+            .child(group("group-remind", None, vec![
+                row(tr("任务提醒", "Task reminders"), desc(tr("带日期的任务到点弹一次通知：日期是 @due 那一天，写了 @at 就按它的时刻。", "A task with a due date announces itself once: on its @due day, or at its own @at hour.")),
+                    switch("pref-remind", p.remind).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.remind = !p.remind, cx)))).into_any_element(),
+                row(tr("提醒时间", "Reminder time"), desc(tr("只有日期、没有 @at 的任务在这一刻提醒，24 小时制。", "Tasks with a date and no @at hour remind at this time, 24-hour.")),
+                    field("remind-time", &self.remind_time_field)).into_any_element(),
+                row(tr("提前一天", "The day before"), desc(tr("开启后在前一天提醒，通知写「明天到期」。", "When on, the reminder goes off a day early and reads “Due tomorrow”.")),
+                    switch("pref-remind-early", p.remind_days_before >= 1).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.remind_days_before = if p.remind_days_before >= 1 { 0 } else { 1 }, cx)))).into_any_element(),
+                row(tr("免打扰", "Quiet hours"), desc(tr("这两个时刻之间不提醒；落在里面的提醒等到窗口结束，不会丢掉。", "Nothing is announced between these two; a reminder that lands there waits for the window to end instead of disappearing.")),
+                    div().flex_none().flex().items_center().gap(px(8.))
+                        .child(field("remind-quiet-from", &self.remind_quiet_from_field))
+                        .child(div().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child("–"))
+                        .child(field("remind-quiet-to", &self.remind_quiet_to_field))).into_any_element(),
+            ]))
             .into_any_element()
     }
 
