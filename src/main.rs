@@ -15,6 +15,8 @@ mod board;
 static ALLOC: big_alloc::Alloc = big_alloc::Alloc;
 mod shared_store;
 mod quick_note;
+#[cfg(target_os = "windows")]
+mod toast;
 mod assets;
 mod changelog;
 mod conflict;

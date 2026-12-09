@@ -446,6 +446,9 @@ pub struct Workspace {
     /// 设置 › 快速笔记's 子文件夹 and 名称格式, saved as they are typed.
     pub quick_path_field: Entity<TextField>,
     pub quick_name_field: Entity<TextField>,
+    pub remind_time_field: Entity<TextField>,
+    pub remind_quiet_from_field: Entity<TextField>,
+    pub remind_quiet_to_field: Entity<TextField>,
     /// 设置 › 网络与隐私 › 网络代理, saved as typed once it reads as a proxy's address.
     /// 设置 › 编辑 › 评论署名.
     pub comment_author_field: Entity<TextField>,
@@ -616,14 +619,26 @@ pub struct Workspace {
 }
 
 
-/// A macOS notification (only logged when scripted).
+/// The system notification a reminder posts (only logged when scripted).
 pub(crate) fn notify_system(title: &str, body: &str) {
     if crate::devtools::scripted() || cfg!(target_family = "wasm") {
         return eprintln!("notification: {title} / {body}");
     }
+    let (title, body) = (title.to_string(), body.to_string());
+    std::thread::spawn(move || post_notification(&title, &body));
+}
+
+#[cfg(target_os = "macos")]
+fn post_notification(title: &str, body: &str) {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     let script = format!("display notification \"{}\" with title \"{}\"", q(body), q(title));
-    std::thread::spawn(move || std::process::Command::new("osascript").arg("-e").arg(script).status());
+    let _ = std::process::Command::new("osascript").arg("-e").arg(script).status();
+}
+
+/// A Windows notification: the tray balloon (`crate::toast`), which shows for an unpackaged app.
+#[cfg(target_os = "windows")]
+fn post_notification(title: &str, body: &str) {
+    crate::toast::post(title, body);
 }
 
 impl Workspace {
@@ -686,6 +701,10 @@ impl Workspace {
         });
         let p = crate::settings::prefs();
         let (quick_path_field, quick_name_field) = (quick_field("YYYY/MM", &p.quick_note_path, cx), quick_field("YYYYMMDD", &p.quick_note_name, cx));
+        // 提醒: the hour a dated task goes off, and the quiet window it must not land in.
+        let remind_time_field = quick_field("09:00", &p.remind_time, cx);
+        let remind_quiet_from_field = quick_field("22:00", &p.remind_quiet_from, cx);
+        let remind_quiet_to_field = quick_field("07:00", &p.remind_quiet_to, cx);
         let comment_author_field = quick_field(Box::leak(fdl_core::comments::system_author().into_boxed_str()), &p.comment_author, cx);
         // #497: the disk is looked at again at once when a window can be seen again (`disk_poll`).
         let subs = vec![
@@ -693,6 +712,9 @@ impl Workspace {
             cx.subscribe(&settings_filter, |_, _, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { cx.notify(); }),
             cx.subscribe(&quick_path_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_path = t, cx); }),
             cx.subscribe(&quick_name_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_name = t, cx); }),
+            cx.subscribe(&remind_time_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_time = t, cx); crate::reminders::forget(cx); }),
+            cx.subscribe(&remind_quiet_from_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_quiet_from = t, cx); crate::reminders::forget(cx); }),
+            cx.subscribe(&remind_quiet_to_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_quiet_to = t, cx); crate::reminders::forget(cx); }),
             cx.subscribe(&comment_author_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.comment_author = t, cx) }),
             // One opened unseen for files (`for_files`) has no frame of its own yet: Windows places a window only when it shows.
             cx.observe_window_bounds(window, |this, window, cx| if !this.for_files { crate::quick_note::remember(window, this.frame, cx) }),
@@ -817,6 +839,9 @@ impl Workspace {
             settings_filter,
             quick_path_field,
             quick_name_field,
+            remind_time_field,
+            remind_quiet_from_field,
+            remind_quiet_to_field,
             comment_author_field,
             store,
             entries: entries.into(),
