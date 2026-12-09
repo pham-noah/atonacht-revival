@@ -116,12 +116,14 @@ fn target_of(view: View, current: &Option<String>, folder: &Option<String>) -> O
         View::Doc => current.clone(),
         View::Folder => folder.clone(),
         View::Trash => Some(TRASH.into()),
+        View::Tasks | View::Calendar | View::Board => Some(TASKS.into()),
         View::Settings => Some(SETTINGS.into()),
         View::Default => None,
     }
 }
 const TRASH: &str = "view:trash";
 const SETTINGS: &str = "view:settings";
+const TASKS: &str = "view:tasks";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -781,6 +783,9 @@ impl Workspace {
         };
         match (view, pending.as_deref()) {
             (View::Default, Some(TRASH)) | (View::Trash, _) => (tr("回收站", "Trash").into(), Glyph::Icon("bin")),
+            (View::Default, Some(TASKS)) | (View::Tasks, _) => (tr("任务", "Tasks").into(), Glyph::Icon("list-todo")),
+            (View::Calendar, _) => (tr("日历", "Calendar").into(), Glyph::Icon("calendar")),
+            (View::Board, _) => (tr("看板", "Board").into(), Glyph::Icon("board")),
             (View::Default, Some(SETTINGS)) | (View::Settings, _) => (tr("设置", "Settings").into(), Glyph::Icon("settings-gear")),
             (View::Default, Some(id)) => page(id),
             (View::Doc, _) => current.as_deref().map(page).unwrap_or_else(|| (tr("正在打开…", "Opening…").into(), Glyph::Icon("doc"))),
