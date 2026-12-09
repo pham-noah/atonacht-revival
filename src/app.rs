@@ -408,6 +408,11 @@ pub struct Workspace {
     /// The note this 快速笔记 window made, and the title it was given: closed
     /// as it was made, it goes to the 回收站 (设置 › 关闭时删除空白笔记).
     quick_made: Option<(String, String)>,
+    /// 同步, as the page shows it: the folder, whether a sync is going, and what the last one said.
+    pub sync_folder: String,
+    pub sync_running: bool,
+    pub sync_status: String,
+    pub sync_detail: Vec<String>,
     pub shortcut_recording: Option<String>,
     pub shortcut_strokes: Vec<String>,
     /// The failed change: (action, message); an empty action is page-wide.
@@ -446,6 +451,10 @@ pub struct Workspace {
     /// 设置 › 快速笔记's 子文件夹 and 名称格式, saved as they are typed.
     pub quick_path_field: Entity<TextField>,
     pub quick_name_field: Entity<TextField>,
+    pub sync_folder_field: Entity<TextField>,
+    pub sync_repo_field: Entity<TextField>,
+    pub sync_branch_field: Entity<TextField>,
+    pub sync_token_field: Entity<TextField>,
     pub remind_time_field: Entity<TextField>,
     pub remind_quiet_from_field: Entity<TextField>,
     pub remind_quiet_to_field: Entity<TextField>,
@@ -702,6 +711,13 @@ impl Workspace {
         let p = crate::settings::prefs();
         let (quick_path_field, quick_name_field) = (quick_field("YYYY/MM", &p.quick_note_path, cx), quick_field("YYYYMMDD", &p.quick_note_name, cx));
         // 提醒: the hour a dated task goes off, and the quiet window it must not land in.
+        // 同步: the folder, the repository and the branch; the token stays on this computer.
+        let first_top = cx.global::<SharedStore>().shown_tops().into_iter().next().map(|t| t.2.display().to_string()).unwrap_or_default();
+        let sync_folder = if p.sync_folder.trim().is_empty() { first_top } else { p.sync_folder.clone() };
+        let sync_folder_field = quick_field("/path/to/Notes", &sync_folder, cx);
+        let sync_repo_field = quick_field("owner/name", &p.sync_repo, cx);
+        let sync_branch_field = quick_field("main", &p.sync_branch, cx);
+        let sync_token_field = quick_field("ghp_…", &p.sync_token, cx);
         let remind_time_field = quick_field("09:00", &p.remind_time, cx);
         let remind_quiet_from_field = quick_field("22:00", &p.remind_quiet_from, cx);
         let remind_quiet_to_field = quick_field("07:00", &p.remind_quiet_to, cx);
@@ -712,6 +728,10 @@ impl Workspace {
             cx.subscribe(&settings_filter, |_, _, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { cx.notify(); }),
             cx.subscribe(&quick_path_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_path = t, cx); }),
             cx.subscribe(&quick_name_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_name = t, cx); }),
+            cx.subscribe(&sync_folder_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.sync_folder = t.clone(); w.set_pref(|p| p.sync_folder = t, cx); }),
+            cx.subscribe(&sync_repo_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_repo = t, cx); }),
+            cx.subscribe(&sync_branch_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_branch = t, cx); }),
+            cx.subscribe(&sync_token_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_token = t, cx); }),
             cx.subscribe(&remind_time_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_time = t, cx); crate::reminders::forget(cx); }),
             cx.subscribe(&remind_quiet_from_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_quiet_from = t, cx); crate::reminders::forget(cx); }),
             cx.subscribe(&remind_quiet_to_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_quiet_to = t, cx); crate::reminders::forget(cx); }),
@@ -839,6 +859,14 @@ impl Workspace {
             settings_filter,
             quick_path_field,
             quick_name_field,
+            sync_folder: String::new(),
+            sync_running: false,
+            sync_status: String::new(),
+            sync_detail: Vec::new(),
+            sync_folder_field,
+            sync_repo_field,
+            sync_branch_field,
+            sync_token_field,
             remind_time_field,
             remind_quiet_from_field,
             remind_quiet_to_field,

@@ -17,6 +17,7 @@ mod shared_store;
 mod quick_note;
 #[cfg(target_os = "windows")]
 mod toast;
+mod sync;
 mod assets;
 mod changelog;
 mod conflict;
