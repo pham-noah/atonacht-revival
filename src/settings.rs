@@ -141,7 +141,7 @@ pub struct Preferences {
     pub last_new: String,
     /// 网页搜索 engine: "baidu", "bing", "duckduckgo"; empty is Google.
     pub search_engine: String,
-    /// 任务提醒: a task with a due date announces itself (core `task_reminders`).
+    /// Task reminders: a task with a due date announces itself (core `task_reminders`).
     pub remind: bool,
     /// The hour for a task that carries only a date, `HH:MM`.
     pub remind_time: String,
@@ -151,12 +151,12 @@ pub struct Preferences {
     pub remind_quiet_from: String,
     pub remind_quiet_to: String,
 
-    /// 同步 › 文件夹: the folder this app syncs (its path); repo, branch and sign-in go with it.
+    /// Sync › Folder: the folder this app syncs (its path); repository, branch and sign-in go with it.
     pub sync_folder: String,
-    /// 同步 › 仓库, `owner/name`.
+    /// Sync › Repository, `owner/name`.
     pub sync_repo: String,
     pub sync_branch: String,
-    /// 同步 › 令牌: a GitHub token, this app's alone — never written into the folder, which is
+    /// Sync › Token: a GitHub token, this app's alone — never written into the folder, which is
     /// what goes up.
     pub sync_token: String,
     /// 启动时打开: true shows the default folder's page; false returns to the
@@ -1882,7 +1882,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// 同步: one folder against a GitHub repository, without git — the token this app keeps,
+    /// Sync: one folder against a GitHub repository, without git — the token this app keeps,
     /// the folder and the repository named here.
     fn sync_page(&self, cx: &mut Context<Self>) -> AnyElement {
         div().w_full().flex().flex_col().gap(px(crate::design::geo().section_gap))
@@ -1903,7 +1903,7 @@ impl Workspace {
             .into_any_element()
     }
 
-    /// 提醒: a task with a due date announces itself once; when, and when not to.
+    /// Reminders: a task with a due date announces itself once — when, and when not to.
     fn reminders_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = prefs();
         let field = |id: &'static str, f: &Entity<TextField>| Field::new(id).sized(FieldSize::Sm).w(px(96.)).child(div().flex_1().min_w_0().child(f.clone()));
