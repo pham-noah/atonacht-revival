@@ -12,7 +12,7 @@ use crate::app::Workspace;
 use fdl_core::remote::engine::{self, Dir, Options, Outcome};
 use fdl_core::remote::{Error, GitHub, SyncRemote, UreqHttp};
 use crate::localized_format;
-use gpui::Context;
+use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
 /// Where a folder keeps what its remote looked like last time (never uploaded).
@@ -135,6 +135,43 @@ fn conflict_copy(path: &str) -> String {
     format!("{stem} (conflict {when}){ext}")
 }
 
+/// Whether the result is a failure (the dot on the page goes red rather than green).
+pub fn failed(r: &std::result::Result<Outcome, Error>) -> bool { r.is_err() }
+
+/// How long ago, in words: "just now", "3 minutes ago", "2 hours ago", "3 days ago".
+pub fn when_words(t: std::time::SystemTime) -> String {
+    let secs = t.elapsed().map(|d| d.as_secs()).unwrap_or(0);
+    match secs {
+        0..=59 => crate::settings::tr("刚刚", "just now").to_string(),
+        60..=3599 => localized_format!("{} 分钟前", "{} minutes ago", secs / 60),
+        3600..=86399 => localized_format!("{} 小时前", "{} hours ago", secs / 3600),
+        _ => localized_format!("{} 天前", "{} days ago", secs / 86400),
+    }
+}
+
+/// What a folder looks like from outside, cheaply: how many notes, and the newest of them with
+/// its size. Enough to tell "nothing was written since the last sync" from "something was".
+pub fn fingerprint(root: &Path) -> (usize, u64, u64) {
+    fn walk(dir: &Path, n: &mut usize, newest: &mut u64, size: &mut u64) {
+        let Ok(rd) = std::fs::read_dir(dir) else { return };
+        for e in rd.flatten() {
+            let name = e.file_name();
+            let name = name.to_string_lossy();
+            if name == ".quiet" || name == ".trash" || name == ".git" || name == ".stfolder" { continue }
+            let path = e.path();
+            let Ok(md) = e.metadata() else { continue };
+            if md.is_dir() { walk(&path, n, newest, size); continue }
+            *n += 1;
+            *size += md.len();
+            let ms = md.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as u64).unwrap_or(0);
+            if ms > *newest { *newest = ms }
+        }
+    }
+    let (mut n, mut newest, mut size) = (0usize, 0u64, 0u64);
+    walk(root, &mut n, &mut newest, &mut size);
+    (n, newest, size)
+}
+
 /// How a sync's result reads on the page: one line, and what went wrong in plain words.
 pub fn report(r: &std::result::Result<Outcome, Error>) -> (String, Vec<String>) {
     match r {
@@ -174,6 +211,7 @@ impl Workspace {
     /// written into the page when it comes back.
     pub(crate) fn sync_now(&mut self, cx: &mut Context<Self>) {
         if self.sync_running { return }
+        self.sync_pending = false;
         let cfg = Config::from_settings();
         if let Some(why) = cfg.missing() {
             self.sync_status = why.to_string();
@@ -191,19 +229,79 @@ impl Workspace {
         self.sync_status = crate::settings::tr("同步中…", "Syncing…").to_string();
         self.sync_detail = vec![];
         cx.notify();
+        let after = root.clone();
         let task = cx.background_executor().spawn(async move { run(&root, &cfg) });
+        let root = after;
         cx.spawn(async move |w, cx| {
             let r = task.await;
             let (line, detail) = report(&r);
+            let bad = failed(&r);
+            let after = fingerprint(&root);
             w.update(cx, |w, cx| {
                 w.sync_running = false;
                 w.sync_status = line;
                 w.sync_detail = detail;
+                w.sync_bad = bad;
+                w.sync_when = Some(std::time::SystemTime::now());
+                w.sync_mark = Some(after);
+                w.sync_prev = Some(after);
+                w.sync_pending = false;
+                // A conflict copy is a note that appeared without being typed: say so once.
+                if !w.sync_detail.is_empty() {
+                    let line = w.sync_detail.join(" · ");
+                    crate::toast::post(crate::settings::tr("同步有情况", "Sync had something to say"), &line);
+                }
                 // The folder's files may have changed under the store: rescan.
                 crate::disk_watch::look_again();
                 cx.notify();
             }).ok();
         }).detach();
+    }
+}
+
+impl Workspace {
+    /// Every fifteen seconds: has the folder changed, and has it stopped changing? Then sync, if
+    /// the page says so. Nothing here runs without a repository, a token and a folder.
+    pub(crate) fn start_sync_tick(cx: &mut Context<Self>) {
+        cx.spawn(async move |w, cx| loop {
+            cx.background_executor().timer(std::time::Duration::from_secs(15)).await;
+            if w.update(cx, |w, cx| w.sync_tick(cx)).is_err() { break }
+        })
+        .detach();
+    }
+
+    fn sync_tick(&mut self, cx: &mut Context<Self>) {
+        if self.sync_running || !crate::settings::prefs().sync_auto { return }
+        let cfg = Config::from_settings();
+        if cfg.missing().is_some() { return }
+        let root = PathBuf::from(crate::settings::prefs().sync_folder.trim().to_string());
+        if !root.is_dir() { return }
+        let mark = fingerprint(&root);
+        // Same as last time: nothing was written, so there is nothing to send.
+        if self.sync_mark == Some(mark) { self.sync_pending = false; return }
+        // Changed, and changed again since the last look: still being typed into. Wait.
+        if !self.sync_pending || self.sync_prev != Some(mark) {
+            self.sync_pending = true;
+            self.sync_prev = Some(mark);
+            return
+        }
+        self.sync_now(cx);
+    }
+
+    /// Settings › Sync's "Choose…": one folder, from the system's own panel.
+    pub(crate) fn choose_sync_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let prompt = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some(crate::settings::tr("同步这个文件夹", "Sync this folder").into()), extensions: None });
+        cx.spawn_in(window, async move |w, cx| {
+            let Some(paths) = prompt.await.ok().and_then(Result::ok).flatten() else { return };
+            let Some(dir) = paths.into_iter().next() else { return };
+            let shown = dir.to_string_lossy().replace('\\', "/");
+            let _ = w.update_in(cx, |w, _window, cx| {
+                w.set_pref(|p| p.sync_folder = shown, cx);
+                w.sync_mark = None;
+                w.sync_pending = false;
+            });
+        })
+        .detach();
     }
 }
 
@@ -231,6 +329,27 @@ mod tests {
         let third = sync_with(&dir, &cfg, &remote).unwrap();
         assert_eq!(third.uploaded, ["Note.md"]);
         assert!(third.commit.is_some());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_folder_is_seen_to_change_and_to_stop() {
+        let dir = std::env::temp_dir().join(format!("fdl-fingerprint-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Notes")).unwrap();
+        std::fs::write(dir.join("Notes/a.md"), "one\n").unwrap();
+        let first = fingerprint(&dir);
+        assert_eq!(first.0, 1);
+        std::thread::sleep(std::time::Duration::from_millis(20));
+        // Same files, one more byte: a different look, which is what says "typing happened".
+        std::fs::write(dir.join("Notes/a.md"), "one two\n").unwrap();
+        assert_ne!(fingerprint(&dir), first);
+        // And what the state and the trash hold is not the folder's content.
+        std::fs::create_dir_all(dir.join(".quiet/sync")).unwrap();
+        std::fs::write(dir.join(".quiet/sync/state.json"), "{}").unwrap();
+        let now = fingerprint(&dir);
+        std::fs::write(dir.join(".quiet/sync/state.json"), "{\"repo\":1}").unwrap();
+        assert_eq!(fingerprint(&dir), now);
         let _ = std::fs::remove_dir_all(&dir);
     }
 

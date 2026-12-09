@@ -156,6 +156,8 @@ pub struct Preferences {
     /// Sync › Repository, `owner/name`.
     pub sync_repo: String,
     pub sync_branch: String,
+    /// Sync › By itself: after a pause in typing.
+    pub sync_auto: bool,
     /// 启动时打开: true shows the default folder's page; false returns to the
     /// document read last (#234). Named `start_home` in older files.
     #[serde(alias = "start_home")]
@@ -298,7 +300,7 @@ fn system_lang() -> Lang {
 impl Default for Preferences {
     fn default() -> Self {
         let lang = system_lang();
-        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), sync_folder: String::new(), sync_repo: String::new(), sync_branch: String::new(), typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
+        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), sync_folder: String::new(), sync_repo: String::new(), sync_branch: String::new(), sync_auto: true, typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
     }
 }
 
@@ -1882,21 +1884,42 @@ impl Workspace {
     /// Sync: one folder against a GitHub repository, without git — the token this app keeps,
     /// the folder and the repository named here.
     fn sync_page(&self, cx: &mut Context<Self>) -> AnyElement {
+        let p = prefs();
+        let folder = p.sync_folder.trim().to_string();
+        let name = std::path::Path::new(&folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let signed_in = !crate::sync::stored_token().is_empty();
+        // The line above the card: what happened, and how long ago.
+        let (dot, words) = match (self.sync_running, self.sync_when) {
+            (true, _) => (Theme::text_caption(), tr("同步中…", "Syncing…").to_string()),
+            (false, Some(when)) => {
+                let ago = crate::sync::when_words(when);
+                let colour = if self.sync_bad { Theme::danger() } else { crate::design::color::success() };
+                (colour, format!("{} · {}", self.sync_status, ago))
+            }
+            (false, None) if folder.is_empty() || p.sync_repo.trim().is_empty() => (Theme::text_caption(), tr("还没设置：选一个文件夹、一个仓库", "Not set up yet: a folder and a repository").to_string()),
+            (false, None) if !signed_in => (Theme::text_caption(), tr("已设置，还没有令牌", "Set up, no token yet").to_string()),
+            (false, None) => (Theme::text_caption(), tr("还没同步过", "Not synced yet").to_string()),
+        };
+        let field = |id: &'static str, f: &Entity<TextField>| Field::new(id).sized(FieldSize::Sm).w(px(200.)).child(div().flex_1().min_w_0().child(f.clone()));
         div().w_full().flex().flex_col().gap(px(crate::design::geo().section_gap))
+            .child(div().w_full().flex().items_center().gap(px(8.))
+                .child(div().flex_none().w(px(7.)).h(px(7.)).rounded_full().bg(dot))
+                .child(div().flex_1().min_w_0().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(words)))
             .child(group("group-sync", None, vec![
-                row(tr("文件夹", "Folder"), desc(tr("哪一个库对 GitHub 同步。它自己的 .quiet/sync/ 记着上次同步到哪儿。", "Which library syncs with GitHub; its own .quiet/sync/ remembers how far the last sync went.")),
-                    Field::new("sync-folder").sized(FieldSize::Sm).w(px(400.)).child(div().flex_1().min_w_0().child(self.sync_folder_field.clone()))).into_any_element(),
-                row(tr("仓库", "Repository"), desc(tr("作者/名字，比如 pham-noah/atonacht-vault。空仓库第一次同步会把整个文件夹传上去。", "Owner/name, e.g. pham-noah/atonacht-vault. An empty repository takes the folder on the first sync.")),
-                    Field::new("sync-repo").sized(FieldSize::Sm).w(px(240.)).child(div().flex_1().min_w_0().child(self.sync_repo_field.clone()))).into_any_element(),
-                row(tr("分支", "Branch"), desc(tr("留空就是 main。", "Empty means main.")),
-                    Field::new("sync-branch").sized(FieldSize::Sm).w(px(140.)).child(div().flex_1().min_w_0().child(self.sync_branch_field.clone()))).into_any_element(),
-                row(tr("令牌", "Token"), desc(tr("GitHub › Settings › Developer settings › Personal access tokens，只给这一个仓库的 Contents 读写。它留在这台电脑，不写进文件夹。", "GitHub › Settings › Developer settings › Personal access tokens, with Contents read and write for this repository alone. It stays on this computer, never in the folder.")),
-                    Field::new("sync-token").sized(FieldSize::Sm).w(px(240.)).child(div().flex_1().min_w_0().child(self.sync_token_field.clone()))).into_any_element(),
+                row(tr("文件夹", "Folder"), Some(if name.is_empty() { tr("还没有选", "None chosen").to_string() } else { name.clone() }.into()),
+                    button("sync-folder", tr("选择…", "Choose…")).on_click(cx.listener(|w, _, window, cx| w.choose_sync_folder(window, cx)))).into_any_element(),
+                row(tr("仓库", "Repository"), Some(if p.sync_repo.trim().is_empty() { tr("作者/名字，比如 pham-noah/atonacht-vault", "Empty: a repository, owner/name").to_string() } else { p.sync_repo.trim().to_string() }.into()),
+                    field("sync-repo", &self.sync_repo_field)).into_any_element(),
+                row(tr("分支", "Branch"), desc(tr("留空就是 main", "Empty means main")),
+                    field("sync-branch", &self.sync_branch_field)).into_any_element(),
+                row(tr("GitHub", "GitHub"), Some(if signed_in { tr("已登录：令牌只在这台电脑上", "Signed in: the token stays on this computer").to_string() } else { tr("还没有令牌：GitHub › Settings › Developer settings，只要这个仓库的 Contents 读写", "No token yet: GitHub › Settings › Developer settings, with Contents read and write for this repository").to_string() }.into()),
+                    field("sync-token", &self.sync_token_field)).into_any_element(),
+                row(tr("自己同步", "Sync by itself"), desc(tr("打字停下来一会儿之后同步；关掉就只有按「立即同步」才上传", "After a pause in typing; off means nothing leaves until Sync now")),
+                    switch("pref-sync-auto", p.sync_auto).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.sync_auto = !p.sync_auto, cx)))).into_any_element(),
             ]))
             .child(div().w_full().flex().items_center().gap(px(12.))
-                .child(button("sync-now", if self.sync_running { tr("同步中…", "Syncing…") } else { tr("立即同步", "Sync now") }).disabled(self.sync_running).on_click(cx.listener(|w, _, _, cx| w.sync_now(cx))))
-                .child(div().flex_1().min_w_0().text_size(px(theme::ui_font())).text_color(if self.sync_running { Theme::text_caption() } else { Theme::text_caption() }).child(self.sync_status.clone())))
-            .when(!self.sync_detail.is_empty(), |d| d.child(div().w_full().flex().flex_col().gap(px(6.)).children(self.sync_detail.iter().map(|l| div().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(l.clone())))))
+                .child(button("sync-now", if self.sync_running { tr("同步中…", "Syncing…") } else { tr("立即同步", "Sync now") }).disabled(self.sync_running).on_click(cx.listener(|w, _, _, cx| w.sync_now(cx)))))
+            .when(!self.sync_detail.is_empty(), |d| d.child(group("group-sync-detail", None, self.sync_detail.iter().map(|l| div().w_full().px(px(13.)).py(px(9.)).text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(l.clone()).into_any_element()).collect::<Vec<_>>())))
             .into_any_element()
     }
 
