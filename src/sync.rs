@@ -30,11 +30,48 @@ pub struct Config {
     pub proxy: String,
 }
 
+/// Where the sign-in lives: the app's own folder, deliberately **not** the library — the library
+/// is a folder people share (Syncthing, a network drive) and a token must not travel with notes.
+/// Windows `%APPDATA%\Atonacht\sync-token`, macOS `~/Library/Application Support/Atonacht/`,
+/// elsewhere `$XDG_CONFIG_HOME/atonacht/sync-token`.
+pub fn token_file() -> PathBuf {
+    let base = if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."))
+    } else if cfg!(target_os = "macos") {
+        std::env::var_os("HOME").map(PathBuf::from).unwrap_or_default().join("Library/Application Support")
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME").map(PathBuf::from)
+            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))
+            .unwrap_or_else(|| PathBuf::from("."))
+    };
+    base.join(if cfg!(target_os = "windows") { "Atonacht" } else { "atonacht" }).join("sync-token")
+}
+
+/// The token this computer keeps, or empty. Read only by the sync page and [`run`].
+pub fn stored_token() -> String {
+    std::fs::read_to_string(token_file()).map(|t| t.trim().to_string()).unwrap_or_default()
+}
+
+/// Remember a token, or forget it when handed an empty one.
+pub fn store_token(token: &str) {
+    let path = token_file();
+    let token = token.trim();
+    if token.is_empty() {
+        let _ = std::fs::remove_file(&path);
+        return
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&path, token);
+}
+
 impl Config {
-    /// Filled from the settings, with the branch's default when nothing was chosen.
+    /// Filled from the settings, with the branch's default when nothing was chosen. The token
+    /// comes off disk rather than out of the library's preferences (see [`token_file`]).
     pub fn from_settings() -> Self {
         let p = crate::settings::prefs();
-        Config { repo: p.sync_repo.trim().to_string(), branch: if p.sync_branch.trim().is_empty() { "main".into() } else { p.sync_branch.trim().to_string() }, token: p.sync_token.trim().to_string(), proxy: p.sync_proxy.trim().to_string() }
+        Config { repo: p.sync_repo.trim().to_string(), branch: if p.sync_branch.trim().is_empty() { "main".into() } else { p.sync_branch.trim().to_string() }, token: stored_token(), proxy: p.sync_proxy.trim().to_string() }
     }
 
     /// Why this cannot run yet, in words for the page; None when it can.
@@ -144,7 +181,7 @@ impl Workspace {
             cx.notify();
             return
         }
-        let root = PathBuf::from(self.sync_folder.trim());
+        let root = PathBuf::from(crate::settings::prefs().sync_folder.trim().to_string());
         if !root.is_dir() {
             self.sync_status = crate::settings::tr("文件夹不对：它不在这个系统的这个位置", "That folder is not here on this system").to_string();
             cx.notify();

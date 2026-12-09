@@ -408,8 +408,7 @@ pub struct Workspace {
     /// The note this 快速笔记 window made, and the title it was given: closed
     /// as it was made, it goes to the 回收站 (设置 › 关闭时删除空白笔记).
     quick_made: Option<(String, String)>,
-    /// Sync, as the page shows it: the folder, whether a sync is going, and what the last one said.
-    pub sync_folder: String,
+    /// Sync, as the page shows it: whether a sync is going, and what the last one said.
     pub sync_running: bool,
     pub sync_status: String,
     pub sync_detail: Vec<String>,
@@ -717,7 +716,10 @@ impl Workspace {
         let sync_folder_field = quick_field("/path/to/Notes", &sync_folder, cx);
         let sync_repo_field = quick_field("owner/name", &p.sync_repo, cx);
         let sync_branch_field = quick_field("main", &p.sync_branch, cx);
-        let sync_token_field = quick_field("ghp_…", &p.sync_token, cx);
+        // A stored token is never drawn: the field starts empty and says one is saved; typing
+        // replaces it, clearing it forgets it.
+        let saved = !crate::sync::stored_token().is_empty();
+        let sync_token_field = quick_field(if saved { "a token is saved — type a new one to replace it" } else { "ghp_…" }, "", cx);
         let remind_time_field = quick_field("09:00", &p.remind_time, cx);
         let remind_quiet_from_field = quick_field("22:00", &p.remind_quiet_from, cx);
         let remind_quiet_to_field = quick_field("07:00", &p.remind_quiet_to, cx);
@@ -728,10 +730,11 @@ impl Workspace {
             cx.subscribe(&settings_filter, |_, _, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { cx.notify(); }),
             cx.subscribe(&quick_path_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_path = t, cx); }),
             cx.subscribe(&quick_name_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_name = t, cx); }),
-            cx.subscribe(&sync_folder_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.sync_folder = t.clone(); w.set_pref(|p| p.sync_folder = t, cx); }),
+            cx.subscribe(&sync_folder_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_folder = t, cx); }),
             cx.subscribe(&sync_repo_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_repo = t, cx); }),
             cx.subscribe(&sync_branch_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_branch = t, cx); }),
-            cx.subscribe(&sync_token_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_token = t, cx); }),
+            // The token is not a preference of the library: it goes to the app's own folder.
+            cx.subscribe(&sync_token_field, |_w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { crate::sync::store_token(&f.read(cx).text); }),
             cx.subscribe(&remind_time_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_time = t, cx); crate::reminders::forget(cx); }),
             cx.subscribe(&remind_quiet_from_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_quiet_from = t, cx); crate::reminders::forget(cx); }),
             cx.subscribe(&remind_quiet_to_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.remind_quiet_to = t, cx); crate::reminders::forget(cx); }),
@@ -859,7 +862,6 @@ impl Workspace {
             settings_filter,
             quick_path_field,
             quick_name_field,
-            sync_folder: String::new(),
             sync_running: false,
             sync_status: String::new(),
             sync_detail: Vec::new(),
