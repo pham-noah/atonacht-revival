@@ -45,10 +45,11 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::Duration;
 
-const BASE: &str = "https://download.quiet.md/latest";
-/// Where every package lives (`v<version>/<name>`); a manifest naming any
-/// other host is refused.
-const PACKAGES: &str = "https://download.quiet.md/";
+const BASE: &str = "https://github.com/pham-noah/atonacht-revival/releases/latest/download";
+/// Where every package lives (`<tag>/<name>`); a manifest naming any other
+/// host is refused. Every GitHub release asset shares this prefix, whatever
+/// tag it hangs from.
+const PACKAGES: &str = "https://github.com/pham-noah/atonacht-revival/releases/download/";
 const KEY: &str = match option_env!("QUIET_MD_UPDATE_PUBKEY") { Some(k) => k, None => include_str!("../packaging/update-key.pub") };
 
 #[derive(Clone, Debug, PartialEq, Deserialize, serde::Serialize)]
@@ -147,25 +148,15 @@ pub fn check_if_stale(cx: &mut App) {
     check(false, cx);
 }
 
-/// Atonacht publishes no releases yet, and the manifest this would read belongs
-/// to upstream Quiet: fetching it would offer to replace this app with a
-/// different one, which is the one update nobody wants. Milestone 5 points the
-/// updater at our own releases; until then every check stops at the door.
-pub const UPDATES: bool = false;
-
-/// Asks the server for the newest version and fetches it in the background.
+/// Asks GitHub for the newest version and fetches it in the background.
 /// `manual` (检查更新…) also reports failures and an up-to-date copy and goes
 /// ahead on a metered connection; the automatic check says nothing at all.
 pub fn check(manual: bool, cx: &mut App) {
-    if !UPDATES {
-        if manual { set(State::Unsupported, cx); }
-        return;
-    }
     check_now(manual, cx)
 }
 
-/// The download itself, past the switch: `--self-test` drives this one, so the
-/// machinery behind the switch stays proven while UPDATES is off.
+/// The check itself, by name, because `--self-test` drives it against its own
+/// local server.
 pub(crate) fn check_now(manual: bool, cx: &mut App) {
     match state(cx) {
         State::Checking | State::Downloading(_) | State::Installing(_) => return,
@@ -285,7 +276,7 @@ pub fn install(cx: &mut App) {
 }
 
 /// Where a copy that cannot update itself gets the new version.
-const WEBSITE: &str = "https://quiet.md";
+const WEBSITE: &str = "https://github.com/pham-noah/atonacht-revival";
 
 fn install_failed(e: &str, cx: &mut App) {
     use crate::settings::tr;
@@ -601,7 +592,7 @@ fn updates_dir() -> PathBuf {
     if let Some((_, dir)) = REDIRECT.get() { return dir.clone() }
     let base = dirs::cache_dir().unwrap_or_else(fdl_core::vfs::temp_dir);
     if cfg!(target_os = "macos") { base.join("com.s1dashu.quietmd").join("updates") }
-    else { base.join("quiet.md").join("updates") }
+    else { base.join("atonacht").join("updates") }
 }
 
 /// This process's partial download: copies running side by side never write
@@ -1285,16 +1276,16 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
 
     #[test]
     fn manifests_must_name_the_signed_package() {
-        let ok = manifest("0.2.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
+        let ok = manifest("0.2.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
         assert_eq!(validate(&ok, "macos-arm64", false), Ok(()));
         assert!(validate(&ok, "macos-x86_64", false).is_err());
-        let intel = manifest("0.2.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-x86_64.zip", "quiet-md-0.2.0-macos-x86_64.zip");
+        let intel = manifest("0.2.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-x86_64.zip", "quiet-md-0.2.0-macos-x86_64.zip");
         assert_eq!(validate(&intel, "macos-x86_64", false), Ok(()));
         assert!(validate(&intel, "macos-arm64", false).is_err());
         // An older package's signature under a newer version number.
-        let replay = manifest("0.9.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
+        let replay = manifest("0.9.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
         assert!(validate(&replay, "macos-arm64", false).is_err());
-        let renamed = manifest("0.9.0", "https://download.quiet.md/v0.9.0/quiet-md-0.9.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
+        let renamed = manifest("0.9.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.9.0/quiet-md-0.9.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
         assert!(validate(&renamed, "macos-arm64", false).is_err());
         let http = manifest("0.2.0", "http://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
         assert!(validate(&http, "macos-arm64", false).is_err());
@@ -1303,13 +1294,13 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         for url in ["https://evil.example/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "https://download.quiet.md.evil.example/quiet-md-0.2.0-macos-arm64.zip", "https://evil.example/download.quiet.md/quiet-md-0.2.0-macos-arm64.zip"] {
             assert!(validate(&manifest("0.2.0", url, "quiet-md-0.2.0-macos-arm64.zip"), "macos-arm64", false).is_err(), "{url}");
         }
-        let windows = manifest("0.2.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-windows-x64-setup.exe", "quiet-md-0.2.0-windows-x64-setup.exe");
+        let windows = manifest("0.2.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-windows-x64-setup.exe", "quiet-md-0.2.0-windows-x64-setup.exe");
         assert_eq!(validate(&windows, "windows-x64", false), Ok(()));
         assert!(validate(&windows, "macos-arm64", false).is_err());
-        let linux = manifest("0.2.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-x86_64.AppImage", "quiet-md-0.2.0-x86_64.AppImage");
+        let linux = manifest("0.2.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-x86_64.AppImage", "quiet-md-0.2.0-x86_64.AppImage");
         assert_eq!(validate(&linux, "linux-x86_64", false), Ok(()));
         assert!(validate(&linux, "windows-x64", false).is_err());
-        let wrong_linux = manifest("0.2.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-linux-x86_64.zip", "quiet-md-0.2.0-linux-x86_64.zip");
+        let wrong_linux = manifest("0.2.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-linux-x86_64.zip", "quiet-md-0.2.0-linux-x86_64.zip");
         assert!(validate(&wrong_linux, "linux-x86_64", false).is_err());
     }
 
@@ -1343,7 +1334,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         assert!(!signed(b"quiet.md", &sig, "quiet-md-0.2.0-macos-arm64.zip", &key));
         // Not JSON, or a manifest from before policies existed.
         assert!(verify_policy(b"<html>not found</html>", &key).is_none());
-        let manifest = serde_json::json!({ "version": "0.2.0", "url": "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "size": 8, "signature": TEST_SIG }).to_string();
+        let manifest = serde_json::json!({ "version": "0.2.0", "url": "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "size": 8, "signature": TEST_SIG }).to_string();
         assert!(verify_policy(manifest.as_bytes(), &key).is_none());
     }
 
@@ -1368,7 +1359,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
 
     #[test]
     fn a_policy_ahead_of_the_packages_forces_nothing() {
-        let m = manifest("0.2.0", "https://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
+        let m = manifest("0.2.0", "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "quiet-md-0.2.0-macos-arm64.zip");
         assert!(offers(&m, "0.2.0"));
         assert!(offers(&m, "0.1.15"));
         assert!(!offers(&m, "0.2.1"));

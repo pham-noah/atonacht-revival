@@ -1,4 +1,4 @@
-//! 发版自检: `quiet_md --self-test <empty dir> [report.json]` checks a shipped
+//! 发版自检: `atonacht --self-test <empty dir> [report.json]` checks a shipped
 //! build end to end. Unlike `devtools` (FDL_SCRIPT, development builds only) it
 //! takes no script: the scenarios are compiled in, so a release can run them
 //! and nothing else. See tools/harness/README.md › Release self-test.
@@ -69,7 +69,7 @@ pub fn command() -> Option<i32> {
     let mut args = std::env::args_os().skip(1);
     if args.next()? != "--self-test" { return None }
     let Some(dir) = args.next().map(PathBuf::from) else {
-        eprintln!("usage: quiet_md --self-test <empty directory> [report.json]");
+        eprintln!("usage: atonacht --self-test <empty directory> [report.json]");
         return Some(2);
     };
     let report = args.next().map(PathBuf::from).unwrap_or_else(|| dir.join("report.json"));
