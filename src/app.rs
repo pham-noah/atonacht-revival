@@ -408,7 +408,7 @@ pub struct Workspace {
     /// The note this 快速笔记 window made, and the title it was given: closed
     /// as it was made, it goes to the 回收站 (设置 › 关闭时删除空白笔记).
     quick_made: Option<(String, String)>,
-    /// 同步, as the page shows it: the folder, whether a sync is going, and what the last one said.
+    /// Sync, as the page shows it: the folder, whether a sync is going, and what the last one said.
     pub sync_folder: String,
     pub sync_running: bool,
     pub sync_status: String,
@@ -710,8 +710,8 @@ impl Workspace {
         });
         let p = crate::settings::prefs();
         let (quick_path_field, quick_name_field) = (quick_field("YYYY/MM", &p.quick_note_path, cx), quick_field("YYYYMMDD", &p.quick_note_name, cx));
-        // 提醒: the hour a dated task goes off, and the quiet window it must not land in.
-        // 同步: the folder, the repository and the branch; the token stays on this computer.
+        // Reminders: the hour a dated task goes off, and the quiet window it must not fall in.
+        // Sync: the folder, the repository and the branch; the token stays on this computer.
         let first_top = cx.global::<SharedStore>().shown_tops().into_iter().next().map(|t| t.2.display().to_string()).unwrap_or_default();
         let sync_folder = if p.sync_folder.trim().is_empty() { first_top } else { p.sync_folder.clone() };
         let sync_folder_field = quick_field("/path/to/Notes", &sync_folder, cx);

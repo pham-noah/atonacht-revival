@@ -1,4 +1,4 @@
-//! 同步 (sync): one top folder against a GitHub repository, without git — the engine in
+//! Sync: one top folder against a GitHub repository, without git — the engine in
 //! `fdl_core::remote` pulls, merges here and pushes one commit ([`sync_design`], docs/design/sync.md).
 //!
 //! What a folder remembers of its sync — the remote, the branch, the last commit reached, the
@@ -133,7 +133,7 @@ pub fn report(r: &std::result::Result<Outcome, Error>) -> (String, Vec<String>) 
 }
 
 impl Workspace {
-    /// Settings › 同步's 立即同步: the folder picked there, on a thread of its own, the result
+    /// Settings › Sync's "Sync now": the folder picked there, on a thread of its own, the result
     /// written into the page when it comes back.
     pub(crate) fn sync_now(&mut self, cx: &mut Context<Self>) {
         if self.sync_running { return }
