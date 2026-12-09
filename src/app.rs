@@ -414,6 +414,8 @@ pub struct Workspace {
     pub runs: std::collections::HashMap<String, crate::sync::Run>,
     /// Who the token belongs to ("pham-noah"), asked once after a sync that worked.
     pub sync_account: Option<String>,
+    /// The conflict whose two sides are on screen: its path, and the folder it lies in.
+    pub open_conflict: Option<String>,
     pub shortcut_recording: Option<String>,
     pub shortcut_strokes: Vec<String>,
     /// The failed change: (action, message); an empty action is page-wide.
@@ -837,6 +839,7 @@ impl Workspace {
         let mut ws = Workspace {
             quick_note: quick,
             tasks: None,
+            open_conflict: None,
             frame,
             quick_made: None,
             shortcut_recording: None,

@@ -1971,8 +1971,17 @@ impl Workspace {
                 let show_theirs = !theirs_row.copy.is_empty();
                 let root_mine = root.clone();
                 let root_theirs = root.clone();
+                let open_key = format!("{}\u{0}{}", folder, c.path);
+                let open = self.open_conflict.as_deref() == Some(open_key.as_str());
+                let toggle = open_key.clone();
+                let both = !show_theirs;
                 conflict_rows.push(row(name, Some(what.into()),
                     div().flex().items_center().gap(px(6.))
+                        .child(button("show-both", if open { tr("收起", "Hide") } else { tr("两边都看", "Show both") })
+                            .on_click(cx.listener(move |w, _, _, cx| {
+                                w.open_conflict = if w.open_conflict.as_deref() == Some(toggle.as_str()) { None } else { Some(toggle.clone()) };
+                                cx.notify();
+                            })))
                         .child(crate::settings::button("keep-mine", tr("留我的", "Keep mine")).on_click(cx.listener(move |_, _, _, cx| {
                             let _ = crate::sync::keep_mine(&root_mine, &keep);
                             cx.notify();
@@ -1981,13 +1990,37 @@ impl Workspace {
                             let _ = crate::sync::keep_theirs(&root_theirs, &theirs_row);
                             cx.notify();
                         }))))).into_any_element());
+                if open && !both {
+                    for (mine, label) in [(false, tr("这台电脑上的", "On this computer")), (true, tr("对方的一份", "The other side"))] {
+                        let text = crate::sync::side_text(&root, &c, mine, 12);
+                        conflict_rows.push(div().w_full().flex().flex_col().gap(px(2.)).pl(px(2.))
+                            .child(div().text_size(px(theme::ui_font() - 1.)).text_color(Theme::text_caption()).child(label))
+                            .child(div().w_full().flex().flex_col().gap(px(0.)).children(text.lines().map(|l| {
+                                div().text_size(px(theme::ui_font() - 1.)).text_color(Theme::text()).child(if l.is_empty() { " ".to_string() } else { l.to_string() })
+                            }))).into_any_element());
+                    }
+                }
             }
+        }
+        // What moved, note by note: the counts above say how many, this says which.
+        let mut changes: Vec<crate::sync::Change> = Vec::new();
+        for folder in &on { changes.extend(self.sync_run(folder).moved.clone()) }
+        let shown = 8;
+        let mut moved_rows: Vec<AnyElement> = changes.iter().take(shown).map(|c| {
+            let name = c.path.rsplit('/').next().unwrap_or(&c.path).to_string();
+            let dir = c.path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
+            row(name, if dir.is_empty() { None } else { Some(dir.into()) },
+                div().flex_none().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(c.way.mark())).into_any_element()
+        }).collect();
+        if changes.len() > shown {
+            moved_rows.push(row(crate::localized_format!("还有 {} 个", "and {} more", changes.len() - shown), None, div()).into_any_element());
         }
         div().w_full().flex().flex_col().gap(px(crate::design::geo().section_gap))
             .child(div().w_full().flex().items_center().gap(px(8.))
                 .child(div().flex_none().w(px(7.)).h(px(7.)).rounded_full().bg(dot))
                 .child(div().flex_1().min_w_0().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(words)))
             .child(group("group-sync-folders", None, folder_rows))
+            .when(!moved_rows.is_empty(), |d| d.child(group("group-sync-moved", Some(tr("上次同步动了什么", "What the last sync moved")), moved_rows)))
             .when(!conflict_rows.is_empty(), |d| d.child(group("group-sync-conflicts", Some(tr("需要看一眼", "Worth a look")), conflict_rows)))
             .child(group("group-sync", None, vec![
                 row(tr("仓库", "Repository"), Some(if repo.is_empty() { tr("作者/名字，比如 pham-noah/atonacht-vault", "Empty: a repository, owner/name").to_string() } else { format!("{} · {}", repo, tr("每个文件夹用自己的分支", "each folder gets its own branch")) }.into()),
