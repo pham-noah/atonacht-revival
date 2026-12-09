@@ -193,7 +193,7 @@ impl Editor {
         // 属性 ▾ ……… 源码
         let head = div().group("props-head").h(px(row_h())).flex().items_center().gap(px(2.))
             .child(hov("props-fold".into()).ml(px(-8.)).gap(px(4.)).text_size(px(text_sm)).text_color(muted)
-                .child(icon("chevron-down", 14., muted).with_transformation(Transformation::rotate(percentage(if folded { -0.25 } else { 0. }))))
+                .child(icon("chevron-down", 14., muted).with_transformation(Transformation::rotate(percentage(if folded { 0.75 } else { 0. }))))
                 .child(crate::settings::text("属性"))
                 .on_click(cx.listener(|e, _, _, cx| { e.props_ui.folded = !e.props_ui.folded; cx.notify() })))
             .child(div().flex_1())

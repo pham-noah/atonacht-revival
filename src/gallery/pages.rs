@@ -589,7 +589,7 @@ pub fn grid(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
         .child(head).child(body).child(add).child(footer);
     let groupbar = div().id("group").w(px(width)).h(px(gg.group_h)).px(px(12.)).flex().items_center().gap(px(6.)).rounded(px(gg.tool_r)).bg(color::muted()).cursor_default()
         .on_click(tap(cx, |g, _, _| g.flip(("fold", 0))))
-        .child(icon("chevron-down", 14., color::muted_foreground()).with_transformation(Transformation::rotate(percentage(if folded { -0.25 } else { 0. })))).child(tag("Reading", 0)).child(small("点一下收起 / 展开 Reading 组"));
+        .child(icon("chevron-down", 14., color::muted_foreground()).with_transformation(Transformation::rotate(percentage(if folded { 0.75 } else { 0. })))).child(tag("Reading", 0)).child(small("点一下收起 / 展开 Reading 组"));
     let live = row().child(item(&format!("表头 {hh} · 行高 {rh} · 点格子选中，⇧ 点框选，点表头选列，点行号勾选，第 4 行填色"), div().flex().flex_col().gap(px(12.)).child(groupbar).child(table)));
     div().flex().flex_col().gap(px(32.)).child(group("可操作", live))
 }
