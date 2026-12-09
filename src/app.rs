@@ -23,7 +23,7 @@ use web_time::Instant;
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 const SAVE_MAX_DELAY: Duration = Duration::from_secs(2);
 
-actions!(workspace, [NewDoc, OpenFile, OpenFolder, ImportDoc, ImportFolder, ImportFromApps, ToggleSidebar, RevealInSidebar, FocusSearch, FindInDoc, ReplaceInDoc, OpenSettings, OpenAbout, CheckForUpdates, OpenTasks, OpenCalendar, OpenBoard, CloseWindow, Quit,
+actions!(workspace, [NewDoc, OpenFile, OpenFolder, ImportDoc, ImportFolder, ImportFromApps, ToggleSidebar, RevealInSidebar, FocusSearch, FindInDoc, ReplaceInDoc, OpenSettings, OpenAbout, CheckForUpdates, OpenTasks, OpenDaily, OpenCalendar, OpenBoard, CloseWindow, Quit,
     HideApp, HideOthers, ShowAll, Minimize, Zoom, ToggleFullScreen, ToggleDarkMode]);
 // A confirmation dialog's keys, in its own key context: ↩ is the action button, Esc 取消.
 actions!(confirm, [ConfirmOk, ConfirmCancel]);
@@ -73,6 +73,7 @@ fn menu_bar(markdown: bool) -> Vec<Menu> {
             items: vec![
                 MenuItem::action(tr("新建文档", "New Document"), NewDoc),
                 MenuItem::action(tr("新建笔记窗口", "New Note Window"), crate::quick_note::QuickNew),
+                MenuItem::action(tr("打开日记", "Open Daily Note"), OpenDaily),
                 MenuItem::action(tr("打开 Markdown 文件…", "Open Markdown File…"), OpenFile),
                 MenuItem::action(tr("添加文件夹…", "Add Folder…"), OpenFolder),
                 // 打开 uses things where they are; 导入 copies them in: two groups.
@@ -239,6 +240,7 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-n", crate::quick_note::QuickNew, None),
         // 任务: every open task, in one page.
         KeyBinding::new("cmd-shift-t", OpenTasks, None),
+        KeyBinding::new("cmd-alt-d", OpenDaily, None),
         // ⌘W closes the tab in front (the window with its last one), as a browser does
         KeyBinding::new("cmd-w", crate::tabs::CloseTab, None),
         KeyBinding::new("cmd-shift-w", CloseWindow, None),
@@ -2826,6 +2828,7 @@ impl Render for Workspace {
             .on_mouse_up(MouseButton::Left, cx.listener(|w, _, window, cx| { if w.tabs.drop.take().is_some() { cx.notify(); } w.finish_sidebar_click(window, cx) }))
             .on_action(cx.listener(|w, _: &CloseWindow, window, cx| w.close_window(window, cx)))
             .on_action(cx.listener(|w, _: &OpenTasks, _, cx| w.show_view(View::Tasks, cx)))
+            .on_action(cx.listener(|w, _: &OpenDaily, window, cx| w.open_daily_note(window, cx)))
             .on_action(cx.listener(|w, _: &OpenCalendar, _, cx| w.show_view(View::Calendar, cx)))
             .on_action(cx.listener(|w, _: &OpenBoard, _, cx| w.show_view(View::Board, cx)))
         .on_action(cx.listener(|w, _: &crate::tabs::CloseTab, window, cx| w.close_front_tab(window, cx)))

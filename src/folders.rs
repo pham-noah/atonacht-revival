@@ -72,6 +72,54 @@ impl Workspace {
         cx.notify();
     }
 
+    /// 日记: today's note in the open folder's `daily_dir` (`Daily notes` unless the pref says),
+    /// written from the vault's `Templates/Daily note.md` when this is the first time today.
+    /// Made through the store like any other note, so it lands in the index and the sync alike.
+    pub(crate) fn open_daily_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.save_before(cx, |w, window, cx| w.open_daily_note(window, cx)) { return }
+        let today = fdl_core::dates::Date::today();
+        // A preference file older than this pref reads empty: the folder is 日记's own.
+        let dir = match crate::settings::prefs().daily_dir.trim() {
+            "" => fdl_core::daily::DEFAULT_DIR.to_string(),
+            d => d.to_string(),
+        };
+        let rel = fdl_core::daily::path(&dir, today);
+        let Some((_, _, root, _)) = cx.global::<crate::shared_store::SharedStore>().shown_tops().into_iter().next() else {
+            self.status = crate::app::SaveStatus::Failed(crate::settings::tr("先打开一个文件夹：日记要放进文件夹里", "Open a folder first: a daily note lives in one").to_string());
+            return cx.notify();
+        };
+        let file = root.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
+        // A vault may write its own day: the template fills it, the built-in body stands in.
+        let template = std::fs::read_to_string(root.join("Templates").join("Daily note.md")).ok();
+        let body = fdl_core::daily::new_note(today, template.as_deref());
+        let mut made: Option<String> = None;
+        let mut failure: Option<String> = None;
+        let store = cx.global::<crate::shared_store::SharedStore>();
+        store.each(|s| {
+            if made.is_some() || failure.is_some() { return }
+            // Already there (a page opened before, or written by the task list): open it as it is.
+            if let Ok(found) = s.open_local(&file) { made = Some(found); return }
+            match s.create_markdown_at(&rel, &body) {
+                Ok(id) => made = Some(id),
+                Err(e) => failure = Some(format!("{e:#}")),
+            }
+        });
+        let Some(id) = made else {
+            let why = failure.unwrap_or_else(|| rel.clone());
+            self.status = crate::app::SaveStatus::Failed(crate::localized_format!("日记没有打开：{}", "The daily note did not open: {}", why));
+            return cx.notify();
+        };
+        self.search_open = false;
+        self.doc_info = None;
+        self.entries.set(self.store.list());
+        self.sort();
+        self.reveal_in_tree(&id);
+        self.search.update(cx, |s, cx| s.set_text("", cx));
+        self.open(&id, window, cx);
+        if let Some(ed) = &self.editor { { let f = ed.read(cx).focus.clone(); window.focus(&f, cx); } }
+        cx.notify();
+    }
+
     /// 新建 › 画板: a standalone `.excalidraw` file in `parent`, opened at once.
     pub(crate) fn create_board(&mut self, parent: Option<String>, window: &mut Window, cx: &mut Context<Self>) {
         self.create_menu = None;

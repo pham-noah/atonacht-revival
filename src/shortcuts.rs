@@ -359,6 +359,7 @@ fn info(name: &str) -> Option<(usize, &'static str, &'static str)> {
     Some(match name.rsplit("::").next().unwrap_or(name) {
         "NewDoc" => (0, "新建文档", "New document"),
         "QuickNew" => (0, "新建笔记窗口", "New note window"),
+        "OpenDaily" => (0, "打开日记", "Open today's daily note"),
         "CloseWindow" => (0, "关闭窗口", "Close window"),
         "NewTab" => (0, "新建标签页", "New tab"),
         "CloseTab" => (0, "关闭标签页", "Close tab"),
