@@ -267,6 +267,11 @@ impl Workspace {
             .flex_col()
             .when(self.batch.is_none(), |d| {
                 d.child(footer_slot(
+                    // 日记: today's note, made the first time it is asked for.
+                    footer_row("ft-daily", "sticky-note", crate::settings::tr("日记", "Daily note"))
+                        .on_click(cx.listener(|w, _, window, cx| w.open_daily_note(window, cx))),
+                ))
+                .child(footer_slot(
                     // 任务 / 日历 / 看板: one dataset, three views of it.
                     footer_row("ft-tasks", "list-todo", crate::settings::tr("任务", "Tasks"))
                         .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Tasks, cx))),

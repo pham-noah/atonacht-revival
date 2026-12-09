@@ -240,6 +240,9 @@ pub struct Preferences {
     /// 快速笔记 › 名称格式: the title a new quick note gets (`time::expand_date`); empty: untitled.
     #[serde(default)]
     pub quick_note_name: String,
+    /// 日记 › 文件夹: where a day's note goes, relative to the open folder (`daily::DEFAULT_DIR`).
+    #[serde(default)]
+    pub daily_dir: String,
     /// 网络与隐私 › 网络代理: the proxy sync, its sign-in and downloads go through (`127.0.0.1:7890`,
     /// `socks5://…`); empty follows the system's (`remote::proxy`).
     #[serde(default)]
@@ -305,7 +308,7 @@ fn system_lang() -> Lang {
 impl Default for Preferences {
     fn default() -> Self {
         let lang = system_lang();
-        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), sync_folders: Vec::new(), sync_folder: String::new(), sync_repo: String::new(), sync_branch: String::new(), sync_auto: true, typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
+        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, daily_dir: fdl_core::daily::DEFAULT_DIR.into(), sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), sync_folders: Vec::new(), sync_folder: String::new(), sync_repo: String::new(), sync_branch: String::new(), sync_auto: true, typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
     }
 }
 
