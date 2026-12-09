@@ -89,6 +89,14 @@ impl Config {
     }
 }
 
+/// Whose token this is: the login GitHub answers with, or None when it cannot be asked (offline,
+/// or the token is gone). One request, only after a sync that worked.
+pub fn account(cfg: &Config) -> Option<String> {
+    let http = UreqHttp::new(if cfg.proxy.is_empty() { None } else { Some(&cfg.proxy) });
+    let gh = GitHub::github_com(http, &cfg.repo, &cfg.token);
+    gh.who().ok().filter(|s| !s.is_empty())
+}
+
 /// One sync of `root` with the remote in `cfg`, over the system curl (the same path the app's
 /// downloads take, so the proxy settings apply). `done` gets the outcome; `on_file` progress.
 pub fn run(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
@@ -143,8 +151,11 @@ pub fn when_words(t: std::time::SystemTime) -> String {
     let secs = t.elapsed().map(|d| d.as_secs()).unwrap_or(0);
     match secs {
         0..=59 => crate::settings::tr("刚刚", "just now").to_string(),
+        60..=3599 if secs < 120 => localized_format!("1 分钟前", "1 minute ago"),
         60..=3599 => localized_format!("{} 分钟前", "{} minutes ago", secs / 60),
+        3600..=86399 if secs < 7200 => localized_format!("1 小时前", "1 hour ago"),
         3600..=86399 => localized_format!("{} 小时前", "{} hours ago", secs / 3600),
+        86400..=172799 => localized_format!("1 天前", "1 day ago"),
         _ => localized_format!("{} 天前", "{} days ago", secs / 86400),
     }
 }
@@ -206,62 +217,93 @@ pub fn report(r: &std::result::Result<Outcome, Error>) -> (String, Vec<String>) 
     }
 }
 
-impl Workspace {
-    /// Settings › Sync's "Sync now": the folder picked there, on a thread of its own, the result
-    /// written into the page when it comes back.
-    pub(crate) fn sync_now(&mut self, cx: &mut Context<Self>) {
-        if self.sync_running { return }
-        self.sync_pending = false;
-        let cfg = Config::from_settings();
-        if let Some(why) = cfg.missing() {
-            self.sync_status = why.to_string();
-            self.sync_detail = vec![];
-            cx.notify();
-            return
-        }
-        let root = PathBuf::from(crate::settings::prefs().sync_folder.trim().to_string());
-        if !root.is_dir() {
-            self.sync_status = crate::settings::tr("文件夹不对：它不在这个系统的这个位置", "That folder is not here on this system").to_string();
-            cx.notify();
-            return
-        }
-        self.sync_running = true;
-        self.sync_status = crate::settings::tr("同步中…", "Syncing…").to_string();
-        self.sync_detail = vec![];
-        cx.notify();
-        let after = root.clone();
-        let task = cx.background_executor().spawn(async move { run(&root, &cfg) });
-        let root = after;
-        cx.spawn(async move |w, cx| {
-            let r = task.await;
-            let (line, detail) = report(&r);
-            let bad = failed(&r);
-            let after = fingerprint(&root);
-            w.update(cx, |w, cx| {
-                w.sync_running = false;
-                w.sync_status = line;
-                w.sync_detail = detail;
-                w.sync_bad = bad;
-                w.sync_when = Some(std::time::SystemTime::now());
-                w.sync_mark = Some(after);
-                w.sync_prev = Some(after);
-                w.sync_pending = false;
-                // A conflict copy is a note that appeared without being typed: say so once.
-                if !w.sync_detail.is_empty() {
-                    let line = w.sync_detail.join(" · ");
-                    crate::toast::post(crate::settings::tr("同步有情况", "Sync had something to say"), &line);
-                }
-                // The folder's files may have changed under the store: rescan.
-                crate::disk_watch::look_again();
-                cx.notify();
-            }).ok();
-        }).detach();
+/// A note both sides changed. Kept after the sync that found it, so the page can still say so a
+/// week later: `path` is ours, `copy` is theirs when the merger could not put them together
+/// (empty when it could, and `regions` places kept this device's text).
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Conflict {
+    pub path: String,
+    pub copy: String,
+    pub regions: usize,
+    pub when: u64,
+}
+
+fn conflicts_file(root: &Path) -> PathBuf {
+    state_dir(root).join("conflicts.json")
+}
+
+/// What this folder's last sync left to compare.
+pub fn conflicts(root: &Path) -> Vec<Conflict> {
+    std::fs::read(conflicts_file(root)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default()
+}
+
+/// Write down what a sync found, or nothing when it found nothing.
+pub fn save_conflicts(root: &Path, found: &[Conflict]) -> std::io::Result<()> {
+    let path = conflicts_file(root);
+    if found.is_empty() {
+        let _ = std::fs::remove_file(&path);
+        return Ok(())
+    }
+    if let Some(dir) = path.parent() { std::fs::create_dir_all(dir)? }
+    let bytes = serde_json::to_vec_pretty(found).unwrap_or_default();
+    std::fs::write(path, bytes)
+}
+
+/// "Keep mine": forget the copy next to the note.
+pub fn keep_mine(root: &Path, c: &Conflict) -> std::io::Result<()> {
+    if !c.copy.is_empty() {
+        let _ = std::fs::remove_file(root.join(&c.copy));
+    }
+    let left: Vec<Conflict> = conflicts(root).into_iter().filter(|x| x.path != c.path).collect();
+    save_conflicts(root, &left)
+}
+
+/// "Keep theirs": the copy becomes the note.
+pub fn keep_theirs(root: &Path, c: &Conflict) -> std::io::Result<()> {
+    if !c.copy.is_empty() {
+        std::fs::rename(root.join(&c.copy), root.join(&c.path))?;
+    }
+    let left: Vec<Conflict> = conflicts(root).into_iter().filter(|x| x.path != c.path).collect();
+    save_conflicts(root, &left)
+}
+
+/// What one folder's sync is doing, or last did: the row on the page reads this.
+#[derive(Clone, Debug, Default)]
+pub struct Run {
+    pub running: bool,
+    /// The last line, when it last ran, and whether it failed.
+    pub status: String,
+    pub when: Option<std::time::SystemTime>,
+    pub bad: bool,
+    pub detail: Vec<String>,
+    /// The folder as it looked after the last sync, and at the last tick.
+    pub mark: Option<(usize, u64, u64)>,
+    pub prev: Option<(usize, u64, u64)>,
+    pub pending: bool,
+}
+
+/// The branch a folder syncs to: `main` for the first one, its own name after that, so two
+/// folders in one repository never write over each other.
+pub fn branch_for(folder: &str, primary: &str) -> String {
+    if folder == primary {
+        let b = crate::settings::prefs().sync_branch.trim().to_string();
+        if b.is_empty() { "main".into() } else { b }
+    } else {
+        let name = Path::new(folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let slug: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' }).collect();
+        let slug = slug.trim_matches('-').to_string();
+        if slug.is_empty() { "notes".into() } else { slug }
     }
 }
 
+/// The folders switched on, in the order they were added.
+pub fn folders() -> Vec<String> {
+    crate::settings::prefs().sync_folders.iter().map(|f| f.trim().to_string()).filter(|f| !f.is_empty()).collect()
+}
+
 impl Workspace {
-    /// Every fifteen seconds: has the folder changed, and has it stopped changing? Then sync, if
-    /// the page says so. Nothing here runs without a repository, a token and a folder.
+    /// Every fifteen seconds: has a folder changed, and has it stopped changing? Then sync it, if
+    /// its switch says so. Nothing runs without a repository, a token and a folder.
     pub(crate) fn start_sync_tick(cx: &mut Context<Self>) {
         cx.spawn(async move |w, cx| loop {
             cx.background_executor().timer(std::time::Duration::from_secs(15)).await;
@@ -271,35 +313,130 @@ impl Workspace {
     }
 
     fn sync_tick(&mut self, cx: &mut Context<Self>) {
-        if self.sync_running || !crate::settings::prefs().sync_auto { return }
+        if self.sync_running_total() { return }
         let cfg = Config::from_settings();
         if cfg.missing().is_some() { return }
-        let root = PathBuf::from(crate::settings::prefs().sync_folder.trim().to_string());
-        if !root.is_dir() { return }
-        let mark = fingerprint(&root);
-        // Same as last time: nothing was written, so there is nothing to send.
-        if self.sync_mark == Some(mark) { self.sync_pending = false; return }
-        // Changed, and changed again since the last look: still being typed into. Wait.
-        if !self.sync_pending || self.sync_prev != Some(mark) {
-            self.sync_pending = true;
-            self.sync_prev = Some(mark);
+        for folder in folders() {
+            if self.sync_run(&folder).running { continue }
+            let root = PathBuf::from(&folder);
+            if !root.is_dir() { continue }
+            let run = self.sync_run(&folder);
+            let mark = fingerprint(&root);
+            // Same as after the last sync: nothing was written, nothing to send.
+            if run.mark == Some(mark) { self.runs.entry(folder).or_default().pending = false; continue }
+            // Changed, and changed again since the last look: still being typed into. Wait.
+            if !run.pending || run.prev != Some(mark) {
+                let r = self.runs.entry(folder).or_default();
+                r.pending = true;
+                r.prev = Some(mark);
+                return
+            }
+            self.sync_now_at(folder, cx);
             return
         }
-        self.sync_now(cx);
     }
 
-    /// Settings › Sync's "Choose…": one folder, from the system's own panel.
+    pub(crate) fn sync_run(&self, folder: &str) -> Run {
+        self.runs.get(folder).cloned().unwrap_or_default()
+    }
+
+    fn sync_running_total(&self) -> bool {
+        self.runs.values().any(|r| r.running)
+    }
+
+    /// Settings › Sync: the folder was switched on or off. Switching one off keeps what its
+    /// remote reached, so switching it back on continues rather than starting over.
+    pub(crate) fn toggle_sync_folder(&mut self, folder: String, cx: &mut Context<Self>) {
+        self.set_pref(|p| {
+            if let Some(i) = p.sync_folders.iter().position(|f| f == &folder) {
+                p.sync_folders.remove(i);
+            } else {
+                p.sync_folders.push(folder.clone());
+            }
+        }, cx);
+        self.runs.entry(folder).or_default().pending = false;
+    }
+
+    /// One folder's sync, now.
+    pub(crate) fn sync_now_at(&mut self, folder: String, cx: &mut Context<Self>) {
+        if self.sync_run(&folder).running { return }
+        {
+            let r = self.runs.entry(folder.clone()).or_default();
+            r.running = true;
+            r.pending = false;
+            r.status = crate::settings::tr("同步中…", "Syncing…").to_string();
+        }
+        cx.notify();
+        let repo = crate::settings::prefs().sync_repo.trim().to_string();
+        let mut cfg = Config::from_settings();
+        cfg.branch = branch_for(&folder, &folders().first().cloned().unwrap_or_default());
+        let root = PathBuf::from(&folder);
+        let after = root.clone();
+        let cfg_for_who = cfg.clone();
+        let task = cx.background_executor().spawn(async move { run(&root, &cfg) });
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            let r = task.await;
+            let who = if r.is_ok() { account(&cfg_for_who) } else { None };
+            let (line, detail) = report(&r);
+            let bad = failed(&r);
+            if let Ok(o) = &r {
+                let now = crate::time::now_ms();
+                let found: Vec<Conflict> = o.conflicts.iter().map(|(path, copy, regions)| Conflict { path: path.clone(), copy: copy.clone(), regions: *regions, when: now }).collect();
+                let _ = save_conflicts(&after, &found);
+            }
+            let mark = fingerprint(&after);
+            let _ = weak.update(cx, |w, cx| {
+                {
+                    let run = w.runs.entry(folder.clone()).or_default();
+                    run.running = false;
+                    run.status = line;
+                    run.detail = detail.clone();
+                    run.bad = bad;
+                    run.when = Some(std::time::SystemTime::now());
+                    run.mark = Some(mark);
+                    run.prev = Some(mark);
+                    run.pending = false;
+                }
+                if who.is_some() { w.sync_account = who; }
+                if !detail.is_empty() {
+                    let line = detail.join(" · ");
+                    crate::toast::post(crate::settings::tr("同步有情况", "Sync had something to say"), &line);
+                }
+                cx.notify();
+            });
+        })
+        .detach();
+        let _ = repo;
+    }
+
+    /// Every switched-on folder, now (the page's Sync now).
+    pub(crate) fn sync_all(&mut self, cx: &mut Context<Self>) {
+        for f in folders() { self.sync_now_at(f, cx) }
+    }
+
+    /// Settings › Sync's "Sign out": forget the token on this computer, and who it belonged to.
+    pub(crate) fn sign_out(&mut self, cx: &mut Context<Self>) {
+        store_token("");
+        self.sync_account = None;
+        self.sync_token_field.update(cx, |f, cx| f.set_text("", cx));
+        for run in self.runs.values_mut() {
+            run.status = crate::settings::tr("已退出", "Signed out").to_string();
+            run.when = None;
+            run.bad = false;
+            run.mark = None;
+        }
+        cx.notify();
+    }
+
+    /// Settings › Sync's "Add folder…": a folder from the system's own panel, switched on.
     pub(crate) fn choose_sync_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let prompt = cx.prompt_for_paths(gpui::PathPromptOptions { files: false, directories: true, multiple: false, prompt: Some(crate::settings::tr("同步这个文件夹", "Sync this folder").into()), extensions: None });
         cx.spawn_in(window, async move |w, cx| {
             let Some(paths) = prompt.await.ok().and_then(Result::ok).flatten() else { return };
             let Some(dir) = paths.into_iter().next() else { return };
             let shown = dir.to_string_lossy().replace('\\', "/");
-            let _ = w.update_in(cx, |w, _window, cx| {
-                w.set_pref(|p| p.sync_folder = shown, cx);
-                w.sync_mark = None;
-                w.sync_pending = false;
-            });
+            let _ = w.update_in(cx, |w, _window, cx| w.toggle_sync_folder(shown, cx));
         })
         .detach();
     }
@@ -330,6 +467,36 @@ mod tests {
         assert_eq!(third.uploaded, ["Note.md"]);
         assert!(third.commit.is_some());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_conflict_is_written_down_and_can_be_settled_both_ways() {
+        let dir = std::env::temp_dir().join(format!("fdl-conflict-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("Plan.md"), "mine\n").unwrap();
+        std::fs::write(dir.join("Plan (conflict 7).md"), "theirs\n").unwrap();
+        let c = Conflict { path: "Plan.md".into(), copy: "Plan (conflict 7).md".into(), regions: 0, when: 7 };
+        save_conflicts(&dir, std::slice::from_ref(&c)).unwrap();
+        assert_eq!(conflicts(&dir), vec![c.clone()]);
+        keep_theirs(&dir, &c).unwrap();
+        assert_eq!(std::fs::read_to_string(dir.join("Plan.md")).unwrap(), "theirs\n");
+        assert!(!dir.join("Plan (conflict 7).md").exists());
+        assert!(conflicts(&dir).is_empty());
+        std::fs::write(dir.join("Plan (conflict 8).md"), "theirs\n").unwrap();
+        let c = Conflict { path: "Plan.md".into(), copy: "Plan (conflict 8).md".into(), regions: 0, when: 8 };
+        save_conflicts(&dir, std::slice::from_ref(&c)).unwrap();
+        keep_mine(&dir, &c).unwrap();
+        assert!(!dir.join("Plan (conflict 8).md").exists());
+        assert!(conflicts(&dir).is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_second_folder_gets_its_own_branch() {
+        assert_eq!(branch_for("C:/vault", "C:/vault"), "main");
+        assert_eq!(branch_for("C:/Side Projects", "C:/vault"), "side-projects");
+        assert_eq!(branch_for("C:/Notes", "C:/Notes"), "main");
     }
 
     #[test]
