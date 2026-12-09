@@ -52,6 +52,8 @@ pub struct Reminder {
     pub at: i64,
     pub title: String,
     pub body: String,
+    /// The note the task came from, so the notification can open it.
+    pub path: String,
 }
 
 /// Stable positive 31-bit id from a string (FNV-1a), so the same task on the same
@@ -131,7 +133,7 @@ pub fn plan(tasks: &[Task], now: i64, s: &Settings, horizon_days: i64, max: usiz
             continue;
         }
         let id = hash_id(&format!("task|{}|{}|{}|{}|{}", t.path, t.title, t.due.as_deref().unwrap_or_default(), s.days_before, time));
-        out.push(Reminder { id, at, title: t.title.clone(), body: body(s.days_before, t.due.as_deref().unwrap_or_default()) });
+        out.push(Reminder { id, at, title: t.title.clone(), body: body(s.days_before, t.due.as_deref().unwrap_or_default()), path: t.path.clone() });
     }
     out.sort_by_key(|r| r.at);
     out.truncate(max);
