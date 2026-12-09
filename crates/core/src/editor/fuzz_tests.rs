@@ -568,7 +568,7 @@ fn more_step(c: &mut Core, rng: &mut Rng, base: &mut Core) -> String {
         14 => {
             let ts = visible(c, |b| matches!(b.kind, BlockKind::Todo { .. }));
             let Some(&id) = ts.get(rng.below(ts.len().max(1))) else { return "toggle_todo(none)".into() };
-            c.toggle_todo(id);
+            c.toggle_todo(id, Some("2026-12-09"));
             format!("toggle_todo({id:?})")
         }
         15 => {

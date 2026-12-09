@@ -2161,7 +2161,7 @@ impl Editor {
         }
         for id in self.core.selected_blocks() {
             if matches!(self.core.kind_of(id), Some(BlockKind::Todo { .. })) {
-                self.core.toggle_todo(id);
+                self.core.toggle_todo(id, Some(crate::tasks_page::today_str().as_str()));
             }
         }
         self.changed(window, cx);

@@ -3681,6 +3681,24 @@ impl Store {
         Ok(true)
     }
 
+    /// Rewrite the task on `line` (a due date moved by a drag) through the
+    /// same write path as every other save, and say whether the file changed.
+    /// Same rule as a toggle: the file decides, so an editor holding text the
+    /// file does not have yet comes first.
+    pub fn edit_task(&mut self, id: &str, line: usize, edit: &crate::tasks::TaskEdit) -> Result<bool> {
+        anyhow::ensure!(self.is_markdown(id), "只有 Markdown 文档可以按文本保存");
+        let text = self.read_doc_text(id)?;
+        if let Some(previous) = self.loaded.borrow().get(id)
+            && *previous != text
+        {
+            anyhow::bail!("文件与编辑器内容不一致，可能已在别处修改，或有未保存的修改。请先保存或重新载入，再改变任务的日期");
+        }
+        let next = crate::tasks::edit(&text, line, edit);
+        if next == text { return Ok(false); }
+        self.save_markdown_text(id, &next)?;
+        Ok(true)
+    }
+
     /// A move rewrote the links to files in `id`'s file (`relocate`) while an
     /// editor held them as they were, and nothing else changed: take the file
     /// as the editor's baseline, and give each link as it was → as it is now,

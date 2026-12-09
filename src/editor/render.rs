@@ -757,7 +757,7 @@ impl R<'_> {
                         cx.listener(move |e, _, window, cx| {
                             cx.stop_propagation();
                             window.focus(&e.focus, cx);
-                            e.core.toggle_todo(id);
+                            e.core.toggle_todo(id, Some(&crate::tasks_page::today_str()));
                             e.changed_preserving_viewport(window, cx);
                         }),
                     )
@@ -2543,7 +2543,7 @@ fn list_item_feishu(&self, b: &Block, siblings: &[Block], idx: usize, env: Env, 
                         cx.listener(move |e, _, window, cx| {
                             cx.stop_propagation();
                             window.focus(&e.focus, cx);
-                            e.core.toggle_todo(id);
+                            e.core.toggle_todo(id, Some(&crate::tasks_page::today_str()));
                             e.changed_preserving_viewport(window, cx);
                         }),
                     )
