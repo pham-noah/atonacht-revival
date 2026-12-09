@@ -2234,12 +2234,38 @@ impl Core {
         }
     }
 
-    pub fn toggle_todo(&mut self, id: BlockId) {
+    /// Check or uncheck a to-do the way the task layer does it: `done_on`
+    /// stamps `@done(date)` where the line ends, and a task carrying
+    /// `@repeat` gets its next round as a new sibling right below, exactly
+    /// as `tasks::toggle` writes them to a file. A line with an inline object
+    /// in it is not bytes the file would round-trip, so that one just flips
+    /// its box.
+    pub fn toggle_todo(&mut self, id: BlockId, done_on: Option<&str>) {
+        let Some(b) = self.block(id) else { return };
+        let BlockKind::Todo { done } = b.kind else { return };
+        let (inline, align, text) = (b.text.text.contains('\u{fffc}'), b.align, b.text.text.clone());
+        // The line as the file holds it, then the line tasks::toggle makes of it
+        // (one line, or two: the next round of a repeating task).
+        let line = format!("- [{}] {text}", if done { "x" } else { " " });
+        let after = (!inline).then(|| crate::tasks::toggle(&line, 0, done_on, crate::tasks::RepeatFrom::Due));
+        let out = after.as_deref().unwrap_or(&line);
+        let (first, next) = match out.split_once('\n') {
+            Some((a, b)) => (a.to_string(), Some(b.to_string())),
+            None => (out.to_string(), None),
+        };
+        // `- [x] ` is six bytes; what follows is the text the line keeps.
+        let body = first.get(6..).unwrap_or(&text).to_string();
         self.checkpoint(EditKind::Other);
-        if let Some(b) = self.block_mut(id)
-            && let BlockKind::Todo { done } = &mut b.kind
-        {
-            *done = !*done;
+        if let Some(b) = self.block_mut(id) {
+            b.kind = BlockKind::Todo { done: first.starts_with("- [x]") };
+            if after.is_some() {
+                b.text.retarget(&body);
+            }
+        }
+        if let Some(t) = next.as_deref().and_then(|n| n.get(6..)) {
+            let mut child = Block::new(BlockKind::Todo { done: false }, RichText::plain(t));
+            child.align = align;
+            self.insert_all_after(id, vec![child]);
         }
     }
 
@@ -4145,6 +4171,25 @@ mod tests {
 
     fn id(c: &Core, n: usize) -> BlockId {
         c.units()[n].id
+    }
+
+    #[test]
+    fn ticking_a_todo_writes_the_task_lines_a_toggle_writes() {
+        let mut c = doc("<title>T</title><checkbox done=\"false\">Water the plants @due(2026-12-08) @repeat(weekly)</checkbox>");
+        let t = c.block_order(false).into_iter().find(|id| c.text_of(*id).is_some()).unwrap();
+        c.toggle_todo(t, Some("2026-12-09"));
+        let x = xml(&c);
+        // The tick stamps the day it happened, where the line ends.
+        assert!(x.contains("<checkbox done=\"true\">Water the plants @due(2026-12-08) @repeat(weekly) @done(2026-12-09)</checkbox>"), "{x}");
+        // The repeat leaves a next round right below, dated a week on.
+        assert!(x.contains("<checkbox done=\"false\">Water the plants @due(2026-12-15) @repeat(weekly)</checkbox>"), "{x}");
+        assert!(x.find("@done(2026-12-09)").unwrap() < x.find("@due(2026-12-15)").unwrap(), "below, not above: {x}");
+        // Unticking takes the stamp back off and leaves the next round alone.
+        c.toggle_todo(t, Some("2026-12-10"));
+        let x = xml(&c);
+        assert!(x.contains("<checkbox done=\"false\">Water the plants @due(2026-12-08) @repeat(weekly)</checkbox>"), "{x}");
+        assert!(x.contains("@due(2026-12-15)"), "the rollover stays: {x}");
+        assert_eq!(x.matches("@done(").count(), 0);
     }
 
     #[test]

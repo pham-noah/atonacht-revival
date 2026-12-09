@@ -352,6 +352,21 @@ impl RichText {
         self.replace(offset..offset, &ins);
     }
 
+    /// Rewrite this text to `new`, keeping every mark the two share: what
+    /// changed takes the marks of where it starts. Checking a task off is
+    /// the same line plus ` @done(…)`; a line whose `@due` moved, the same
+    /// line with one date swapped — neither may lose the bold inside it.
+    pub fn retarget(&mut self, new: &str) {
+        if self.text == new {
+            return;
+        }
+        let (head, tail) = common_ends(&self.text, new);
+        let marks = self.marks_at(head);
+        let mut insert = RichText::default();
+        insert.push(&new[head..new.len() - tail], marks);
+        self.replace(head..self.len() - tail, &insert);
+    }
+
     pub fn split_off(&mut self, offset: usize) -> RichText {
         let tail = self.slice(offset..self.len());
         *self = self.slice(0..offset);
@@ -388,6 +403,21 @@ impl RichText {
             .filter(|(r, _)| r.start < range.end && r.end > range.start)
             .all(|(_, m)| f(m))
     }
+}
+
+/// The byte lengths of the head and the tail two strings share, each ending
+/// on a character boundary (`retarget`).
+fn common_ends(a: &str, b: &str) -> (usize, usize) {
+    let mut head = a.bytes().zip(b.bytes()).take_while(|(x, y)| x == y).count();
+    while head > 0 && !(a.is_char_boundary(head) && b.is_char_boundary(head)) {
+        head -= 1;
+    }
+    let room = a.len().min(b.len()) - head;
+    let mut tail = a.bytes().rev().zip(b.bytes().rev()).take_while(|(x, y)| x == y).count().min(room);
+    while tail > 0 && !(a.is_char_boundary(a.len() - tail) && b.is_char_boundary(b.len() - tail)) {
+        tail -= 1;
+    }
+    (head, tail)
 }
 
 /// Marks inherited by newly typed text: links, code and inline objects don't extend.
@@ -1282,6 +1312,22 @@ mod tests {
         assert!(t.marks_at(3).bold);
         assert!(!t.marks_at(7).bold);
         assert!(t.marks_at(5).bold);
+    }
+
+    #[test]
+    fn retarget_keeps_the_marks_it_does_not_touch() {
+        let mut t = RichText::plain("Ship core @due(2026-12-08)");
+        t.update_marks(0..4, |m| m.bold = true);
+        // A check appends; the bold title stays bold, the new run does not.
+        t.retarget("Ship core @due(2026-12-08) @done(2026-12-09)");
+        assert_eq!(t.text, "Ship core @due(2026-12-08) @done(2026-12-09)");
+        assert!(t.all_marks(0..4, |m| m.bold));
+        assert!(!t.marks_at(t.len() - 1).bold);
+        // A date swapped in the middle keeps both sides, and the middle's marks.
+        t.retarget("Ship core @due(2026-12-15) @done(2026-12-09)");
+        assert_eq!(t.text, "Ship core @due(2026-12-15) @done(2026-12-09)");
+        assert!(t.all_marks(0..4, |m| m.bold));
+        assert_eq!(t.spans().map(|(r, _)| r.end).last(), Some(t.len()));
     }
 
     #[test]

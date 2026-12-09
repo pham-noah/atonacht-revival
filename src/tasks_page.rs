@@ -9,6 +9,7 @@ use crate::app::Workspace;
 use crate::input::{TextField, TextFieldEvent};
 use crate::shared_store::SharedStore;
 use crate::theme::Theme;
+use crate::ui::TitleBarExt;
 use fdl_core::dates::{Date, DAY_NAMES, MONTHS};
 use fdl_core::time::days_in_month;
 use fdl_core::tasks::{self, RepeatFrom, Task};
@@ -126,6 +127,9 @@ impl Tasks {
     }
 }
 
+/// Today as a task line writes it (`2026-12-09`).
+pub(crate) fn today_str() -> String { Date::today().to_string() }
+
 /// `f` on the store that owns `path`, with that file open: the write every task
 /// change goes through. `Open, edit, save` — never a bare file write.
 pub(crate) fn write(
@@ -196,11 +200,15 @@ impl Workspace {
         let mut page = div().w_full().h_full().flex().flex_col().bg(Theme::bg_body()).text_color(Theme::text());
 
         // The header: what this is, how much of it, and the field that adds one.
+        // The header is this page's title bar: holding it moves the window (no tab strip is
+        // drawn while one tab is open, so the page owes the window its drag area).
         page = page.child(
             div()
                 .flex_none()
-                .h(px(52.))
-                .px(px(16.))
+                .h(px(crate::app::HEADER_H))
+                .pl(px(16.))
+                .pr(px(16. + crate::ui::header_right_inset()))
+                .title_bar()
                 .flex()
                 .items_center()
                 .gap(px(10.))
@@ -213,6 +221,7 @@ impl Workspace {
                 .child(
                     div()
                         .ml_auto()
+                        .no_drag()
                         .w(px(260.))
                         .h(px(28.))
                         .px(px(8.))
@@ -323,6 +332,25 @@ fn short_date(due: &str) -> String {
 /// it. Both are made of the same parts — hairline rows, quiet captions, the
 /// window's own colours — so they read as pages of this app, not widgets.
 impl Workspace {
+    /// A card dropped on `column`: give the task the date that column stands
+    /// for — overdue is yesterday, today is today, this week tomorrow, later a
+    /// week out — and take `@due` away for "no date". A task already in that
+    /// column stays where it is. Everything else on the line is written back
+    /// as it was, through the store, like a tick.
+    fn reschedule(&mut self, path: &str, line: usize, due: Option<&str>, column: usize, cx: &mut Context<Self>) {
+        let Some(wanted) = column_date(column, due.and_then(Date::parse), Date::today()) else { return };
+        let (path, edit) = (path.to_string(), tasks::TaskEdit { due: Some(wanted), ..Default::default() });
+        let outcome = crate::tasks_page::write(cx, &path, move |store, id| {
+            store.edit_task(id, line, &edit).map(|_| ())
+        })
+        .err()
+        .map(|e| format!("{e}"));
+        if let Some(t) = self.tasks.as_mut() {
+            t.error = outcome;
+            t.rescan(cx);
+        }
+    }
+
     /// The page's state, made the first time a task view is shown.
     fn task_state(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<&mut Tasks> {
         if self.tasks.is_none() {
@@ -369,6 +397,8 @@ impl Workspace {
             let n = i - lead + 1;
             let mut cell = div()
                 .flex_1()
+                .min_w_0()
+                .overflow_hidden()
                 .h(px(74.))
                 .p(px(6.))
                 .flex()
@@ -395,9 +425,6 @@ impl Workspace {
             }
             let mut top = div().flex().items_center().gap(px(4.));
             top = top.child(div().text_size(px(11.)).font_weight(if is_today { FontWeight::SEMIBOLD } else { FontWeight::NORMAL }).child(format!("{n}")));
-            if let Some(c) = counts.get(&date) {
-                top = top.child(div().ml_auto().text_size(px(10.)).text_color(Theme::text_caption()).child(format!("{c}")));
-            }
             let mut cell = cell.child(top);
             if let Some(c) = counts.get(&date) {
                 let label = crate::localized_format!("{} 项", "{} due", c);
@@ -425,8 +452,10 @@ impl Workspace {
         page = page.child(
             div()
                 .flex_none()
-                .h(px(52.))
-                .px(px(16.))
+                .h(px(crate::app::HEADER_H))
+                .pl(px(16.))
+                .pr(px(16. + crate::ui::header_right_inset()))
+                .title_bar()
                 .flex()
                 .items_center()
                 .gap(px(10.))
@@ -434,7 +463,7 @@ impl Workspace {
                 .border_color(Theme::line_border())
                 .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(crate::settings::tr("日历", "Calendar")))
                 .child(div().text_size(px(12.)).text_color(Theme::text_caption()).child(format!("{month_name} {y}")))
-                .child(div().flex().items_center().gap(px(2.))
+                .child(div().no_drag().flex().items_center().gap(px(2.))
                     .child(step_button(cx, "‹", -1))
                     .child(step_button(cx, "›", 1)))
                 .child(today_button(cx)),
@@ -474,18 +503,34 @@ impl Workspace {
 
         let mut board = div().flex_1().min_h_0().flex().gap(px(12.)).px(px(16.)).pt(px(12.));
         let mut ix = 0usize;
-        for (name, tasks) in columns {
-            let mut col = div().flex_1().min_w(px(140.)).flex().flex_col().gap(px(6.));
+        for (column, (name, bucket)) in columns.into_iter().enumerate() {
+            // A column is a drop target: dropping a card on it moves the task's `@due` to that
+            // column's date, through the same store write as a tick.
+            let mut col = div()
+                .id(("board-col", column))
+                .flex_1()
+                .min_w(px(140.))
+                .flex()
+                .flex_col()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(transparent_black())
+                .p(px(4.))
+                .gap(px(6.))
+                .drag_over::<DraggedTask>(|s, _, _, _| s.border_color(Theme::primary()))
+                .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)));
             col = col.child(
                 div().flex().items_center().gap(px(6.)).pb(px(2.))
                     .child(div().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(Theme::text_caption()).child(name))
-                    .child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(format!("{}", tasks.len()))),
+                    .child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(format!("{}", bucket.len()))),
             );
-            for task in tasks {
+            for task in bucket {
                 let note = task.path.strip_suffix(".md").unwrap_or(&task.path).to_string();
                 let due = task.due.as_ref().map(|d| short_date(d));
                 let t2 = task.clone();
-                let mut card = div()
+                // The raw `@due`, not its display form: a drop compares it with today.
+                let ghost = DraggedTask { title: task.title.clone(), due: task.due.clone(), note: note.clone(), path: task.path.clone(), line: task.line };
+                let card = div()
                     .id(("board-card", ix))
                     .flex_none()
                     .flex()
@@ -497,7 +542,12 @@ impl Workspace {
                     .border_color(Theme::line_border())
                     .bg(Theme::bg_overlay())
                     .cursor_pointer()
-                    .hover(|s| s.bg(Theme::bg_overlay()))
+                    .hover(|s| s.bg(Theme::bg_overlay()).border_color(Theme::line_sheet()))
+                    .drag_over::<DraggedTask>(|s, _, _, _| s.border_color(Theme::primary()))
+                    .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)))
+                    // Hold and move: the card follows the pointer, and the column it lands on
+                    // dates it. A press that does not move is a click, and a click ticks.
+                    .on_drag(ghost, |d, _, _, cx| cx.new(|_| d.clone()))
                     .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
                         if let Some(t) = w.tasks.as_mut() { t.tick(&t2, cx); }
                     }))
@@ -507,8 +557,7 @@ impl Workspace {
                     foot = foot.child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(d));
                 }
                 foot = foot.child(div().flex_1().truncate().text_align(TextAlign::Right).text_size(px(10.)).text_color(Theme::text_caption()).child(note));
-                card = card.child(foot);
-                col = col.child(card);
+                col = col.child(card.child(foot));
                 ix += 1;
             }
             board = board.child(col);
@@ -518,8 +567,10 @@ impl Workspace {
         page = page.child(
             div()
                 .flex_none()
-                .h(px(52.))
-                .px(px(16.))
+                .h(px(crate::app::HEADER_H))
+                .pl(px(16.))
+                .pr(px(16. + crate::ui::header_right_inset()))
+                .title_bar()
                 .flex()
                 .items_center()
                 .gap(px(10.))
@@ -531,6 +582,67 @@ impl Workspace {
                 )),
         );
         page.child(board).into_any_element()
+    }
+}
+
+/// The `@due` a card takes when dropped on `column`. `None` means the task is
+/// already in that column and the drag changes nothing; `Some(None)` is "no
+/// date". Each column dates a task at its own edge of the calendar: yesterday,
+/// today, tomorrow, a week out.
+fn column_date(column: usize, due: Option<Date>, today: Date) -> Option<Option<String>> {
+    let in_column = match due {
+        None => 4,
+        Some(d) if d < today => 0,
+        Some(d) if d == today => 1,
+        Some(d) if d <= today.add_days(6) => 2,
+        Some(_) => 3,
+    };
+    if in_column == column { return None }
+    let date = match column {
+        0 => Some(today.add_days(-1)),
+        1 => Some(today),
+        2 => Some(today.add_days(1)),
+        3 => Some(today.add_days(7)),
+        _ => None,
+    };
+    Some(date.map(|d| d.to_string()))
+}
+
+/// A board card in the air: what the pointer carries while a card is dragged,
+/// and what the ghost under it draws.
+#[derive(Clone)]
+struct DraggedTask {
+    title: String,
+    due: Option<String>,
+    note: String,
+    /// Where the task lives, for the write a drop makes.
+    path: String,
+    line: usize,
+}
+
+impl Render for DraggedTask {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        let mut foot = div().flex().items_center().gap(px(6.));
+        if let Some(d) = &self.due {
+            foot = foot.child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(short_date(d)));
+        }
+        foot = foot
+            .child(div().flex_1().truncate().text_align(TextAlign::Right).text_size(px(10.)).text_color(Theme::text_caption()).child(self.note.clone()));
+        div()
+            .w(px(180.))
+            .opacity(0.9)
+            .flex()
+            .flex_col()
+            .gap(px(3.))
+            .p(px(9.))
+            .rounded(px(7.))
+            .border_1()
+            .border_color(Theme::primary())
+            .bg(Theme::bg_overlay())
+            .text_color(Theme::text())
+            .font_family(crate::theme::ui_family())
+            .child(div().text_size(px(12.)).child(self.title.clone()))
+            .child(foot)
     }
 }
 
@@ -566,6 +678,7 @@ fn step_button(cx: &mut Context<Workspace>, glyph: &'static str, by: i64) -> Any
     let id = if by < 0 { "cal-prev" } else { "cal-next" };
     div()
         .id(id)
+        .no_drag()
         .w(px(24.))
         .h(px(24.))
         .rounded(px(6.))
@@ -596,6 +709,7 @@ fn step_button(cx: &mut Context<Workspace>, glyph: &'static str, by: i64) -> Any
 fn today_button(cx: &mut Context<Workspace>) -> AnyElement {
     div()
         .id("cal-today")
+        .no_drag()
         .h(px(22.))
         .px(px(8.))
         .rounded(px(6.))
