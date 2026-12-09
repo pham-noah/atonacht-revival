@@ -133,7 +133,7 @@ pub(crate) fn today_str() -> String { Date::today().to_string() }
 /// `f` on the store that owns `path`, with that file open: the write every task
 /// change goes through. `Open, edit, save` — never a bare file write.
 pub(crate) fn write(
-    cx: &mut Context<Workspace>,
+    cx: &mut App,
     path: &str,
     f: impl FnOnce(&mut fdl_core::store::Store, &str) -> anyhow::Result<()> + 'static,
 ) -> anyhow::Result<()> {
@@ -159,31 +159,33 @@ pub(crate) fn write(
     out.unwrap_or_else(|| Err(anyhow::anyhow!("{path} is not in an open folder")))
 }
 
-/// Write `rel` (relative to the first open folder) through the store, creating it
-/// from the daily template when it is not there yet.
-fn write_to_note(
-    cx: &mut Context<Workspace>,
+/// Write `rel` (relative to the first open folder) through the store: a note that is
+/// there is saved as `f(read)`; one that is not is created at its own path as `f("")`,
+/// so a day's note exists as a document from its first byte instead of a save into
+/// nothing. Both paths are the store's own (`save_markdown_text`, `create_markdown_at`),
+/// never a bare file write.
+pub(crate) fn write_to_note(
+    cx: &mut App,
     rel: &str,
     f: impl FnOnce(&str) -> String + 'static,
 ) -> anyhow::Result<()> {
     let roots = cx.global::<SharedStore>().shown_tops();
     let Some((_, _, root, _)) = roots.first().cloned() else { return Err(anyhow::anyhow!("no folder open")) };
     let path = root.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
-    let _ = std::fs::create_dir_all(path.parent().unwrap_or(&root));
     let mut f = Some(f);
     let mut out: Option<anyhow::Result<()>> = None;
     let store = cx.global::<SharedStore>();
     store.each(|s| {
         if out.is_some() { return }
-        let Ok(id) = s.open_local(&path) else { return };
-        let Some(f) = f.take() else { return };
-
-        let read = match std::fs::read_to_string(&path) {
-            Ok(t) => t,
-            Err(e) => { out = Some(Err(e.into())); return }
-        };
-        let text = f(&read);
-        out = Some(s.save_markdown_text(&id, &text).map(|_| ()));
+        let existing = s.open_local(&path).ok();
+        let Some(g) = f.take() else { return };
+        out = Some(match existing {
+            Some(id) => match std::fs::read_to_string(&path) {
+                Ok(read) => s.save_markdown_text(&id, &g(&read)).map(|_| ()),
+                Err(e) => Err(e.into()),
+            },
+            None => s.create_markdown_at(rel, &g("")).map(|_| ()),
+        });
     });
     out.unwrap_or_else(|| Err(anyhow::anyhow!("could not open {rel}")))
 }
