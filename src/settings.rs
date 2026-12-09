@@ -2046,6 +2046,20 @@ impl Workspace {
     /// Reminders: a task with a due date announces itself once — when, and when not to.
     fn reminders_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = prefs();
+        let fired: Vec<AnyElement> = crate::reminders::fired_recent(6).into_iter().enumerate().map(|(i, f)| {
+            let when = crate::reminders::clock(f.at);
+            let note = f.id.clone();
+            let openable = !note.is_empty();
+            let r = row(format!("{when}  {}", f.title), Some(f.body.clone().into()),
+                div().flex_none().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(if openable { "›" } else { "" }));
+            if openable {
+                // A row that goes somewhere: a focusable div, the same shape the settings
+                // sidebar's own rows use, so it takes a click and the keyboard alike.
+                crate::design::focus::focusable(div().id(SharedString::from(format!("fired-{i}"))).w_full().cursor_pointer().child(r), 6.)
+                    .on_click(cx.listener(move |w, _, window, cx| { w.open_fired_note(&note, window, cx); cx.notify(); }))
+                    .into_any_element()
+            } else { r.into_any_element() }
+        }).collect();
         let field = |id: &'static str, f: &Entity<TextField>| Field::new(id).sized(FieldSize::Sm).w(px(96.)).child(div().flex_1().min_w_0().child(f.clone()));
         div().w_full().flex().flex_col().gap(px(crate::design::geo().section_gap))
             .child(group("group-remind", None, vec![
@@ -2061,6 +2075,9 @@ impl Workspace {
                         .child(div().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child("–"))
                         .child(field("remind-quiet-to", &self.remind_quiet_to_field))).into_any_element(),
             ]))
+            // What already went off: a balloon missed on a fullscreen game is still here, and its
+            // row opens the note it came from.
+            .when(!fired.is_empty(), |d| d.child(group("group-remind-fired", Some(tr("提醒过的", "What has fired")), fired)))
             .into_any_element()
     }
 

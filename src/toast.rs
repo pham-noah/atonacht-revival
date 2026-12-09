@@ -15,10 +15,25 @@ use windows::Win32::UI::WindowsAndMessaging::{
     HICON, IDI_APPLICATION, MSG, PM_REMOVE, WINDOW_EX_STYLE, WNDCLASSW, WS_OVERLAPPED,
 };
 
+/// What the user clicked, waiting to be opened: the note id of the balloon they hit.
+static CLICKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+/// The note a balloon is offering, for the window procedure to hand back on a click.
+static OFFERED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
 /// Post `title` and `body` from a thread of its own; a reminder must not wait on the notification.
 pub fn post(title: &str, body: &str) {
+    post_note(title, body, None);
+}
+
+/// The same, offering `note`: clicking the balloon opens it.
+pub fn post_note(title: &str, body: &str, note: Option<String>) {
     let (title, body) = (title.to_string(), body.to_string());
-    std::thread::spawn(move || show(&title, &body));
+    std::thread::spawn(move || show(&title, &body, note));
+}
+
+/// The note of the balloon the user has clicked since the last call, if any.
+pub fn take_clicked() -> Option<String> {
+    CLICKED.lock().ok()?.pop()
 }
 
 fn wide(s: &str, cap: usize) -> Vec<u16> {
@@ -27,11 +42,21 @@ fn wide(s: &str, cap: usize) -> Vec<u16> {
     v
 }
 
+/// NIN_BALLOONUSERCLICK: the user clicked the balloon rather than letting it fade.
+const WM_BALLOON_CLICK: u32 = 0x0400 + 5;
+
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
+    if m == WM_BALLOON_CLICK {
+        // The click is worth nothing without the note, and the thread that owns it is asleep.
+        if let Some(note) = OFFERED.lock().ok().and_then(|mut o| o.take()) {
+            if let Ok(mut q) = CLICKED.lock() { q.push(note) }
+        }
+        return LRESULT(0);
+    }
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 
-fn show(title: &str, body: &str) {
+fn show(title: &str, body: &str, note: Option<String>) {
     unsafe {
         let Ok(hinst) = GetModuleHandleW(None) else { return };
         let class = wide("AtonachtNotify", 64);
@@ -41,6 +66,7 @@ fn show(title: &str, body: &str) {
             WINDOW_EX_STYLE(0), PCWSTR(class.as_ptr()), PCWSTR(class.as_ptr()), WS_OVERLAPPED,
             0, 0, 0, 0, None, None, Some(hinst.into()), None,
         ) else { return };
+        if let Ok(mut o) = OFFERED.lock() { *o = note }
         let icon: HICON = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
         let mut nid = NOTIFYICONDATAW { cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32, hWnd: hwnd, uID: 1, ..Default::default() };
         nid.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;

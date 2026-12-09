@@ -75,6 +75,21 @@ impl Workspace {
     /// 日记: today's note in the open folder's `daily_dir` (`Daily notes` unless the pref says),
     /// written from the vault's `Templates/Daily note.md` when this is the first time today.
     /// Made through the store like any other note, so it lands in the index and the sync alike.
+    /// Open the note a notification was about. False when this window does not hold it, so the
+    /// next window can try: a reminder says which note it came from, not which window shows it.
+    pub(crate) fn open_fired_note(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if id.is_empty() { return false }
+        // A reminder names its note by the path a note wears on disk (a task's `path`), while an
+        // inline reminder on a page names it by the page's id: both are looked for.
+        let Some(entry) = self.entries.iter().find(|e| e.id == id || e.meta.rel == id) else { return false };
+        let entry = entry.id.clone();
+        // A new background tab would leave the page being read where it is: the point of a
+        // reminder's row is to arrive at the note.
+        if self.view != View::Doc { self.show_view(View::Doc, cx); }
+        self.open(&entry, window, cx);
+        true
+    }
+
     pub(crate) fn open_daily_note(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.save_before(cx, |w, window, cx| w.open_daily_note(window, cx)) { return }
         let today = fdl_core::dates::Date::today();
