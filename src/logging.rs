@@ -26,7 +26,7 @@ pub fn path() -> PathBuf { OPENED.get().cloned().unwrap_or_else(|| dir().join("q
 struct Logger;
 
 impl log::Log for Logger {
-    fn enabled(&self, m: &log::Metadata) -> bool { m.level() <= log::Level::Warn || m.target().starts_with("quiet_md") }
+    fn enabled(&self, m: &log::Metadata) -> bool { m.level() <= log::Level::Warn || (m.target().starts_with("atonacht") || m.target().starts_with("quiet_md")) }
     fn log(&self, r: &log::Record) {
         if self.enabled(r.metadata()) { write(&format!("{} {}: {}", r.level(), r.target(), r.args())); }
     }
@@ -54,7 +54,7 @@ pub fn init() {
         default(info);
     }));
     let exe = std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default();
-    write(&format!("start Quiet {} ({exe})", env!("CARGO_PKG_VERSION")));
+    write(&format!("start Atonacht {} ({exe})", env!("CARGO_PKG_VERSION")));
 }
 
 /// The panicking stack as raw return addresses and the binary's load address:

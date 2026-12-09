@@ -64,7 +64,7 @@ fn menu_bar(markdown: bool) -> Vec<Menu> {
                 MenuItem::action(tr("隐藏其他", "Hide Others"), HideOthers),
                 MenuItem::action(tr("全部显示", "Show All"), ShowAll),
                 MenuItem::separator(),
-                MenuItem::action(tr("退出 Atonacht", "Quit Quiet"), Quit),
+                MenuItem::action(tr("退出 Atonacht", "Quit Atonacht"), Quit),
             ],
             disabled: false,
         },

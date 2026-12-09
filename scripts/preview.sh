@@ -41,7 +41,7 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$iconset" -o "$app/Contents/Resources/app-icon.icns"
 rm -rf "$icon_tmp"
-cp target/release/quiet_md "$bin.bin"
+cp target/release/atonacht "$bin.bin"
 # Finder launches must use the same library as this script. On the installed app's library the
 # cloud state is a preview's own (QUIET_CLOUD_HOME: a file, never the keychain): the installed
 # app's keychain items, made by its signature, each asked for the login password again.
