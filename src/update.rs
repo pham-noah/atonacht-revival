@@ -147,10 +147,26 @@ pub fn check_if_stale(cx: &mut App) {
     check(false, cx);
 }
 
+/// Atonacht publishes no releases yet, and the manifest this would read belongs
+/// to upstream Quiet: fetching it would offer to replace this app with a
+/// different one, which is the one update nobody wants. Milestone 5 points the
+/// updater at our own releases; until then every check stops at the door.
+pub const UPDATES: bool = false;
+
 /// Asks the server for the newest version and fetches it in the background.
 /// `manual` (检查更新…) also reports failures and an up-to-date copy and goes
 /// ahead on a metered connection; the automatic check says nothing at all.
 pub fn check(manual: bool, cx: &mut App) {
+    if !UPDATES {
+        if manual { set(State::Unsupported, cx); }
+        return;
+    }
+    check_now(manual, cx)
+}
+
+/// The download itself, past the switch: `--self-test` drives this one, so the
+/// machinery behind the switch stays proven while UPDATES is off.
+pub(crate) fn check_now(manual: bool, cx: &mut App) {
     match state(cx) {
         State::Checking | State::Downloading(_) | State::Installing(_) => return,
         // A staged package waits for its pill; the automatic check still looks for a newer one.
@@ -457,7 +473,7 @@ pub fn prompt(window: &mut Window, cx: &mut Context<crate::app::Workspace>) -> O
     if blocking(cx) {
         let State::Ready(m, _) = &state else { return None };
         let body = crate::localized_format!("这个版本需要更新后才能继续使用。{} 已下载好，重启即可完成更新，打开的文档会先保存。", "This version must be updated before you continue. Version {} is downloaded; Quiet restarts to finish, and open documents are saved first.", m.version);
-        let dialog = Dialog::alert("forced-update-dialog").title(tr("需要更新 Quiet", "Quiet needs to update"))
+        let dialog = Dialog::alert("forced-update-dialog").title(tr("需要更新 Atonacht", "Quiet needs to update"))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(div().flex().flex_col().gap(px(8.))
                 .children(f.message().map(|t| div().child(ui::ui_para(t.to_string()))))
@@ -978,14 +994,14 @@ fn start_installer(new: &Path) -> Result<(), String> {
     let app = app_bundle().ok_or_else(|| crate::settings::tr("找不到正在运行的应用", "Could not find the running app").to_string())?;
     let parent = app.parent().ok_or("parent")?;
     if app.to_string_lossy().contains("/AppTranslocation/") {
-        return Err(crate::settings::tr("请先把 Quiet 移到「应用程序」文件夹，再更新", "Move Quiet to the Applications folder first, then update").into());
+        return Err(crate::settings::tr("请先把 Atonacht 移到「应用程序」文件夹，再更新", "Move Quiet to the Applications folder first, then update").into());
     }
     // The folder must take the new bundle (a standard user cannot write to /Applications).
     let probe = parent.join(format!(".quiet.md-update-{}", fdl_core::vfs::process_id()));
     if let Err(e) = std::fs::create_dir(&probe) {
         // Opened straight from the mounted .dmg (/Volumes/…, a read-only volume).
         if e.kind() == std::io::ErrorKind::ReadOnlyFilesystem {
-            return Err(crate::settings::tr("Quiet 正在安装盘里运行。请先把它拖到「应用程序」文件夹，从那里打开后再更新", "Quiet is running from the installer disk image. Drag it to the Applications folder, open it from there, then update").into());
+            return Err(crate::settings::tr("Atonacht 正在安装盘里运行。请先把它拖到「应用程序」文件夹，从那里打开后再更新", "Quiet is running from the installer disk image. Drag it to the Applications folder, open it from there, then update").into());
         }
         return Err(crate::localized_format!("没有写入 {} 的权限，请从网站下载新版本", "No permission to write to {}. Download the new version from the website instead.", parent.display()));
     }

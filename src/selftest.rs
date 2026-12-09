@@ -441,7 +441,7 @@ impl Run {
         let url = serve_update(&name, &signature).map_err(|e| format!("local server: {e}"))?;
         let dir = self.dir.join("updates");
         crate::update::redirect(url, dir.clone());
-        self.cx.update(|cx| crate::update::check(true, cx));
+        self.cx.update(|cx| crate::update::check_now(true, cx));
         let mut state = crate::update::State::Idle;
         self.until("the download", 50, |_, _, cx| { state = crate::update::state(cx); !matches!(state, crate::update::State::Checking | crate::update::State::Idle | crate::update::State::Downloading(_)) }).await?;
         match &state {
