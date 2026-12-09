@@ -151,7 +151,12 @@ pub struct Preferences {
     pub remind_quiet_from: String,
     pub remind_quiet_to: String,
 
-    /// Sync › Folder: the folder this app syncs (its path); repository, branch and sign-in go with it.
+    /// Sync › the folders switched on, by path. Each keeps its own state in `<folder>/.quiet/sync`
+    /// and goes to its own branch of the repository (see `sync::branch_for`).
+    #[serde(default)]
+    pub sync_folders: Vec<String>,
+    /// Sync › Folder, before there could be more than one: read once, then moved into `sync_folders`.
+    #[serde(default, skip_serializing)]
     pub sync_folder: String,
     /// Sync › Repository, `owner/name`.
     pub sync_repo: String,
@@ -300,7 +305,7 @@ fn system_lang() -> Lang {
 impl Default for Preferences {
     fn default() -> Self {
         let lang = system_lang();
-        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), sync_folder: String::new(), sync_repo: String::new(), sync_branch: String::new(), sync_auto: true, typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
+        Preferences { theme: String::new(), feishu: true, english: lang != Lang::Zh, language: lang.code().into(), remote_images: true, quick_hotkey: true, auto_update: true, usage_stats: None, appearance: String::new(), seen_version: String::new(), motion: String::new(), new_default: String::new(), last_new: String::new(), search_engine: String::new(), start_folder: false, browser: String::new(), opaque_window: false, hide_outline: false, outline_right: false, comment_author: String::new(), sidebar_closed: false, local_sidebar_closed: false, ui_font: String::new(), ui_family: String::new(), doc_family: String::new(), code_family: String::new(), doc_size: String::new(), title_size: String::new(), migrate_later: 0, find_regex: false, backspace_to_title: true, cjk_spacing: false, font_favorites: vec![], recent_doc_fonts: vec![], recent_ui_fonts: vec![], recent_code_fonts: vec![], quick_note_folder: String::new(), quick_note_path: String::new(), quick_note_name: String::new(), quick_note_drop_empty: false, sync_proxy: String::new(), remind: true, remind_time: "09:00".into(), remind_days_before: 0, remind_quiet_from: "22:00".into(), remind_quiet_to: "07:00".into(), sync_folders: Vec::new(), sync_folder: String::new(), sync_repo: String::new(), sync_branch: String::new(), sync_auto: true, typewriter: false, paragraph_focus: false, vim: false, vim_ime: true, spell_check: true, grammar_check: false, spell_lang: String::new(), doc_info: true }
     }
 }
 
@@ -338,6 +343,11 @@ pub fn load() {
         p.feishu = look.feishu.unwrap_or(d.feishu);
         p.doc_family = look.doc_family.unwrap_or(d.doc_family);
         p.doc_size = look.doc_size.unwrap_or(d.doc_size);
+    }
+    // A file from before there could be more than one synced folder: it named one.
+    if p.sync_folders.is_empty() && !p.sync_folder.trim().is_empty() {
+        p.sync_folders.push(p.sync_folder.trim().to_string());
+        p.sync_folder.clear();
     }
     // Tests read the interface in English, whatever the machine's language or
     // the preferences a `QUIET_MD_HOME` holds; one that needs another language says so.
@@ -1885,41 +1895,115 @@ impl Workspace {
     /// the folder and the repository named here.
     fn sync_page(&self, cx: &mut Context<Self>) -> AnyElement {
         let p = prefs();
-        let folder = p.sync_folder.trim().to_string();
-        let name = std::path::Path::new(&folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
         let signed_in = !crate::sync::stored_token().is_empty();
-        // The line above the card: what happened, and how long ago.
-        let (dot, words) = match (self.sync_running, self.sync_when) {
-            (true, _) => (Theme::text_caption(), tr("同步中…", "Syncing…").to_string()),
-            (false, Some(when)) => {
-                let ago = crate::sync::when_words(when);
-                let colour = if self.sync_bad { Theme::danger() } else { crate::design::color::success() };
-                (colour, format!("{} · {}", self.sync_status, ago))
+        let on = crate::sync::folders();
+        // The folders the app has open, then any that sync but are not open (a folder removed
+        // from the sidebar keeps syncing: its switch is here, not there).
+        let mut list: Vec<(String, String)> = cx.global::<crate::shared_store::SharedStore>().shown_tops().into_iter().map(|t| {
+            let path = t.2.display().to_string().replace('\\', "/");
+            let name = t.2.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| path.clone());
+            (path, name)
+        }).collect();
+        for f in &on {
+            if !list.iter().any(|(path, _)| path == f) {
+                let name = std::path::Path::new(f).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_else(|| f.clone());
+                list.push((f.clone(), name));
             }
-            (false, None) if folder.is_empty() || p.sync_repo.trim().is_empty() => (Theme::text_caption(), tr("还没设置：选一个文件夹、一个仓库", "Not set up yet: a folder and a repository").to_string()),
-            (false, None) if !signed_in => (Theme::text_caption(), tr("已设置，还没有令牌", "Set up, no token yet").to_string()),
-            (false, None) => (Theme::text_caption(), tr("还没同步过", "Not synced yet").to_string()),
+        }
+        let runs: Vec<crate::sync::Run> = on.iter().map(|f| self.sync_run(f)).collect();
+        let running = runs.iter().any(|r| r.running);
+        // The line above the card: what the folders together are doing, and how long ago.
+        let (dot, words) = if running {
+            (Theme::text_caption(), tr("同步中…", "Syncing…").to_string())
+        } else if let Some(bad) = runs.iter().find(|r| r.bad) {
+            (Theme::danger(), bad.status.clone())
+        } else if let Some(latest) = runs.iter().filter_map(|r| r.when).max() {
+            (crate::design::color::success(), crate::localized_format!("都同步好了 · {}", "All up to date · {}", crate::sync::when_words(latest)))
+        } else if on.is_empty() {
+            (Theme::text_caption(), tr("还没设置：选一个要同步的文件夹", "Not set up yet: no folder is switched on").to_string())
+        } else if p.sync_repo.trim().is_empty() {
+            (Theme::text_caption(), tr("还差仓库：作者/名字 这样写", "One thing missing: the repository, owner/name").to_string())
+        } else if !signed_in {
+            (Theme::text_caption(), tr("已设置，还没有令牌", "Set up, no token yet").to_string())
+        } else {
+            (Theme::text_caption(), tr("还没同步过", "Not synced yet").to_string())
         };
+        let repo = p.sync_repo.trim().to_string();
         let field = |id: &'static str, f: &Entity<TextField>| Field::new(id).sized(FieldSize::Sm).w(px(200.)).child(div().flex_1().min_w_0().child(f.clone()));
+        let mut folder_rows: Vec<AnyElement> = list.iter().map(|(path, name)| {
+            let is_on = on.iter().any(|f| f == path);
+            let branch = crate::sync::branch_for(path, &on.first().cloned().unwrap_or_default());
+            let state = if !is_on {
+                tr("不同步", "Not synced").to_string()
+            } else {
+                let run = self.sync_run(path);
+                let what = if run.running { tr("同步中…", "Syncing…").to_string() }
+                    else if run.status.is_empty() { tr("等第一次同步", "Waiting for the first sync").to_string() }
+                    else if let Some(w) = run.when { format!("{} · {}", run.status, crate::sync::when_words(w)) }
+                    else { run.status.clone() };
+                if repo.is_empty() { what } else { format!("{} · {}", what, branch) }
+            };
+            let id = format!("sync-switch-{}", path);
+            let f = path.clone();
+            row(name.clone(), Some(state.into()),
+                switch(id, is_on).on_click(cx.listener(move |w, _, _, cx| w.toggle_sync_folder(f.clone(), cx)))).into_any_element()
+        }).collect();
+        if folder_rows.is_empty() {
+            folder_rows.push(row(tr("还没有文件夹", "No folders yet"), desc(tr("打开一个文件夹，它就会出现在这里", "Open a folder and it appears here")), div()).into_any_element());
+        }
+        // What the last sync left to compare: a note both sides changed, and a copy beside it
+        // when the two could not be put together.
+        let mut conflict_rows: Vec<AnyElement> = Vec::new();
+        for folder in &on {
+            let root = std::path::PathBuf::from(folder);
+            for c in crate::sync::conflicts(&root) {
+                let name = c.path.rsplit('/').next().unwrap_or(&c.path).to_string();
+                let what = if c.copy.is_empty() {
+                    crate::localized_format!("{} 处保留了这个设备的写法", "{} places kept this device's text", c.regions)
+                } else {
+                    crate::localized_format!("另有一份：{}", "A second copy: {}", c.copy.rsplit('/').next().unwrap_or(&c.copy))
+                };
+                let keep = c.clone();
+                let theirs_row = c.clone();
+                let show_theirs = !theirs_row.copy.is_empty();
+                let root_mine = root.clone();
+                let root_theirs = root.clone();
+                conflict_rows.push(row(name, Some(what.into()),
+                    div().flex().items_center().gap(px(6.))
+                        .child(crate::settings::button("keep-mine", tr("留我的", "Keep mine")).on_click(cx.listener(move |_, _, _, cx| {
+                            let _ = crate::sync::keep_mine(&root_mine, &keep);
+                            cx.notify();
+                        })))
+                        .when(show_theirs, |d| d.child(button("keep-theirs", tr("留他的", "Keep theirs")).on_click(cx.listener(move |_, _, _, cx| {
+                            let _ = crate::sync::keep_theirs(&root_theirs, &theirs_row);
+                            cx.notify();
+                        }))))).into_any_element());
+            }
+        }
         div().w_full().flex().flex_col().gap(px(crate::design::geo().section_gap))
             .child(div().w_full().flex().items_center().gap(px(8.))
                 .child(div().flex_none().w(px(7.)).h(px(7.)).rounded_full().bg(dot))
                 .child(div().flex_1().min_w_0().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(words)))
+            .child(group("group-sync-folders", None, folder_rows))
+            .when(!conflict_rows.is_empty(), |d| d.child(group("group-sync-conflicts", Some(tr("需要看一眼", "Worth a look")), conflict_rows)))
             .child(group("group-sync", None, vec![
-                row(tr("文件夹", "Folder"), Some(if name.is_empty() { tr("还没有选", "None chosen").to_string() } else { name.clone() }.into()),
-                    button("sync-folder", tr("选择…", "Choose…")).on_click(cx.listener(|w, _, window, cx| w.choose_sync_folder(window, cx)))).into_any_element(),
-                row(tr("仓库", "Repository"), Some(if p.sync_repo.trim().is_empty() { tr("作者/名字，比如 pham-noah/atonacht-vault", "Empty: a repository, owner/name").to_string() } else { p.sync_repo.trim().to_string() }.into()),
+                row(tr("仓库", "Repository"), Some(if repo.is_empty() { tr("作者/名字，比如 pham-noah/atonacht-vault", "Empty: a repository, owner/name").to_string() } else { format!("{} · {}", repo, tr("每个文件夹用自己的分支", "each folder gets its own branch")) }.into()),
                     field("sync-repo", &self.sync_repo_field)).into_any_element(),
-                row(tr("分支", "Branch"), desc(tr("留空就是 main", "Empty means main")),
+                row(tr("分支", "Branch"), desc(if on.len() > 1 { tr("第一个文件夹用它，其余用文件夹名", "The first folder's branch; the rest use their folder name") } else { tr("留空就是 main", "Empty means main") }),
                     field("sync-branch", &self.sync_branch_field)).into_any_element(),
-                row(tr("GitHub", "GitHub"), Some(if signed_in { tr("已登录：令牌只在这台电脑上", "Signed in: the token stays on this computer").to_string() } else { tr("还没有令牌：GitHub › Settings › Developer settings，只要这个仓库的 Contents 读写", "No token yet: GitHub › Settings › Developer settings, with Contents read and write for this repository").to_string() }.into()),
-                    field("sync-token", &self.sync_token_field)).into_any_element(),
+                row(tr("GitHub", "GitHub"), Some(match (self.sync_account.as_deref(), signed_in) {
+                        (Some(who), _) => crate::localized_format!("以 {} 登录：令牌只在这台电脑上", "Signed in as {}: the token stays on this computer", who),
+                        (None, true) => tr("已登录：令牌只在这台电脑上", "Signed in: the token stays on this computer").to_string(),
+                        (None, false) => tr("还没有令牌：GitHub › Settings › Developer settings，只要这个仓库的 Contents 读写", "No token yet: GitHub › Settings › Developer settings, with Contents read and write for this repository").to_string(),
+                    }.into()),
+                    div().flex().items_center().gap(px(8.)).child(field("sync-token", &self.sync_token_field))
+                        .when(signed_in, |d| d.child(button("sync-out", tr("退出", "Sign out")).on_click(cx.listener(|w, _, _, cx| w.sign_out(cx)))))).into_any_element(),
                 row(tr("自己同步", "Sync by itself"), desc(tr("打字停下来一会儿之后同步；关掉就只有按「立即同步」才上传", "After a pause in typing; off means nothing leaves until Sync now")),
                     switch("pref-sync-auto", p.sync_auto).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.sync_auto = !p.sync_auto, cx)))).into_any_element(),
             ]))
-            .child(div().w_full().flex().items_center().gap(px(12.))
-                .child(button("sync-now", if self.sync_running { tr("同步中…", "Syncing…") } else { tr("立即同步", "Sync now") }).disabled(self.sync_running).on_click(cx.listener(|w, _, _, cx| w.sync_now(cx)))))
-            .when(!self.sync_detail.is_empty(), |d| d.child(group("group-sync-detail", None, self.sync_detail.iter().map(|l| div().w_full().px(px(13.)).py(px(9.)).text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child(l.clone()).into_any_element()).collect::<Vec<_>>())))
+            .child(div().w_full().flex().items_center().gap(px(8.))
+                .child(button("sync-now", if running { tr("同步中…", "Syncing…") } else if on.is_empty() { tr("立即同步", "Sync now") } else if on.len() == 1 { tr("立即同步", "Sync now") } else { tr("全部同步", "Sync all") }).disabled(running).on_click(cx.listener(|w, _, _, cx| w.sync_all(cx))))
+                .child(button("sync-add", tr("添加文件夹…", "Add folder…")).on_click(cx.listener(|w, _, window, cx| w.choose_sync_folder(window, cx)))))
             .into_any_element()
     }
 

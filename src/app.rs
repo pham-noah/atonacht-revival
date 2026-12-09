@@ -408,18 +408,10 @@ pub struct Workspace {
     /// The note this 快速笔记 window made, and the title it was given: closed
     /// as it was made, it goes to the 回收站 (设置 › 关闭时删除空白笔记).
     quick_made: Option<(String, String)>,
-    /// Sync, as the page shows it: whether a sync is going, and what the last one said.
-    pub sync_running: bool,
-    pub sync_status: String,
-    pub sync_detail: Vec<String>,
-    /// When the last sync finished, and whether it failed — the dot above the page.
-    pub sync_when: Option<std::time::SystemTime>,
-    pub sync_bad: bool,
-    /// The folder as it was after the last sync, and as it was at the last tick: equal means
-    /// nothing was written, two equal ticks in a row means typing stopped.
-    pub sync_mark: Option<(usize, u64, u64)>,
-    pub sync_prev: Option<(usize, u64, u64)>,
-    pub sync_pending: bool,
+    /// Every folder that syncs, by path: what it is doing, or last did.
+    pub runs: std::collections::HashMap<String, crate::sync::Run>,
+    /// Who the token belongs to ("pham-noah"), asked once after a sync that worked.
+    pub sync_account: Option<String>,
     pub shortcut_recording: Option<String>,
     pub shortcut_strokes: Vec<String>,
     /// The failed change: (action, message); an empty action is page-wide.
@@ -867,14 +859,8 @@ impl Workspace {
             settings_filter,
             quick_path_field,
             quick_name_field,
-            sync_running: false,
-            sync_bad: false,
-            sync_when: None,
-            sync_mark: None,
-            sync_prev: None,
-            sync_pending: false,
-            sync_status: String::new(),
-            sync_detail: Vec::new(),
+            runs: std::collections::HashMap::new(),
+            sync_account: None,
             sync_repo_field,
             sync_branch_field,
             sync_token_field,

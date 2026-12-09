@@ -47,6 +47,12 @@ impl<H: Http> GitHub<H> {
     }
 
     /// The tree of a commit.
+    /// The login this token belongs to, so the page can say who is signed in.
+    pub fn who(&self) -> Result<String> {
+        let v = self.call("GET", "/user", None)?;
+        Ok(v.get("login").and_then(|l| l.as_str()).unwrap_or_default().to_string())
+    }
+
     fn commit_tree(&self, commit: &str) -> Result<Sha> {
         let c = self.call("GET", &format!("git/commits/{commit}"), None)?;
         string(&c["tree"]["sha"])
