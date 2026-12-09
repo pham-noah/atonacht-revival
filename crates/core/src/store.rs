@@ -4000,6 +4000,44 @@ impl Store {
         Ok(id)
     }
 
+    /// A Markdown note at exactly `rel` — a daily note or a weekly review is named by its
+    /// date or its week, so the name is the caller's, not one made from a title. Everything
+    /// else is `create_markdown_in`: one index entry, one write through `write_file`, one
+    /// history record, so the note is a document like any other from its first byte. Refuses
+    /// a path that already exists, in the index or on the disk.
+    pub fn create_markdown_at(&mut self, rel: &str, text: &str) -> Result<String> {
+        anyhow::ensure!(!self.flat, "旧格式的文档库不能按路径新建文档");
+        let rel = rel.trim_matches('/').to_string();
+        anyhow::ensure!(!rel.is_empty(), "新建文档需要一个文件名");
+        let id = uuid::Uuid::new_v4().to_string();
+        let lock = self.begin_write()?;
+        anyhow::ensure!(!self.index.values().any(|m| !m.local() && m.rel == rel), "{rel} 已存在");
+        let file = self.abs(&rel);
+        anyhow::ensure!(file.fs_symlink_metadata().is_err(), "{rel} 已存在");
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let t = now();
+        self.index.insert(id.clone(), Meta { created: t, modified: t, opened: t, rel: rel.clone(), ..Default::default() });
+        // The folders its path names, as a scan of the disk would: a note at
+        // `Daily notes/2026-12-09.md` cannot hang off a folder the index does not have.
+        let mut up = parent_rel(&rel);
+        while !up.is_empty() {
+            if !self.index.values().any(|m| m.folder.is_some() && m.rel == up) {
+                self.index.insert(uuid::Uuid::new_v4().to_string(), Meta { folder: Some(String::new()), rel: up.to_string(), created: t, modified: t, ..Default::default() });
+            }
+            up = parent_rel(&up);
+        }
+        derive_tree(&mut self.index);
+        if let Err(e) = self.write_file(&self.path(&id), text.as_bytes()).and_then(|_| self.save_index()) {
+            self.index.remove(&id);
+            return Err(e);
+        }
+        self.record_file_change(&id, None);
+        drop(lock);
+        Ok(id)
+    }
+
     /// A new 画板 in folder `parent`: a `.excalidraw` file named `title`, holding
     /// `board`. Only in the folder layout (the old one is migrated on open).
     pub fn create_board_in(&mut self, title: &str, board: &crate::whiteboard::Board, parent: Option<&str>) -> Result<String> {
@@ -5640,6 +5678,24 @@ mod tests {
         assert!(!versions.is_empty(), "a save keeps a version of what it replaced");
         // Nothing left to do is not a write.
         assert!(!s.toggle_task(&id, 0, None, crate::tasks::RepeatFrom::Due).unwrap());
+    }
+
+    /// A note named by its date, not by a title: the daily note keeps its path, gets
+    /// written once, and refuses to be created twice.
+    #[test]
+    fn a_note_can_be_created_at_its_own_path() {
+        let lib = Lib::new("create-at");
+        let mut s = lib.open();
+        let src = "# Wednesday 9 December 2026\n\n## Plan\n\n- [ ] Ship it @due(2026-12-09)\n";
+        let id = s.create_markdown_at("Daily notes/2026-12-09.md", src).unwrap();
+        let file = lib.0.join("Daily notes").join("2026-12-09.md");
+        assert_eq!(crate::vfs::read_to_string(&file).unwrap(), src, "the file is what was written");
+        assert_eq!(s.index.get(&id).map(|m| m.rel.clone()), Some("Daily notes/2026-12-09.md".to_string()));
+        assert!(s.toggle_task(&id, 4, None, crate::tasks::RepeatFrom::Due).unwrap(), "it is a document like any other");
+        // The second attempt is refused rather than overwriting the day's note.
+        let err = s.create_markdown_at("Daily notes/2026-12-09.md", "something else").unwrap_err().to_string();
+        assert!(err.contains("已存在"), "{err}");
+        assert!(crate::vfs::read_to_string(&file).unwrap().contains("- [x] Ship it"));
     }
 
     /// A checkbox never decides a disagreement: an editor with unsaved text, and a
