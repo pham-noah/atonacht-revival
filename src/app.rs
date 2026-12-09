@@ -412,6 +412,14 @@ pub struct Workspace {
     pub sync_running: bool,
     pub sync_status: String,
     pub sync_detail: Vec<String>,
+    /// When the last sync finished, and whether it failed — the dot above the page.
+    pub sync_when: Option<std::time::SystemTime>,
+    pub sync_bad: bool,
+    /// The folder as it was after the last sync, and as it was at the last tick: equal means
+    /// nothing was written, two equal ticks in a row means typing stopped.
+    pub sync_mark: Option<(usize, u64, u64)>,
+    pub sync_prev: Option<(usize, u64, u64)>,
+    pub sync_pending: bool,
     pub shortcut_recording: Option<String>,
     pub shortcut_strokes: Vec<String>,
     /// The failed change: (action, message); an empty action is page-wide.
@@ -450,7 +458,6 @@ pub struct Workspace {
     /// 设置 › 快速笔记's 子文件夹 and 名称格式, saved as they are typed.
     pub quick_path_field: Entity<TextField>,
     pub quick_name_field: Entity<TextField>,
-    pub sync_folder_field: Entity<TextField>,
     pub sync_repo_field: Entity<TextField>,
     pub sync_branch_field: Entity<TextField>,
     pub sync_token_field: Entity<TextField>,
@@ -711,15 +718,12 @@ impl Workspace {
         let (quick_path_field, quick_name_field) = (quick_field("YYYY/MM", &p.quick_note_path, cx), quick_field("YYYYMMDD", &p.quick_note_name, cx));
         // Reminders: the hour a dated task goes off, and the quiet window it must not fall in.
         // Sync: the folder, the repository and the branch; the token stays on this computer.
-        let first_top = cx.global::<SharedStore>().shown_tops().into_iter().next().map(|t| t.2.display().to_string()).unwrap_or_default();
-        let sync_folder = if p.sync_folder.trim().is_empty() { first_top } else { p.sync_folder.clone() };
-        let sync_folder_field = quick_field("/path/to/Notes", &sync_folder, cx);
         let sync_repo_field = quick_field("owner/name", &p.sync_repo, cx);
         let sync_branch_field = quick_field("main", &p.sync_branch, cx);
         // A stored token is never drawn: the field starts empty and says one is saved; typing
         // replaces it, clearing it forgets it.
         let saved = !crate::sync::stored_token().is_empty();
-        let sync_token_field = quick_field(if saved { "a token is saved — type a new one to replace it" } else { "ghp_…" }, "", cx);
+        let sync_token_field = quick_field(if saved { "replace…" } else { "ghp_…" }, "", cx);
         let remind_time_field = quick_field("09:00", &p.remind_time, cx);
         let remind_quiet_from_field = quick_field("22:00", &p.remind_quiet_from, cx);
         let remind_quiet_to_field = quick_field("07:00", &p.remind_quiet_to, cx);
@@ -730,7 +734,6 @@ impl Workspace {
             cx.subscribe(&settings_filter, |_, _, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { cx.notify(); }),
             cx.subscribe(&quick_path_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_path = t, cx); }),
             cx.subscribe(&quick_name_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.clone(); w.set_pref(|p| p.quick_note_name = t, cx); }),
-            cx.subscribe(&sync_folder_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_folder = t, cx); }),
             cx.subscribe(&sync_repo_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_repo = t, cx); }),
             cx.subscribe(&sync_branch_field, |w, f, ev: &TextFieldEvent, cx| if matches!(ev, TextFieldEvent::Changed) { let t = f.read(cx).text.trim().to_string(); w.set_pref(|p| p.sync_branch = t, cx); }),
             // The token is not a preference of the library: it goes to the app's own folder.
@@ -815,6 +818,8 @@ impl Workspace {
             }).unwrap_or(true)
         });
         if !quick { crate::settings::watch_themes(cx); }
+        // Sync by itself after a pause, when the page says so.
+        if !quick { Workspace::start_sync_tick(cx); }
         // iOS: a tap on the status bar takes the page shown back to its top.
         #[cfg(target_os = "ios")]
         {
@@ -863,9 +868,13 @@ impl Workspace {
             quick_path_field,
             quick_name_field,
             sync_running: false,
+            sync_bad: false,
+            sync_when: None,
+            sync_mark: None,
+            sync_prev: None,
+            sync_pending: false,
             sync_status: String::new(),
             sync_detail: Vec::new(),
-            sync_folder_field,
             sync_repo_field,
             sync_branch_field,
             sync_token_field,
