@@ -250,6 +250,20 @@ pub fn save_conflicts(root: &Path, found: &[Conflict]) -> std::io::Result<()> {
 }
 
 /// "Keep mine": forget the copy next to the note.
+/// One side of a conflict as it reads now, cut to `lines` lines: `their` reads the copy the
+/// merge left beside the note, the note itself otherwise.
+pub fn side_text(root: &Path, c: &Conflict, theirs: bool, lines: usize) -> String {
+    let rel = if theirs { c.copy.as_str() } else { c.path.as_str() };
+    if rel.is_empty() { return String::new() }
+    let Ok(text) = std::fs::read_to_string(root.join(rel)) else { return String::new() };
+    let total = text.lines().count();
+    let mut out = text.lines().take(lines).collect::<Vec<_>>().join("\n");
+    if total > lines {
+        if out.is_empty() { out.push('…') } else { out.push_str("\n…") }
+    }
+    out
+}
+
 pub fn keep_mine(root: &Path, c: &Conflict) -> std::io::Result<()> {
     if !c.copy.is_empty() {
         let _ = std::fs::remove_file(root.join(&c.copy));
@@ -267,6 +281,24 @@ pub fn keep_theirs(root: &Path, c: &Conflict) -> std::io::Result<()> {
     save_conflicts(root, &left)
 }
 
+/// Which way a note went in the last sync.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Way { Sent, Taken, Merged }
+
+impl Way {
+    /// The mark the page shows before the note's name.
+    pub fn mark(self) -> &'static str {
+        match self { Way::Sent => "\u{2191}", Way::Taken => "\u{2193}", Way::Merged => "\u{21c4}" }
+    }
+}
+
+/// A note that moved, and the way it went.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct Change {
+    pub path: String,
+    pub way: Way,
+}
+
 /// What one folder's sync is doing, or last did: the row on the page reads this.
 #[derive(Clone, Debug, Default)]
 pub struct Run {
@@ -280,6 +312,8 @@ pub struct Run {
     pub mark: Option<(usize, u64, u64)>,
     pub prev: Option<(usize, u64, u64)>,
     pub pending: bool,
+    /// What the last sync actually moved, note by note: paths, never the text.
+    pub moved: Vec<Change>,
 }
 
 /// The branch a folder syncs to: `main` for the first one, its own name after that, so two
@@ -379,6 +413,15 @@ impl Workspace {
             let r = task.await;
             let who = if r.is_ok() { account(&cfg_for_who) } else { None };
             let (line, detail) = report(&r);
+            let moved: Vec<Change> = match &r {
+                Ok(o) => o.uploaded.iter().map(|p| Change { path: p.clone(), way: Way::Sent })
+                    .chain(o.downloaded.iter().map(|p| Change { path: p.clone(), way: Way::Taken }))
+                    .chain(o.merged.iter().map(|p| Change { path: p.clone(), way: Way::Merged }))
+                    // The app's own bookkeeping under `.quiet/` is not a note anyone wants listed.
+                    .filter(|c| !c.path.starts_with(".quiet/") && !c.path.contains("/.quiet/"))
+                    .collect(),
+                Err(_) => Vec::new(),
+            };
             let bad = failed(&r);
             if let Ok(o) = &r {
                 let now = crate::time::now_ms();
@@ -397,6 +440,7 @@ impl Workspace {
                     run.mark = Some(mark);
                     run.prev = Some(mark);
                     run.pending = false;
+                    run.moved = moved.clone();
                 }
                 if who.is_some() { w.sync_account = who; }
                 if !detail.is_empty() {
@@ -446,6 +490,29 @@ impl Workspace {
 mod tests {
     use super::*;
     use fdl_core::remote::FakeRemote;
+
+    #[test]
+    fn both_sides_of_a_conflict_read_from_their_own_file_cut_short() {
+        let dir = std::env::temp_dir().join(format!("fdl-side-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("note.md"), "# ours\nsecond\nthird\n").unwrap();
+        std::fs::write(dir.join("note.conflict.md"), "# theirs\n").unwrap();
+        let c = Conflict { path: "note.md".into(), copy: "note.conflict.md".into(), regions: 2, when: 0 };
+        assert_eq!(side_text(&dir, &c, false, 12), "# ours\nsecond\nthird");
+        assert_eq!(side_text(&dir, &c, true, 12), "# theirs");
+        // Cut to the lines asked for, and nothing invented when a file is gone.
+        assert_eq!(side_text(&dir, &c, false, 1), "# ours\n…");
+        assert_eq!(side_text(&dir, &c, true, 0), "…");
+        std::fs::remove_file(dir.join("note.conflict.md")).unwrap();
+        assert_eq!(side_text(&dir, &c, true, 12), "");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_note_that_moved_says_which_way() {
+        assert_eq!((Way::Sent.mark(), Way::Taken.mark(), Way::Merged.mark()), ("\u{2191}", "\u{2193}", "\u{21c4}"));
+    }
 
     #[test]
     fn one_folder_one_remote_and_the_state_stays_out_of_it() {
