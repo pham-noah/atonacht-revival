@@ -23,7 +23,7 @@ use web_time::Instant;
 const SAVE_DELAY: Duration = Duration::from_millis(500);
 const SAVE_MAX_DELAY: Duration = Duration::from_secs(2);
 
-actions!(workspace, [NewDoc, OpenFile, OpenFolder, ImportDoc, ImportFolder, ImportFromApps, ToggleSidebar, RevealInSidebar, FocusSearch, FindInDoc, ReplaceInDoc, OpenSettings, OpenAbout, CheckForUpdates, CloseWindow, Quit,
+actions!(workspace, [NewDoc, OpenFile, OpenFolder, ImportDoc, ImportFolder, ImportFromApps, ToggleSidebar, RevealInSidebar, FocusSearch, FindInDoc, ReplaceInDoc, OpenSettings, OpenAbout, CheckForUpdates, OpenTasks, OpenCalendar, OpenBoard, CloseWindow, Quit,
     HideApp, HideOthers, ShowAll, Minimize, Zoom, ToggleFullScreen, ToggleDarkMode]);
 // A confirmation dialog's keys, in its own key context: ↩ is the action button, Esc 取消.
 actions!(confirm, [ConfirmOk, ConfirmCancel]);
@@ -81,6 +81,9 @@ fn menu_bar(markdown: bool) -> Vec<Menu> {
                 MenuItem::action(tr("导入文件夹…", "Import Folder…"), ImportFolder),
                 MenuItem::action(tr("从其他应用导入…", "Import from Another App…"), ImportFromApps),
                 MenuItem::separator(),
+                MenuItem::action(tr("任务", "Tasks"), OpenTasks),
+                MenuItem::action(tr("日历", "Calendar"), OpenCalendar),
+                MenuItem::action(tr("看板", "Board"), OpenBoard),
                 MenuItem::action(tr("新建标签页", "New Tab"), crate::tabs::NewTab),
                 MenuItem::action(tr("重新打开关闭的标签页", "Reopen Closed Tab"), crate::tabs::ReopenClosedTab),
                 MenuItem::separator(),
@@ -234,6 +237,8 @@ pub fn bind_keys(cx: &mut App) {
     #[cfg(not(target_family = "wasm"))]
     cx.bind_keys([
         KeyBinding::new("cmd-shift-n", crate::quick_note::QuickNew, None),
+        // 任务: every open task, in one page.
+        KeyBinding::new("cmd-shift-t", OpenTasks, None),
         // ⌘W closes the tab in front (the window with its last one), as a browser does
         KeyBinding::new("cmd-w", crate::tabs::CloseTab, None),
         KeyBinding::new("cmd-shift-w", CloseWindow, None),
@@ -337,6 +342,11 @@ pub enum View {
     Default,
     Folder,
     Trash,
+    /// Every open task in the open folders, grouped by when it falls due.
+    Tasks,
+    /// The same tasks as a month, and as columns.
+    Calendar,
+    Board,
     Settings,
 }
 
@@ -391,6 +401,8 @@ pub struct Rename {
 
 pub struct Workspace {
     pub quick_note: bool,
+    /// 任务, while it is open: what the last scan found.
+    pub tasks: Option<crate::tasks_page::Tasks>,
     /// Whose size this window's frame is written down as.
     pub frame: crate::quick_note::Frame,
     /// The note this 快速笔记 window made, and the title it was given: closed
@@ -780,6 +792,7 @@ impl Workspace {
         let history_limit = store.history_limit();
         let mut ws = Workspace {
             quick_note: quick,
+            tasks: None,
             frame,
             quick_made: None,
             shortcut_recording: None,
@@ -1595,6 +1608,11 @@ impl Workspace {
         if matches!(view, View::Settings | View::Trash) && !matches!(self.view, View::Settings | View::Trash) { self.settings_from = self.view; self.settings_index = true; self.trash_from_settings = false; }
         if view == View::Trash {
             self.trash = self.store.list_trash();
+        }
+        // 任务: re-read the folders every time the page comes up — a note saved in
+        // another app, or a task ticked by the CLI, has to show.
+        if matches!(view, View::Tasks | View::Calendar | View::Board) {
+            if let Some(t) = self.tasks.as_mut() { t.rescan(cx) }
         }
         self.view = view;
         self.row_menu = None;
@@ -2504,6 +2522,9 @@ impl Workspace {
             View::Folder if self.phone_pages(window) => self.render_phone_list(window, cx),
             View::Folder => self.render_folder(window, cx),
             View::Trash => self.render_trash(cx),
+            View::Tasks => self.render_tasks(window, cx),
+            View::Calendar => self.render_calendar(window, cx),
+            View::Board => self.render_board(window, cx),
             View::Settings => self.render_settings(window, cx),
         }
     }
@@ -2754,7 +2775,10 @@ impl Render for Workspace {
             .on_mouse_move(cx.listener(|w, ev: &MouseMoveEvent, window, cx| w.track_sidebar_press(ev, window, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|w, _, window, cx| { if w.tabs.drop.take().is_some() { cx.notify(); } w.finish_sidebar_click(window, cx) }))
             .on_action(cx.listener(|w, _: &CloseWindow, window, cx| w.close_window(window, cx)))
-            .on_action(cx.listener(|w, _: &crate::tabs::CloseTab, window, cx| w.close_front_tab(window, cx)))
+            .on_action(cx.listener(|w, _: &OpenTasks, _, cx| w.show_view(View::Tasks, cx)))
+            .on_action(cx.listener(|w, _: &OpenCalendar, _, cx| w.show_view(View::Calendar, cx)))
+            .on_action(cx.listener(|w, _: &OpenBoard, _, cx| w.show_view(View::Board, cx)))
+        .on_action(cx.listener(|w, _: &crate::tabs::CloseTab, window, cx| w.close_front_tab(window, cx)))
             .on_action(cx.listener(|w, _: &crate::tabs::NewTab, window, cx| { w.new_tab(None, true, window, cx); }))
             .on_action(cx.listener(|w, _: &crate::tabs::ReopenClosedTab, window, cx| w.reopen_closed_tab(window, cx)))
             .on_action(cx.listener(|w, _: &crate::tabs::NextTab, window, cx| w.step_tab(true, window, cx)))

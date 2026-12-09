@@ -127,6 +127,7 @@ mod editor_ui;
 mod theme;
 mod transfer;
 mod timeline;
+mod tasks_page;
 mod trash;
 mod tree;
 mod entries;
