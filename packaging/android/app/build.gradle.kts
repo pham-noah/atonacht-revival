@@ -1,7 +1,7 @@
-// The Android app: a thin host (QuietActivity, vendor/gpui_android's GpuiActivity) around the Rust
-// library packaging/android/build-rust.sh puts in jniLibs. Version from the root Cargo.toml.
-// Release signing comes from the environment (packaging/android/apk.sh reads the keystore out of
-// the keychain); without it the release APK is left unsigned.
+// The Android app: a thin host (AtonachtActivity, vendor/gpui_android's GpuiActivity) around the
+// Rust library packaging/android/build-rust-win.sh (build-rust.sh on macOS) puts in jniLibs.
+// Version from the root Cargo.toml. There are no accounts: the base's sign-in dependencies and its
+// Google client id went with the cloud in the milestone-1 prune.
 plugins { id("com.android.application") }
 
 val cargoVersion: String = rootDir.resolve("../../Cargo.toml").readLines()
@@ -10,19 +10,20 @@ val cargoVersion: String = rootDir.resolve("../../Cargo.toml").readLines()
 val versionNumber = cargoVersion.substringBefore('-').split('.').map { it.toInt() }.let { (a, b, c) -> a * 1_000_000 + b * 1_000 + c }
 
 android {
-    namespace = "com.s1dashu.quietmd"
+    namespace = "com.phamnoah.atonacht"
     compileSdk = 36
     ndkVersion = "27.1.12297006"
     defaultConfig {
-        applicationId = "com.s1dashu.quietmd"
+        applicationId = "com.phamnoah.atonacht"
         minSdk = 29
         targetSdk = 36
         versionCode = versionNumber
         versionName = cargoVersion
-        // Sign in with Google: the web client, the audience the service accepts (cloud/api wrangler.jsonc).
-        buildConfigField("String", "GOOGLE_SERVER_CLIENT_ID", "\"314653000605-98hl6bdas5pa6t4ad6molvkcujpq9set.apps.googleusercontent.com\"")
+        // Only the ABIs build-rust-win.sh (build-rust.sh on macOS) has produced a library for: an
+        // APK carrying an ABI it has no libatonacht.so for crashes on first launch (mergeNativeLibs
+        // picks the filter's ABIs, and the installer refuses an APK without the device's).
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
-    buildFeatures { buildConfig = true }
     signingConfigs {
         create("release") {
             System.getenv("QUIET_ANDROID_KEYSTORE")?.let { storeFile = file(it) }
@@ -46,8 +47,4 @@ android {
 dependencies {
     // FileProvider: a document handed to another app through the share sheet.
     implementation("androidx.core:core:1.17.0")
-    // Sign in with Google through the system's account sheet (Credential Manager).
-    implementation("androidx.credentials:credentials:1.6.0")
-    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
-    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")
 }

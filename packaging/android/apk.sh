@@ -1,7 +1,9 @@
 #!/bin/zsh
 # The signed release APK: builds the Rust library (PROFILE=dist, fat LTO, stripped; ABIS default
-# arm64-v8a), then Gradle's release APK signed with Quiet's key, then checks the signature and the
-# 16 KB alignment. Writes dist/android-<version>/quiet-md-<version>-android-arm64.apk and its .sha256
+# arm64-v8a), then Gradle's release APK signed with the key the base app shipped under (the keychain
+# items keep their old labels: it is the same key, and installed copies only update under it), then
+# checks the signature and the 16 KB alignment. Writes
+# dist/android-<version>/atonacht-<version>-android-arm64.apk and its .sha256
 # (scripts/publish-downloads.sh takes it as it is).
 #
 # The key is never in the repository: the keystore (PKCS12, alias "quiet") is in the login keychain
@@ -13,10 +15,6 @@ cd "${0:A:h}/../.."
 source packaging/android/env.sh
 abis=(${=ABIS:-arm64-v8a})
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
-# Google sign-in's desktop client secret, for phones whose account sheet can't sign in (signin.rs);
-# without it Google answers invalid_request (0.2.2's bug), so a release refuses to build without it.
-export QUIET_GOOGLE_DESKTOP_SECRET="${QUIET_GOOGLE_DESKTOP_SECRET:-$(security find-generic-password -s quiet-google-desktop-secret -w 2>/dev/null)}"
-[[ -n $QUIET_GOOGLE_DESKTOP_SECRET ]] || { echo "no quiet-google-desktop-secret in the keychain" >&2; exit 1; }
 [[ -n $SKIP_RUST ]] || ABIS="$abis" PROFILE=dist packaging/android/build-rust.sh
 
 tmp=$(mktemp -d); trap 'rm -rf $tmp' EXIT
@@ -31,8 +29,8 @@ $bt/zipalign -c -P 16 -v 4 $apk > /dev/null
 $bt/apksigner verify --print-certs $apk | grep -E 'Signer #1 certificate (DN|SHA-256)'
 out=dist/android-$version
 mkdir -p $out
-name=quiet-md-$version-android-${abis[1]/arm64-v8a/arm64}.apk
-(( ${#abis} > 1 )) && name=quiet-md-$version-android.apk
+name=atonacht-$version-android-${abis[1]/arm64-v8a/arm64}.apk
+(( ${#abis} > 1 )) && name=atonacht-$version-android.apk
 cp $apk $out/$name
 (cd $out && shasum -a 256 $name > $name.sha256)
 ls -l $out/$name

@@ -117,7 +117,7 @@ pub fn start(cx: &mut App) {
     // A click on a balloon means "take me there", and a wait of up to a minute would feel broken.
     cx.spawn(async |cx: &mut AsyncApp| loop {
         cx.background_executor().timer(Duration::from_millis(1000)).await;
-        let Some(note) = crate::toast::take_clicked() else { continue };
+        let Some(note) = crate::notify::take_clicked() else { continue };
         cx.update(|cx| {
             for handle in cx.windows().into_iter().filter_map(|h| h.downcast::<Workspace>()) {
                 if handle.update(cx, |w, window, cx| w.open_fired_note(&note, window, cx)).unwrap_or(false) { break }

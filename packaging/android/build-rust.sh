@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Builds the app as the shared library the Activity loads (libquiet_md.so) for each ABI in
+# Builds the app as the shared library the Activity loads (libatonacht.so) for each ABI in
 # $ABIS (default arm64-v8a; the emulator on Intel wants x86_64) and puts it in the Gradle
 # project's jniLibs. The root crate is a binary (rustc won't make a cdylib of it beside the bin):
 # it is linked with -shared instead, a library whose exports are the JNI entry points
@@ -16,14 +16,14 @@ for abi in $abis; do
     x86_64) target=x86_64-linux-android ;;
     *) echo "unknown ABI $abi" >&2; exit 1 ;;
   esac
-  CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} nice -n 10 cargo rustc -p quiet_md --bin quiet_md --target $target --profile $profile --locked -- \
-    -C link-arg=-shared -C 'link-arg=-Wl,--export-dynamic-symbol=Java_*' -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384 -C link-arg=-Wl,-soname,libquiet_md.so -C link-arg=-Wno-unused-command-line-argument
+  CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} nice -n 10 cargo rustc -p quiet_md --bin atonacht --target $target --profile $profile --locked -- \
+    -C link-arg=-shared -C 'link-arg=-Wl,--export-dynamic-symbol=Java_*' -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384 -C link-arg=-Wl,-soname,libatonacht.so -C link-arg=-Wno-unused-command-line-argument
   dir=target/$target/$profile
-  lib=$dir/quiet_md
+  lib=$dir/atonacht
   out=packaging/android/app/src/main/jniLibs/$abi
   mkdir -p $out
-  cp $lib $out/libquiet_md.so
+  cp $lib $out/libatonacht.so
   # The shipped library goes without its symbol table (a release's is kept beside the APK).
-  if [[ $profile == dist ]]; then cp $lib $dir/libquiet_md.full.so; $STRIP_ANDROID --strip-all $out/libquiet_md.so; fi
-  ls -l $out/libquiet_md.so
+  if [[ $profile == dist ]]; then cp $lib $dir/libatonacht.full.so; $STRIP_ANDROID --strip-all $out/libatonacht.so; fi
+  ls -l $out/libatonacht.so
 done
