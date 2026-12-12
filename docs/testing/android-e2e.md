@@ -1,5 +1,18 @@
 # Android 端到端测试（2026-12-05）
 
+> **Revival note (2026-12-12).** This page is the base app's run, kept as the record of the Android
+> host. The revival (Atonacht) removed accounts, the cloud and the sync engine in its milestone-1
+> prune, so every case that signs in, syncs with the CLI, or goes offline now has nothing to exercise;
+> what still applies is the editing, input-method, file and share behaviour. The identifiers moved:
+> package `com.phamnoah.atonacht`, Activity `.AtonachtActivity`, test IME action
+> `com.phamnoah.atonacht.TEST_IME`, and there is no `QUIET_CLOUD_*` launch environment any more —
+> a debug build still takes `--es env` for `QUIET_MD_*` variables:
+>
+> ```sh
+> adb shell am start -n com.phamnoah.atonacht/.AtonachtActivity
+> adb shell am broadcast -a com.phamnoah.atonacht.TEST_IME --es op commit --es text 你好
+> ```
+
 在模拟器上跑通登录、同步、编辑中文、离线后恢复。
 
 - 环境、设计、验证结论：见 [android-spike.md](../design/android-spike.md) 和 [android.md](../design/android.md)。
@@ -8,12 +21,12 @@
 ## 环境
 
 - **模拟器**：Android 16（API 36），google_apis，arm64-v8a，无窗口运行（`-no-window -gpu swiftshader_indirect`）。
-- **安装包**：调试版 APK。原生库用 release 构建，编进 `QUIET_GOOGLE_DESKTOP_SECRET`。
+- **安装包**：调试版 APK。原生库用 release 构建（revival：不再编进任何 Google secret）。
 - **云端**：staging。调试版启动时用 intent 的 `env` 字段传变量，只认 `QUIET_*`，只在可调试的包里生效：
 
   ```sh
   SEC=$(security find-generic-password -s quiet-cloud-test-secret -a staging -w)
-  adb shell am start -n com.s1dashu.quietmd/.QuietActivity --es env "'QUIET_CLOUD_API=https://staging.api.quiet.md
+  adb shell am start -n com.phamnoah.atonacht/.AtonachtActivity --es env "'QUIET_CLOUD_API=https://staging.api.quiet.md
   QUIET_CLOUD_TEST_SECRET=$SEC
   QUIET_CLOUD_TEST_EMAIL=android-e2e@example.com'"
   ```
@@ -21,9 +34,9 @@
 - **中文输入**：模拟器上的 Gboard 拼音装不上语言包（没有 Google 账号），系统自己的搜索框里也只打出字母。所以用调试版的测试输入法，按真输入法的顺序调用 InputConnection：
 
   ```sh
-  adb shell am broadcast -a com.s1dashu.quietmd.TEST_IME --es op compose --es text nihao   # 组字
-  adb shell am broadcast -a com.s1dashu.quietmd.TEST_IME --es op compose --es text 你好    # 候选替换组字
-  adb shell am broadcast -a com.s1dashu.quietmd.TEST_IME --es op commit --es text 你好     # 上屏
+  adb shell am broadcast -a com.phamnoah.atonacht.TEST_IME --es op compose --es text nihao   # 组字
+  adb shell am broadcast -a com.phamnoah.atonacht.TEST_IME --es op compose --es text 你好    # 候选替换组字
+  adb shell am broadcast -a com.phamnoah.atonacht.TEST_IME --es op commit --es text 你好     # 上屏
   ```
 - **断网**：`adb shell svc wifi disable; adb shell svc data disable`（恢复用 `enable`）。
 - **不碰的东西**：真实文档库 `~/Documents/Quiet.md` 和正式环境。

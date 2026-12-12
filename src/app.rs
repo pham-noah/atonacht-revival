@@ -630,31 +630,13 @@ pub struct Workspace {
 }
 
 
-/// The system notification a reminder posts (only logged when scripted).
-pub(crate) fn notify_system(title: &str, body: &str) {
-    notify_system_to(title, body, None);
-}
-
-/// The same, offering `note`: clicking the notification opens that note.
+/// The system notification a reminder posts (only logged when scripted); `note` is what a click
+/// on the notification opens afterwards.
 pub(crate) fn notify_system_to(title: &str, body: &str, note: Option<String>) {
     if crate::devtools::scripted() || cfg!(target_family = "wasm") {
         return eprintln!("notification: {title} / {body}{}", note.map(|n| format!(" ({n})")).unwrap_or_default());
     }
-    let (title, body) = (title.to_string(), body.to_string());
-    std::thread::spawn(move || post_notification(&title, &body, note));
-}
-
-#[cfg(target_os = "macos")]
-fn post_notification(title: &str, body: &str, _note: Option<String>) {
-    let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-    let script = format!("display notification \"{}\" with title \"{}\"", q(body), q(title));
-    let _ = std::process::Command::new("osascript").arg("-e").arg(script).status();
-}
-
-/// A Windows notification: the tray balloon (`crate::toast`), which shows for an unpackaged app.
-#[cfg(target_os = "windows")]
-fn post_notification(title: &str, body: &str, note: Option<String>) {
-    crate::toast::post_note(title, body, note);
+    crate::notify::post_note(title, body, note);
 }
 
 impl Workspace {

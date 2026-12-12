@@ -20,12 +20,8 @@ static CLICKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new()
 /// The note a balloon is offering, for the window procedure to hand back on a click.
 static OFFERED: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
-/// Post `title` and `body` from a thread of its own; a reminder must not wait on the notification.
-pub fn post(title: &str, body: &str) {
-    post_note(title, body, None);
-}
-
-/// The same, offering `note`: clicking the balloon opens it.
+/// Post `title` and `body` on a thread of its own (a reminder must not wait on the notification),
+/// offering `note`: clicking the balloon opens it.
 pub fn post_note(title: &str, body: &str, note: Option<String>) {
     let (title, body) = (title.to_string(), body.to_string());
     std::thread::spawn(move || show(&title, &body, note));

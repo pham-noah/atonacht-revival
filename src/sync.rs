@@ -445,7 +445,7 @@ impl Workspace {
                 if who.is_some() { w.sync_account = who; }
                 if !detail.is_empty() {
                     let line = detail.join(" · ");
-                    crate::toast::post(crate::settings::tr("同步有情况", "Sync had something to say"), &line);
+                    crate::notify::post(crate::settings::tr("同步有情况", "Sync had something to say"), &line);
                 }
                 cx.notify();
             });

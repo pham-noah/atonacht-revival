@@ -9,8 +9,7 @@
 use jni::{JNIEnv, JavaVM};
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::OnceLock;
 
 /// The Activity, for calls into QuietActivity from any thread.
 static HOST: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
@@ -127,9 +126,35 @@ fn call(method: &str, sig: &str, args: &[JValue]) -> bool {
 }
 
 /// Opens `url` in the browser (GpuiActivity.openUrl), from any thread.
+#[allow(dead_code)] // the vendored backend's link handling calls in here (gpui_android)
 pub fn open_url(url: &str) {
     let Some((vm, _)) = HOST.get() else { return };
     let Ok(env) = vm.attach_current_thread() else { return };
     let Ok(u) = env.new_string(url) else { return };
     call("openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&u)]);
+}
+
+/// A system notification (a reminder, a sync message) through the Activity's NotificationManager;
+/// `note` is what a tap on it hands back through `take_notification_click`.
+pub(crate) fn notify(title: &str, body: &str, note: Option<&str>) {
+    with_activity(|env, a| {
+        let t = env.new_string(title)?;
+        let b = env.new_string(body)?;
+        let n = match note { Some(n) => env.new_string(n)?.into(), None => JObject::null() };
+        env.call_method(
+            a, "notify", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
+            &[JValue::Object(&t), JValue::Object(&b), JValue::Object(&n)],
+        )?;
+        Ok(())
+    });
+}
+
+/// The note whose notification the user tapped since the last call (the Activity keeps the one the
+/// intent carried, at launch or through `onNewIntent`).
+pub(crate) fn take_notification_click() -> Option<String> {
+    with_activity(|env, a| {
+        let v = env.call_method(a, "takeClickedNote", "()Ljava/lang/String;", &[])?.l()?;
+        if v.is_null() { return Ok(None) }
+        Ok(env.get_string(&JString::from(v)).ok().map(Into::into))
+    }).flatten()
 }
