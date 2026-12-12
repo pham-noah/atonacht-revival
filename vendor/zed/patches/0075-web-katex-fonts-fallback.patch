@@ -14,7 +14,7 @@ index d8653ab0142726d92e6582714644766d9b24c292..d0cd2c7e82064bc70242200da5be598f
              } else {
 -                let font_id = self.fallback_font_stack.iter().find_map(lookup_font);
 +                let mut font_id = self.fallback_font_stack.iter().find_map(&mut lookup_font);
-+                // quiet.md: then any font there is, in the same weight and style: a browser
++                // then any font there is, in the same weight and style: a browser
 +                // has no system fonts behind the stack, and the panic below left every later
 +                // event finding the app already borrowed. A face that can't draw it beats that.
 +                if font_id.is_none() {
@@ -36,7 +36,7 @@ index 9fc86c31ca00df8ee8c7a0513ff0f2ba127bfdd6..81f04725ee5f3baf4f789aaaf615b6d3
          let cosmic_features = cosmic_font_features(features)?;
  
          let mut loaded_font_ids = SmallVec::new();
-+        // quiet.md: a family none of whose faces has an 'm' (KaTeX_Size1–4, AMS: big
++        // a family none of whose faces has an 'm' (KaTeX_Size1–4, AMS: big
 +        // delimiters and symbols only) is still loaded when asked for by name; it was
 +        // skipped, and the web (no system fonts to fall back to) panicked on a formula.
 +        let any_with_m = families.iter().any(|(id, _)| {

@@ -24,7 +24,7 @@ index 3f087d54d31f9e3e7d9785460d4a53a0f0ffc4eb..6adc3f9fa734cef24c595baa1906283c
      /// This does not present the frame to screen - useful for visual testing where we want
      /// to capture what would be rendered without displaying it or requiring the window to be visible.
 -    #[cfg(any(test, feature = "test-support"))]
-+    // quiet.md: also outside tests, for scripted captures (devtools).
++    // also outside tests, for scripted captures (devtools).
      fn render_to_image(&self, _scene: &Scene) -> Result<RgbaImage> {
          anyhow::bail!("render_to_image not implemented for this platform")
      }
@@ -37,13 +37,13 @@ index 9432b5db092e14f21ad9f311eaef9ab57d273054..7331f559c749a73d8b6451127519c379
      /// This does not present the frame to screen - useful for visual testing where we want
      /// to capture what would be rendered without displaying it or requiring the window to be visible.
 -    #[cfg(any(test, feature = "test-support"))]
-+    // quiet.md: also outside tests, for scripted captures (devtools).
++    // also outside tests, for scripted captures (devtools).
      pub fn render_to_image(&self) -> anyhow::Result<image::RgbaImage> {
          self.platform_window
              .render_to_image(&self.rendered_frame.scene)
      }
  
-+    /// quiet.md: runs pending next-frame callbacks, draws a frame and renders
++    /// runs pending next-frame callbacks, draws a frame and renders
 +    /// it offscreen without presenting. Works while the display link is
 +    /// stopped (occluded window, locked screen). For scripted captures.
 +    pub fn render_offscreen(&mut self, cx: &mut App) -> anyhow::Result<image::RgbaImage> {
@@ -57,7 +57,7 @@ index 9432b5db092e14f21ad9f311eaef9ab57d273054..7331f559c749a73d8b6451127519c379
 +        image
 +    }
 +
-+    /// quiet.md: whether something was invalidated since the last frame was drawn.
++    /// whether something was invalidated since the last frame was drawn.
 +    pub fn needs_draw(&self) -> bool {
 +        self.invalidator.is_dirty()
 +    }
@@ -90,7 +90,7 @@ index 86eff3d48b59752c6d001931b88b153d311ee48e..69de435fc3b53b5fe84cd50f118c82fd
      /// Note: This requires a layer-backed renderer. For headless rendering,
      /// use `render_scene_to_image()` instead.
 -    #[cfg(any(test, feature = "test-support"))]
-+    // quiet.md: also outside tests, for scripted captures (devtools).
++    // also outside tests, for scripted captures (devtools).
      pub fn render_to_image(&mut self, scene: &Scene) -> Result<RgbaImage> {
          let layer = self
              .layer

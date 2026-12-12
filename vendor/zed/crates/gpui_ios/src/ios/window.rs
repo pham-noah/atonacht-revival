@@ -152,7 +152,7 @@ define_class!(
             CAMetalLayer::class()
         }
 
-        // quiet.md: a shake reaches the first responder and goes up from there;
+        // a shake reaches the first responder and goes up from there;
         // the text input view is this view's child (system.rs).
         #[unsafe(method(motionEnded:withEvent:))]
         fn motion_ended(&self, motion: isize, _event: Option<&UIEvent>) {
@@ -320,7 +320,7 @@ impl IosWindow {
         let window_scene = window_scene.as_deref();
         let (window, screen_bounds_cg, scale) = if let Some(scene) = window_scene {
             let screen = scene.screen();
-            // quiet.md: the scene sizes its window. iPadOS 26 runs apps in
+            // the scene sizes its window. iPadOS 26 runs apps in
             // resizable windows smaller than the screen; a frame set to the
             // screen's bounds drew past the window and ignored resizing.
             let window = UIWindow::initWithWindowScene(UIWindow::alloc(main_thread), scene);
@@ -427,7 +427,7 @@ impl IosWindow {
         text_input_view.setAlpha(0.01);
         text_input_view.setUserInteractionEnabled(true);
         view.addSubview(&text_input_view);
-        // quiet.md: a status-bar tap reaches the app through a scroll view (system.rs).
+        // a status-bar tap reaches the app through a scroll view (system.rs).
         super::system::install_scroll_to_top(&view);
 
         let state = IosWindowState {
@@ -539,7 +539,7 @@ impl IosWindowState {
     }
 
     /// Delivers a UIKit touch through GPUI's platform-neutral touch API.
-    /// quiet.md: a key press as GPUI key events (hardware keyboard, and the
+    /// a key press as GPUI key events (hardware keyboard, and the
     /// soft keyboard's Return and Delete at the edge of the editable text);
     /// true when something handled the key down.
     pub(crate) fn dispatch_key(&self, keystroke: gpui::Keystroke) -> bool {

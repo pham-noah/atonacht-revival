@@ -25,7 +25,7 @@ index 82b9bbecd59630002833047325de95ec796bba60..7ce7589caacd3c18c0f4ff45ad35b2f0
 -            absolute_outer_origin.map(round_half_toward_zero),
 -            absolute_far.map(round_half_toward_zero),
 -        );
-+        // quiet.md: a box with some size keeps at least one device pixel on each side (#500)
++        // a box with some size keeps at least one device pixel on each side (#500)
 +        let (left, right) = snap_device_span(absolute_outer_origin.x, absolute_far.x);
 +        let (top, bottom) = snap_device_span(absolute_outer_origin.y, absolute_far.y);
 +        let snapped_bounds = Bounds::from_corners(point(left, top), point(right, bottom));
@@ -39,7 +39,7 @@ index 82b9bbecd59630002833047325de95ec796bba60..7ce7589caacd3c18c0f4ff45ad35b2f0
 -            size: self.size.to_taffy(rem_size, scale_factor),
 -            min_size: self.min_size.to_taffy(rem_size, scale_factor),
 -            max_size: self.max_size.to_taffy(rem_size, scale_factor),
-+            // quiet.md: a positive width or height stays at least one device pixel (#500)
++            // a positive width or height stays at least one device pixel (#500)
 +            size: extent_to_taffy(&self.size, rem_size, scale_factor),
 +            min_size: extent_to_taffy(&self.min_size, rem_size, scale_factor),
 +            max_size: extent_to_taffy(&self.max_size, rem_size, scale_factor),
@@ -50,7 +50,7 @@ index 82b9bbecd59630002833047325de95ec796bba60..7ce7589caacd3c18c0f4ff45ad35b2f0
      }
  }
  
-+/// quiet.md: a box's width and height, rounded like other lengths but never from a positive
++/// a box's width and height, rounded like other lengths but never from a positive
 +/// length to nothing: `h(px(0.5))` at 1x is one device pixel, not zero (#500).
 +fn extent_to_taffy<U>(size: &Size<Length>, rem_size: Pixels, scale_factor: f32) -> TaffySize<U>
 +where
@@ -81,7 +81,7 @@ index 13ee752dadf00ac0f4f2e450bb908ba544550943..fc6eaad0de5147581acefa5a629bdc87
      }
  }
  
-+/// quiet.md: a length (a width or height) on whole device pixels, at least one when it is positive,
++/// a length (a width or height) on whole device pixels, at least one when it is positive,
 +/// as browsers keep a 0.5px box and Apple a hairline: 0.5pt at 1x rounded to nothing (#500).
 +#[inline]
 +pub(crate) fn round_extent_to_device_pixel(logical: f32, scale_factor: f32) -> f32 {
@@ -89,7 +89,7 @@ index 13ee752dadf00ac0f4f2e450bb908ba544550943..fc6eaad0de5147581acefa5a629bdc87
 +    if logical > 0.0 { snapped.max(1.0) } else { snapped }
 +}
 +
-+/// quiet.md: a span `near..far` already in device pixels, its edges rounded to the nearest pixel.
++/// a span `near..far` already in device pixels, its edges rounded to the nearest pixel.
 +/// A span that covers some of a pixel but rounds to nothing keeps one: the pixel its middle is
 +/// nearer to, so it moves less than half a pixel (#500). Widths that round to one or more pixels
 +/// are left as plain edge rounding gives them.
@@ -180,7 +180,7 @@ index 5c6dda6cb46abbf79152ff135d6dfdabb8d9733b..f24801883319a1349eca0fbc587d4461
 -        let top = round_to_device_pixel(bounds.top().0, scale_factor);
 -        let right = round_to_device_pixel(bounds.right().0, scale_factor).max(left);
 -        let bottom = round_to_device_pixel(bounds.bottom().0, scale_factor).max(top);
-+        // quiet.md: a non-empty side keeps at least one device pixel (#500)
++        // a non-empty side keeps at least one device pixel (#500)
 +        let (left, right) =
 +            snap_device_span(bounds.left().0 * scale_factor, bounds.right().0 * scale_factor);
 +        let (top, bottom) =

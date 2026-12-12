@@ -8,7 +8,7 @@ index d7037da57e4c5a993c60dfd2ed2f1679003f2d5c..66518ebe3392d08bfce6085e939c4be4
                  break_ligatures = !break_ligatures;
              }
  
-+            // quiet.md: a line that opens with a right-to-left letter reads right
++            // a line that opens with a right-to-left letter reads right
 +            // to left, so neutral characters and embedded left-to-right words
 +            // take their places as on macOS (CoreText picks the paragraph
 +            // direction from the text). A finite width keeps the run origins
@@ -38,7 +38,7 @@ index d7037da57e4c5a993c60dfd2ed2f1679003f2d5c..66518ebe3392d08bfce6085e939c4be4
              )?;
              let width = px(renderer_context.width);
 +            if rtl_paragraph {
-+                // quiet.md: runs left to right, as CoreText returns them.
++                // runs left to right, as CoreText returns them.
 +                runs.sort_by(|a, b| {
 +                    let x = |r: &ShapedRun| r.glyphs.first().map_or(0., |g| g.position.x.as_f32());
 +                    x(a).total_cmp(&x(b))
@@ -51,11 +51,11 @@ index d7037da57e4c5a993c60dfd2ed2f1679003f2d5c..66518ebe3392d08bfce6085e939c4be4
      runs: &'b mut Vec<ShapedRun>,
      layout: &'b IDWriteTextLayout,
      width: f32,
-+    /// quiet.md: the line reads right to left; run origins come from DirectWrite.
++    /// the line reads right to left; run origins come from DirectWrite.
 +    rtl_paragraph: bool,
 +}
 +
-+/// quiet.md: characters of right-to-left scripts (Hebrew, Arabic, Syriac,
++/// characters of right-to-left scripts (Hebrew, Arabic, Syriac,
 +/// Thaana, N'Ko and their presentation forms), as in `gpui::line_layout`.
 +fn is_rtl_char(c: char) -> bool {
 +    matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
@@ -92,7 +92,7 @@ index d7037da57e4c5a993c60dfd2ed2f1679003f2d5c..66518ebe3392d08bfce6085e939c4be4
                  )?
              };
  
-+            // quiet.md: a right-to-left run lists its glyphs in reading order.
++            // a right-to-left run lists its glyphs in reading order.
 +            // Draw them from its right edge so the first letter sits on the
 +            // right, as CoreText does. An even bidi level still leaves that
 +            // run in reading order drawn to the right (#507, Arabic words

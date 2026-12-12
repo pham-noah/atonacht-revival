@@ -12,7 +12,7 @@ index 4dfcce75d6d717574415ba8212a9acb6ec86b56e..a8e6b79730a8ed3d51ae46716521d521
                                            min_filter::linear);
 -  float4 color =
 -      atlas_texture.sample(atlas_texture_sampler, input.tile_position);
-+  // quiet.md: keep the linear filter inside the sprite's tile. An image drawn
++  // keep the linear filter inside the sprite's tile. An image drawn
 +  // larger than its pixels (a 2x SVG on a 3x screen) puts its edge pixels'
 +  // samples less than half a texel inside the tile, and the filter mixed in
 +  // the neighbouring tile's edge: a faint line along the image's side.

@@ -20,7 +20,7 @@ index 8573fe4030997708a98ca8f1755bff434aef997f..b921dc7bf35f4f87e86863560da3d28a
      /// meaning we lost all the allocated gpu textures and scene resources.
      skip_draws: bool,
 +
-+    /// quiet.md: the devices a failed device-lost recovery was given; the
++    /// the devices a failed device-lost recovery was given; the
 +    /// next draw tries again with them (at the window's current size) instead
 +    /// of the app crashing, and draws nothing until it works.
 +    pending_recovery: Option<DirectXDevices>,
@@ -45,7 +45,7 @@ index 8573fe4030997708a98ca8f1755bff434aef997f..b921dc7bf35f4f87e86863560da3d28a
                  .context("DirectXRenderer handling device lost")
 -        })
 +        });
-+        // quiet.md: retry on the next draw instead of giving up.
++        // retry on the next draw instead of giving up.
 +        self.pending_recovery = result.is_err().then(|| directx_devices.clone());
 +        result
      }
@@ -71,7 +71,7 @@ index 8573fe4030997708a98ca8f1755bff434aef997f..b921dc7bf35f4f87e86863560da3d28a
          }
          self.width = width;
          self.height = height;
-+        // quiet.md: while recovering from device lost there is no swap chain;
++        // while recovering from device lost there is no swap chain;
 +        // recovery builds one at this size.
 +        if self.pending_recovery.is_some() || self.devices.is_none() || self.resources.is_none() {
 +            return Ok(());
@@ -100,7 +100,7 @@ index 5e3c68eb3c09815dd326d4a51dfa5b438cb3f3fd..2db07fd02be3c2f0575f9477bef3b3d0
          }
          let devices = lparam.0 as *const DirectXDevices;
          let devices = unsafe { &*devices };
-+        // quiet.md: a renderer that could not recover tries again on its next
++        // a renderer that could not recover tries again on its next
 +        // draw (DirectXRenderer::pending_recovery) instead of crashing the app.
          if let Err(err) = self
              .state
@@ -111,7 +111,7 @@ index 5e3c68eb3c09815dd326d4a51dfa5b438cb3f3fd..2db07fd02be3c2f0575f9477bef3b3d0
 -            panic!("Device lost: {err}");
 +            log::error!("Device lost: {err:#}");
 +        }
-+        // quiet.md: the blur behind the window is gone after the driver
++        // the blur behind the window is gone after the driver
 +        // restarts. Switch it off first; setting the same accent again may be
 +        // ignored.
 +        let appearance = self.state.background_appearance.get();
@@ -129,7 +129,7 @@ index a5f0d49e704515bf798c7aff3430e6ebbfa7e308..c8ac22db9261d156b865a749c5740be2
                      if check_device_lost(&directx_device.device)
                          || invalidate_devices.fetch_and(false, Ordering::Acquire)
                      {
-+                        // quiet.md: the device is still lost (a driver restart can take
++                        // the device is still lost (a driver restart can take
 +                        // longer than the retries): the next vsync tries again.
                          if let Err(err) = handle_gpu_device_lost(
                              &mut directx_device,
@@ -182,7 +182,7 @@ index 4247866dacc492dee8cb00eee6926c443a015978..3f70e9b132c1ac73af2e8167e188092d
      }
  }
  
-+// quiet.md: split out of `set_background_appearance` so device-lost recovery
++// split out of `set_background_appearance` so device-lost recovery
 +// can apply it again.
 +pub(crate) fn apply_background_appearance(hwnd: HWND, background_appearance: WindowBackgroundAppearance) {
 +    // using Dwm APIs for Mica and MicaAlt backdrops.

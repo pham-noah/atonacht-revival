@@ -302,7 +302,7 @@ fn write_meta(conn: &Connection, base: &Base, names: &[String]) -> Result<()> {
         }
     }
     let mut meta = conn.prepare("INSERT INTO _meta VALUES (?, ?)")?;
-    for (k, v) in [("format", FORMAT.to_string()), ("app", "Quiet.md".to_string()), ("readme", README.to_string())] { meta.execute(params![k, v])?; }
+    for (k, v) in [("format", FORMAT.to_string()), ("app", "Atonacht".to_string()), ("readme", README.to_string())] { meta.execute(params![k, v])?; }
     Ok(())
 }
 
@@ -938,7 +938,7 @@ mod tests {
         assert_eq!(grid(&conn, "select type, options from _fields where name = '开始'")[0], [t("date"), t(r#"{"date":"cn","time":true}"#)]);
         assert_eq!(grid(&conn, "select table_name, type from _views where name = '看板'")[0], [t("读书清单"), t("kanban")]);
         assert_eq!(grid(&conn, "select * from _tables order by position"), [[Sql::Integer(base_ids[0]), t("读书清单"), Sql::Integer(0), Sql::Integer(30)], [Sql::Integer(base_ids[1]), t("作者"), Sql::Integer(1), Sql::Integer(14)]]);
-        assert_eq!(grid(&conn, "select key, value from _meta where key != 'readme' order by key"), [[t("app"), t("Quiet.md")], [t("format"), t("2")]]);
+        assert_eq!(grid(&conn, "select key, value from _meta where key != 'readme' order by key"), [[t("app"), t("Atonacht")], [t("format"), t("2")]]);
         assert!(text(&grid(&conn, "select value from _meta where key = 'readme'")[0][0]).contains("_order"));
         let config: serde_json::Value = serde_json::from_str(&text(&grid(&conn, "select config from _views where name = '在读'")[0][0])).unwrap();
         assert_eq!(config["folded"], serde_json::json!(["", "想读\u{1f}x", "读完"]));

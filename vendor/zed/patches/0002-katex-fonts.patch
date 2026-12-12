@@ -12,7 +12,7 @@ index 63dd0fc62fb3dd21c87826842e9eb2c137c9f01f..9eee3e5e1a22de4a7496d106415e35fb
                  // but we need to be able to load it for rendering Windows icons in
                  // the Storybook (on macOS).
                  let is_segoe_fluent_icons = font.full_name() == "Segoe Fluent Icons";
-+                // quiet.md: KaTeX's symbol faces (Size1-4, AMS, Caligraphic,
++                // KaTeX's symbol faces (Size1-4, AMS, Caligraphic,
 +                // Script) have no lowercase letters.
 +                let is_katex = font.full_name().starts_with("KaTeX_");
  

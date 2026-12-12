@@ -16,7 +16,7 @@ index cb8b47ed0166ba1bf67842766cd50cdd30e8a6d2..e752722a886d7c53597824e331de511a
      /// The scale factor of this image on render.
      pub(crate) scale_factor: f32,
      data: SmallVec<[Frame; 1]>,
-+    /// quiet.md: the size of a still image whose pixels were let go (`hollow`).
++    /// the size of a still image whose pixels were let go (`hollow`).
 +    hollow: Option<Size<DevicePixels>>,
  }
  
@@ -29,7 +29,7 @@ index cb8b47ed0166ba1bf67842766cd50cdd30e8a6d2..e752722a886d7c53597824e331de511a
          }
      }
  
-+    /// quiet.md: the same image (id, size) without its pixels, for one already
++    /// the same image (id, size) without its pixels, for one already
 +    /// in the windows' atlases: they never read the pixels again. A window
 +    /// that still needs them lists the image in `Window::take_missing_images`.
 +    /// Animated images stay whole.
@@ -42,12 +42,12 @@ index cb8b47ed0166ba1bf67842766cd50cdd30e8a6d2..e752722a886d7c53597824e331de511a
 +        })
 +    }
 +
-+    /// quiet.md: whether `hollow` made this.
++    /// whether `hollow` made this.
 +    pub fn is_hollow(&self) -> bool {
 +        self.hollow.is_some()
 +    }
 +
-+    /// quiet.md: pixels per display pixel, so a downscaled decode keeps the
++    /// pixels per display pixel, so a downscaled decode keeps the
 +    /// original's natural size (`render_size`).
 +    pub fn with_scale_factor(mut self, scale_factor: f32) -> Self {
 +        self.scale_factor = scale_factor;
@@ -85,7 +85,7 @@ index 27a6ef7381113e724cc3704ca8c1bb533b3fe339..c1408f0aec3a641d71296b1184b39362
      is_minimizable: bool,
      last_window_bounds: WindowBounds,
      sprite_atlas: Arc<dyn PlatformAtlas>,
-+    /// quiet.md: hollow images painted without a tile since the last take.
++    /// hollow images painted without a tile since the last take.
 +    missing_images: Vec<crate::ImageId>,
      text_system: Rc<WindowTextSystem>,
      text_rendering_mode: Rc<Cell<TextRenderingMode>>,
@@ -102,13 +102,13 @@ index 27a6ef7381113e724cc3704ca8c1bb533b3fe339..c1408f0aec3a641d71296b1184b39362
          image
      }
  
-+    /// quiet.md: hollow images (`RenderImage::hollow`) this window could not
++    /// hollow images (`RenderImage::hollow`) this window could not
 +    /// draw since the last call: their owner should decode them again.
 +    pub fn take_missing_images(&mut self) -> Vec<crate::ImageId> {
 +        std::mem::take(&mut self.missing_images)
 +    }
 +
-     /// quiet.md: whether something was invalidated since the last frame was drawn.
+     /// whether something was invalidated since the last frame was drawn.
      pub fn needs_draw(&self) -> bool {
          self.invalidator.is_dirty()
 @@ -5557,18 +5566,22 @@ impl Window {
@@ -116,7 +116,7 @@ index 27a6ef7381113e724cc3704ca8c1bb533b3fe339..c1408f0aec3a641d71296b1184b39362
          };
  
 -        let tile = self
-+        // quiet.md: a hollow image not in this atlas is skipped and listed.
++        // a hollow image not in this atlas is skipped and listed.
 +        let Some(tile) = self
              .sprite_atlas
              .get_or_insert_with(params.into(), &mut || {

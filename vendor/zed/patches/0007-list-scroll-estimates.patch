@@ -14,7 +14,7 @@ index 070d4b081eadd13fde1726792b01d557f1964653..ec99a49cca9fb11e1245cd7805aab9f2
          self.0.borrow().last_layout_bounds.unwrap_or_default()
      }
  
-+    /// quiet.md: (scroll offset, content height, viewport height) for a
++    /// (scroll offset, content height, viewport height) for a
 +    /// scrollbar. Only items that have been on screen are measured, so every
 +    /// other one counts at the average measured height.
 +    pub fn estimated_scroll_metrics(&self) -> (Pixels, Pixels, Pixels) {
@@ -32,7 +32,7 @@ index 070d4b081eadd13fde1726792b01d557f1964653..ec99a49cca9fb11e1245cd7805aab9f2
 +        (offset, content, bounds.size.height)
 +    }
 +
-+    /// quiet.md: scroll so the estimated `offset` (see
++    /// scroll so the estimated `offset` (see
 +    /// `estimated_scroll_metrics`) is at the top of the viewport.
 +    pub fn scroll_to_estimated_offset(&self, offset: Pixels) {
 +        let top = {

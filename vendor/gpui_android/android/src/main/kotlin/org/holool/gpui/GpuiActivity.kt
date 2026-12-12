@@ -47,11 +47,11 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
     private var configDirty = false
     private var lastSnapshot = ""
     private var backCallback: OnBackInvokedCallback? = null
-    // quiet.md: the window isn't drawn (the system splash stays) until GPUI's first frame, at most 2 s.
+    // the window isn't drawn (the system splash stays) until GPUI's first frame, at most 2 s.
     private var firstFrame = false
     private val shownAt = android.os.SystemClock.uptimeMillis()
     private val ime get() = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-    // quiet.md: links from ACTION_VIEW intents (the launch's, then onNewIntent's), kept until GPUI has started.
+    // links from ACTION_VIEW intents (the launch's, then onNewIntent's), kept until GPUI has started.
     private val pendingUrls = mutableListOf<String>()
     private fun takeUrl(i: Intent?) { if (i?.action == Intent.ACTION_VIEW) i.dataString?.let { pendingUrls += it } }
     private fun deliverUrls() { if (!started) return; val urls = pendingUrls.toList(); pendingUrls.clear(); urls.forEach { GpuiNative.openUrl(it) }; if (urls.isNotEmpty()) wake() }
@@ -108,7 +108,7 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
     /** Thread-safe wakeup; schedules one vsync rather than polling when idle. */
     fun wake(){if(Looper.myLooper()!=Looper.getMainLooper()){ui.post{wake()};return};if(!scheduled&&started&&surfaceLive&&resumed){scheduled=true;Choreographer.getInstance().postFrameCallback(this)}}
     override fun doFrame(frameTimeNanos:Long){scheduled=false;if(!started||!surfaceLive||!resumed)return;GpuiNative.frame();firstFrame=true;refreshInput()}
-    // quiet.md: the system's light/dark, the status and navigation bars' icons, haptics, the language, font scale.
+    // the system's light/dark, the status and navigation bars' icons, haptics, the language, font scale.
     private fun isNight()=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
     override fun onConfigurationChanged(config:Configuration){super.onConfigurationChanged(config);if(started){GpuiNative.appearance(isNight());GpuiNative.resize(view.width.coerceAtLeast(1),view.height.coerceAtLeast(1),resources.displayMetrics.density)};wake()}
     open fun languageTag():String=resources.configuration.locales[0].toLanguageTag()
@@ -126,10 +126,10 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
     fun backEnabled(value:Boolean){appHandlesBack=value}
     @Deprecated("Uses GPUI back routing and the system keyboard dismissal")
     override fun onBackPressed(){routeBack()}
-    // quiet.md: Back at the top goes to the background (Android 12+'s way for a launcher's activity), the app kept.
+    // Back at the top goes to the background (Android 12+'s way for a launcher's activity), the app kept.
     private fun routeBack(){if(view.rootWindowInsets?.isVisible(WindowInsets.Type.ime())==true){hideKeyboard()}else if(started&&appHandlesBack){GpuiNative.back()}else toBackground()}
     fun toBackground(){runOnUiThread{moveTaskToBack(true)}}
-    // quiet.md: GPUI's prompt_for_paths / prompt_for_new_path through the system's document picker (Storage Access
+    // GPUI's prompt_for_paths / prompt_for_new_path through the system's document picker (Storage Access
     // Framework). The app reads and writes paths: a picked document (a folder, recursively) is copied into the cache;
     // a save target is a file in the cache whose every finished write is copied to the chosen document.
     private var saveName="Untitled"
@@ -196,7 +196,7 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
         observer.startWatching();watching.add(observer)
         ui.postDelayed({observer.stopWatching();watching.remove(observer)},600_000)
     }
-    /** quiet.md: a file the app hands to the system (`open_with_system`); an app shares it with a FileProvider (QuietActivity). */
+    /** a file the app hands to the system (`open_with_system`); an app shares it with a FileProvider (QuietActivity). */
     open fun openWithSystem(path:String){}
     fun setWindowTitle(title:String){setTitle(title)}
     fun openUrl(url:String){ui.post{runCatching{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}}}
@@ -220,7 +220,7 @@ internal class GpuiView(private val host:GpuiActivity):SurfaceView(host),Surface
         out.inputType=InputType.TYPE_CLASS_TEXT
         if(config.optString("action") in listOf("Enter","Unspecified",""))out.inputType=out.inputType or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         if(config.optBoolean("autocorrect"))out.inputType=out.inputType or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-        // quiet.md: never TYPE_TEXT_FLAG_NO_SUGGESTIONS: several Chinese, Japanese and Korean input methods take it as a
+        // never TYPE_TEXT_FLAG_NO_SUGGESTIONS: several Chinese, Japanese and Korean input methods take it as a
         // field without composition and type raw letters. Suggestions off asks for nothing.
         out.inputType=out.inputType or when(config.optString("capitalize")){"Words"->InputType.TYPE_TEXT_FLAG_CAP_WORDS;"Sentences"->InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;"Characters"->InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;else->0}
         out.imeOptions=EditorInfo.IME_FLAG_NO_FULLSCREEN or when(config.optString("action")){"Done"->EditorInfo.IME_ACTION_DONE;"Go"->EditorInfo.IME_ACTION_GO;"Next"->EditorInfo.IME_ACTION_NEXT;"Previous"->EditorInfo.IME_ACTION_PREVIOUS;"Search"->EditorInfo.IME_ACTION_SEARCH;"Send"->EditorInfo.IME_ACTION_SEND;"Enter"->EditorInfo.IME_ACTION_NONE;else->EditorInfo.IME_ACTION_UNSPECIFIED}

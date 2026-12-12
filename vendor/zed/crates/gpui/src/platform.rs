@@ -1336,7 +1336,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn background_appearance(&self) -> WindowBackgroundAppearance;
     fn set_title(&mut self, title: &str);
     fn set_background_appearance(&self, background_appearance: WindowBackgroundAppearance);
-    /// quiet.md: change the smallest content size the user can resize the window to.
+    /// change the smallest content size the user can resize the window to.
     fn set_min_size(&self, _size: Size<Pixels>) {}
     fn minimize(&self);
     fn zoom(&self);
@@ -1369,7 +1369,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     fn on_appearance_changed(&self, callback: Box<dyn FnMut()>);
     fn on_button_layout_changed(&self, _callback: Box<dyn FnMut()>) {}
     fn draw(&self, scene: &Scene);
-    /// quiet.md: draws `scene` and shows it in the same Core Animation
+    /// draws `scene` and shows it in the same Core Animation
     /// transaction as native view changes made during this frame (macOS);
     /// elsewhere `draw`.
     fn draw_in_transaction(&self, scene: &Scene) {
@@ -1453,7 +1453,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
 
     fn update_ime_position(&self, _bounds: Bounds<Pixels>);
 
-    /// quiet.md: let the system input method compose (`true`) or keep it out of the way (`false`),
+    /// let the system input method compose (`true`) or keep it out of the way (`false`),
     /// for a modal editor whose keys are commands outside its insert mode. Called every frame with
     /// the same value; implementations act only on a change. A no-op where unsupported.
     fn set_ime_active(&self, _active: bool) {}
@@ -1509,7 +1509,7 @@ pub trait PlatformWindow: HasWindowHandle + HasDisplayHandle {
     /// Renders the given scene to a texture and returns the pixel data as an RGBA image.
     /// This does not present the frame to screen - useful for visual testing where we want
     /// to capture what would be rendered without displaying it or requiring the window to be visible.
-    // quiet.md: also outside tests, for scripted captures (devtools).
+    // also outside tests, for scripted captures (devtools).
     fn render_to_image(&self, _scene: &Scene) -> Result<RgbaImage> {
         anyhow::bail!("render_to_image not implemented for this platform")
     }
@@ -1620,7 +1620,7 @@ pub trait PlatformTextSystem: Send + Sync {
     fn glyph_for_char(&self, font_id: FontId, ch: char) -> Option<GlyphId>;
     /// Get raster bounds for a glyph.
     fn glyph_raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>>;
-    /// quiet.md: a glyph's outline in font units, y up, for drawing text with
+    /// a glyph's outline in font units, y up, for drawing text with
     /// another rasterizer (the board's CPU renderer). None for bitmap glyphs
     /// and where a platform can't tell.
     fn glyph_outline(&self, _font_id: FontId, _glyph_id: GlyphId) -> Option<Vec<crate::GlyphOutlineCmd>> {
@@ -3003,7 +3003,7 @@ pub struct PathPromptOptions {
     pub multiple: bool,
     /// The prompt to show to a user when selecting a path
     pub prompt: Option<SharedString>,
-    /// quiet.md: file extensions (without the dot) the prompt lets the user
+    /// file extensions (without the dot) the prompt lets the user
     /// pick; `None` allows any file. Only honoured on macOS.
     pub extensions: Option<Vec<SharedString>>,
 }
@@ -3598,7 +3598,7 @@ pub struct ClipboardString {
     pub text: String,
     /// Optional metadata associated with this clipboard string.
     pub metadata: Option<String>,
-    /// quiet.md: the HTML flavor beside the text, as the platform stores it:
+    /// the HTML flavor beside the text, as the platform stores it:
     /// Windows' `HTML Format` (CF_HTML, header and all) or the `text/html`
     /// target on Linux; a whole page in macOS's `public.html`. Read on
     /// Windows and Linux (the app reads macOS's), written everywhere.
@@ -3615,7 +3615,7 @@ impl ClipboardString {
         }
     }
 
-    /// quiet.md: the same string with an HTML flavor (see [`Self::html`]).
+    /// the same string with an HTML flavor (see [`Self::html`]).
     pub fn with_html(mut self, html: String) -> Self {
         self.html = Some(html);
         self

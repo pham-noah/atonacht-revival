@@ -771,9 +771,11 @@ struct Local {
 }
 
 /// The default library's folder, in the user's Documents (`Store::default_in`).
-pub const DEFAULT_NAME: &str = "Quiet Notes";
-/// What builds before 2026-11-26 named it; a library by that name stays the default.
+pub const DEFAULT_NAME: &str = "Atonacht";
+/// What earlier builds named it; a library by either name stays the default.
 pub const OLD_DEFAULT_NAME: &str = "Quiet.md";
+/// The interim name between `OLD_DEFAULT_NAME` and `DEFAULT_NAME`.
+pub const MID_DEFAULT_NAME: &str = "Quiet Notes";
 
 /// `library.json`: where the library is when it isn't the default.
 #[derive(Serialize, Deserialize)]
@@ -1182,8 +1184,8 @@ impl Store {
             .unwrap_or_else(|| Self::chosen(crate::vfs::read(Self::location_file()).ok().and_then(|b| serde_json::from_slice::<Location>(&b).ok()).map(|l| crate::paths::rehome(l.path)), Self::default_dir))
     }
 
-    /// Whether `root` is where every build, earlier ones too, finds the library without
-    /// `library.json`: `Quiet.md` in `docs`.
+    /// Whether `root` is the place every build finds the library without
+    /// `library.json`: the oldest default folder (`Quiet.md`) in `docs`.
     fn needs_no_pointer(root: &Path, docs: &Path) -> bool { root == docs.join(OLD_DEFAULT_NAME) }
 
     /// The library `library.json` names (`remembered`) when it names one, else the default.
@@ -1200,13 +1202,16 @@ impl Store {
     /// The user's Documents, where the default library lives.
     fn documents() -> PathBuf { dirs::document_dir().or_else(|| dirs::home_dir().map(|h| h.join("Documents"))).unwrap_or_else(|| PathBuf::from(".")) }
 
-    /// The default library in `docs` (the user's Documents): `Quiet Notes` for someone new
-    /// ("Quiet.md" read like a Markdown file in Finder, 2026-11-26), the `Quiet.md` builds
-    /// before that made wherever it is there, even beside a `Quiet Notes`: nobody's library
-    /// is renamed, moved or doubled.
+    /// The default library in `docs` (the user's Documents): `Atonacht`
+    /// for someone new; an earlier build's folder (`Quiet Notes`, then
+    /// `Quiet.md`) stays the default wherever it is there, even beside an
+    /// `Atonacht`: nobody's library is renamed, moved or doubled.
     pub fn default_in(docs: &Path) -> PathBuf {
-        let old = docs.join(OLD_DEFAULT_NAME);
-        if old.fs_is_dir() { old } else { docs.join(DEFAULT_NAME) }
+        for name in [OLD_DEFAULT_NAME, MID_DEFAULT_NAME] {
+            let old = docs.join(name);
+            if old.fs_is_dir() { return old; }
+        }
+        docs.join(DEFAULT_NAME)
     }
 
     /// 应用级设置: preferences, shortcuts, themes, emoji and the window's
@@ -4893,18 +4898,18 @@ mod tests {
     thread_local!(pub static STAY_5: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
     #[test]
-    fn someone_new_gets_quiet_notes_and_an_old_library_stays_the_default() {
+    fn someone_new_gets_atonacht_and_an_old_library_stays_the_default() {
         let docs = crate::vfs::temp_dir().join(format!("fdl-test-docs-{}", uuid::Uuid::new_v4()));
         crate::vfs::create_dir_all(&docs).unwrap();
-        assert_eq!(Store::default_in(&docs), docs.join("Quiet Notes"), "a new install");
+        assert_eq!(Store::default_in(&docs), docs.join("Atonacht"), "a new install");
+        crate::vfs::create_dir_all(docs.join("Quiet Notes")).unwrap();
+        assert_eq!(Store::default_in(&docs), docs.join("Quiet Notes"), "the interim folder stays the default");
         crate::vfs::create_dir_all(docs.join("Quiet.md")).unwrap();
-        assert_eq!(Store::default_in(&docs), docs.join("Quiet.md"), "a library builds before made, at the default place");
-        crate::vfs::create_dir_all(docs.join("Quiet Notes").join(INTERNAL)).unwrap();
-        assert_eq!(Store::default_in(&docs), docs.join("Quiet.md"), "both there: the old one, nothing doubled");
+        assert_eq!(Store::default_in(&docs), docs.join("Quiet.md"), "both there: the oldest one, nothing doubled");
         let elsewhere = docs.join("Elsewhere");
         assert_eq!(Store::chosen(Some(elsewhere.clone()), || Store::default_in(&docs)), elsewhere, "library.json's place, whatever is in Documents");
         assert_eq!(Store::chosen(Some("relative".into()), || Store::default_in(&docs)), docs.join("Quiet.md"), "a pointer that isn't a place: the default");
-        // Earlier builds read only library.json and look in Quiet.md without it: anywhere else is written down.
+        // Earlier builds read only library.json and look in the oldest folder without it: anywhere else is written down.
         assert!(Store::needs_no_pointer(&docs.join("Quiet.md"), &docs));
         assert!(!Store::needs_no_pointer(&docs.join("Quiet Notes"), &docs) && !Store::needs_no_pointer(&elsewhere, &docs));
         let _ = crate::vfs::remove_dir_all(&docs);

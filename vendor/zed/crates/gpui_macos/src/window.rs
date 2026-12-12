@@ -2297,7 +2297,7 @@ impl PlatformWindow for MacWindow {
     }
 
     fn set_ime_active(&self, active: bool) {
-        // quiet.md: the input source is the whole system's, so one window at a time holds it: the one
+        // the input source is the whole system's, so one window at a time holds it: the one
         // that turned the input method off, with the source to give back (null when it was already
         // an ASCII one). Another window's `true` (each window calls every frame) leaves it alone.
         static HELD: Mutex<Option<(usize, usize)>> = Mutex::new(None);

@@ -28,7 +28,7 @@ index 2469b81f583f765e97a05c918bbb52fb74d3de9f..4411d7a3506328ffcb0055406f2fbb5d
 -                    let ph = (lh as f64 * dpr).round() as u32;
 -                    (pw, ph, lw, lh)
 -                };
-+            // quiet.md: Chrome can report device-pixel sizes at the host DPR
++            // Chrome can report device-pixel sizes at the host DPR
 +            // while a viewport override advertises a different DPR. Always
 +            // take layout bounds from the CSS box. Keep the observed backing
 +            // size only when it agrees with the CSS box within pixel rounding.

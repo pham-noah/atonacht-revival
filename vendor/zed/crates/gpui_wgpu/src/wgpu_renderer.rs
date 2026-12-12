@@ -407,7 +407,7 @@ impl WgpuRenderer {
                 surface_caps
                     .formats
                     .iter()
-                    // quiet.md: `is_srgb` in wgpu 30.0.2 (upstream's git wgpu: has_srgb_suffix).
+                    // `is_srgb` in wgpu 30.0.2 (upstream's git wgpu: has_srgb_suffix).
                     .find(|format| !format.is_srgb())
                     .copied()
             })

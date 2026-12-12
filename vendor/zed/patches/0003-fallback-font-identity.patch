@@ -16,7 +16,7 @@ index 9eee3e5e1a22de4a7496d106415e35fb1d802013..36cbf9291af2ef06bee2a026c790832d
      fonts: Vec<FontKitFont>,
      font_selections: HashMap<Font, FontId>,
 -    font_ids_by_postscript_name: HashMap<String, FontId>,
-+    /// quiet.md: several faces can share a PostScript name with different
++    /// several faces can share a PostScript name with different
 +    /// glyph tables (CoreText's fallback copy of PingFang SC vs. the family
 +    /// in PingFang.ttc), so keep them all and tell them apart by glyph count.
 +    font_ids_by_postscript_name: HashMap<String, SmallVec<[FontId; 2]>>,

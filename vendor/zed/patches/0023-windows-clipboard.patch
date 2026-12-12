@@ -36,7 +36,7 @@ index 11eb2a8129bdd2aef5c9bf9ebfa4608d82f6c564..096caf018dae1fb3bd443532f8b83f1e
      Some(ClipboardItem { entries })
  }
  
-+/// quiet.md: what the document can paste. A bitmap tool may list CF_DIB
++/// what the document can paste. A bitmap tool may list CF_DIB
 +/// before its PNG: take the PNG, or turn the bitmap into one (a document
 +/// stores it, and BMP files are large). Copied files that are all images
 +/// paste as those images; other copied files paste as their paths, one per
@@ -79,7 +79,7 @@ index 11eb2a8129bdd2aef5c9bf9ebfa4608d82f6c564..096caf018dae1fb3bd443532f8b83f1e
 +    }
 +}
 +
-+/// quiet.md: a copied image file, read as the image it holds.
++/// a copied image file, read as the image it holds.
 +fn read_image_file(path: &std::path::Path) -> Option<ClipboardEntry> {
 +    let ext = path.extension()?.to_str()?.to_ascii_lowercase();
 +    let format = match ext.as_str() {
@@ -96,7 +96,7 @@ index 11eb2a8129bdd2aef5c9bf9ebfa4608d82f6c564..096caf018dae1fb3bd443532f8b83f1e
 +    Some(ClipboardEntry::Image(Image { format, bytes, id }))
 +}
 +
-+/// quiet.md: a device-independent bitmap as a BMP file. Only a 40-byte
++/// a device-independent bitmap as a BMP file. Only a 40-byte
 +/// BITMAPINFOHEADER keeps BI_BITFIELDS / BI_ALPHABITFIELDS masks after the
 +/// header; V4 and V5 headers hold them inside (upstream's
 +/// convert_dib_to_bmp adds 12 bytes for those too and shifts the picture).

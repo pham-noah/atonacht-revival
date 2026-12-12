@@ -9,19 +9,19 @@ use std::sync::{Mutex, OnceLock};
 static FILE: OnceLock<Mutex<File>> = OnceLock::new();
 static OPENED: OnceLock<PathBuf> = OnceLock::new();
 
-/// `~/Library/Logs/quiet.md` on macOS, `%LOCALAPPDATA%\quiet.md\logs` on
+/// `~/Library/Logs/Atonacht` on macOS, `%LOCALAPPDATA%\Atonacht\logs` on
 /// Windows; independent of where the program itself lives.
 pub fn dir() -> PathBuf {
     if let Some(d) = std::env::var_os("QUIET_MD_LOG_DIR") { return PathBuf::from(d) }
     #[cfg(target_os = "macos")]
-    let base = dirs::home_dir().map(|h| h.join("Library").join("Logs").join("quiet.md"));
+    let base = dirs::home_dir().map(|h| h.join("Library").join("Logs").join("Atonacht"));
     #[cfg(not(target_os = "macos"))]
-    let base = dirs::data_local_dir().map(|d| d.join("quiet.md").join("logs"));
-    base.unwrap_or_else(|| fdl_core::vfs::temp_dir().join("quiet.md-logs"))
+    let base = dirs::data_local_dir().map(|d| d.join("Atonacht").join("logs"));
+    base.unwrap_or_else(|| fdl_core::vfs::temp_dir().join("atonacht-logs"))
 }
 
 /// The file actually written (the temp fallback included).
-pub fn path() -> PathBuf { OPENED.get().cloned().unwrap_or_else(|| dir().join("quiet-md.log")) }
+pub fn path() -> PathBuf { OPENED.get().cloned().unwrap_or_else(|| dir().join("atonacht.log")) }
 
 struct Logger;
 
@@ -39,14 +39,14 @@ impl log::Log for Logger {
 pub fn init() {
     let open = |dir: PathBuf| -> std::io::Result<File> {
         std::fs::create_dir_all(&dir)?;
-        let p = dir.join("quiet-md.log");
+        let p = dir.join("atonacht.log");
         let big = std::fs::metadata(&p).is_ok_and(|m| m.len() > 1 << 20);
-        if big { let _ = std::fs::rename(&p, dir.join("quiet-md.old.log")); }
+        if big { let _ = std::fs::rename(&p, dir.join("atonacht.old.log")); }
         let f = OpenOptions::new().create(true).append(true).open(&p)?;
         let _ = OPENED.set(p);
         Ok(f)
     };
-    if let Ok(f) = open(dir()).or_else(|_| open(fdl_core::vfs::temp_dir().join("quiet.md-logs"))) { let _ = FILE.set(Mutex::new(f)); }
+    if let Ok(f) = open(dir()).or_else(|_| open(fdl_core::vfs::temp_dir().join("atonacht-logs"))) { let _ = FILE.set(Mutex::new(f)); }
     let _ = log::set_logger(&Logger).map(|()| log::set_max_level(log::LevelFilter::Info));
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -60,7 +60,7 @@ pub fn init() {
 /// The panicking stack as raw return addresses and the binary's load address:
 /// release builds carry no symbols, so the backtrace above reads as unknown
 /// frames. Resolve with the debug info scripts/release.sh keeps, e.g.
-/// `atos -o quiet_md.dSYM -l <base> <addresses>` on macOS.
+/// `atos -o atonacht.dSYM -l <base> <addresses>` on macOS.
 fn frames() -> String {
     use std::ffi::c_void;
     #[cfg_attr(target_family = "wasm", allow(unused_mut))]

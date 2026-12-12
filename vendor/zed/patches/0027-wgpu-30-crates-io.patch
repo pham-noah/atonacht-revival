@@ -1,4 +1,4 @@
-quiet.md: build gpui_wgpu against wgpu 30.0.2 from crates.io
+build gpui_wgpu against wgpu 30.0.2 from crates.io
 
 Upstream takes wgpu from a git revision of gfx-rs/wgpu (30.0.0 plus later
 changes); we use the crates.io release so that a build never clones another
@@ -15,7 +15,7 @@ index 37e9a0aab450026d5e380ef523d973af3546fd9e..3337986b353b0f6ec89ef73ce3a6e118
                  trace: wgpu::Trace::Off,
                  experimental_features: wgpu::ExperimentalFeatures::disabled(),
 -                default_queue: wgpu::QueueDescriptor::default(),
-+                // quiet.md: wgpu 30.0.2 from crates.io has no `default_queue`
++                // wgpu 30.0.2 from crates.io has no `default_queue`
 +                // (upstream pins a later git revision).
              })
              .await
@@ -29,7 +29,7 @@ index 53af304a9f6e796389950948d3df2d5bec61369c..5b0c11dbeeeb55f66ef1ce6f4819c797
                      .formats
                      .iter()
 -                    .find(|format| !format.has_srgb_suffix())
-+                    // quiet.md: `is_srgb` in wgpu 30.0.2 (upstream's git wgpu: has_srgb_suffix).
++                    // `is_srgb` in wgpu 30.0.2 (upstream's git wgpu: has_srgb_suffix).
 +                    .find(|format| !format.is_srgb())
                      .copied()
              })

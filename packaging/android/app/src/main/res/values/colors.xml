@@ -1,5 +1,7 @@
 <resources>
-  <!-- The window behind the first frame: Quiet's light and dark window colours (Theme::window_bg). -->
+  <!-- The window behind the first frame matches the app's window colours (Theme::window_bg). -->
   <color name="window">#FFFFFF</color>
   <color name="paper">#F4F1ED</color>
+  <!-- Adaptive-icon background: the Atonacht mark's indigo square. -->
+  <color name="ic_launcher_background">#1B1E2E</color>
 </resources>
