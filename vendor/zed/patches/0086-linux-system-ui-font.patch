@@ -24,7 +24,7 @@ index a91818acd0e2a83c17775a7606db663dfb1feee1..07f922e788acd62b188daa75a2bdbdb7
  
  # Used in both windowing options
  ashpd = { workspace = true, optional = true }
-+# quiet.md: the system's sans for `.SystemUIFont` (text_system.rs). Already
++# the system's sans for `.SystemUIFont` (text_system.rs). Already
 +# linked through font-kit's fontconfig source.
 +yeslogic-fontconfig-sys = { version = "6.0", optional = true }
  filedescriptor = { version = "0.8.2", optional = true }
@@ -62,7 +62,7 @@ index c9bbd2defd8f37c2a5f1d01928828ec11cf4e133..31bbeb827dc69621b94432e869d2b904
  
          #[cfg(any(feature = "wayland", feature = "x11"))]
 -        let text_system = Arc::new(crate::linux::CosmicTextSystem::new("IBM Plex Sans"));
-+        // quiet.md: `.SystemUIFont` is the system's sans, not Zed's bundled IBM Plex Sans.
++        // `.SystemUIFont` is the system's sans, not Zed's bundled IBM Plex Sans.
 +        let text_system = Arc::new(crate::linux::CosmicTextSystem::new(&crate::linux::system_ui_font_family()));
          #[cfg(not(any(feature = "wayland", feature = "x11")))]
          let text_system = Arc::new(gpui::NoopTextSystem::new());
@@ -74,7 +74,7 @@ index d6571021e0647453844b7564c8cdac32926bc6a6..5ce0f9010e96b1d8c9bd26895059ef59
 @@ -1 +1,41 @@
  pub(crate) use gpui_wgpu::CosmicTextSystem;
 +
-+/// quiet.md: the family `.SystemUIFont` stands for, read when the platform
++/// the family `.SystemUIFont` stands for, read when the platform
 +/// starts: fontconfig's match for sans-serif in the locale's language (what
 +/// `fc-match sans-serif` prints), so it follows the user's and the
 +/// distribution's settings and covers CJK under a CJK locale. Noto Sans, the

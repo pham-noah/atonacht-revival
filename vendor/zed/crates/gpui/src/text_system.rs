@@ -605,7 +605,7 @@ impl TextSystem {
                 Some(font_id)
             } else {
                 let mut font_id = self.fallback_font_stack.iter().find_map(&mut lookup_font);
-                // quiet.md: then any font there is, in the same weight and style: a browser
+                // then any font there is, in the same weight and style: a browser
                 // has no system fonts behind the stack, and the panic below left every later
                 // event finding the app already borrowed. A face that can't draw it beats that.
                 if font_id.is_none() {
@@ -640,7 +640,7 @@ impl TextSystem {
     }
 }
 
-/// quiet.md: one step of a glyph outline ([`WindowTextSystem::glyph_outline`]),
+/// one step of a glyph outline ([`WindowTextSystem::glyph_outline`]),
 /// in font units, y up.
 #[allow(missing_docs)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -662,7 +662,7 @@ pub struct WindowTextSystem {
 }
 
 impl WindowTextSystem {
-    /// quiet.md: a glyph's outline in font units, y up, for drawing text with
+    /// a glyph's outline in font units, y up, for drawing text with
     /// another rasterizer (the board's CPU renderer).
     pub fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<GlyphOutlineCmd>> {
         self.text_system.platform_text_system.glyph_outline(font_id, glyph_id)

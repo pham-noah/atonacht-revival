@@ -8,7 +8,7 @@ What it does: the Activity (`android/.../GpuiActivity.kt`) owns the run loop (Ch
 
 ## Local changes
 
-Each is marked with a `quiet.md:` comment.
+Each carries a comment saying what was added and why.
 
 | Where | Change | Why |
 |---|---|---|

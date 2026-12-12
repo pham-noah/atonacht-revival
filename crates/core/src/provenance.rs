@@ -1,5 +1,5 @@
-//! Who is writing (docs/design/agent-safety-net.md §1): the app, the `quiet`
-//! CLI on its own or inside an agent (Claude Code, Codex …), an MCP client, a
+//! Who is writing (docs/design/agent-safety-net.md §1): the app, the
+//! command-line tool on its own or inside an agent (Claude Code, Codex …), an MCP client, a
 //! script, a sync, or a program we cannot name. Each process says once who it
 //! is (`set_actor`); writes in between `begin_batch` and the guard's drop are
 //! one batch, the unit the timeline groups and a rollback undoes. Nothing here
@@ -12,14 +12,14 @@ use std::sync::Mutex;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ActorKind {
-    /// Quiet itself, a person typing.
+    /// The app itself, a person typing.
     #[default]
     App,
-    /// The `quiet` command line tool (possibly inside an agent: see `Actor::name`).
+    /// The command line tool (possibly inside an agent: see `Actor::name`).
     Cli,
-    /// An MCP client through `quiet mcp`.
+    /// An MCP client.
     Mcp,
-    /// A `quiet run` script.
+    /// A script run through the command line tool.
     Script,
     /// Cloud or GitHub sync bringing another device's change.
     Sync,
@@ -49,7 +49,7 @@ impl Actor {
     pub fn app() -> Actor { Actor::new(ActorKind::App, crate::store::device().name) }
     pub fn external() -> Actor { Actor::new(ActorKind::External, "") }
 
-    /// The `quiet` CLI, named after the agent it runs in when the environment
+    /// The command line tool, named after the agent it runs in when the environment
     /// says (`QUIET_ACTOR` first: an agent or script that names itself).
     pub fn cli(kind: ActorKind) -> Actor {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());

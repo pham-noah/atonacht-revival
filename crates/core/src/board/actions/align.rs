@@ -16,7 +16,7 @@ use crate::board::types::Element;
 
 fn group_count(elements: &[Element], a: &AppState) -> Option<usize> {
     let selected = get_selected_elements(elements, &a.selected_element_ids, SelectedOpts::default());
-    // TODO upstream: enable aligning / distributing frames
+    // Frames are not aligned or distributed.
     if selected.iter().any(|e| e.is_frame_like()) { return None; }
     Some(get_selected_elements_by_group(&selected, &crate::board::utils::array_to_map(elements), &a.selected_group_ids, a.editing_group_id.as_deref()).len())
 }

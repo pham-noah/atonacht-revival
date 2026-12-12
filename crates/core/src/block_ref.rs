@@ -1,8 +1,6 @@
-//! Blocks named the way the `quiet` CLI names them, shared with the app so a
-//! ref the CLI hands over (`quiet open DOC#REF`) finds the same block there. A
-//! ref is a block's position, 1-based and dotted through children (`#3.1`),
-//! with a fingerprint of the block's kind and text (`#3.1~k7f2`): the block at
-//! that position must still have that fingerprint, else the one block in the
+//! Blocks named by position plus a fingerprint of kind and text, so a ref
+//! (`DOC#3.1~k7f2`) handed to the app finds the same block: the block at that
+//! position must still have that fingerprint, else the one block in the
 //! document that has it is taken (it moved).
 
 use crate::model::{Block, BlockId, BlockKind, Document, RichText};

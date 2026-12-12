@@ -1167,7 +1167,7 @@ impl WaylandConnection {
                                 client.common.borrow_mut().appearance = appearance;
                                 client.windows.values().cloned().collect::<Vec<_>>()
                             };
-                            // quiet.md: appearance callbacks can query the platform and
+                            // appearance callbacks can query the platform and
                             // update menus: release the client borrow before running them.
                             for mut window in windows {
                                 window.set_appearance(appearance);

@@ -339,14 +339,14 @@ impl Platform for IosPlatform {
         false
     }
 
-    // quiet.md: the Files app is iOS's file manager. It opens at a folder
+    // the Files app is iOS's file manager. It opens at a folder
     // through `shareddocuments:`, the scheme Files registers for it.
     fn reveal_path(&self, path: &Path) {
         let folder = if path.is_dir() { path } else { path.parent().unwrap_or(path) };
         super::system::open_in_files(folder);
     }
 
-    // quiet.md: a folder opens in Files; a file goes to the share sheet
+    // a folder opens in Files; a file goes to the share sheet
     // (`UIActivityViewController`), from which it is opened in or sent to
     // another app.
     fn open_with_system(&self, path: &Path) {

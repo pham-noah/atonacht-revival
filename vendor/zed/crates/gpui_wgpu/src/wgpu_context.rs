@@ -475,7 +475,7 @@ impl WgpuContext {
                 memory_hints: wgpu::MemoryHints::MemoryUsage,
                 trace: wgpu::Trace::Off,
                 experimental_features: wgpu::ExperimentalFeatures::disabled(),
-                // quiet.md: wgpu 30.0.2 from crates.io has no `default_queue`
+                // wgpu 30.0.2 from crates.io has no `default_queue`
                 // (upstream pins a later git revision).
             })
             .await

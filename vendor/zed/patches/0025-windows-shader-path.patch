@@ -14,7 +14,7 @@ index b921dc7bf35f4f87e86863560da3d28ad7937237..26718a007b1a06986ce17a05a09a3e98
  
              let ret = D3DCompileFromFile(
 -                &HSTRING::from(shader_path.to_str().unwrap()),
-+                // quiet.md: as a wide string; the checkout may sit under a non-ASCII path.
++                // as a wide string; the checkout may sit under a non-ASCII path.
 +                &HSTRING::from(shader_path.as_path()),
                  None,
                  include_handler,

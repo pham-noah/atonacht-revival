@@ -14,7 +14,7 @@ index 36cbf9291af2ef06bee2a026c790832d28987bd5..854947b305ba781d65f84ccaedf24850
      font_ids_by_postscript_name: HashMap<String, SmallVec<[FontId; 2]>>,
      font_ids_by_font_key: HashMap<FontKey, SmallVec<[FontId; 4]>>,
      postscript_names_by_font_id: HashMap<FontId, String>,
-+    /// quiet.md: synthetic italics. Twins of upright faces that draw sheared,
++    /// synthetic italics. Twins of upright faces that draw sheared,
 +    /// for italic text in a family without an italic face (PingFang), as
 +    /// browsers do.
 +    oblique: HashSet<FontId>,

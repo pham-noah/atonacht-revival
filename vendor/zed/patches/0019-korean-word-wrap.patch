@@ -19,7 +19,7 @@ index fea2c7921ceb70786c8929ef43cd9854b2cb4eb0..848f5ca9518c617fdac34898a46bf3ff
 +            .filter(move |&ix| !Self::inside_hangul_word(text, ix))
 +    }
 +
-+    /// quiet.md: Korean puts spaces between words, so it wraps by word (어절)
++    /// Korean puts spaces between words, so it wraps by word (어절)
 +    /// like Latin: no break inside a run of Hangul and letters ("Quiet.md를").
 +    /// UAX #14 allows one between any two Hangul syllables. A word longer than
 +    /// the line still breaks between characters.
@@ -42,7 +42,7 @@ index fea2c7921ceb70786c8929ef43cd9854b2cb4eb0..848f5ca9518c617fdac34898a46bf3ff
          );
      }
  
-+    // quiet.md: Korean wraps by word; Chinese by character, keeping closing
++    // Korean wraps by word; Chinese by character, keeping closing
 +    // punctuation with what precedes it; right-to-left words stay whole.
 +    #[test]
 +    fn test_break_indices_quiet_md() {

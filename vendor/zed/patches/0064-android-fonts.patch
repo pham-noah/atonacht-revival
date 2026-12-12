@@ -20,7 +20,7 @@ index 9fc86c31ca00df8ee8c7a0513ff0f2ba127bfdd6..c7f1c8c83b3c775aaed337fa8d145448
          }))
      }
  
-+    /// quiet.md: Android has no fontconfig, and cosmic-text keeps no fallback list for it, so
++    /// Android has no fontconfig, and cosmic-text keeps no fallback list for it, so
 +    /// CJK, emoji and symbols drew as boxes. The system's font directories are scanned
 +    /// (memory-mapped, read when a face is first shaped) and fallback follows Android's own
 +    /// fonts.xml order, with the CJK face picked by `locale` (`zh-CN`, `zh-TW`, `ja`, …).
@@ -57,7 +57,7 @@ index 9fc86c31ca00df8ee8c7a0513ff0f2ba127bfdd6..c7f1c8c83b3c775aaed337fa8d145448
      }
  }
 +
-+/// quiet.md: the font fallback Android itself uses (frameworks/base/data/fonts/fonts.xml).
++/// the font fallback Android itself uses (frameworks/base/data/fonts/fonts.xml).
 +struct AndroidFallback;
 +
 +impl cosmic_text::Fallback for AndroidFallback {

@@ -1237,7 +1237,7 @@ pub struct Window {
     is_minimizable: bool,
     last_window_bounds: WindowBounds,
     sprite_atlas: Arc<dyn PlatformAtlas>,
-    /// quiet.md: hollow images painted without a tile since the last take.
+    /// hollow images painted without a tile since the last take.
     missing_images: Vec<crate::ImageId>,
     text_system: Rc<WindowTextSystem>,
     text_rendering_mode: Rc<Cell<TextRenderingMode>>,
@@ -1289,7 +1289,7 @@ pub struct Window {
         SingleSubscriberSet<Box<dyn FnMut(WindowVisibility, &mut Window, &mut App) -> bool>>,
     hovered: Rc<Cell<bool>>,
     pub(crate) needs_present: Rc<Cell<bool>>,
-    /// quiet.md: see [`Window::present_next_frame_in_transaction`].
+    /// see [`Window::present_next_frame_in_transaction`].
     present_in_transaction: Cell<bool>,
     /// The rendered scene's [`Scene::animation_frame_interval`]. While it is
     /// `Some`, the scene must keep being presented even when nothing is redrawn.
@@ -2676,7 +2676,7 @@ impl Window {
     {
         let view = cx.new(|cx| build_view(self, cx));
         self.root = Some(view.clone().into());
-        // quiet.md: the window's handle says what its root is: `downcast` to
+        // the window's handle says what its root is: `downcast` to
         // the new type must find it.
         self.handle.state_type = TypeId::of::<E>();
         cx.window_handles.insert(self.handle.id, self.handle);
@@ -2774,7 +2774,7 @@ impl Window {
         }
     }
 
-    /// quiet.md: the last frame's tab stops in tab order (a focus trap keeps to those it contains).
+    /// the last frame's tab stops in tab order (a focus trap keeps to those it contains).
     pub fn tab_stops(&mut self) -> Vec<FocusHandle> {
         self.rendered_frame.tab_stops.ordered()
     }
@@ -3223,13 +3223,13 @@ impl Window {
     /// Renders the current frame's scene to a texture and returns the pixel data as an RGBA image.
     /// This does not present the frame to screen - useful for visual testing where we want
     /// to capture what would be rendered without displaying it or requiring the window to be visible.
-    // quiet.md: also outside tests, for scripted captures (devtools).
+    // also outside tests, for scripted captures (devtools).
     pub fn render_to_image(&self) -> anyhow::Result<image::RgbaImage> {
         self.platform_window
             .render_to_image(&self.rendered_frame.scene)
     }
 
-    /// quiet.md: runs pending next-frame callbacks, draws a frame and renders
+    /// runs pending next-frame callbacks, draws a frame and renders
     /// it offscreen without presenting. Works while the display link is
     /// stopped (occluded window, locked screen). For scripted captures.
     pub fn render_offscreen(&mut self, cx: &mut App) -> anyhow::Result<image::RgbaImage> {
@@ -3243,13 +3243,13 @@ impl Window {
         image
     }
 
-    /// quiet.md: hollow images (`RenderImage::hollow`) this window could not
+    /// hollow images (`RenderImage::hollow`) this window could not
     /// draw since the last call: their owner should decode them again.
     pub fn take_missing_images(&mut self) -> Vec<crate::ImageId> {
         std::mem::take(&mut self.missing_images)
     }
 
-    /// quiet.md: whether something was invalidated since the last frame was drawn.
+    /// whether something was invalidated since the last frame was drawn.
     pub fn needs_draw(&self) -> bool {
         self.invalidator.is_dirty()
     }
@@ -3431,14 +3431,14 @@ impl Window {
         self.platform_window.window_controls()
     }
 
-    /// quiet.md: show the next frame in the same Core Animation transaction
+    /// show the next frame in the same Core Animation transaction
     /// as native views changed while rendering it (macOS), so they appear
     /// together instead of the native change landing a refresh ahead.
     pub fn present_next_frame_in_transaction(&self) {
         self.present_in_transaction.set(true);
     }
 
-    /// quiet.md: change the smallest content size the user can resize the
+    /// change the smallest content size the user can resize the
     /// window to (macOS and Windows; elsewhere the size given at creation stays).
     pub fn set_window_min_size(&self, size: Size<Pixels>) {
         self.platform_window.set_min_size(size);
@@ -3700,7 +3700,7 @@ impl Window {
     #[inline]
     fn snap_bounds(&self, bounds: Bounds<Pixels>) -> Bounds<ScaledPixels> {
         let scale_factor = self.scale_factor();
-        // quiet.md: a non-empty side keeps at least one device pixel (#500)
+        // a non-empty side keeps at least one device pixel (#500)
         let (left, right) =
             snap_device_span(bounds.left().0 * scale_factor, bounds.right().0 * scale_factor);
         let (top, bottom) =
@@ -5028,7 +5028,7 @@ impl Window {
                 corner_radii: Corners::default(),
                 color: shadow.color.opacity(opacity),
                 shape_bounds,
-                // quiet.md: grow the corners with the spread as CSS does, so a ring drawn by a
+                // grow the corners with the spread as CSS does, so a ring drawn by a
                 // spread shadow (a focus halo) is as wide at the corners as along the sides.
                 shape_corner_radii: spread_corners(corner_radii, shadow.spread_radius).scale(scale_factor),
                 inset: false.into(),
@@ -5592,7 +5592,7 @@ impl Window {
             frame_index,
         };
 
-        // quiet.md: a hollow image not in this atlas is skipped and listed.
+        // a hollow image not in this atlas is skipped and listed.
         let Some(tile) = self
             .sprite_atlas
             .get_or_insert_with(params.into(), &mut || {
@@ -6411,7 +6411,7 @@ impl Window {
                 self.dispatch_mouse_event(&down, cx);
                 cx.propagate_event = true;
                 self.dispatch_mouse_event(&up, cx);
-                // quiet.md: a finger leaves nothing hovered once lifted (UIKit has no hover for
+                // a finger leaves nothing hovered once lifted (UIKit has no hover for
                 // touches): park the pointer outside the window so the tapped row's hover style
                 // doesn't stay until the next touch.
                 self.mouse_position = point(px(-1.0e4), px(-1.0e4));
@@ -7221,7 +7221,7 @@ impl Window {
         self.platform_window.toggle_simple_fullscreen();
     }
 
-    /// quiet.md: whether the system input method may compose in this window (`PlatformWindow::set_ime_active`).
+    /// whether the system input method may compose in this window (`PlatformWindow::set_ime_active`).
     pub fn set_ime_active(&self, active: bool) {
         self.platform_window.set_ime_active(active);
     }
@@ -11129,7 +11129,7 @@ mod inspector_tests {
     }
 }
 
-/// quiet.md: CSS's outer shadow corner, the radius plus the spread, easing to sharp for a sharp
+/// CSS's outer shadow corner, the radius plus the spread, easing to sharp for a sharp
 /// corner (css-backgrounds-3 §7.1.1) and shrinking to zero for a negative spread.
 fn spread_corners(r: Corners<Pixels>, s: Pixels) -> Corners<Pixels> {
     let grow = |r: Pixels| {

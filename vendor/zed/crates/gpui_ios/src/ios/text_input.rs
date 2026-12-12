@@ -136,7 +136,7 @@ define_class!(
     unsafe impl NSObjectProtocol for TextInputView {}
 
     impl TextInputView {
-        // quiet.md: hardware keys GPUI binds (shortcuts with ⌘ or ⌃, arrows,
+        // hardware keys GPUI binds (shortcuts with ⌘ or ⌃, arrows,
         // Return, Delete, Tab, Esc) go to GPUI as key events; plain typing and
         // anything unhandled continue to UIKit, which calls insertText.
         #[unsafe(method(pressesBegan:withEvent:))]
@@ -209,7 +209,7 @@ define_class!(
         }
         #[unsafe(method(insertText:))]
         fn insert_text(&self, text: &NSString) {
-            // quiet.md: the soft keyboard's Return is the Enter key, as on a hardware keyboard.
+            // the soft keyboard's Return is the Enter key, as on a hardware keyboard.
             if text.to_string() == "\n" && self.with_handler(|handler| handler.marked_text_range().is_none()).unwrap_or(true) && self.key("enter", gpui::Modifiers::default()) { return; }
             self.edit(|handler| handler.replace_text_in_range(None, &text.to_string()));
         }
@@ -221,7 +221,7 @@ define_class!(
                 let mut range = selection.range;
                 if range.is_empty() {
                     let start = handler.text_input_editable_range().map_or(0, |range| range.start);
-                    // quiet.md: at the start of the editable text (the caret's block) Delete
+                    // at the start of the editable text (the caret's block) Delete
                     // is the Backspace key, so the editor can merge blocks.
                     if range.start <= start { needs_key = true; return; }
                     let Some(text) = read_text(handler, start..range.start) else { return; };

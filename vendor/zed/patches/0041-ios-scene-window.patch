@@ -9,7 +9,7 @@ index 3e81578a11695cd53145b7174f3531e6a95d6a22..e42db72e2346111c2664af3f8933be3a
          let (window, screen_bounds_cg, scale) = if let Some(scene) = window_scene {
              let screen = scene.screen();
 -            let bounds = screen.bounds();
-+            // quiet.md: the scene sizes its window. iPadOS 26 runs apps in
++            // the scene sizes its window. iPadOS 26 runs apps in
 +            // resizable windows smaller than the screen; a frame set to the
 +            // screen's bounds drew past the window and ignored resizing.
              let window = UIWindow::initWithWindowScene(UIWindow::alloc(main_thread), scene);

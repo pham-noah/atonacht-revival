@@ -103,7 +103,7 @@ fn generate_fallback_array(fallbacks: &FontFallbacks, font: &mut FontKitFont) ->
     unsafe {
         let fallback_array = CFArrayCreateMutable(kCFAllocatorDefault, 0, &kCFTypeArrayCallBacks);
         for user_fallback in fallbacks.fallback_list() {
-            // quiet.md: look the fallback up by name, as GPUI 0.2 did. A
+            // look the fallback up by name, as GPUI 0.2 did. A
             // family-name + traits descriptor resolves "PingFang SC" to the
             // family in PingFang.ttc instead of the system's UI copy, whose
             // outlines the app's CJK text was tuned with (see also

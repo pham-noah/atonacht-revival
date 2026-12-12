@@ -34,7 +34,7 @@ fn only_quiet_mds_files_are_synced() {
 #[test]
 fn gitignore_keeps_the_persons_rules() {
     let block = gitignore("");
-    assert!(block.starts_with("# >>> Quiet.md") && block.ends_with("# <<< Quiet.md\n") && block.contains("\n.quiet/history/\n"), "{block}");
+    assert!(block.starts_with("# >>> Atonacht") && block.ends_with("# <<< Atonacht\n") && block.contains("\n.quiet/history/\n"), "{block}");
     // Added after what is there.
     assert_eq!(gitignore("node_modules/"), format!("node_modules/\n\n{block}"));
     assert_eq!(gitignore("a\n"), format!("a\n\n{block}"));

@@ -8,7 +8,7 @@ index 81ac2468ba3ed2e42dfdbc2947238428ba7d5b00..e1e50a7b0ad0a39e55142795ac4e50fe
      fn glyph_for_char(&self, font_id: FontId, ch: char) -> Option<GlyphId>;
      /// Get raster bounds for a glyph.
      fn glyph_raster_bounds(&self, params: &RenderGlyphParams) -> Result<Bounds<DevicePixels>>;
-+    /// quiet.md: a glyph's outline in font units, y up, for drawing text with
++    /// a glyph's outline in font units, y up, for drawing text with
 +    /// another rasterizer (the board's CPU renderer). None for bitmap glyphs
 +    /// and where a platform can't tell.
 +    fn glyph_outline(&self, _font_id: FontId, _glyph_id: GlyphId) -> Option<Vec<crate::GlyphOutlineCmd>> {
@@ -25,7 +25,7 @@ index 0b75b980e6e440682a78db3e8b8ef94d71189026..d8653ab0142726d92e6582714644766d
      }
  }
  
-+/// quiet.md: one step of a glyph outline ([`WindowTextSystem::glyph_outline`]),
++/// one step of a glyph outline ([`WindowTextSystem::glyph_outline`]),
 +/// in font units, y up.
 +#[allow(missing_docs)]
 +#[derive(Clone, Copy, Debug, PartialEq)]
@@ -44,7 +44,7 @@ index 0b75b980e6e440682a78db3e8b8ef94d71189026..d8653ab0142726d92e6582714644766d
  }
  
  impl WindowTextSystem {
-+    /// quiet.md: a glyph's outline in font units, y up, for drawing text with
++    /// a glyph's outline in font units, y up, for drawing text with
 +    /// another rasterizer (the board's CPU renderer).
 +    pub fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<GlyphOutlineCmd>> {
 +        self.text_system.platform_text_system.glyph_outline(font_id, glyph_id)
@@ -61,7 +61,7 @@ index ccd90c5f4141946768335d38eb8b843db2adbd81..430f37fa336d7149a5e1d8797952d254
  }
  
  impl PlatformTextSystem for AppleTextSystem {
-+    // quiet.md: outlines for the board's CPU renderer (synthetic italics
++    // outlines for the board's CPU renderer (synthetic italics
 +    // sheared like their raster).
 +    fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<gpui::GlyphOutlineCmd>> {
 +        use font_kit::{hinting::HintingOptions, outline::OutlineSink};
@@ -106,10 +106,10 @@ index ccd90c5f4141946768335d38eb8b843db2adbd81..430f37fa336d7149a5e1d8797952d254
          self.0.write().add_fonts(fonts)
      }
 @@ -323,8 +364,10 @@ impl AppleTextSystemState {
-                 // quiet.md: KaTeX's symbol faces (Size1-4, AMS, Caligraphic,
+                 // KaTeX's symbol faces (Size1-4, AMS, Caligraphic,
                  // Script) have no lowercase letters.
                  let is_katex = font.full_name().starts_with("KaTeX_");
-+                // quiet.md: nor does the board's CJK-only Xiaolai.
++                // nor does the board's CJK-only Xiaolai.
 +                let is_xiaolai = font.full_name().starts_with("Xiaolai");
  
 -                if !has_m_glyph && !is_segoe_fluent_icons && !is_katex {
@@ -125,7 +125,7 @@ index e8ce869a8025a14852c64f5fa9f7d48c6d9aafb8..dafbe027daf4646c20e4da9d010ac75c
  }
  
  impl PlatformTextSystem for WebTextSystem {
-+    // quiet.md: fonts loaded into GPUI have outlines; the browser's canvas
++    // fonts loaded into GPUI have outlines; the browser's canvas
 +    // fallback fonts don't.
 +    fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<gpui::GlyphOutlineCmd>> {
 +        if font_id.0 & CANVAS_FONT_BIT != 0 {
@@ -145,7 +145,7 @@ index 3a7c4214541e459b95439012a2d89bda482dd488..9fc86c31ca00df8ee8c7a0513ff0f2ba
  }
  
  impl PlatformTextSystem for CosmicTextSystem {
-+    // quiet.md: swash's unscaled outline (font units, y up); like the
++    // swash's unscaled outline (font units, y up); like the
 +    // rasterizer here, no synthetic oblique or bold.
 +    fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<gpui::GlyphOutlineCmd>> {
 +        use gpui::GlyphOutlineCmd as C;
@@ -193,7 +193,7 @@ index 82ff963c1d7136af3d387f05169f9f3fcbcc0455..d7037da57e4c5a993c60dfd2ed2f1679
  }
  
  impl PlatformTextSystem for DirectWriteTextSystem {
-+    // quiet.md: DirectWrite's outline at the design size (font units), y
++    // DirectWrite's outline at the design size (font units), y
 +    // flipped up; simulated oblique and bold come with the font face.
 +    fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<GlyphOutlineCmd>> {
 +        let state = self.state.read();
@@ -220,7 +220,7 @@ index 82ff963c1d7136af3d387f05169f9f3fcbcc0455..d7037da57e4c5a993c60dfd2ed2f1679
      }
  }
 +
-+/// quiet.md: collects `GetGlyphRunOutline`'s figures (y down) as
++/// collects `GetGlyphRunOutline`'s figures (y down) as
 +/// `GlyphOutlineCmd`s (y up).
 +#[implement(windows::Win32::Graphics::Direct2D::Common::ID2D1SimplifiedGeometrySink)]
 +struct OutlineSink {

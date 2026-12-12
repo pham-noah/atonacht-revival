@@ -52,7 +52,7 @@ index 430f37fa336d7149a5e1d8797952d254108d8708..c3b3c5c412f4081f1e33e2fdfeadad90
 -                    font.postscript_name(),
 -                );
 -                continue;
-+            // quiet.md: font.properties() unwraps four trait numbers. iOS leaves
++            // font.properties() unwraps four trait numbers. iOS leaves
 +            // some out (Helvetica, Arial), so they are read with defaults
 +            // (font_properties) instead of skipping the face.
 +            if font.native_font().all_traits().get(unsafe { kCTFontSymbolicTrait }).downcast::<CFNumber>().is_none() {
@@ -65,7 +65,7 @@ index 430f37fa336d7149a5e1d8797952d254108d8708..c3b3c5c412f4081f1e33e2fdfeadad90
  
      fn is_italic(&self, font_id: FontId) -> bool {
 -        self.oblique.contains(&font_id) || self.fonts[font_id.0].properties().style != FontkitStyle::Normal
-+        // quiet.md: font_properties, not font-kit's properties(): iOS leaves the
++        // font_properties, not font-kit's properties(): iOS leaves the
 +        // slant number out of some fallback faces' traits and properties() unwraps it.
 +        self.oblique.contains(&font_id) || font_properties(&self.fonts[font_id.0]).style != FontkitStyle::Normal
      }
@@ -75,7 +75,7 @@ index 430f37fa336d7149a5e1d8797952d254108d8708..c3b3c5c412f4081f1e33e2fdfeadad90
      FontkitWeight(value.0)
  }
  
-+/// quiet.md: font-kit's `Font::properties` without its unwraps: a missing
++/// font-kit's `Font::properties` without its unwraps: a missing
 +/// trait reads as regular (iOS omits some, see load_family).
 +fn font_properties(font: &FontKitFont) -> font_kit::properties::Properties {
 +    let ct = font.native_font();

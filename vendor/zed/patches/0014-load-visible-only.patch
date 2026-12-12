@@ -28,7 +28,7 @@ index 3d9d4ce6113ad88d4658f8eef770c2bc20937699..566a6d64c56a8c70a1d656e4d0acda65
  }
  
  impl AnyImageCache {
-+    /// quiet.md: read a cached result without loading or marking it used.
++    /// read a cached result without loading or marking it used.
 +    pub fn peek(
 +        &self,
 +        resource: &Resource,
@@ -59,7 +59,7 @@ index 3d9d4ce6113ad88d4658f8eef770c2bc20937699..566a6d64c56a8c70a1d656e4d0acda65
  /// An object that can handle the caching and unloading of images.
  /// Implementations of this trait should ensure that images are removed from all windows when they are no longer needed.
  pub trait ImageCache: 'static {
-+    /// quiet.md: inspect a cached result without starting a load or updating
++    /// inspect a cached result without starting a load or updating
 +    /// its last use.
 +    fn peek(&self, _resource: &Resource) -> Option<Result<Arc<RenderImage>, ImageCacheError>> {
 +        None
@@ -88,7 +88,7 @@ index 6cc5db89ab0e80be3440b9b1c3883fae563a245a..612d8e73294821872a1412b13ccb832b
  }
  
  impl Img {
-+    /// quiet.md: with explicit width and height, defer decoding until the
++    /// with explicit width and height, defer decoding until the
 +    /// image is painted inside the visible area (cards clip most of theirs).
 +    pub fn load_visible_only(mut self) -> Self {
 +        self.load_visible_only = true;

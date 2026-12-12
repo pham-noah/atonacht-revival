@@ -54,7 +54,7 @@ pub(crate) struct DirectXRenderer {
     /// meaning we lost all the allocated gpu textures and scene resources.
     skip_draws: bool,
 
-    /// quiet.md: the devices a failed device-lost recovery was given; the
+    /// the devices a failed device-lost recovery was given; the
     /// next draw tries again with them (at the window's current size) instead
     /// of the app crashing, and draws nothing until it works.
     pending_recovery: Option<DirectXDevices>,
@@ -283,7 +283,7 @@ impl DirectXRenderer {
             self.handle_device_lost_impl(directx_devices)
                 .context("DirectXRenderer handling device lost")
         });
-        // quiet.md: retry on the next draw instead of giving up.
+        // retry on the next draw instead of giving up.
         self.pending_recovery = result.is_err().then(|| directx_devices.clone());
         result
     }
@@ -479,7 +479,7 @@ impl DirectXRenderer {
     /// goes through MetalRenderer; this is the Windows analogue). Draws into
     /// the existing render target, copies it into a `D3D11_USAGE_STAGING`
     /// texture, maps it, and converts BGRA to RGBA.
-    // quiet.md: also outside tests, for the release self-test and scripted captures.
+    // also outside tests, for the release self-test and scripted captures.
     pub(crate) fn render_to_image(
         &mut self,
         scene: &Scene,
@@ -590,7 +590,7 @@ impl DirectXRenderer {
         }
         self.width = width;
         self.height = height;
-        // quiet.md: while recovering from device lost there is no swap chain;
+        // while recovering from device lost there is no swap chain;
         // recovery builds one at this size.
         if self.pending_recovery.is_some() || self.devices.is_none() || self.resources.is_none() {
             return Ok(());
@@ -1873,7 +1873,7 @@ pub(crate) mod shader_resources {
             );
 
             let ret = D3DCompileFromFile(
-                // quiet.md: as a wide string; the checkout may sit under a non-ASCII path.
+                // as a wide string; the checkout may sit under a non-ASCII path.
                 &HSTRING::from(shader_path.as_path()),
                 None,
                 include_handler,

@@ -14,7 +14,7 @@ index ab945b987a497f86b5a888330512d1d320870409..42ecfb9a765bd039abbbc09400276ca6
  }
  
  impl WrappedLine {
-+    /// quiet.md: a paragraph that wraps and opens with a right-to-left script
++    /// a paragraph that wraps and opens with a right-to-left script
 +    /// sits against the right edge, as those scripts read. Only the default
 +    /// (left) alignment changes; single rows and `paint_rows` keep theirs.
 +    fn rtl_align(&self, align: TextAlign) -> TextAlign {

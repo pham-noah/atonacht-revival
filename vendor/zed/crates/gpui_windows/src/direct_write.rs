@@ -40,7 +40,7 @@ pub(crate) struct DirectWriteTextSystem {
 
 struct DirectWriteComponents {
     locale: HSTRING,
-    // quiet.md: the locale text formats are made with (`cjk_text_locale`).
+    // the locale text formats are made with (`cjk_text_locale`).
     text_locale: HSTRING,
     factory: IDWriteFactory5,
     in_memory_loader: IDWriteInMemoryFontFileLoader,
@@ -74,7 +74,7 @@ impl DirectWriteTextSystem {
         Self::with_text_locale(None)
     }
 
-    /// quiet.md: `text_locale` overrides the one `cjk_text_locale` picks (tests).
+    /// `text_locale` overrides the one `cjk_text_locale` picks (tests).
     fn with_text_locale(text_locale: Option<&str>) -> Result<Self> {
         let factory: IDWriteFactory5 = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)? };
         // The `IDWriteInMemoryFontFileLoader` here is supported starting from
@@ -133,7 +133,7 @@ impl DirectWriteTextSystem {
 }
 
 impl PlatformTextSystem for DirectWriteTextSystem {
-    // quiet.md: DirectWrite's outline at the design size (font units), y
+    // DirectWrite's outline at the design size (font units), y
     // flipped up; simulated oblique and bold come with the font face.
     fn glyph_outline(&self, font_id: FontId, glyph_id: GlyphId) -> Option<Vec<GlyphOutlineCmd>> {
         let state = self.state.read();
@@ -327,7 +327,7 @@ impl DirectWriteState {
             let font_set = &system_font_collection.GetFontSet()?;
             let mut unicode_ranges = Vec::new();
             for family_name in fallback_list {
-                // quiet.md: by any of the family's names (`matching_fonts`).
+                // by any of the family's names (`matching_fonts`).
                 let Some((fonts, family_name)) = matching_fonts(
                     system_font_collection,
                     font_set,
@@ -398,7 +398,7 @@ impl DirectWriteState {
             gpui::font_name_with_fallbacks_shared(&family, &system_ui_font_name)
         };
         let fontset = unsafe { collection.GetFontSet().log_err()? };
-        // quiet.md: by any of the family's names (`matching_fonts`).
+        // by any of the family's names (`matching_fonts`).
         let (font, font_family_h) = unsafe {
             matching_fonts(collection, &fontset, family.as_str(), font_weight_to_dwrite(weight), font_style_to_dwrite(style))?
         };
@@ -593,7 +593,7 @@ impl DirectWriteState {
                 break_ligatures = !break_ligatures;
             }
 
-            // quiet.md: a line that opens with a right-to-left letter reads right
+            // a line that opens with a right-to-left letter reads right
             // to left, so neutral characters and embedded left-to-right words
             // take their places as on macOS (CoreText picks the paragraph
             // direction from the text). A finite width keeps the run origins
@@ -625,7 +625,7 @@ impl DirectWriteState {
             )?;
             let width = px(renderer_context.width);
             if rtl_paragraph {
-                // quiet.md: runs left to right, as CoreText returns them.
+                // runs left to right, as CoreText returns them.
                 runs.sort_by(|a, b| {
                     let x = |r: &ShapedRun| r.glyphs.first().map_or(0., |g| g.position.x.as_f32());
                     x(a).total_cmp(&x(b))
@@ -1235,11 +1235,11 @@ struct RendererContext<'t, 'a, 'b> {
     runs: &'b mut Vec<ShapedRun>,
     layout: &'b IDWriteTextLayout,
     width: f32,
-    /// quiet.md: the line reads right to left; run origins come from DirectWrite.
+    /// the line reads right to left; run origins come from DirectWrite.
     rtl_paragraph: bool,
 }
 
-/// quiet.md: characters of right-to-left scripts (Hebrew, Arabic, Syriac,
+/// characters of right-to-left scripts (Hebrew, Arabic, Syriac,
 /// Thaana, N'Ko and their presentation forms), as in `gpui::line_layout`.
 fn is_rtl_char(c: char) -> bool {
     matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
@@ -1488,7 +1488,7 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
                 )?
             };
 
-            // quiet.md: a right-to-left run lists its glyphs in reading order.
+            // a right-to-left run lists its glyphs in reading order.
             // Draw them from its right edge so the first letter sits on the
             // right, as CoreText does. An even bidi level still leaves that
             // run in reading order drawn to the right (#507, Arabic words
@@ -1811,7 +1811,7 @@ const fn make_direct_write_tag(tag_name: &str) -> DWRITE_FONT_FEATURE_TAG {
 }
 
 #[inline]
-/// quiet.md: the fonts of `family` in `fontset`, and the name that found
+/// the fonts of `family` in `fontset`, and the name that found
 /// them. A font set matches a family by its name in this system's language
 /// only, so on a Chinese Windows "Microsoft YaHei" finds nothing (微软雅黑
 /// does), and a family saved on an English system or a Mac would quietly be
@@ -1840,7 +1840,7 @@ unsafe fn matching_fonts(
         .find_map(|other| find(&other).map(|fonts| (fonts, other)))
 }
 
-/// quiet.md: the other names, in every language, of the family one of whose
+/// the other names, in every language, of the family one of whose
 /// names is `family` (`other_names`): the collection's own lookup first,
 /// else every family's names.
 unsafe fn family_names(collection: &IDWriteFontCollection1, family: &str) -> Vec<String> {
@@ -1855,7 +1855,7 @@ unsafe fn family_names(collection: &IDWriteFontCollection1, family: &str) -> Vec
     other_names(family, (0..count).filter_map(|i| unsafe { collection.GetFontFamily(i) }.ok()).map(names_of))
 }
 
-/// quiet.md: every name in `names`, whatever its language.
+/// every name in `names`, whatever its language.
 unsafe fn all_names(names: &IDWriteLocalizedStrings) -> Vec<String> {
     (0..unsafe { names.GetCount() })
         .filter_map(|i| {
@@ -1867,7 +1867,7 @@ unsafe fn all_names(names: &IDWriteLocalizedStrings) -> Vec<String> {
         .collect()
 }
 
-/// quiet.md: of the families' names (each family's in all its languages),
+/// of the families' names (each family's in all its languages),
 /// those of the first family `family` is one of, ignoring case, other than
 /// `family` itself and each once: what to look for when `family` finds nothing.
 fn other_names(family: &str, families: impl IntoIterator<Item = Vec<String>>) -> Vec<String> {
@@ -1885,7 +1885,7 @@ fn other_names(family: &str, families: impl IntoIterator<Item = Vec<String>>) ->
     out
 }
 
-/// quiet.md: the locale DirectWrite lays text out in, which decides the face
+/// the locale DirectWrite lays text out in, which decides the face
 /// its system fallback draws Han characters with (#529). The user's regional
 /// format alone is not enough: on an English Windows it is en-US, and Han
 /// fell to a face with Japanese or Traditional forms, so Simplified Chinese
@@ -2368,7 +2368,7 @@ mod tests {
     }
 }
 
-/// quiet.md: collects `GetGlyphRunOutline`'s figures (y down) as
+/// collects `GetGlyphRunOutline`'s figures (y down) as
 /// `GlyphOutlineCmd`s (y up).
 #[implement(windows::Win32::Graphics::Direct2D::Common::ID2D1SimplifiedGeometrySink)]
 struct OutlineSink {

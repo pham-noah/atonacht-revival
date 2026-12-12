@@ -174,8 +174,11 @@ pub fn titles(paths: &[String]) -> Vec<String> {
     out
 }
 
-const GITIGNORE_START: &str = "# >>> Quiet.md（自动生成，请勿修改这一段）";
-const GITIGNORE_END: &str = "# <<< Quiet.md";
+const GITIGNORE_START: &str = "# >>> Atonacht（自动生成，请勿修改这一段）";
+const GITIGNORE_END: &str = "# <<< Atonacht";
+/// The markers earlier builds wrote; recognised so their blocks are replaced, not duplicated.
+const OLD_GITIGNORE_START: &str = "# >>> Quiet.md";
+const OLD_GITIGNORE_END: &str = "# <<< Quiet.md";
 /// What a clone of the repository should leave alone (2.4); mostly older
 /// layouts' local files, since FORMAT 5 keeps them outside the library.
 const GITIGNORE: &[&str] = &[
@@ -187,25 +190,33 @@ const GITIGNORE: &[&str] = &[
 
 /// `.quiet/.gitignore`, written once when a library is made: `GITIGNORE`'s
 /// rules for `.quiet/` and for any folder, so a vault already in git (an
-/// Obsidian one) keeps Quiet's local files out without a rule of its own.
+/// Obsidian one) keeps the app's local files out without a rule of its own.
 pub fn quiet_gitignore() -> String {
     let rules = GITIGNORE.iter().filter_map(|r| r.strip_prefix(".quiet/").or((!r.contains('/')).then_some(*r)));
-    format!("# Quiet.md：本机文件，不进 git\n{}\n", rules.collect::<Vec<_>>().join("\n"))
+    format!("# Atonacht：本机文件，不进 git\n{}\n", rules.collect::<Vec<_>>().join("\n"))
 }
 
-/// `.gitignore` with Quiet's marked part put in or brought up to date;
+/// `.gitignore` with Atonacht's marked part put in or brought up to date;
 /// everything outside the markers stays as the person wrote it.
 pub fn gitignore(existing: &str) -> String {
     let block = format!("{GITIGNORE_START}\n{}\n{GITIGNORE_END}\n", GITIGNORE.join("\n"));
     let lines: Vec<&str> = existing.split_inclusive('\n').collect();
-    let start = lines.iter().position(|l| l.trim_end().starts_with("# >>> Quiet.md"));
+    let is_start = |l: &str| {
+        let t = l.trim_end();
+        t.starts_with(GITIGNORE_START) || t.starts_with(OLD_GITIGNORE_START)
+    };
+    let is_end = |l: &str| {
+        let t = l.trim_end();
+        t == GITIGNORE_END || t == OLD_GITIGNORE_END
+    };
+    let start = lines.iter().position(|l| is_start(l));
     let Some(start) = start else {
         if existing.is_empty() { return block }
         let sep = if existing.ends_with("\n\n") { "" } else if existing.ends_with('\n') { "\n" } else { "\n\n" };
         return format!("{existing}{sep}{block}");
     };
     // No end marker: the part runs to the end.
-    let end = lines[start..].iter().position(|l| l.trim_end().starts_with(GITIGNORE_END)).map_or(lines.len(), |i| start + i + 1);
+    let end = lines[start..].iter().position(|l| is_end(l)).map_or(lines.len(), |i| start + i + 1);
     format!("{}{block}{}", lines[..start].concat(), lines[end..].concat())
 }
 
@@ -435,7 +446,9 @@ pub struct Sending {
 /// A commit-message trailer naming a file whose conflict the committing
 /// device settled by keeping its own blocks over the ones it pulled; the
 /// device whose blocks lost is told (a reversed record) when it pulls.
-pub const KEPT_MINE: &str = "Quiet-Kept-Mine: ";
+pub const KEPT_MINE: &str = "Atonacht-Kept-Mine: ";
+/// The trailer earlier builds wrote; recognised alongside `KEPT_MINE` when reading history.
+pub const OLD_KEPT_MINE: &str = "Quiet-Kept-Mine: ";
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Seen { pub size: u64, pub modified: u128, pub sha: Sha }
@@ -958,7 +971,7 @@ fn round(folder: &dyn Folder, remote: &dyn SyncRemote, dir: &Path, state: &mut S
 fn kept_mine(remote: &dyn SyncRemote, from: Option<&str>, to: Option<&str>) -> HashSet<String> {
     let (Some(from), Some(to)) = (from, to) else { return HashSet::new() };
     remote.messages(from, to).unwrap_or_default().iter()
-        .flat_map(|m| m.lines().filter_map(|l| l.strip_prefix(KEPT_MINE)).map(str::to_string).collect::<Vec<_>>())
+        .flat_map(|m| m.lines().filter_map(|l| l.strip_prefix(KEPT_MINE).or_else(|| l.strip_prefix(OLD_KEPT_MINE))).map(str::to_string).collect::<Vec<_>>())
         .collect()
 }
 

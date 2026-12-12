@@ -38,7 +38,7 @@ index a24e38e4888668f6d63dfa85f82749b95de066f4..ccd90c5f4141946768335d38eb8b843d
 -        let level = ((4.0 * luminance) + 0.5).floor() as i32;
 -        level.clamp(0, 4) as u8
 +    fn glyph_dilation_for_color(&self, _color: Hsla) -> u8 {
-+        // quiet.md: one darkening level for every colour (see rasterize_glyph),
++        // one darkening level for every colour (see rasterize_glyph),
 +        // so glyphs of any colour share one rasterization.
 +        0
      }
@@ -50,7 +50,7 @@ index a24e38e4888668f6d63dfa85f82749b95de066f4..ccd90c5f4141946768335d38eb8b843d
  
 -            if cfg!(target_os = "macos") && params.dilation > 0 {
 -                let luminance = params.dilation as f64 * 0.25;
-+            // quiet.md: every colour is smoothed (stem darkening) at the
++            // every colour is smoothed (stem darkening) at the
 +            // darkest level, as the app measured against native AppKit /
 +            // Catalyst text; only the user's AppleFontSmoothing = 0 turns it off.
 +            #[cfg(target_os = "macos")]

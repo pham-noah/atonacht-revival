@@ -8,7 +8,7 @@ index a5d8c492c5c9a91edc810de583176214f0e64064..b6a0a2c4572bf40f51e675c9c4c72835
  
  struct DirectWriteComponents {
      locale: HSTRING,
-+    // quiet.md: the locale text formats are made with (`cjk_text_locale`).
++    // the locale text formats are made with (`cjk_text_locale`).
 +    text_locale: HSTRING,
      factory: IDWriteFactory5,
      in_memory_loader: IDWriteInMemoryFontFileLoader,
@@ -20,7 +20,7 @@ index a5d8c492c5c9a91edc810de583176214f0e64064..b6a0a2c4572bf40f51e675c9c4c72835
 +        Self::with_text_locale(None)
 +    }
 +
-+    /// quiet.md: `text_locale` overrides the one `cjk_text_locale` picks (tests).
++    /// `text_locale` overrides the one `cjk_text_locale` picks (tests).
 +    fn with_text_locale(text_locale: Option<&str>) -> Result<Self> {
          let factory: IDWriteFactory5 = unsafe { DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED)? };
          // The `IDWriteInMemoryFontFileLoader` here is supported starting from
@@ -55,7 +55,7 @@ index a5d8c492c5c9a91edc810de583176214f0e64064..b6a0a2c4572bf40f51e675c9c4c72835
      out
  }
  
-+/// quiet.md: the locale DirectWrite lays text out in, which decides the face
++/// the locale DirectWrite lays text out in, which decides the face
 +/// its system fallback draws Han characters with (#529). The user's regional
 +/// format alone is not enough: on an English Windows it is en-US, and Han
 +/// fell to a face with Japanese or Traditional forms, so Simplified Chinese

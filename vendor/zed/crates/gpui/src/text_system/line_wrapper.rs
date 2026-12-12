@@ -548,7 +548,7 @@ impl LineWrapper {
             .filter(move |&ix| !Self::inside_hangul_word(text, ix))
     }
 
-    /// quiet.md: Korean puts spaces between words, so it wraps by word (어절)
+    /// Korean puts spaces between words, so it wraps by word (어절)
     /// like Latin: no break inside a run of Hangul and letters ("Quiet.md를").
     /// UAX #14 allows one between any two Hangul syllables. A word longer than
     /// the line still breaks between characters.
@@ -1128,7 +1128,7 @@ mod tests {
         );
     }
 
-    // quiet.md: Korean wraps by word; Chinese by character, keeping closing
+    // Korean wraps by word; Chinese by character, keeping closing
     // punctuation with what precedes it; right-to-left words stay whole.
     #[test]
     fn test_break_indices_quiet_md() {

@@ -52,7 +52,7 @@ index e0eb71f5918b93a8599b24da1b175ad485b36298..ab945b987a497f86b5a888330512d1d3
          Ok(())
      }
  
-+    /// quiet.md: paint this line with explicit row tops (relative to
++    /// paint this line with explicit row tops (relative to
 +    /// `origin`), for rows of different heights (inline formulas, buttons).
 +    pub fn paint_rows(
 +        &self,
@@ -80,7 +80,7 @@ index e0eb71f5918b93a8599b24da1b175ad485b36298..ab945b987a497f86b5a888330512d1d3
 +        )
 +    }
 +
-+    /// quiet.md: background counterpart of [`Self::paint_rows`].
++    /// background counterpart of [`Self::paint_rows`].
 +    pub fn paint_background_rows(
 +        &self,
 +        origin: Point<Pixels>,
@@ -209,7 +209,7 @@ index e0eb71f5918b93a8599b24da1b175ad485b36298..ab945b987a497f86b5a888330512d1d3
      })
  }
  
-+/// quiet.md: distance from row `row_ix` to the next one: uniform rows unless
++/// distance from row `row_ix` to the next one: uniform rows unless
 +/// explicit row tops are given (rows grown by inline objects).
 +fn row_step(row_tops: &[Pixels], row_ix: usize, line_height: Pixels) -> Pixels {
 +    match (row_tops.get(row_ix), row_tops.get(row_ix + 1)) {

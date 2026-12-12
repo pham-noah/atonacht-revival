@@ -961,7 +961,7 @@ impl WebWindowInner {
                     .take_while(|(old_unit, new_unit)| old_unit == new_unit)
                     .count()
             });
-            // quiet.md: Shared text inside the pre-edit selection is still
+            // Shared text inside the pre-edit selection is still
             // part of a replacement. Only trim an unchanged prefix before it.
             let (element_selection_start, element_selection_end) =
                 this.ime_mirror.stored_selection();

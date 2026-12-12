@@ -42,7 +42,7 @@ use gpui::*;
 struct TrackedWindow {
     handle: SafeHwnd,
     frame_signal: Arc<PlatformFrameSignal>,
-    /// quiet.md: the window wants a frame (see `want_frame`).
+    /// the window wants a frame (see `want_frame`).
     frame_wanted: Arc<AtomicBool>,
 }
 
@@ -445,7 +445,7 @@ impl WindowsPlatform {
             .name("VSyncProvider".to_owned())
             .spawn(move || {
                 let vsync_provider = VSyncProvider::new();
-                // quiet.md: asleep until a window wants a frame, then one vsync at a time while
+                // asleep until a window wants a frame, then one vsync at a time while
                 // any shown window still wants one.
                 'parked: loop {
                     if park_vsync(&stop) {
@@ -460,7 +460,7 @@ impl WindowsPlatform {
                         if check_device_lost(&directx_device.device)
                             || invalidate_devices.fetch_and(false, Ordering::Acquire)
                         {
-                            // quiet.md: the device is still lost (a driver restart can take
+                            // the device is still lost (a driver restart can take
                             // longer than the retries): the next vsync tries again.
                             if let Err(err) = handle_gpu_device_lost(
                                 &mut directx_device,
