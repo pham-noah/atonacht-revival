@@ -121,7 +121,7 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
         if(configDirty){configDirty=false;ime.restartInput(view)}
     }
     fun inputConfigurationChanged(){configDirty=true;wake()}
-    fun showKeyboard(){ui.post{view.requestFocus();ime.showSoftInput(view,InputMethodManager.SHOW_IMPLICIT)}}
+    fun showKeyboard(){ui.post{view.requestFocus();ime.showSoftInput(view,InputMethodManager.SHOW_FORCED)}}
     fun hideKeyboard(){ui.post{ime.hideSoftInputFromWindow(view.windowToken,0)}}
     fun backEnabled(value:Boolean){appHandlesBack=value}
     @Deprecated("Uses GPUI back routing and the system keyboard dismissal")
@@ -237,11 +237,18 @@ internal class GpuiView(private val host:GpuiActivity):SurfaceView(host),Surface
         ime.updateSelection(this,selection.optInt("start"),selection.optInt("end"),marked?.optInt("start")?:-1,marked?.optInt("end")?:-1)
         connection?.update(next)
         if(previous.optBoolean("enabled")!=next.optBoolean("enabled")&&next.optBoolean("enabled")){ime.restartInput(this);host.showKeyboard()}
+        else {host.refreshInput()}
     }
     fun snapshotValue():JSONObject=snapshot
     fun edit(command:JSONObject):Boolean {val result=GpuiNative.edit(command.toString());host.refreshInput();host.wake();return result}
     override fun onTouchEvent(event:MotionEvent):Boolean {
         requestFocus()
+        // quiet.md (revival): show the soft keyboard on the gesture itself. The snapshot->showKeyboard
+        // path (enabled flip) never fired from here: enabling is already true when a touch lands, so
+        // no flip occurs, and SHOW_FORCED alone can't attach while the view has no window focus.
+        // A DOWN is a user gesture -- the one moment Android accepts the show -- and requestFocus()
+        // above has just run, so the IME has a focused editor to attach to.
+        if(event.actionMasked==MotionEvent.ACTION_DOWN&&snapshot.optBoolean("enabled"))host.showKeyboard()
         val action=event.actionMasked
         if(action==MotionEvent.ACTION_CANCEL){GpuiNative.touch(3,0,0f,0f,0f)}
         else if(action==MotionEvent.ACTION_MOVE){for(i in 0 until event.pointerCount)GpuiNative.touch(2,event.getPointerId(i),event.getX(i),event.getY(i),event.getPressure(i))}
