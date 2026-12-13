@@ -966,7 +966,13 @@ fn fetch_manifest() -> Result<Option<Manifest>, Error> {
     if !supported() {
         return Err(Error::Unsupported);
     }
-    let m = read_manifest(platform().unwrap()).map_err(Error::Failed)?;
+    let m = match read_manifest(platform().unwrap()) {
+        Ok(m) => m,
+        // No manifest published for this platform (404): nothing on offer,
+        // not a failure — the release page may carry installers only.
+        Err(e) if e.contains("(22)") => return Ok(None),
+        Err(e) => return Err(Error::Failed(e)),
+    };
     Ok(newer(&m.version, env!("CARGO_PKG_VERSION")).then_some(m))
 }
 
