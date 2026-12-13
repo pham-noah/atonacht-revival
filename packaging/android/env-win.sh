@@ -22,10 +22,22 @@ for t in aarch64-linux-android x86_64-linux-android; do
   # cc-rs uses plain clang.exe and adds --target itself (the same flags, no wrapper).
   linker=$nbin/clang$exe
   export CARGO_TARGET_${T}_LINKER=$linker
-  export RUSTFLAGS_${T}="--target=$t$API -Clink-arg=--target=$t$API"
+  # (RUSTFLAGS is set after the loop, for the ABI under build — see below.)
   export CC_${t//-/_}=$nbin/clang$exe CXX_${t//-/_}=$nbin/clang++$exe
   export AR_${t//-/_}=$nbin/llvm-ar$exe RANLIB_${t//-/_}=$nbin/llvm-ranlib$exe
 done
+# Per-target RUSTFLAGS_<target> in the shell env is IGNORED by cargo (it only honors it from
+# .cargo/config): the linker then runs without --target=<api> and lld rejects every Android
+# arg. Generic RUSTFLAGS applies to whichever target this shell builds, so set it for the
+# ABI under build ($ABIS, as build-rust-win.sh reads it; default arm64-v8a). A multi-ABI
+# build must therefore run one invocation per ABI — build-rust-win.sh callers do.
+case " ${ABIS:-arm64-v8a} " in
+  *" x86_64 "*|*" x86_64"*) ab_target=x86_64-linux-android ;;
+  *) ab_target=aarch64-linux-android ;;
+esac
+# arm64/x86_64 linker gets --target=<triple><API> via -Clink-arg only: a bare --target in
+# RUSTFLAGS collides with cargo's own --target ("Option 'target' given more than once").
+export RUSTFLAGS="-Clink-arg=--target=$ab_target$API"
 export READELF=$nbin/llvm-readelf$exe STRIP_ANDROID=$nbin/llvm-strip$exe
 # Cross-build artifacts go to the repo's target/ (absolute, since build-rust-win.sh has
 # cd'd to the repo root), or QUIET_ANDROID_TARGET_DIR. An inherited CARGO_TARGET_DIR is
