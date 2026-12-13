@@ -65,9 +65,11 @@ sign() {  # file trusted-comment signature-out
   fi
 }
 
-upload() {  # file
+upload() {  # file (MSYS path ok; converted for the native gh binary)
+  local native
+  native=$(topath "$1")
   if [ -z "${DRY_RUN:-}" ]; then
-    gh release upload "$tag" "$1" -R "$repo" --clobber >/dev/null
+    gh release upload "$tag" "$native" -R "$repo" --clobber >/dev/null
     echo "uploaded $(basename "$1")"
   else
     echo "gh release upload $tag $1 -R $repo --clobber"
@@ -83,7 +85,7 @@ python3 tools/fonts/stage.py --out "$font_stage_native" --official >"$work/fonts
 if [ -s "$work/fonts.txt" ]; then
   while IFS=$'\t' read -r f _size; do
     [ -n "$f" ] || continue
-    local_file="$font_stage/$f"
+    local_file="$font_stage_native/$f"
     [ -f "$local_file" ] && upload "$local_file"
   done < "$work/fonts.txt"
   (cd "$font_stage" && ls ./*-LICENSE.txt 2>/dev/null) | while IFS= read -r f; do
@@ -119,12 +121,13 @@ for file in "$@"; do
   fi
   size=$(stat -c %s "$file" 2>/dev/null || stat -f %z "$file")
   manifest="$work/update-$platform.json"
+  manifest_native=$(topath "$manifest")
   python3 - "$version" "$packages_url/$tag/$name" "$size" "$sig" > "$manifest" <<'PYTHON'
 import json, sys
 version, url, size, sig = sys.argv[1:]
 print(json.dumps({"version": version, "url": url, "size": int(size), "signature": open(sig).read()}, indent=2))
 PYTHON
   # Last: running copies see the new version only once the package it points at is served.
-  upload "$manifest"
+  upload "$manifest_native"
   echo "$tag/$name ($size bytes); update-$platform.json -> $version"
 done
