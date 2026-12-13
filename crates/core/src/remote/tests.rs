@@ -93,7 +93,7 @@ fn head_reads_the_branch_and_tells_empty_from_missing() {
         ("Accept", "application/vnd.github+json"),
         ("X-GitHub-Api-Version", "2022-11-28"),
         ("Authorization", "Bearer ghs_secret"),
-        ("User-Agent", "Quiet"),
+        ("User-Agent", "Atonacht"),
     ] {
         assert!(
             req.headers.iter().any(|(a, b)| a == k && b == v),

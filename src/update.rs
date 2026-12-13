@@ -1739,11 +1739,11 @@ fn tidy_renamed() {
     }
 }
 
-/// Where an update of the bundle at `app` goes: Quiet.app in place of quiet.md.app
-/// (renamed with the app, 0.2.1) unless a Quiet.app is there already; else `app`.
+/// Where an update of the bundle at `app` goes: Atonacht.app in place of quiet.md.app
+/// (renamed with the app) unless an Atonacht.app is there already; else `app`.
 #[cfg(target_os = "macos")]
 fn renamed(app: &Path) -> PathBuf {
-    let dest = app.with_file_name("Quiet.app");
+    let dest = app.with_file_name("Atonacht.app");
     let old = app
         .file_name()
         .is_some_and(|n| n.eq_ignore_ascii_case("quiet.md.app"));

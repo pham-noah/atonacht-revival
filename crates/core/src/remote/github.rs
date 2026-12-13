@@ -41,7 +41,7 @@ impl<H: Http> GitHub<H> {
                 "application/vnd.github+json".to_string(),
             ),
             ("X-GitHub-Api-Version".to_string(), "2022-11-28".to_string()),
-            ("User-Agent".to_string(), "Quiet".to_string()),
+            ("User-Agent".to_string(), "Atonacht".to_string()),
             (
                 "Authorization".to_string(),
                 format!("Bearer {}", self.token),

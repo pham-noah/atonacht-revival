@@ -5685,7 +5685,7 @@ pub(crate) fn localize(text: &str, english: bool) -> &str {
             "Another instance modified this document. The file was not overwritten. Save a copy or reload the version on disk."
         }
         "这个文档库由更新版本的 Atonacht 创建，部分内容可能无法正确显示，请升级后再编辑" => {
-            "These documents were created by a newer version of Quiet. Update the app before editing them."
+            "These documents were created by a newer version of Atonacht. Update the app before editing them."
         }
         _ => text,
     }
