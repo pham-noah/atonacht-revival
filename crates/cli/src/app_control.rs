@@ -1,7 +1,7 @@
 //! What the CLI asks of the app rather than of the library: which folders the
-//! sidebar lists (`quiet folders`, the same `folders.json` and the same
+//! sidebar lists (`atonacht-cli folders`, the same `folders.json` and the same
 //! `TopFolders` code as 添加文件夹 / 从侧栏移除; a running app follows the file), and
-//! showing a document or folder there (`quiet open`, a `quietmd://` link the
+//! showing a document or folder there (`atonacht-cli open`, a `quietmd://` link the
 //! system hands to the app, launching it if need be).
 
 use std::path::{Path, PathBuf};
@@ -29,7 +29,7 @@ fn top_folders(writing: bool) -> R<TopFolders> {
             "fixed",
             "this run's folder list is fixed (QUIET_MD_HOME is set)",
         )
-        .hint("unset QUIET_MD_HOME to change the folders Quiet lists on this computer"));
+        .hint("unset QUIET_MD_HOME to change the folders Atonacht lists on this computer"));
     }
     Ok(TopFolders::open_with(
         entries,
@@ -42,7 +42,7 @@ fn folder_json(r: &TopFolder, default: bool) -> Value {
     json!({ "name": r.name(), "path": r.path, "key": r.key, "default": default, "available": r.error.is_none(), "error": r.error })
 }
 
-/// `quiet folders [add PATH | remove NAME]`.
+/// `atonacht-cli folders [add PATH | remove NAME]`.
 pub fn folders(a: &Args, out: &mut String) -> R<()> {
     let json_out = a.has("json");
     let mut pos = a.pos.iter().map(String::as_str);
@@ -60,7 +60,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
                 return Ok(());
             }
             if list.is_empty() {
-                *out += "no folders yet: `quiet folders add PATH` adds one\n";
+                *out += "no folders yet: `atonacht-cli folders add PATH` adds one\n";
             }
             for r in &tops.folders {
                 let mut line = format!("{}\t{}\tkey {}", r.name(), r.path.display(), r.key);
@@ -78,7 +78,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
             let raw = pos.next().ok_or_else(|| {
                 fail(
                     "usage",
-                    "folders add needs a folder: quiet folders add PATH",
+                    "folders add needs a folder: atonacht-cli folders add PATH",
                 )
             })?;
             let dir =
@@ -103,7 +103,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
                         "already_open",
                         format!("{} is already open", name(&tops, &k)),
                     )
-                    .hint("`quiet folders` lists what is open"));
+                    .hint("`atonacht-cli folders` lists what is open"));
                 }
                 Err(AddError::TooBroad) => {
                     return Err(fail(
@@ -128,7 +128,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
                     Survey::Big => Some("holds a great many files"),
                 };
                 if let Some(why) = why {
-                    return Err(fail("confirm", format!("{} {why}; Quiet shows only its Markdown and Quiet documents, skips dependencies, build output and what .gitignore ignores, and adds a hidden .quiet folder", dir.display())).hint("add --force to add it anyway"));
+                    return Err(fail("confirm", format!("{} {why}; Atonacht shows only its Markdown and Atonacht documents, skips dependencies, build output and what .gitignore ignores, and adds a hidden .atonacht-cli folder", dir.display())).hint("add --force to add it anyway"));
                 }
             }
             if a.has("dry-run") {
@@ -149,7 +149,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
                 format!("{}\n", json!({ "added": folder_json(r, first) }))
             } else {
                 format!(
-                    "added {}\t{}\tkey {key}\n(used where it is, not copied; Quiet shows it in the sidebar)\n",
+                    "added {}\t{}\tkey {key}\n(used where it is, not copied; Atonacht shows it in the sidebar)\n",
                     r.name(),
                     r.path.display()
                 )
@@ -160,7 +160,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
             let spec = pos.next().ok_or_else(|| {
                 fail(
                     "usage",
-                    "folders remove needs a folder: its name, path or key (`quiet folders`)",
+                    "folders remove needs a folder: its name, path or key (`atonacht-cli folders`)",
                 )
             })?;
             let mut tops = top_folders(true)?;
@@ -200,7 +200,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
         Some("rename") => {
             let (spec, name) = (pos.next(), pos.next());
             let (Some(spec), Some(name)) = (spec, name) else {
-                return Err(fail("usage", "quiet folders rename NAME|PATH|KEY NEW"));
+                return Err(fail("usage", "atonacht-cli folders rename NAME|PATH|KEY NEW"));
             };
             let mut tops = top_folders(true)?;
             let r = one(&tops, spec)?;
@@ -259,7 +259,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
             if specs.is_empty() {
                 return Err(fail(
                     "usage",
-                    "quiet folders order NAME|KEY… (the ones named come first, in that order)",
+                    "atonacht-cli folders order NAME|KEY… (the ones named come first, in that order)",
                 ));
             }
             let mut tops = top_folders(true)?;
@@ -304,7 +304,7 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
             Ok(())
         }
         Some(x) => Err(fail("usage", format!("unknown folders command {x:?}"))
-            .hint("quiet folders [add PATH | remove F | rename F NEW | order F…]")),
+            .hint("atonacht-cli folders [add PATH | remove F | rename F NEW | order F…]")),
     }
 }
 
@@ -331,7 +331,7 @@ fn one(tops: &TopFolders, spec: &str) -> R<(String, String, PathBuf)> {
     match hits.as_slice() {
         [r] => Ok((r.key.clone(), r.name(), r.path.clone())),
         [] => Err(fail("not_found", format!("no top-level folder {spec:?}"))
-            .hint("`quiet folders` lists them with their paths and keys")),
+            .hint("`atonacht-cli folders` lists them with their paths and keys")),
         many => Err(fail(
             "ambiguous",
             format!(
@@ -362,21 +362,21 @@ fn app_key(s: &Session, key: &str) -> R<String> {
         .ok_or_else(|| {
             fail(
                 "not_open",
-                format!("{} is not open in Quiet", dir.display()),
+                format!("{} is not open in Atonacht", dir.display()),
             )
             .hint(format!(
-                "`quiet folders add {}` adds it to the sidebar",
+                "`atonacht-cli folders add {}` adds it to the sidebar",
                 dir.display()
             ))
         })
 }
 
-/// `quiet open DOC[#REF]` / `quiet open --folder FOLDER`: the app shows it.
+/// `atonacht-cli open DOC[#REF]` / `atonacht-cli open --folder FOLDER`: the app shows it.
 pub fn open(s: &mut Session, a: &Args, out: &mut String) -> R<()> {
     let (target, shown) = match (a.get("folder"), a.pos.first()) {
         _ if a.has("trash") => {
             if a.get("folder").is_some() || !a.pos.is_empty() {
-                return Err(fail("usage", "quiet open --trash takes nothing else"));
+                return Err(fail("usage", "atonacht-cli open --trash takes nothing else"));
             }
             (Target::Trash, "the trash".to_string())
         }
@@ -394,13 +394,13 @@ pub fn open(s: &mut Session, a: &Args, out: &mut String) -> R<()> {
         (Some(_), Some(_)) => {
             return Err(fail(
                 "usage",
-                "quiet open DOC[#REF], or quiet open --folder FOLDER, not both",
+                "atonacht-cli open DOC[#REF], or atonacht-cli open --folder FOLDER, not both",
             ));
         }
         (None, None) => {
             return Err(fail(
                 "usage",
-                "missing a document: quiet open DOC[#REF], --folder FOLDER or --trash",
+                "missing a document: atonacht-cli open DOC[#REF], --folder FOLDER or --trash",
             ));
         }
     };
@@ -416,7 +416,7 @@ pub fn open(s: &mut Session, a: &Args, out: &mut String) -> R<()> {
         )
     } else {
         format!(
-            "{} {shown} in Quiet\n{url}\n",
+            "{} {shown} in Atonacht\n{url}\n",
             if launched { "opening" } else { "would open" }
         )
     };
@@ -469,7 +469,7 @@ fn folder_target(s: &Session, spec: &str) -> R<(Target, String)> {
     ))
 }
 
-/// Hand `url` to the system, which passes it to Quiet (launching it when it isn't running).
+/// Hand `url` to the system, which passes it to Atonacht (launching it when it isn't running).
 fn launch(url: &str) -> R<()> {
     // Tests: the link is written down in that file instead of handed over.
     if let Some(p) = std::env::var_os("QUIET_MD_OPEN_LOG") {
@@ -506,7 +506,7 @@ fn launch(url: &str) -> R<()> {
                 String::from_utf8_lossy(&o.stderr).trim()
             ),
         )
-        .hint("is Quiet installed? Its installer registers quietmd:// links"));
+        .hint("is Atonacht installed? Its installer registers quietmd:// links"));
     }
     Ok(())
 }

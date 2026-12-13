@@ -45,7 +45,7 @@ fn library(docs: &[(&str, &str)]) -> PathBuf {
 }
 
 fn quiet(lib: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_quiet"))
+    Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .env("QUIET_MD_OPEN_LOG", lib.with_extension("open.log"))
         .arg("--library")
@@ -117,7 +117,7 @@ fn top_folders(names: &[&str]) -> (Vec<PathBuf>, PathBuf) {
 }
 
 fn tops(file: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_quiet"))
+    Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .env_remove("QUIET_MD_HOME")
         .env("QUIET_MD_FOLDERS", file)
@@ -785,7 +785,7 @@ fn board_elements_arranged() {
 fn batch_is_one_commit() {
     let lib = library(&[("Plan", "x")]);
     let run = |lib: &Path, list: &str| {
-        Command::new(env!("CARGO_BIN_EXE_quiet"))
+        Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
             .env("QUIET_NO_TELEMETRY", "1")
             .arg("--library")
             .arg(lib)

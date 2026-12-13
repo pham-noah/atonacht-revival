@@ -2089,19 +2089,19 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "Cài vào ~/.local/bin, không cần mật khẩu quản trị viên",
     ),
     (
-        "安装程序已把 quiet 加入 PATH，新开的终端里就能用。",
+        "安装程序已把 atonacht-cli 加入 PATH，新开的终端里就能用。",
         "Trình cài đặt đã thêm quiet vào PATH; mở terminal mới là dùng được.",
     ),
     (
-        "quiet 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
+        "atonacht-cli 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
         "quiet nằm trong thư mục bin của gói cài đặt, cùng chỗ với Atonacht.",
     ),
     (
-        "quiet ls\nquiet read 文件夹/文档\nquiet help",
-        "quiet ls\nquiet read Thư mục/Tài liệu\nquiet help",
+        "atonacht-cli ls\natonacht-cli read 文件夹/文档\natonacht-cli help",
+        "atonacht-cli ls\natonacht-cli read Thư mục/Tài liệu\natonacht-cli help",
     ),
     (
-        "Skill 配套的命令行工具：在终端里用 quiet 命令列出、读写、搜索文档和数据库。",
+        "Skill 配套的命令行工具：在终端里用 atonacht-cli 命令列出、读写、搜索文档和数据库。",
         "Công cụ dòng lệnh đi kèm Skill: dùng lệnh quiet trong terminal để liệt kê, đọc, ghi và tìm kiếm tài liệu và cơ sở dữ liệu.",
     ),
     (
@@ -2320,11 +2320,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("文档文件夹", "Thư mục tài liệu"),
     ("链接与搜索", "Liên kết và tìm kiếm"),
     ("网络与隐私", "Mạng và quyền riêng tư"),
-    ("匿名使用统计", "Thống kê sử dụng ẩn danh"),
-    (
-        "Atonacht 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。",
-        "Atonacht và công cụ dòng lệnh quiet gửi số liệu sử dụng ẩn danh mỗi ngày một lần, như số lần mở ứng dụng và số lần chạy mỗi lệnh. Chỉ là số đếm: không chứa thông tin cá nhân, nội dung tài liệu hay tên tệp.",
-    ),
     ("界面", "Giao diện"),
     ("文档大纲", "Mục lục tài liệu"),
     ("添加…", "Thêm…"),

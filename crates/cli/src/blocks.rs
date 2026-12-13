@@ -5,7 +5,7 @@
 //! fingerprint, else the one block in the document that has it is taken
 //! (it moved), else the ref is stale. So a ref read before someone else
 //! edited the document still finds its block or fails; it never edits
-//! another one. Inside one `quiet run` a block also has an id (`b17`) that
+//! another one. Inside one `atonacht-cli run` a block also has an id (`b17`) that
 //! stays put however the document is edited. Table cells have no refs.
 
 use fdl_core::model::{
@@ -148,7 +148,7 @@ pub fn resolve(doc: &Document, anchor: &str) -> R<BlockId> {
                 fail(
                     "stale_ref",
                     format!(
-                        "block {a} is not in this document (ids last only for one `quiet run`)"
+                        "block {a} is not in this document (ids last only for one `atonacht-cli run`)"
                     ),
                 )
                 .hint("look the block up again with blocks() or outline()")
@@ -177,7 +177,7 @@ pub fn resolve(doc: &Document, anchor: &str) -> R<BlockId> {
         let here = all.iter().find(|it| it.path == path);
         let Some(fp) = fp else {
             return here.map(|it| it.block.id)
-                .ok_or_else(|| fail("stale_ref", format!("no block at {a} ({} top-level blocks)", doc.blocks.len())).hint("the document may have changed; run `quiet outline` (or blocks()) for current refs"));
+                .ok_or_else(|| fail("stale_ref", format!("no block at {a} ({} top-level blocks)", doc.blocks.len())).hint("the document may have changed; run `atonacht-cli outline` (or blocks()) for current refs"));
         };
         if let Some(it) = here.filter(|it| fingerprint(it.block) == fp) {
             return Ok(it.block.id);
@@ -202,7 +202,7 @@ pub fn resolve(doc: &Document, anchor: &str) -> R<BlockId> {
                 (n, _) => format!("{n} blocks match {a}, none at #{at}"),
             },
         );
-        return Err(stale.hint("the document changed since you read it: run `quiet outline` or `quiet blocks` again for current refs"));
+        return Err(stale.hint("the document changed since you read it: run `atonacht-cli outline` or `atonacht-cli blocks` again for current refs"));
     }
     let heads: Vec<&Item> = all
         .iter()
@@ -220,7 +220,7 @@ pub fn resolve(doc: &Document, anchor: &str) -> R<BlockId> {
         1 => Ok(hits[0].block.id),
         0 => Err(
             fail("bad_ref", format!("no block or heading matches {a:?}"))
-                .hint("use a ref like #3 or #2.1 from `quiet outline`, or a heading's text"),
+                .hint("use a ref like #3 or #2.1 from `atonacht-cli outline`, or a heading's text"),
         ),
         _ => Err(fail(
             "ambiguous_ref",

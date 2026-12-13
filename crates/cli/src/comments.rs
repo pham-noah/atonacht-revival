@@ -148,7 +148,7 @@ impl Session {
         };
         if !page && at.is_none() {
             return Err(fail("usage", "a comment needs a block (DOC#REF) or --page")
-                .hint("refs come from `quiet outline DOC` or `quiet blocks DOC`"));
+                .hint("refs come from `atonacht-cli outline DOC` or `atonacht-cli blocks DOC`"));
         }
         let quote = arg(a, "quote").map(str::to_string);
         let id = self.edit(i, |core| {
@@ -227,7 +227,7 @@ impl Session {
                 "not_found",
                 format!("no comment {id} in {}", self.docs[i].path),
             )
-            .hint("`quiet comments DOC --status all` lists them"));
+            .hint("`atonacht-cli comments DOC --status all` lists them"));
         }
         let who = author(a);
         let reply = arg(a, "reply").map(str::to_string);

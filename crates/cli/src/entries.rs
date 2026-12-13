@@ -21,7 +21,7 @@ pub(crate) struct Item {
 
 impl Session {
     /// The document or folder `spec` names. A document made in this run is
-    /// `not_yet`; a top-level folder is `top_folder` (`quiet folders` handles those).
+    /// `not_yet`; a top-level folder is `top_folder` (`atonacht-cli folders` handles those).
     pub(crate) fn item_at(&mut self, spec: &str, rev: Option<&str>) -> R<Item> {
         let s = spec.trim();
         let folder_only = s.len() > 1 && s.ends_with('/');
@@ -75,7 +75,7 @@ impl Session {
                     "top_folder",
                     format!("{} is a top-level folder", self.top_name(&k)),
                 )
-                .hint("`quiet folders rename|remove|order` changes the top-level folders")),
+                .hint("`atonacht-cli folders rename|remove|order` changes the top-level folders")),
                 Ok(None) => Err(fail("bad_args", "主页 itself is no document or folder")),
                 Err(f) => Err(match doc {
                     Some(Err(e)) => e,
@@ -162,7 +162,7 @@ impl Session {
                         "a document or folder goes in a top-level folder, not beside them",
                     )
                     .hint(format!(
-                        "move it to the top of one: `quiet mv … {}`",
+                        "move it to the top of one: `atonacht-cli mv … {}`",
                         self.top_name(&it.top)
                     )));
                 }
@@ -234,7 +234,7 @@ impl Session {
         let it = self.item_at(spec, None)?;
         let ok = self.lib(&it.top)?.can_have_children(&it.id);
         if !ok {
-            return Err(fail("bad_place", format!("{} cannot hold child pages", it.path)).hint("a Quiet document (not a Markdown file, 画板 or 数据库) or a folder with a 正文 can"));
+            return Err(fail("bad_place", format!("{} cannot hold child pages", it.path)).hint("a Atonacht document (not a Markdown file, 画板 or 数据库) or a folder with a 正文 can"));
         }
         Ok((it.top, it.id))
     }
@@ -381,7 +381,7 @@ impl Session {
             Some(p) => {
                 if self.sandbox {
                     return Err(fail("sandbox", "a script cannot bring in a picture")
-                        .hint("set the cover with `quiet props DOC --cover FILE` from the shell"));
+                        .hint("set the cover with `atonacht-cli props DOC --cover FILE` from the shell"));
                 }
                 let dir = self.top_dir(&it.top);
                 let assets = fdl_core::store::Store::assets_in(&dir);
@@ -420,7 +420,7 @@ impl Session {
             return Err(fail(
                 "bad_args",
                 format!(
-                    "{} is a {kind}: only a Quiet document has an icon and a cover",
+                    "{} is a {kind}: only a Atonacht document has an icon and a cover",
                     it.path
                 ),
             ));
@@ -490,7 +490,7 @@ impl Session {
         if self.sandbox {
             return Err(
                 fail("sandbox", "a script cannot write files outside the library")
-                    .hint("export from the shell: quiet export DOC --to FILE"),
+                    .hint("export from the shell: atonacht-cli export DOC --to FILE"),
             );
         }
         let it = self.item(a)?;
@@ -516,7 +516,7 @@ impl Session {
             "doc" | "md" | "board" => self.doc_arg(&json!({ "doc": it.id }))?,
             "table" => {
                 return Err(fail("bad_args", format!("{} is a table", it.path))
-                    .hint("tables export as CSV: quiet table export TABLE --csv FILE"));
+                    .hint("tables export as CSV: atonacht-cli table export TABLE --csv FILE"));
             }
             k => {
                 return Err(fail(
@@ -589,7 +589,7 @@ impl Session {
             _ => {
                 return Err(fail(
                     "bad_args",
-                    format!("export to FILE.md: {ext:?} is not one Quiet writes"),
+                    format!("export to FILE.md: {ext:?} is not one Atonacht writes"),
                 )
                 .hint("PDF and printing need the app (下载为 → PDF)"));
             }

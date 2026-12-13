@@ -726,11 +726,11 @@ pub fn prompt(window: &mut Window, cx: &mut Context<crate::app::Workspace>) -> O
         };
         let body = crate::localized_format!(
             "这个版本需要更新后才能继续使用。{} 已下载好，重启即可完成更新，打开的文档会先保存。",
-            "This version must be updated before you continue. Version {} is downloaded; Quiet restarts to finish, and open documents are saved first.",
+            "This version must be updated before you continue. Version {} is downloaded; Atonacht restarts to finish, and open documents are saved first.",
             m.version
         );
         let dialog = Dialog::alert("forced-update-dialog")
-            .title(tr("需要更新 Atonacht", "Quiet needs to update"))
+            .title(tr("需要更新 Atonacht", "Atonacht needs to update"))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
@@ -880,11 +880,11 @@ pub(crate) fn platform() -> Option<&'static str> {
 
 pub(crate) fn package_name(version: &str, platform: &str) -> String {
     if platform.starts_with("windows") {
-        format!("quiet-md-{version}-{platform}-setup.exe")
+        format!("atonacht-{version}-{platform}-setup.exe")
     } else if platform == "linux-x86_64" {
-        format!("quiet-md-{version}-x86_64.AppImage")
+        format!("atonacht-{version}-x86_64.AppImage")
     } else {
-        format!("quiet-md-{version}-{platform}.zip")
+        format!("atonacht-{version}-{platform}.zip")
     }
 }
 
@@ -1764,7 +1764,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
     if app.to_string_lossy().contains("/AppTranslocation/") {
         return Err(crate::settings::tr(
             "请先把 Atonacht 移到「应用程序」文件夹，再更新",
-            "Move Quiet to the Applications folder first, then update",
+            "Move Atonacht to the Applications folder first, then update",
         )
         .into());
     }
@@ -1773,7 +1773,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
     if let Err(e) = std::fs::create_dir(&probe) {
         // Opened straight from the mounted .dmg (/Volumes/…, a read-only volume).
         if e.kind() == std::io::ErrorKind::ReadOnlyFilesystem {
-            return Err(crate::settings::tr("Atonacht 正在安装盘里运行。请先把它拖到「应用程序」文件夹，从那里打开后再更新", "Quiet is running from the installer disk image. Drag it to the Applications folder, open it from there, then update").into());
+            return Err(crate::settings::tr("Atonacht 正在安装盘里运行。请先把它拖到「应用程序」文件夹，从那里打开后再更新", "Atonacht is running from the installer disk image. Drag it to the Applications folder, open it from there, then update").into());
         }
         return Err(crate::localized_format!(
             "没有写入 {} 的权限，请从网站下载新版本",
@@ -1977,13 +1977,11 @@ mod tests {
         assert!(!newer("0.1.15-rc.1", "0.1.15"));
     }
 
-    // A throwaway key (not the release key) and its signature of b"quiet.md" as quiet-md-0.2.0-macos-arm64.zip.
+    // A throwaway key (not the release key) and its signature of b"quiet.md"
+    // as quiet-md-0.2.0-macos-arm64.zip; the trusted comment names that
+    // package, so validate() only accepts it under that name.
     const TEST_KEY: &str = "RWTh6tW62t9YuAQn7kot+dQgLqLst7Y75FmIEJTHVhcBtN0WXRpyTuPV";
-    const TEST_SIG: &str = "untrusted comment: signature from minisign secret key
-RUTh6tW62t9YuELfpasf2JJ5CdktflamMcMROwLwYH7Ps6KTTQ/OUvViqT/c+L9PB1Egk9FoQqb94hk+x00y66OvPsdZOwwMww4=
-trusted comment: quiet-md-0.2.0-macos-arm64.zip
-FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxPi+AZCA==
-";
+    const TEST_SIG: &str = "untrusted comment: signature from minisign secret key\nRUTh6tW62t9YuELfpasf2JJ5CdktflamMcMROwLwYH7Ps6KTTQ/OUvViqT/c+L9PB1Egk9FoQqb94hk+x00y66OvPsdZOwwMww4=\ntrusted comment: quiet-md-0.2.0-macos-arm64.zip\nFuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxPi+AZCA==\n";
 
     fn manifest(version: &str, url: &str, comment: &str) -> Manifest {
         let signature = TEST_SIG.replace(
@@ -2007,7 +2005,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         assert!(!signed(
             b"quiet.md",
             TEST_SIG,
-            "quiet-md-0.9.0-macos-arm64.zip",
+            "atonacht-0.9.0-macos-arm64.zip",
             &key
         ));
         // Rewriting the trusted comment breaks the signature.
@@ -2015,7 +2013,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         assert!(!signed(
             b"quiet.md",
             &renamed,
-            "quiet-md-0.9.0-macos-arm64.zip",
+            "atonacht-0.9.0-macos-arm64.zip",
             &key
         ));
     }
@@ -2060,9 +2058,11 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
     #[test]
     fn a_package_that_does_not_match_is_fetched_again_past_caches() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
+        // The fixture signature's trusted comment names this package; it
+        // cannot be re-signed under the fork's asset name.
         let name = "quiet-md-0.2.0-macos-arm64.zip";
         let dir =
-            fdl_core::vfs::temp_dir().join(format!("quiet-update-test-{}", uuid::Uuid::new_v4()));
+            fdl_core::vfs::temp_dir().join(format!("atonacht-update-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join(format!("{name}.part"));
         // A stale copy first (a cache's), then the real one.
@@ -2106,7 +2106,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
 
     fn temp() -> std::path::PathBuf {
         let dir =
-            fdl_core::vfs::temp_dir().join(format!("quiet-update-test-{}", uuid::Uuid::new_v4()));
+            fdl_core::vfs::temp_dir().join(format!("atonacht-update-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -2114,6 +2114,8 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
     #[test]
     fn a_staged_package_is_reused_and_a_bad_one_discarded() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
+        // The fixture signature's trusted comment names this package; it
+        // cannot be re-signed under the fork's asset name.
         let name = "quiet-md-0.2.0-macos-arm64.zip";
         let root = temp();
         let dir = root.join("0.2.0");
@@ -2172,27 +2174,27 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         let m = |v: &str| {
             serde_json::to_string(&manifest(
                 v,
-                &format!("https://download.quiet.md/v{v}/quiet-md-{v}-macos-arm64.zip"),
+                &format!("https://download.quiet.md/v{v}/atonacht-{v}-macos-arm64.zip"),
                 "x",
             ))
             .unwrap()
         };
         put("0.2.0/manifest.json", &m("0.2.0"));
-        put("0.2.0/quiet-md-0.2.0-macos-arm64.zip", "old");
+        put("0.2.0/atonacht-0.2.0-macos-arm64.zip", "old");
         put("0.3.0/manifest.json", &m("0.3.0"));
-        put("0.3.0/quiet-md-0.3.0-macos-arm64.zip", "superseded");
+        put("0.3.0/atonacht-0.3.0-macos-arm64.zip", "superseded");
         put(
             "0.3.0/app-41/Quiet.app/Contents/Info.plist",
             "a running copy's, about to install",
         );
         put("0.4.0/manifest.json", &m("0.4.0"));
-        put("0.4.0/quiet-md-0.4.0-macos-arm64.zip", "newest");
+        put("0.4.0/atonacht-0.4.0-macos-arm64.zip", "newest");
         put(
-            "0.4.0/quiet-md-0.4.0-macos-arm64.zip.part-41",
+            "0.4.0/atonacht-0.4.0-macos-arm64.zip.part-41",
             "still downloading",
         );
         put(
-            "0.4.0/quiet-md-0.4.0-macos-arm64.zip.part-42",
+            "0.4.0/atonacht-0.4.0-macos-arm64.zip.part-42",
             "left by a crash",
         );
         put(
@@ -2202,7 +2204,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         // A folder named for another version than its manifest says is not trusted.
         put("0.9.0/manifest.json", &m("0.4.0"));
         // The layout before per-version folders.
-        put("quiet-md-0.2.0-macos-arm64.zip", "loose");
+        put("atonacht-0.2.0-macos-arm64.zip", "loose");
         put("app/quiet.md.app/Contents/Info.plist", "loose");
         tidy_in(&root, "0.2.1", |pid| pid == 41);
         let mut left: Vec<String> = walkdir(&root);
@@ -2211,9 +2213,9 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
             left,
             [
                 "0.3.0/app-41/Quiet.app/Contents/Info.plist",
-                "0.4.0/manifest.json",
-                "0.4.0/quiet-md-0.4.0-macos-arm64.zip",
-                "0.4.0/quiet-md-0.4.0-macos-arm64.zip.part-41"
+                "0.4.0/atonacht-0.4.0-macos-arm64.zip",
+                "0.4.0/atonacht-0.4.0-macos-arm64.zip.part-41",
+                "0.4.0/manifest.json"
             ]
         );
         // Updated to 0.4.0: nothing staged is newer, so it all goes once its copy quits.
@@ -2268,47 +2270,47 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
     fn manifests_must_name_the_signed_package() {
         let ok = manifest(
             "0.2.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip",
-            "quiet-md-0.2.0-macos-arm64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "atonacht-0.2.0-macos-arm64.zip",
         );
         assert_eq!(validate(&ok, "macos-arm64", false), Ok(()));
         assert!(validate(&ok, "macos-x86_64", false).is_err());
         let intel = manifest(
             "0.2.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-x86_64.zip",
-            "quiet-md-0.2.0-macos-x86_64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-macos-x86_64.zip",
+            "atonacht-0.2.0-macos-x86_64.zip",
         );
         assert_eq!(validate(&intel, "macos-x86_64", false), Ok(()));
         assert!(validate(&intel, "macos-arm64", false).is_err());
         // An older package's signature under a newer version number.
         let replay = manifest(
             "0.9.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip",
-            "quiet-md-0.2.0-macos-arm64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "atonacht-0.2.0-macos-arm64.zip",
         );
         assert!(validate(&replay, "macos-arm64", false).is_err());
         let renamed = manifest(
             "0.9.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.9.0/quiet-md-0.9.0-macos-arm64.zip",
-            "quiet-md-0.2.0-macos-arm64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.9.0/atonacht-0.9.0-macos-arm64.zip",
+            "atonacht-0.2.0-macos-arm64.zip",
         );
         assert!(validate(&renamed, "macos-arm64", false).is_err());
         let http = manifest(
             "0.2.0",
-            "http://download.quiet.md/v0.2.0/quiet-md-0.2.0-macos-arm64.zip",
-            "quiet-md-0.2.0-macos-arm64.zip",
+            "http://download.quiet.md/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "atonacht-0.2.0-macos-arm64.zip",
         );
         assert!(validate(&http, "macos-arm64", false).is_err());
         assert_eq!(validate(&http, "macos-arm64", true), Ok(()));
         // A genuine signature does not make another host acceptable.
         for url in [
-            "https://evil.example/v0.2.0/quiet-md-0.2.0-macos-arm64.zip",
-            "https://download.quiet.md.evil.example/quiet-md-0.2.0-macos-arm64.zip",
-            "https://evil.example/download.quiet.md/quiet-md-0.2.0-macos-arm64.zip",
+            "https://evil.example/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "https://download.quiet.md.evil.example/atonacht-0.2.0-macos-arm64.zip",
+            "https://evil.example/download.quiet.md/atonacht-0.2.0-macos-arm64.zip",
         ] {
             assert!(
                 validate(
-                    &manifest("0.2.0", url, "quiet-md-0.2.0-macos-arm64.zip"),
+                    &manifest("0.2.0", url, "atonacht-0.2.0-macos-arm64.zip"),
                     "macos-arm64",
                     false
                 )
@@ -2318,22 +2320,22 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         }
         let windows = manifest(
             "0.2.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-windows-x64-setup.exe",
-            "quiet-md-0.2.0-windows-x64-setup.exe",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-windows-x64-setup.exe",
+            "atonacht-0.2.0-windows-x64-setup.exe",
         );
         assert_eq!(validate(&windows, "windows-x64", false), Ok(()));
         assert!(validate(&windows, "macos-arm64", false).is_err());
         let linux = manifest(
             "0.2.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-x86_64.AppImage",
-            "quiet-md-0.2.0-x86_64.AppImage",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-x86_64.AppImage",
+            "atonacht-0.2.0-x86_64.AppImage",
         );
         assert_eq!(validate(&linux, "linux-x86_64", false), Ok(()));
         assert!(validate(&linux, "windows-x64", false).is_err());
         let wrong_linux = manifest(
             "0.2.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-linux-x86_64.zip",
-            "quiet-md-0.2.0-linux-x86_64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-linux-x86_64.zip",
+            "atonacht-0.2.0-linux-x86_64.zip",
         );
         assert!(validate(&wrong_linux, "linux-x86_64", false).is_err());
     }
@@ -2341,6 +2343,7 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
     // Another throwaway key and a policy.json it signed (requires 0.2.0, 0.3.0 on Windows).
     const POLICY_KEY: &str = "RWTvwKTrlEuycFdZ1p3RqVyoclgLtHgZzMmNWy3cmLek9Q9QcUcl87Mg";
     const OTHER_KEY: &str = "RWS/jltwgkWSZi1xiI1u1/qE2OJj9UswI7SlTEaGdJnTie28IxU+EsMO";
+
     const POLICY: &str = r#"{"policy": "{\"message_en\":\"Fixes data loss.\",\"message_zh\":\"修复数据丢失。\",\"min_version\":\"0.2.0\",\"platforms\":{\"windows-x64\":\"0.3.0\"}}", "signature": "untrusted comment: signature from minisign secret key\nRUTvwKTrlEuycKrn7m4egRLvx4YtSR71nd4nWGkK5ywSBXN9dgPfEzUkRndz24uYYKMsQJWEMD5usm7TFtbwL4eWsanE/98rEQo=\ntrusted comment: quiet-md-policy sha256:ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5\n0a/1ujlwXddCwk8fHJcgtW4PBcW542+Cz6N9eLSfoN4azkNX1epq4MywSXwDjZ0qJQqzfSv++1wat454TOpDBA==\n"}"#;
 
     #[test]
@@ -2399,11 +2402,11 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
         ));
         // Not JSON, or a manifest from before policies existed.
         assert!(verify_policy(b"<html>not found</html>", &key).is_none());
-        let manifest = serde_json::json!({ "version": "0.2.0", "url": "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip", "size": 8, "signature": TEST_SIG }).to_string();
+        let manifest = serde_json::json!({ "version": "0.2.0", "url": "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-macos-arm64.zip", "size": 8, "signature": TEST_SIG }).to_string();
         assert!(verify_policy(manifest.as_bytes(), &key).is_none());
     }
 
-    #[test]
+#[test]
     fn policies_require_only_newer_versions() {
         let p: Policy = serde_json::from_str(
             r#"{"min_version":"0.2.0","platforms":{"windows-x64":"0.3.0"},"later":"ignored"}"#,
@@ -2449,8 +2452,8 @@ FuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxP
     fn a_policy_ahead_of_the_packages_forces_nothing() {
         let m = manifest(
             "0.2.0",
-            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/quiet-md-0.2.0-macos-arm64.zip",
-            "quiet-md-0.2.0-macos-arm64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "atonacht-0.2.0-macos-arm64.zip",
         );
         assert!(offers(&m, "0.2.0"));
         assert!(offers(&m, "0.1.15"));

@@ -2179,16 +2179,16 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "~/.local/bin içine kurulur, parola gerekmez",
     ),
     (
-        "安装程序已把 quiet 加入 PATH，新开的终端里就能用。",
+        "安装程序已把 atonacht-cli 加入 PATH，新开的终端里就能用。",
         "Yükleyici quiet'i PATH'e ekledi; kullanmak için yeni bir terminal açın.",
     ),
     (
-        "quiet 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
+        "atonacht-cli 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
         "quiet, paketin bin klasöründe Atonacht'in yanında.",
     ),
     (
-        "quiet ls\nquiet read 文件夹/文档\nquiet help",
-        "quiet ls\nquiet read Klasör/Not\nquiet help",
+        "atonacht-cli ls\natonacht-cli read 文件夹/文档\natonacht-cli help",
+        "atonacht-cli ls\natonacht-cli read Klasör/Not\natonacht-cli help",
     ),
     ("已复制", "Kopyalandı"),
     ("安装 Skill", "Skill'i kur"),
@@ -2197,7 +2197,7 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "Bu satırı ajanınıza yapıştırın; kendini kurar ve Atonacht'i nasıl kullanacağını öğrenir.",
     ),
     (
-        "Skill 配套的命令行工具：在终端里用 quiet 命令列出、读写、搜索文档和数据库。",
+        "Skill 配套的命令行工具：在终端里用 atonacht-cli 命令列出、读写、搜索文档和数据库。",
         "Skill'in kullandığı komut satırı aracı: terminalde quiet komutuyla belgeleri ve veritabanlarını listeleyin, okuyun, yazın ve arayın.",
     ),
     (
@@ -2302,11 +2302,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("基本", "Temel"),
     ("链接与搜索", "Bağlantılar ve arama"),
     ("网络与隐私", "Ağ ve gizlilik"),
-    ("匿名使用统计", "Anonim kullanım istatistikleri"),
-    (
-        "Atonacht 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。",
-        "Atonacht ve quiet komut satırı aracı, uygulamanın kaç kez açıldığı ve her komutun kaç kez çalıştığı gibi anonim kullanım sayılarını günde bir kez gönderir. Yalnızca sayılar: kişisel bilgi, belge içeriği ya da dosya adı yok.",
-    ),
     (
         "包括其中的 {} 篇文档。删除的内容将进入回收站，30 天后自动彻底删除",
         "İçindeki {} belge de dahildir. Silinen öğeler Çöp Sepeti'ne taşınır ve 30 gün sonra kalıcı olarak silinir.",

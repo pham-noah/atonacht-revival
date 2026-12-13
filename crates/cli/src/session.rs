@@ -1,4 +1,4 @@
-//! One CLI invocation or one `quiet run`: the library open, documents read
+//! One CLI invocation or one `atonacht-cli run`: the library open, documents read
 //! in as needed, every change held in memory until `commit`. Nothing is
 //! written if the script fails; at commit, a document changed on disk since
 //! it was read (the app saved it, say) stops the whole commit.
@@ -36,7 +36,7 @@ pub struct Session {
     /// Pictures from outside the library new blocks show: copied into their
     /// top-level folder's assets at commit, before the documents that point at them are saved.
     pub(crate) assets: Vec<(PathBuf, PathBuf)>,
-    /// In `quiet run`: nothing outside the library (no `import`, no local pictures).
+    /// In `atonacht-cli run`: nothing outside the library (no `import`, no local pictures).
     pub sandbox: bool,
     /// What the last commit did with each folder's Git history: recorded (the commit), or not (a hint).
     pub history: Vec<Value>,
@@ -279,7 +279,7 @@ pub(crate) fn open_top(e: &TopFolderEntry) -> anyhow::Result<Store> {
     anyhow::ensure!(e.path.is_dir(), "the folder is not there");
     anyhow::ensure!(
         !Store::flat_at(&e.path),
-        "it still has the old layout: open it in Quiet once"
+        "it still has the old layout: open it in Atonacht once"
     );
     Store::open_for_tools_as(e.path.clone(), &e.key)
 }
@@ -311,16 +311,16 @@ impl Session {
         let tops = match library {
             Some(dir) => {
                 let dir = PathBuf::from(dir);
-                // A `.quiet` folder without its format file is a library Quiet
+                // A `.atonacht-cli` folder without its format file is a library Atonacht
                 // began and never wrote into (an earlier version stopped at its
                 // first-launch pages): the app opens it, so does the CLI. A plain
                 // folder is no library, and the CLI never makes one of it.
                 if !Store::is_library(&dir) && !dir.join(fdl_core::store::INTERNAL).is_dir() {
-                    return Err(fail("no_library", format!("{} is not a Quiet library", dir.display())).hint("pass a folder Quiet has open, or leave out --library to use every folder it has open"));
+                    return Err(fail("no_library", format!("{} is not a Atonacht library", dir.display())).hint("pass a folder Atonacht has open, or leave out --library to use every folder it has open"));
                 }
                 if Store::flat_at(&dir) {
                     return Err(fail("old_library", "this library still has the old layout")
-                        .hint("open it in Quiet once to move it to real folders"));
+                        .hint("open it in Atonacht once to move it to real folders"));
                 }
                 TopFolders::open_with(
                     vec![TopFolderEntry {
@@ -337,7 +337,7 @@ impl Session {
             None => TopFolders::open_with(TopFolders::entries().0, true, open_top),
         };
         if tops.folders.is_empty() {
-            return Err(fail("no_library", "Quiet has no folders open on this computer")).map_err(|f| f.hint("`quiet folders add PATH` adds the folder your notes are in (as 添加文件夹 in Quiet does), or pass --library DIR"));
+            return Err(fail("no_library", "Atonacht has no folders open on this computer")).map_err(|f| f.hint("`atonacht-cli folders add PATH` adds the folder your notes are in (as 添加文件夹 in Atonacht does), or pass --library DIR"));
         }
         let mut s = Session {
             tops,
@@ -442,7 +442,7 @@ impl Session {
                 "unavailable",
                 format!("{} ({}) cannot be opened: {e}", r.name(), r.path.display()),
             )
-            .hint("`quiet ls` shows every top-level folder and whether it opens"));
+            .hint("`atonacht-cli ls` shows every top-level folder and whether it opens"));
         }
         Ok(r.key.clone())
     }
@@ -483,7 +483,7 @@ impl Session {
         let named = folders_named(&self.entries, s);
         match named.as_slice() {
             [e] => Ok(Some((e.top.clone(), Some(e.id.clone())))),
-            [] => Err(fail("not_found", format!("no folder {s:?}")).hint("paths start with a top-level folder: `quiet ls` lists the top-level folders, `quiet ls -r --kind folder` every folder")),
+            [] => Err(fail("not_found", format!("no folder {s:?}")).hint("paths start with a top-level folder: `atonacht-cli ls` lists the top-level folders, `atonacht-cli ls -r --kind folder` every folder")),
             _ => Err(self.ambiguous("folders", s, &named)),
         }
     }
@@ -531,8 +531,8 @@ impl Session {
         }
         let key = self.tops.first().map(|r| r.key.clone());
         Ok((
-            key.ok_or_else(|| fail("no_library", "none of Quiet's folders opens"))
-                .map_err(|f| f.hint("`quiet ls` says why; or pass --library DIR"))?,
+            key.ok_or_else(|| fail("no_library", "none of Atonacht's folders opens"))
+                .map_err(|f| f.hint("`atonacht-cli ls` says why; or pass --library DIR"))?,
             None,
         ))
     }
@@ -580,7 +580,7 @@ impl Session {
             if rest.is_empty() {
                 return Err(
                     fail("not_a_document", format!("{s:?} is a top-level folder"))
-                        .hint(format!("`quiet ls {s}` lists what is in it")),
+                        .hint(format!("`atonacht-cli ls {s}` lists what is in it")),
                 );
             }
             match match_docs(self.docs_list().filter(|e| e.top == k), &rest) {
@@ -605,7 +605,7 @@ impl Session {
             .collect();
         let f = fail("not_found", format!("no document {s:?}"));
         Err(if near.is_empty() {
-            f.hint("`quiet ls -r` lists every document")
+            f.hint("`atonacht-cli ls -r` lists every document")
         } else {
             f.hint(format!("did you mean: {}", near.join(", ")))
         })
@@ -703,7 +703,7 @@ impl Session {
                 "not_found",
                 format!("no folder {:?}", self.full_path(top, s)),
             )
-            .hint("`quiet ls -r --kind folder` lists folders; `quiet mkdir` makes one")),
+            .hint("`atonacht-cli ls -r --kind folder` lists folders; `atonacht-cli mkdir` makes one")),
             _ => Err(self.ambiguous("folders", s, &named)),
         }
     }
@@ -942,7 +942,7 @@ impl Session {
         }
         if o.remove("need_ref").is_some() && !o.contains_key("at") {
             return Err(fail("usage", "this command needs a block: DOC#REF")
-                .hint("refs come from `quiet outline DOC` or `quiet blocks DOC`"));
+                .hint("refs come from `atonacht-cli outline DOC` or `atonacht-cli blocks DOC`"));
         }
         o.remove("split");
         Ok(a)
@@ -960,10 +960,10 @@ impl Session {
                 let i = self.doc_arg(a)?;
                 Ok(self.info(i))
             }
-            // `open` until 0.3: `quiet open` is now showing a document in the app.
+            // `open` until 0.3: `atonacht-cli open` is now showing a document in the app.
             "open" => {
                 eprintln!(
-                    "quiet: operation \"open\" is now \"load\" (open will stop working in a later version)"
+                    "atonacht-cli: operation \"open\" is now \"load\" (open will stop working in a later version)"
                 );
                 self.call("load", a)
             }
@@ -1037,11 +1037,11 @@ impl Session {
             "board_add" => self.board_add(a),
             "board_remove" => self.board_remove(a),
             _ => Err(fail("usage", format!("unknown operation {op:?}"))
-                .hint("`quiet help` lists the commands")),
+                .hint("`atonacht-cli help` lists the commands")),
         }
     }
 
-    /// `quiet path`: where a document, folder or top-level folder is on disk, as Quiet's
+    /// `atonacht-cli path`: where a document, folder or top-level folder is on disk, as Atonacht's
     /// 复制路径 copies it (#549): a document's own file (a folder with a 正文: that file),
     /// a folder itself; and its path from its top-level folder (复制相对路径).
     fn disk_path(&mut self, a: &Value) -> R<Value> {
@@ -1455,7 +1455,7 @@ impl Session {
                         "sandbox",
                         format!("a script cannot bring in {}", from.display()),
                     )
-                    .hint("insert the picture with `quiet insert` from the shell")
+                    .hint("insert the picture with `atonacht-cli insert` from the shell")
                 });
                 return;
             }
@@ -1487,7 +1487,7 @@ impl Session {
         match missing.first() {
             None => Ok(()),
             Some(t) => Err(fail("not_found", format!("[[{t}]]: no such document{}", if missing.len() > 1 { format!(" (nor {})", missing[1..].join(", ")) } else { String::new() }))
-                .hint("[[…]] takes a document's path or title (`quiet ls -r`); a document made in this script can be mentioned from the next run")),
+                .hint("[[…]] takes a document's path or title (`atonacht-cli ls -r`); a document made in this script can be mentioned from the next run")),
         }
     }
 
@@ -1902,7 +1902,7 @@ impl Session {
             Some(_) if kind != "doc" => {
                 return Err(fail(
                     "bad_args",
-                    "a child page is a Quiet document (not --kind md, board or table)",
+                    "a child page is a Atonacht document (not --kind md, board or table)",
                 ));
             }
             Some(p) => Some(self.child_parent(p)?),
@@ -2279,13 +2279,13 @@ impl Session {
                 h.commit_written(&author, &message, &mine, &written)
             };
             match done {
-                Ok(Some(c)) => self.history.push(json!({ "folder": self.top_name(key), "commit": c, "undo": format!("quiet revert {}", &c[..8]) })),
+                Ok(Some(c)) => self.history.push(json!({ "folder": self.top_name(key), "commit": c, "undo": format!("atonacht-cli revert {}", &c[..8]) })),
                 Ok(None) => {}
                 Err(e) => eprintln!("warning: Git history (recorded with the next change): {e:#}"),
             }
         }
         for key in asked {
-            self.history.push(json!({ "folder": self.top_name(&key), "commit": null, "hint": "not recorded: this folder keeps no Git history yet (`quiet git on`, or Quiet's prompt, records and undoes agents' changes)" }));
+            self.history.push(json!({ "folder": self.top_name(&key), "commit": null, "hint": "not recorded: this folder keeps no Git history yet (`atonacht-cli git on`, or Atonacht's prompt, records and undoes agents' changes)" }));
         }
         Ok(Value::Array(list))
     }

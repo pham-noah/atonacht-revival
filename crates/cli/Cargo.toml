@@ -4,15 +4,15 @@
 # but the library through the API), committed as one transaction.
 [package]
 name = "quiet_cli"
-version = "0.2.3"
+version = "0.1.1"
 edition = "2024"
-description = "The Quiet.md library from the command line: read, search, edit and script it"
+description = "The Atonacht library from the command line: read, search, edit and script it"
 license = "MIT"
 readme = "../../README.md"
 authors = ["s1dashu"]
 
 [[bin]]
-name = "quiet"
+name = "atonacht-cli"
 path = "src/main.rs"
 
 [dependencies]

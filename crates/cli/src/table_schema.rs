@@ -587,7 +587,7 @@ impl Session {
                         f.name
                     ),
                 )
-                .hint("rename it or change its type instead (`quiet table field change`)"));
+                .hint("rename it or change its type instead (`atonacht-cli table field change`)"));
             }
             ids.push(f.id);
         }
@@ -757,7 +757,7 @@ impl Session {
                     v.name, t.name
                 ),
             )
-            .hint("add another view first, or change this one with `quiet table view set`"));
+            .hint("add another view first, or change this one with `atonacht-cli table view set`"));
         }
         let (vid, name) = (v.id, v.name.clone());
         self.tables[k]
@@ -997,7 +997,7 @@ impl Session {
                     t.name, self.tables[k].src
                 ),
             )
-            .hint("`quiet rm DOC` moves the whole file to the trash"));
+            .hint("`atonacht-cli rm DOC` moves the whole file to the trash"));
         }
         let links: Vec<String> = base
             .tables
@@ -1088,7 +1088,7 @@ impl Session {
                 ));
             }
         };
-        // `_id` (as `quiet table --as csv` has none, but a JSON read does) is not a column to write
+        // `_id` (as `atonacht-cli table --as csv` has none, but a JSON read does) is not a column to write
         let cols: Vec<usize> = (0..header.len())
             .filter(|i| header[*i] != "_id" && !header[*i].is_empty())
             .collect();

@@ -247,7 +247,7 @@ pub fn last_writer(library_id: &str, rel: &str) -> Option<String> {
 }
 
 /// What one of our commits did, from its message: English for Git's own tools (`git log`), with a
-/// `Quiet: <kind>` line the app words in the interface's language, naming the commit's files by
+/// `Atonacht: <kind>` line the app words in the interface's language, naming the commit's files by
 /// their documents' titles (`timeline.rs`). Undo is told by `Revert: <id>`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Kind {
@@ -265,7 +265,7 @@ impl Kind {
         }
         match message
             .lines()
-            .find_map(|l| l.strip_prefix("Quiet: "))
+            .find_map(|l| l.strip_prefix("Atonacht: ").or_else(|| l.strip_prefix("Quiet: ")))
             .map(str::trim)
         {
             Some("start") => Kind::Start,
@@ -273,7 +273,7 @@ impl Kind {
             Some("outside") => Kind::Outside,
             // before the line was written (the first builds of 改动记录)
             _ if message.starts_with("开始记录") => Kind::Start,
-            _ if message.starts_with("Quiet 之外") => Kind::Outside,
+            _ if message.starts_with("Atonacht 之外") || message.starts_with("Quiet 之外") => Kind::Outside,
             _ if message.starts_with("改了 ") || message.starts_with("编辑 ") => Kind::Edit,
             _ => Kind::Other,
         }
@@ -291,12 +291,12 @@ impl Kind {
 
 /// The message of the commit that starts a history.
 pub fn start_message() -> String {
-    format!("Start recording changes\n\nQuiet: {}", Kind::Start.word())
+    format!("Start recording changes\n\nAtonacht: {}", Kind::Start.word())
 }
-/// The message of a commit of files changed outside Quiet, taken in before an agent's round or a revert.
+/// The message of a commit of files changed outside Atonacht, taken in before an agent's round or a revert.
 pub fn outside_message() -> String {
     format!(
-        "Changes made outside Quiet\n\nQuiet: {}",
+        "Changes made outside Atonacht\n\nAtonacht: {}",
         Kind::Outside.word()
     )
 }
@@ -312,11 +312,11 @@ pub fn edit_message(paths: &[String]) -> String {
     } else {
         format!("{}\n\n", paths.join("\n"))
     };
-    format!("{subject}\n\n{list}Quiet: {}", Kind::Edit.word())
+    format!("{subject}\n\n{list}Atonacht: {}", Kind::Edit.word())
 }
 
 /// A commit's author for `actor`: the agent's name, 「命令行」 when the CLI runs on
-/// its own, 「你」 for the user in Quiet.
+/// its own, 「你」 for the user in Atonacht.
 pub fn author_of(actor: &crate::provenance::Actor) -> String {
     use crate::provenance::ActorKind::*;
     match actor.kind {
@@ -1359,7 +1359,7 @@ mod tests {
         ));
         assert!(
             cloud_kept(Path::new("/Users/a/Documents/Notes"), true),
-            "Quiet's own sync"
+            "Atonacht's own sync"
         );
         assert!(!cloud_kept(Path::new("/Users/a/Documents/Notes"), false));
     }
