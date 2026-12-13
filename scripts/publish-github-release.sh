@@ -32,7 +32,7 @@ work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 command -v gh >/dev/null || { echo "gh is not installed" >&2; exit 1; }
 command -v minisign >/dev/null || { echo "minisign is not installed" >&2; exit 1; }
 [ -f "$key" ] || { echo "Missing signing key $key (set MINISIGN_KEY)" >&2; exit 1; }
-grep -q '^RW' "$pub" || { echo "$pub has no public key yet" >&2; exit 1; }
+grep -qE '^[A-Za-z0-9+/]{40,}={0,2}$' "$pub" || { echo "$pub has no public key yet" >&2; exit 1; }
 
 # minisign on Windows needs native paths; convert when running under MSYS/Cygwin.
 topath() {
