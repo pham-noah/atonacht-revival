@@ -5,12 +5,12 @@
 //! the selection valid and records undo snapshots.
 
 use crate::model::*;
-use std::cell::{Cell, RefCell};
 use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::time::Duration;
-use web_time::Instant;
 use unicode_segmentation::UnicodeSegmentation;
+use web_time::Instant;
 
 pub const TITLE: BlockId = BlockId(0);
 
@@ -93,7 +93,12 @@ pub fn find_path(blocks: &[Block], id: BlockId) -> Option<Path> {
 /// Paths of every block (table cells included), for bulk lookups that would
 /// otherwise call `find_path` once per block.
 pub fn path_index(blocks: &[Block]) -> HashMap<BlockId, Path> {
-    fn walk(blocks: &[Block], base: &[Seg], seg: &dyn Fn(usize) -> Seg, out: &mut HashMap<BlockId, Path>) {
+    fn walk(
+        blocks: &[Block],
+        base: &[Seg],
+        seg: &dyn Fn(usize) -> Seg,
+        out: &mut HashMap<BlockId, Path>,
+    ) {
         for (i, b) in blocks.iter().enumerate() {
             let mut p = base.to_vec();
             p.push(seg(i));
@@ -116,7 +121,11 @@ pub fn path_index(blocks: &[Block]) -> HashMap<BlockId, Path> {
 /// Whether a block is one of `ids` or nested inside one of them.
 fn inside_of(paths: HashMap<BlockId, Path>, ids: &[BlockId]) -> impl Fn(BlockId) -> bool + use<> {
     let set: HashSet<Path> = ids.iter().filter_map(|id| paths.get(id)).cloned().collect();
-    move |id| paths.get(&id).is_some_and(|p| (1..=p.len()).any(|n| set.contains(&p[..n])))
+    move |id| {
+        paths
+            .get(&id)
+            .is_some_and(|p| (1..=p.len()).any(|n| set.contains(&p[..n])))
+    }
 }
 
 /// Every block by id (table cells included).
@@ -189,7 +198,10 @@ pub fn siblings_at<'a>(blocks: &'a [Block], path: &[Seg]) -> Option<(&'a [Block]
 }
 
 /// `siblings_at` for writing.
-pub fn container_mut<'a>(blocks: &'a mut Vec<Block>, path: &[Seg]) -> Option<(&'a mut Vec<Block>, usize)> {
+pub fn container_mut<'a>(
+    blocks: &'a mut Vec<Block>,
+    path: &[Seg],
+) -> Option<(&'a mut Vec<Block>, usize)> {
     if path.len() == 1 {
         let Seg::Child(i) = path[0] else { return None };
         return Some((blocks, i));
@@ -205,7 +217,11 @@ pub fn container_mut<'a>(blocks: &'a mut Vec<Block>, path: &[Seg]) -> Option<(&'
 }
 
 pub fn parent_path(path: &[Seg]) -> Option<&[Seg]> {
-    if path.len() > 1 { Some(&path[..path.len() - 1]) } else { None }
+    if path.len() > 1 {
+        Some(&path[..path.len() - 1])
+    } else {
+        None
+    }
 }
 
 /// Maximum nesting of text blocks below one container.
@@ -214,7 +230,10 @@ pub const MAX_NEST_DEPTH: usize = 16;
 /// Nesting depth of the block at `path` counted from its nearest container
 /// (document root or table cell).
 fn nest_depth(path: &[Seg]) -> usize {
-    path.iter().rev().take_while(|s| matches!(s, Seg::Child(_))).count()
+    path.iter()
+        .rev()
+        .take_while(|s| matches!(s, Seg::Child(_)))
+        .count()
 }
 
 fn seg_index(s: Seg) -> usize {
@@ -231,7 +250,11 @@ fn with_index(s: Seg, i: usize) -> Seg {
 }
 
 pub fn units(doc: &Document) -> Vec<Unit> {
-    let mut out = vec![Unit { id: TITLE, text: true, scope: None }];
+    let mut out = vec![Unit {
+        id: TITLE,
+        text: true,
+        scope: None,
+    }];
     fn walk(blocks: &[Block], scope: Option<BlockId>, out: &mut Vec<Unit>) {
         let mut hide_below: Option<u8> = None;
         for b in blocks {
@@ -244,7 +267,11 @@ pub fn units(doc: &Document) -> Vec<Unit> {
                 }
             }
             if b.kind.has_text() {
-                out.push(Unit { id: b.id, text: true, scope });
+                out.push(Unit {
+                    id: b.id,
+                    text: true,
+                    scope,
+                });
                 if let BlockKind::Heading { level, .. } = b.kind
                     && b.folded
                 {
@@ -262,7 +289,11 @@ pub fn units(doc: &Document) -> Vec<Unit> {
                     }
                 }
             } else {
-                out.push(Unit { id: b.id, text: false, scope });
+                out.push(Unit {
+                    id: b.id,
+                    text: false,
+                    scope,
+                });
             }
         }
     }
@@ -271,11 +302,19 @@ pub fn units(doc: &Document) -> Vec<Unit> {
 }
 
 pub fn prev_grapheme(s: &str, offset: usize) -> usize {
-    s[..offset].grapheme_indices(true).next_back().map(|(i, _)| i).unwrap_or(0)
+    s[..offset]
+        .grapheme_indices(true)
+        .next_back()
+        .map(|(i, _)| i)
+        .unwrap_or(0)
 }
 
 pub fn next_grapheme(s: &str, offset: usize) -> usize {
-    s[offset..].graphemes(true).next().map(|g| offset + g.len()).unwrap_or(s.len())
+    s[offset..]
+        .graphemes(true)
+        .next()
+        .map(|g| offset + g.len())
+        .unwrap_or(s.len())
 }
 
 pub fn prev_word(s: &str, offset: usize) -> usize {
@@ -337,7 +376,9 @@ const UNDO_MIN_STEPS: usize = 20;
 fn doc_bytes(doc: &Document) -> usize {
     let mut n = doc.title.text.len();
     doc.for_each_block(|b| {
-        n += std::mem::size_of::<Block>() + b.text.text.len() + b.text.runs.len() * std::mem::size_of::<crate::model::Run>();
+        n += std::mem::size_of::<Block>()
+            + b.text.text.len()
+            + b.text.runs.len() * std::mem::size_of::<crate::model::Run>();
         if let BlockKind::Raw { xml, .. } = &b.kind {
             n += xml.len();
         }
@@ -392,7 +433,10 @@ fn keep_outside_history(now: &Document, restored: &mut Document) {
             }
             walk(&mut b.children, folded);
             if let BlockKind::Table(t) = &mut b.kind {
-                t.rows.iter_mut().flatten().for_each(|cell| walk(&mut cell.blocks, folded));
+                t.rows
+                    .iter_mut()
+                    .flatten()
+                    .for_each(|cell| walk(&mut cell.blocks, folded));
             }
         }
     }
@@ -405,15 +449,33 @@ fn keep_outside_history(now: &Document, restored: &mut Document) {
 fn mark_comment(doc: &mut Document, id: &str, anchors: &[(BlockId, Option<Range<usize>>, String)]) {
     doc.for_each_block_mut(|b| {
         for (bid, r, words) in anchors {
-            if *bid != b.id { continue }
+            if *bid != b.id {
+                continue;
+            }
             match r {
-                None => if crate::comments::whole_block(&b.kind) { crate::comments::add_id(&mut b.comments, id) },
+                None => {
+                    if crate::comments::whole_block(&b.kind) {
+                        crate::comments::add_id(&mut b.comments, id)
+                    }
+                }
                 Some(r) => {
-                    if !crate::comments::marks_text(&b.kind) || words.is_empty() { continue }
-                    let at = if b.text.text.get(r.clone()) == Some(words.as_str()) { Some(r.start) } else {
-                        b.text.text.match_indices(words.as_str()).map(|(i, _)| i).min_by_key(|i| i.abs_diff(r.start))
+                    if !crate::comments::marks_text(&b.kind) || words.is_empty() {
+                        continue;
+                    }
+                    let at = if b.text.text.get(r.clone()) == Some(words.as_str()) {
+                        Some(r.start)
+                    } else {
+                        b.text
+                            .text
+                            .match_indices(words.as_str())
+                            .map(|(i, _)| i)
+                            .min_by_key(|i| i.abs_diff(r.start))
                     };
-                    if let Some(at) = at { b.text.update_marks(at..at + words.len(), |m| crate::comments::add_id(&mut m.comments, id)) }
+                    if let Some(at) = at {
+                        b.text.update_marks(at..at + words.len(), |m| {
+                            crate::comments::add_id(&mut m.comments, id)
+                        })
+                    }
                 }
             }
         }
@@ -487,15 +549,23 @@ pub struct Core {
 struct EditGroup(Option<bool>);
 
 impl Clone for EditGroup {
-    fn clone(&self) -> Self { EditGroup(None) }
+    fn clone(&self) -> Self {
+        EditGroup(None)
+    }
 }
 
 impl Core {
     pub fn new(doc: Document) -> Self {
         let first = units(&doc).get(1).map(|u| u.id).unwrap_or(TITLE);
         // Not inside a folded code block: the caret there would open it.
-        let hidden = find_path(&doc.blocks, first).and_then(|p| block_at(&doc.blocks, &p)).is_some_and(|b| b.folded && matches!(b.kind, BlockKind::Code { .. }));
-        let start = if doc.title.is_empty() || hidden { TITLE } else { first };
+        let hidden = find_path(&doc.blocks, first)
+            .and_then(|p| block_at(&doc.blocks, &p))
+            .is_some_and(|b| b.folded && matches!(b.kind, BlockKind::Code { .. }));
+        let start = if doc.title.is_empty() || hidden {
+            TITLE
+        } else {
+            first
+        };
         Core {
             doc,
             sel: Selection::caret(Pos::new(start, 0)),
@@ -526,7 +596,11 @@ impl Core {
     /// all of it back in (100 MB of Markdown: the footprint from 1055 to 1585 MB, every minute).
     pub fn reminders(&self) -> Vec<InlineReminder> {
         let mut memo = self.reminders.borrow_mut();
-        if let Some((g, rs)) = memo.as_ref() && *g == self.generation { return rs.clone() }
+        if let Some((g, rs)) = memo.as_ref()
+            && *g == self.generation
+        {
+            return rs.clone();
+        }
         let rs = self.doc.reminders();
         *memo = Some((self.generation, rs.clone()));
         rs
@@ -538,7 +612,9 @@ impl Core {
         }
         let p = self.path(id)?;
         // Atomic blocks (divider, image, ...) have no caret text.
-        block_at(&self.doc.blocks, &p).filter(|b| b.kind.has_text()).map(|b| &b.text)
+        block_at(&self.doc.blocks, &p)
+            .filter(|b| b.kind.has_text())
+            .map(|b| &b.text)
     }
 
     /// Path of block `id` (cf. `find_path`), answered from the memo when
@@ -558,7 +634,11 @@ impl Core {
             self.path_misses.set((misses + 1, need));
             return find_path(&self.doc.blocks, id);
         }
-        let need = if self.path_hits.get() < 64 { (need * 2).min(1 << 16) } else { 1 };
+        let need = if self.path_hits.get() < 64 {
+            (need * 2).min(1 << 16)
+        } else {
+            1
+        };
         self.path_misses.set((0, need));
         *self.paths.borrow_mut() = path_index(&self.doc.blocks);
         self.path_hits.set(0);
@@ -570,7 +650,9 @@ impl Core {
             return Some(&mut self.doc.title);
         }
         let p = self.path(id)?;
-        block_at_mut(&mut self.doc.blocks, &p).filter(|b| b.kind.has_text()).map(|b| &mut b.text)
+        block_at_mut(&mut self.doc.blocks, &p)
+            .filter(|b| b.kind.has_text())
+            .map(|b| &mut b.text)
     }
 
     pub fn block(&self, id: BlockId) -> Option<&Block> {
@@ -591,7 +673,8 @@ impl Core {
     }
 
     pub fn is_in_table(&self, id: BlockId) -> bool {
-        self.path(id).is_some_and(|p| p.iter().any(|s| matches!(s, Seg::Cell(..))))
+        self.path(id)
+            .is_some_and(|p| p.iter().any(|s| matches!(s, Seg::Cell(..))))
     }
 
     pub fn units(&self) -> Vec<Unit> {
@@ -610,7 +693,11 @@ impl Core {
     pub fn ordered(&self) -> (Pos, Pos) {
         let s = self.sel;
         if s.anchor.block == s.head.block {
-            if s.anchor.offset <= s.head.offset { (s.anchor, s.head) } else { (s.head, s.anchor) }
+            if s.anchor.offset <= s.head.offset {
+                (s.anchor, s.head)
+            } else {
+                (s.head, s.anchor)
+            }
         } else {
             self.ordered_in(&self.units())
         }
@@ -624,7 +711,11 @@ impl Core {
         }
         let a = self.unit_index(us, s.anchor.block).unwrap_or(0);
         let h = self.unit_index(us, s.head.block).unwrap_or(0);
-        if a <= h { (s.anchor, s.head) } else { (s.head, s.anchor) }
+        if a <= h {
+            (s.anchor, s.head)
+        } else {
+            (s.head, s.anchor)
+        }
     }
 
     /// Selected byte range inside block `id`, if the selection touches it.
@@ -651,9 +742,11 @@ impl Core {
         if s.block == id && e.block == id {
             return true;
         }
-        let (Some(si), Some(ei), Some(i)) =
-            (self.unit_index(units, s.block), self.unit_index(units, e.block), self.unit_index(units, id))
-        else {
+        let (Some(si), Some(ei), Some(i)) = (
+            self.unit_index(units, s.block),
+            self.unit_index(units, e.block),
+            self.unit_index(units, id),
+        ) else {
             return false;
         };
         si != ei && i >= si && i <= ei
@@ -672,7 +765,8 @@ impl Core {
             return false;
         }
         let us = self.units();
-        self.range_in(pos.block, &us).is_some_and(|r| pos.offset >= r.start && pos.offset <= r.end)
+        self.range_in(pos.block, &us)
+            .is_some_and(|r| pos.offset >= r.start && pos.offset <= r.end)
     }
 
     pub fn selected_text(&self) -> String {
@@ -683,7 +777,13 @@ impl Core {
         let index = block_index(&self.doc);
         let mut out = String::new();
         for u in us[si..=ei.max(si)].iter().filter(|u| u.text) {
-            let Some(t) = (if u.id == TITLE { Some(&self.doc.title) } else { index.get(&u.id).map(|b| &b.text) }) else { continue };
+            let Some(t) = (if u.id == TITLE {
+                Some(&self.doc.title)
+            } else {
+                index.get(&u.id).map(|b| &b.text)
+            }) else {
+                continue;
+            };
             let a = if u.id == s.block { s.offset } else { 0 };
             let b = if u.id == e.block { e.offset } else { t.len() };
             if !out.is_empty() {
@@ -703,14 +803,26 @@ impl Core {
     /// A caret on a picture or other textless block selects it (`atomic_selected`): ⌘C copies
     /// it and ⌘X removes it.
     pub fn caret_on_atomic(&self) -> bool {
-        self.cell_sel.is_none() && !self.in_block_mode() && self.sel.is_collapsed() && self.sel.head.block != TITLE && self.text_of(self.sel.head.block).is_none()
+        self.cell_sel.is_none()
+            && !self.in_block_mode()
+            && self.sel.is_collapsed()
+            && self.sel.head.block != TITLE
+            && self.text_of(self.sel.head.block).is_none()
     }
 
     pub fn copied(&self) -> Option<(String, Vec<Block>)> {
         let cells = self.cell_sel.is_some();
-        let blocks = if cells { self.selected_cells_content() } else { self.selected_blocks_content() };
+        let blocks = if cells {
+            self.selected_cells_content()
+        } else {
+            self.selected_blocks_content()
+        };
         let text = if self.in_block_mode() || cells || self.caret_on_atomic() {
-            Document { blocks: blocks.clone(), ..Default::default() }.plain_text()
+            Document {
+                blocks: blocks.clone(),
+                ..Default::default()
+            }
+            .plain_text()
         } else if self.sel.is_collapsed() {
             return None;
         } else {
@@ -725,27 +837,58 @@ impl Core {
     /// made with such a change) as one step of the undo history: ⌘Z puts back what was there.
     /// The caret stays in the block of the same text nearest where it was (docs/design/agent-safety-net.md).
     pub fn take_revision(&mut self, next: Document) {
-        if next == self.doc { return }
+        if next == self.doc {
+            return;
+        }
         let old_units = self.units();
         let new_units = units(&next);
         let probe = Core::new(next.clone());
         let remap = |pos: Pos| {
-            if pos.block == TITLE { return pos }
-            let ix = old_units.iter().position(|u| u.id == pos.block).unwrap_or(0);
+            if pos.block == TITLE {
+                return pos;
+            }
+            let ix = old_units
+                .iter()
+                .position(|u| u.id == pos.block)
+                .unwrap_or(0);
             let text = self.text_of(pos.block).map(|t| t.text.clone());
-            let block = text.and_then(|t| new_units.iter().enumerate()
-                .filter(|(_, u)| u.id != TITLE && probe.text_of(u.id).is_some_and(|v| v.text == t))
-                .min_by_key(|(j, _)| j.abs_diff(ix)).map(|(_, u)| u))
-                .or_else(|| new_units.get(ix)).or_else(|| new_units.last());
+            let block = text
+                .and_then(|t| {
+                    new_units
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, u)| {
+                            u.id != TITLE && probe.text_of(u.id).is_some_and(|v| v.text == t)
+                        })
+                        .min_by_key(|(j, _)| j.abs_diff(ix))
+                        .map(|(_, u)| u)
+                })
+                .or_else(|| new_units.get(ix))
+                .or_else(|| new_units.last());
             Pos::new(block.map_or(TITLE, |u| u.id), pos.offset)
         };
         let head = remap(self.sel.head);
-        let anchor = if self.sel.is_collapsed() { head } else { remap(self.sel.anchor) };
-        let scope = |p: Pos| new_units.iter().find(|u| u.id == p.block).and_then(|u| u.scope);
-        let sel = if scope(anchor) == scope(head) { Selection { anchor, head } } else { Selection::caret(head) };
+        let anchor = if self.sel.is_collapsed() {
+            head
+        } else {
+            remap(self.sel.anchor)
+        };
+        let scope = |p: Pos| {
+            new_units
+                .iter()
+                .find(|u| u.id == p.block)
+                .and_then(|u| u.scope)
+        };
+        let sel = if scope(anchor) == scope(head) {
+            Selection { anchor, head }
+        } else {
+            Selection::caret(head)
+        };
         self.checkpoint(EditKind::Other);
         self.doc = next;
-        if self.doc.blocks.is_empty() { self.doc.blocks.push(Block::text("")); }
+        if self.doc.blocks.is_empty() {
+            self.doc.blocks.push(Block::text(""));
+        }
         self.normalize();
         self.sel = sel;
         self.block_sel = None;
@@ -769,7 +912,9 @@ impl Core {
         if !coalesce && self.group.0 != Some(true) {
             self.push_undo(Snapshot::new(self.doc.clone(), self.sel));
         }
-        if self.group.0.is_some() { self.group.0 = Some(true); }
+        if self.group.0.is_some() {
+            self.group.0 = Some(true);
+        }
         self.last_edit = Some((kind, now, block));
         self.redo.clear();
         self.dirty = true;
@@ -782,7 +927,9 @@ impl Core {
         self.block_sel = None;
         self.cell_sel = None;
         self.last_edit = None;
-        if self.group.0.is_some() { self.group.0 = Some(false); }
+        if self.group.0.is_some() {
+            self.group.0 = Some(false);
+        }
         self.dirty = false;
         self.fix_selection();
     }
@@ -797,19 +944,36 @@ impl Core {
             for b in blocks {
                 hit |= walk(&mut b.children, from, to);
                 match &mut b.kind {
-                    BlockKind::Image { src, .. } if src == from => { *src = to.to_string(); hit = true; }
-                    BlockKind::Table(t) => for cell in t.rows.iter_mut().flatten() { hit |= walk(&mut cell.blocks, from, to); },
+                    BlockKind::Image { src, .. } if src == from => {
+                        *src = to.to_string();
+                        hit = true;
+                    }
+                    BlockKind::Table(t) => {
+                        for cell in t.rows.iter_mut().flatten() {
+                            hit |= walk(&mut cell.blocks, from, to);
+                        }
+                    }
                     _ => {}
                 }
             }
             hit
         }
-        let has = |doc: &Document| { let mut n = false; doc.for_each_block(|b| n |= matches!(&b.kind, BlockKind::Image { src, .. } if src == from)); n };
+        let has = |doc: &Document| {
+            let mut n = false;
+            doc.for_each_block(|b| {
+                n |= matches!(&b.kind, BlockKind::Image { src, .. } if src == from)
+            });
+            n
+        };
         for s in self.undo.iter_mut().chain(self.redo.iter_mut()) {
-            if has(&s.doc) { walk(&mut std::sync::Arc::make_mut(s).doc.blocks, from, to); }
+            if has(&s.doc) {
+                walk(&mut std::sync::Arc::make_mut(s).doc.blocks, from, to);
+            }
         }
         let hit = walk(&mut self.doc.blocks, from, to);
-        if hit { self.generation += 1; }
+        if hit {
+            self.generation += 1;
+        }
         hit
     }
 
@@ -820,10 +984,14 @@ impl Core {
     pub fn relink_files(&mut self, to: &dyn Fn(&str) -> Option<String>) -> bool {
         let has = |doc: &Document| doc.links().iter().any(|l| to(l).is_some());
         for s in self.undo.iter_mut().chain(self.redo.iter_mut()) {
-            if has(&s.doc) { std::sync::Arc::make_mut(s).doc.map_links(&mut |l| to(l)); }
+            if has(&s.doc) {
+                std::sync::Arc::make_mut(s).doc.map_links(&mut |l| to(l));
+            }
         }
         let hit = self.doc.map_links(&mut |l| to(l));
-        if hit { self.generation += 1; }
+        if hit {
+            self.generation += 1;
+        }
         hit
     }
 
@@ -837,16 +1005,26 @@ impl Core {
             out.extend(doc.cover.as_ref().map(|c| c.src.clone()));
             doc.for_each_block(|b| {
                 match &b.kind {
-                    BlockKind::Image { src, .. } | BlockKind::File(FileBlock { src, .. }) => out.push(src.clone()),
+                    BlockKind::Image { src, .. } | BlockKind::File(FileBlock { src, .. }) => {
+                        out.push(src.clone())
+                    }
                     BlockKind::DataTable(t) => out.push(t.src.clone()),
                     _ => {}
                 }
-                out.extend(b.text.runs.iter().filter_map(|r| r.marks.inline.as_ref().and_then(Inline::file)).map(|f| f.src.clone()));
+                out.extend(
+                    b.text
+                        .runs
+                        .iter()
+                        .filter_map(|r| r.marks.inline.as_ref().and_then(Inline::file))
+                        .map(|f| f.src.clone()),
+                );
             });
         }
         let mut out = vec![];
         take(&self.doc, &mut out);
-        for s in self.undo.iter().chain(self.redo.iter()) { take(&s.doc, &mut out); }
+        for s in self.undo.iter().chain(self.redo.iter()) {
+            take(&s.doc, &mut out);
+        }
         out
     }
 
@@ -857,7 +1035,10 @@ impl Core {
     /// Opens an edit group (see `EditGroup`): the edits until `end_group` undo as one step.
     /// Nothing when one is open already.
     pub fn begin_group(&mut self) {
-        if self.group.0.is_none() { self.group.0 = Some(false); self.last_edit = None; }
+        if self.group.0.is_none() {
+            self.group.0 = Some(false);
+            self.last_edit = None;
+        }
     }
 
     /// Closes the edit group; the next edit starts a step of its own.
@@ -869,20 +1050,31 @@ impl Core {
     fn push_undo(&mut self, s: Snapshot) {
         self.undo.push_back(std::sync::Arc::new(s));
         let mut total: usize = self.undo.iter().map(|s| s.bytes).sum();
-        while self.undo.len() > UNDO_STEPS || (total > UNDO_BYTES && self.undo.len() > UNDO_MIN_STEPS) {
-            let Some(old) = self.undo.pop_front() else { break };
+        while self.undo.len() > UNDO_STEPS
+            || (total > UNDO_BYTES && self.undo.len() > UNDO_MIN_STEPS)
+        {
+            let Some(old) = self.undo.pop_front() else {
+                break;
+            };
             total -= old.bytes;
         }
     }
 
     pub fn receive_file_title(&mut self, title: &str) {
-        if self.doc.title.text == title { return; }
+        if self.doc.title.text == title {
+            return;
+        }
         let rename = |doc: &mut Document, sel: &mut Selection| {
             doc.title = RichText::plain(title);
             for pos in [&mut sel.anchor, &mut sel.head] {
                 if pos.block == TITLE {
-                    pos.offset = title.grapheme_indices(true).map(|(i, _)| i).chain(std::iter::once(title.len()))
-                        .take_while(|i| *i <= pos.offset).last().unwrap_or(0);
+                    pos.offset = title
+                        .grapheme_indices(true)
+                        .map(|(i, _)| i)
+                        .chain(std::iter::once(title.len()))
+                        .take_while(|i| *i <= pos.offset)
+                        .last()
+                        .unwrap_or(0);
                 }
             }
         };
@@ -892,18 +1084,26 @@ impl Core {
             rename(&mut snapshot.doc, &mut snapshot.sel);
             snapshot.bytes = doc_bytes(&snapshot.doc);
         }
-        self.last_edit = None; self.generation += 1;
+        self.last_edit = None;
+        self.generation += 1;
     }
 
     pub fn undo(&mut self) -> bool {
         self.typed_in_equation = None;
-        let Some(s) = self.undo.pop_back() else { return false };
+        let Some(s) = self.undo.pop_back() else {
+            return false;
+        };
         // An open group's step is gone (or redone): what it edits next records its own.
-        if self.group.0.is_some() { self.group.0 = Some(false); }
+        if self.group.0.is_some() {
+            self.group.0 = Some(false);
+        }
         self.generation += 1;
         let mut doc = s.doc.clone();
         keep_outside_history(&self.doc, &mut doc);
-        self.redo.push(std::sync::Arc::new(Snapshot::new(std::mem::replace(&mut self.doc, doc), self.sel)));
+        self.redo.push(std::sync::Arc::new(Snapshot::new(
+            std::mem::replace(&mut self.doc, doc),
+            self.sel,
+        )));
         self.sel = s.sel;
         self.block_sel = None;
         self.cell_sel = None;
@@ -916,8 +1116,12 @@ impl Core {
 
     pub fn redo(&mut self) -> bool {
         self.typed_in_equation = None;
-        let Some(s) = self.redo.pop() else { return false };
-        if self.group.0.is_some() { self.group.0 = Some(false); }
+        let Some(s) = self.redo.pop() else {
+            return false;
+        };
+        if self.group.0.is_some() {
+            self.group.0 = Some(false);
+        }
         self.generation += 1;
         let mut doc = s.doc.clone();
         keep_outside_history(&self.doc, &mut doc);
@@ -941,9 +1145,16 @@ impl Core {
     fn unhide_selection(&mut self) {
         let us = self.units();
         let shown = |id: BlockId| us.iter().any(|u| u.id == id);
-        let Some(hidden) = [self.sel.head.block, self.sel.anchor.block].into_iter().find(|&id| !shown(id) && self.block(id).is_some()) else { return };
+        let Some(hidden) = [self.sel.head.block, self.sel.anchor.block]
+            .into_iter()
+            .find(|&id| !shown(id) && self.block(id).is_some())
+        else {
+            return;
+        };
         let order = self.block_order(false);
-        let Some(i) = order.iter().position(|&id| id == hidden) else { return };
+        let Some(i) = order.iter().position(|&id| id == hidden) else {
+            return;
+        };
         if let Some(&to) = order[..i].iter().rev().find(|&&id| shown(id)) {
             self.sel = Selection::caret(Pos::new(to, self.len_of(to)));
         }
@@ -962,11 +1173,19 @@ impl Core {
                 }
                 None if us.iter().any(|u| u.id == p.block) => Pos::new(p.block, 0),
                 // A picture or other atomic block a fold hides is still there (`reveal_caret` shows it).
-                None if core.block(p.block).is_some_and(|b| !b.kind.is_container() && !matches!(b.kind, BlockKind::Table(_))) => Pos::new(p.block, 0),
+                None if core.block(p.block).is_some_and(|b| {
+                    !b.kind.is_container() && !matches!(b.kind, BlockKind::Table(_))
+                }) =>
+                {
+                    Pos::new(p.block, 0)
+                }
                 None => Pos::new(us.get(1).map(|u| u.id).unwrap_or(TITLE), 0),
             }
         };
-        self.sel = Selection { anchor: fix(self, self.sel.anchor), head: fix(self, self.sel.head) };
+        self.sel = Selection {
+            anchor: fix(self, self.sel.anchor),
+            head: fix(self, self.sel.head),
+        };
         // A text selection stays inside one table cell or outside tables (an undo can bring back
         // one that crossed: its blocks have moved since); then it is the caret where its head is.
         let scope = |id: BlockId| us.iter().find(|u| u.id == id).map(|u| u.scope);
@@ -986,7 +1205,9 @@ impl Core {
     /// Remove a block; its children are lifted into its place.
     fn remove_lift(&mut self, id: BlockId) {
         let Some(p) = self.path(id) else { return };
-        let Some((list, i)) = container_mut(&mut self.doc.blocks, &p) else { return };
+        let Some((list, i)) = container_mut(&mut self.doc.blocks, &p) else {
+            return;
+        };
         let b = list.remove(i);
         let kids = b.children;
         for (k, c) in kids.into_iter().enumerate() {
@@ -1047,13 +1268,17 @@ impl Core {
                     drop_empty_columns(&mut b.children);
                 }
             }
-            list.retain(|b| !(matches!(b.kind, BlockKind::Quote | BlockKind::Callout { .. }) && b.children.is_empty()));
+            list.retain(|b| {
+                !(matches!(b.kind, BlockKind::Quote | BlockKind::Callout { .. })
+                    && b.children.is_empty())
+            });
             // A grid left with one column dissolves into its content.
             let mut i = 0;
             while i < list.len() {
                 if matches!(list[i].kind, BlockKind::Grid) && list[i].children.len() <= 1 {
                     let g = list.remove(i);
-                    let content: Vec<Block> = g.children.into_iter().flat_map(|c| c.children).collect();
+                    let content: Vec<Block> =
+                        g.children.into_iter().flat_map(|c| c.children).collect();
                     let n = content.len();
                     list.splice(i..i, content);
                     i += n;
@@ -1090,13 +1315,19 @@ impl Core {
         let end_unit = us[ei];
         // Tail of the end block survives and joins the start block.
         let tail = if end_unit.text {
-            self.text_of(e.block).map(|t| t.slice(e.offset..t.len())).unwrap_or_default()
+            self.text_of(e.block)
+                .map(|t| t.slice(e.offset..t.len()))
+                .unwrap_or_default()
         } else {
             RichText::default()
         };
         let middle: Vec<BlockId> = us[si + 1..ei].iter().map(|u| u.id).collect();
         if start_unit.text {
-            let tail = if self.is_code(s.block) { RichText::plain(tail.plain_text()) } else { tail };
+            let tail = if self.is_code(s.block) {
+                RichText::plain(tail.plain_text())
+            } else {
+                tail
+            };
             if let Some(t) = self.text_mut(s.block) {
                 let len = t.len();
                 t.replace(s.offset..len, &tail);
@@ -1107,7 +1338,10 @@ impl Core {
             if e.block != TITLE {
                 // Children of the end block move under the start block when
                 // it can hold them; otherwise they follow it.
-                let kids = self.block_mut(e.block).map(|b| std::mem::take(&mut b.children)).unwrap_or_default();
+                let kids = self
+                    .block_mut(e.block)
+                    .map(|b| std::mem::take(&mut b.children))
+                    .unwrap_or_default();
                 self.remove_lift(e.block);
                 match self.block_mut(s.block) {
                     Some(b) if b.kind.nests() => {
@@ -1149,12 +1383,22 @@ impl Core {
         let p = self.path(id);
         let Some(p) = p else { return self.sel.head };
         let in_scope = us[i].scope;
-        let next = us.get(i + 1).filter(|u| u.text && u.scope == in_scope).map(|u| u.id);
-        let prev = us.get(i.wrapping_sub(1)).filter(|u| u.text && u.scope == in_scope && u.id != TITLE).map(|u| u.id);
+        let next = us
+            .get(i + 1)
+            .filter(|u| u.text && u.scope == in_scope)
+            .map(|u| u.id);
+        let prev = us
+            .get(i.wrapping_sub(1))
+            .filter(|u| u.text && u.scope == in_scope && u.id != TITLE)
+            .map(|u| u.id);
         let (list, k) = container_mut(&mut self.doc.blocks, &p).unwrap();
         let pos = if let Some(n) = next.or(prev) {
             list.remove(k);
-            if Some(n) == next { Pos::new(n, 0) } else { Pos::new(n, self.len_of(n)) }
+            if Some(n) == next {
+                Pos::new(n, 0)
+            } else {
+                Pos::new(n, self.len_of(n))
+            }
         } else {
             let nb = Block::text("");
             let nid = nb.id;
@@ -1188,9 +1432,16 @@ impl Core {
         }
         let marks = match self.pending_marks.take() {
             Some(m) => m,
-            None => self.text_of(p.block).map(|t| t.marks_at(p.offset)).unwrap_or_default(),
+            None => self
+                .text_of(p.block)
+                .map(|t| t.marks_at(p.offset))
+                .unwrap_or_default(),
         };
-        let marks = if self.is_code(p.block) || p.block == TITLE { Marks::default() } else { marks };
+        let marks = if self.is_code(p.block) || p.block == TITLE {
+            Marks::default()
+        } else {
+            marks
+        };
         if let Some(t) = self.text_mut(p.block) {
             t.insert_plain(p.offset, s, marks);
         }
@@ -1200,9 +1451,16 @@ impl Core {
     /// Replace `range` in the caret block (IME / input handler path).
     pub fn replace_in_block(&mut self, id: BlockId, range: Range<usize>, s: &str) {
         self.checkpoint(EditKind::Typing);
-        let marks = self.text_of(id).map(|t| t.marks_at(range.start)).unwrap_or_default();
+        let marks = self
+            .text_of(id)
+            .map(|t| t.marks_at(range.start))
+            .unwrap_or_default();
         let marks = self.pending_marks.take().unwrap_or(marks);
-        let marks = if self.is_code(id) || id == TITLE { Marks::default() } else { marks };
+        let marks = if self.is_code(id) || id == TITLE {
+            Marks::default()
+        } else {
+            marks
+        };
         if let Some(t) = self.text_mut(id) {
             let mut ins = RichText::default();
             ins.push(s, marks);
@@ -1226,7 +1484,8 @@ impl Core {
         }
         let part = self.text_of(s.block)?.slice(s.offset..e.offset);
         let src = part.plain_text();
-        (!src.trim().is_empty() && part.runs.iter().all(|r| r.marks.inline.is_none())).then_some(src)
+        (!src.trim().is_empty() && part.runs.iter().all(|r| r.marks.inline.is_none()))
+            .then_some(src)
     }
 
     /// Turn the selected text into an inline equation with it as the source
@@ -1234,7 +1493,13 @@ impl Core {
     pub fn selection_to_equation(&mut self) -> Option<Pos> {
         let src = self.selection_equation_source()?;
         let (s, e) = self.ordered();
-        let mut marks = self.text_of(s.block)?.slice(s.offset..e.offset).runs.first()?.marks.clone();
+        let mut marks = self
+            .text_of(s.block)?
+            .slice(s.offset..e.offset)
+            .runs
+            .first()?
+            .marks
+            .clone();
         marks.code = false;
         marks.link = None;
         marks.inline = Some(crate::docxml::to_inline(InlineKind::Equation(src)));
@@ -1282,7 +1547,9 @@ impl Core {
     /// The inline object at `p`.
     pub fn object_at(&self, p: Pos) -> Option<&Inline> {
         let t = self.text_of(p.block)?;
-        let (_, m) = t.spans().find(|(r, _)| r.start <= p.offset && p.offset < r.end)?;
+        let (_, m) = t
+            .spans()
+            .find(|(r, _)| r.start <= p.offset && p.offset < r.end)?;
         m.inline.as_ref()
     }
 
@@ -1303,7 +1570,9 @@ impl Core {
         }
         self.sel = keep;
         if let Some(t) = self.text_mut(p.block) {
-            t.update_marks(p.offset..p.offset + EQUATION.len(), |m| m.inline = Some(obj.clone()));
+            t.update_marks(p.offset..p.offset + EQUATION.len(), |m| {
+                m.inline = Some(obj.clone())
+            });
         }
     }
 
@@ -1315,7 +1584,13 @@ impl Core {
     pub fn footnote_def(&self, id: &str) -> Option<BlockId> {
         // Folded sections too (`units` skips them): the jump unfolds them.
         fn find(list: &[Block], id: &str) -> Option<BlockId> {
-            list.iter().find_map(|b| if crate::paste::footnote_def(&b.text.text) == Some(id) { Some(b.id) } else { find(&b.children, id) })
+            list.iter().find_map(|b| {
+                if crate::paste::footnote_def(&b.text.text) == Some(id) {
+                    Some(b.id)
+                } else {
+                    find(&b.children, id)
+                }
+            })
         }
         find(&self.doc.blocks, id)
     }
@@ -1352,7 +1627,9 @@ impl Core {
     /// 属性: the document's front matter becomes `yaml` (`props::set` and kin
     /// write it), one undo step; the caret stays where it is.
     pub fn set_props(&mut self, yaml: String) {
-        if self.doc.props.as_deref().unwrap_or("") == yaml { return }
+        if self.doc.props.as_deref().unwrap_or("") == yaml {
+            return;
+        }
         self.checkpoint(EditKind::Other);
         self.doc.props = Some(yaml);
     }
@@ -1410,17 +1687,23 @@ impl Core {
 
     /// 数据表: which table and view block `id` shows, and its height. False when nothing changed.
     pub fn set_table_ref(&mut self, id: BlockId, t: crate::table::TableRef) -> bool {
-        if !matches!(self.kind_of(id), Some(BlockKind::DataTable(old)) if *old != t) { return false; }
+        if !matches!(self.kind_of(id), Some(BlockKind::DataTable(old)) if *old != t) {
+            return false;
+        }
         self.checkpoint(EditKind::Other);
         self.break_coalescing();
-        if let Some(b) = self.block_mut(id) { b.kind = BlockKind::DataTable(t); }
+        if let Some(b) = self.block_mut(id) {
+            b.kind = BlockKind::DataTable(t);
+        }
         true
     }
 
     /// 文本视图: the block becomes a paragraph holding the attachment
     /// inline (same alignment); the caret lands after it.
     pub fn file_to_inline(&mut self, id: BlockId) {
-        let Some(BlockKind::File(f)) = self.kind_of(id).cloned() else { return };
+        let Some(BlockKind::File(f)) = self.kind_of(id).cloned() else {
+            return;
+        };
         self.checkpoint(EditKind::Other);
         self.break_coalescing();
         let Some(b) = self.block_mut(id) else { return };
@@ -1476,7 +1759,8 @@ impl Core {
     }
 
     pub fn is_code(&self, id: BlockId) -> bool {
-        self.block(id).is_some_and(|b| matches!(b.kind, BlockKind::Code { .. }))
+        self.block(id)
+            .is_some_and(|b| matches!(b.kind, BlockKind::Code { .. }))
     }
 
     pub fn kind_of(&self, id: BlockId) -> Option<&BlockKind> {
@@ -1492,7 +1776,9 @@ impl Core {
             // Enter in the title moves into the body, splitting the title text.
             let tail = self.doc.title.split_off(p.offset);
             let first = self.doc.blocks.first().map(|b| b.id);
-            let first_empty = self.doc.blocks.first().is_some_and(|b| matches!(b.kind, BlockKind::Text) && b.text.is_empty() && b.children.is_empty());
+            let first_empty = self.doc.blocks.first().is_some_and(|b| {
+                matches!(b.kind, BlockKind::Text) && b.text.is_empty() && b.children.is_empty()
+            });
             if tail.is_empty() && first_empty {
                 self.sel = Selection::caret(Pos::new(first.unwrap(), 0));
             } else {
@@ -1522,9 +1808,14 @@ impl Core {
             // The new line keeps the current line's indentation.
             let before = &block.text.text[..p.offset];
             let line = &before[before.rfind('\n').map_or(0, |i| i + 1)..];
-            let indent: String = line.chars().take_while(|c| *c == ' ' || *c == '\t').collect();
+            let indent: String = line
+                .chars()
+                .take_while(|c| *c == ' ' || *c == '\t')
+                .collect();
             let ins = format!("\n{indent}");
-            self.text_mut(p.block).unwrap().insert_plain(p.offset, &ins, Marks::default());
+            self.text_mut(p.block)
+                .unwrap()
+                .insert_plain(p.offset, &ins, Marks::default());
             self.sel = Selection::caret(Pos::new(p.block, p.offset + ins.len()));
             return;
         }
@@ -1560,7 +1851,10 @@ impl Core {
         let new_kind = match &block.kind {
             // Below a folded heading's section a paragraph would still be in
             // it, hidden; a heading of the same level ends the section.
-            BlockKind::Heading { level, .. } if block.folded => BlockKind::Heading { level: *level, seq_auto: false },
+            BlockKind::Heading { level, .. } if block.folded => BlockKind::Heading {
+                level: *level,
+                seq_auto: false,
+            },
             BlockKind::Heading { .. } => BlockKind::Text,
             BlockKind::Ordered { .. } => BlockKind::Ordered { seq: None },
             BlockKind::Todo { .. } => BlockKind::Todo { done: false },
@@ -1580,7 +1874,11 @@ impl Core {
         }
         let tail = self.text_mut(p.block).unwrap().split_off(p.offset);
         let mut nb = Block::new(
-            if tail.is_empty() { new_kind } else { block.kind.clone().reset_for_split() },
+            if tail.is_empty() {
+                new_kind
+            } else {
+                block.kind.clone().reset_for_split()
+            },
             tail,
         );
         nb.align = block.align;
@@ -1636,7 +1934,11 @@ impl Core {
         // Unless 退格键回到标题 is on, a plain paragraph opening the body never
         // merges into the title and the caret stays in the body (an empty one
         // goes when text follows).
-        if !self.backspace_to_title && matches!(block.kind, BlockKind::Text) && !self.parent_is_text_block(p.block) && !self.first_in_quote(p.block) {
+        if !self.backspace_to_title
+            && matches!(block.kind, BlockKind::Text)
+            && !self.parent_is_text_block(p.block)
+            && !self.first_in_quote(p.block)
+        {
             let us = self.units();
             if let Some(i) = self.unit_index(&us, p.block)
                 && i > 0
@@ -1645,7 +1947,9 @@ impl Core {
             {
                 if block.text.is_empty()
                     && block.children.is_empty()
-                    && let Some(next) = us.get(i + 1).filter(|u| u.text && u.scope == us[i].scope && u.id != TITLE)
+                    && let Some(next) = us
+                        .get(i + 1)
+                        .filter(|u| u.text && u.scope == us[i].scope && u.id != TITLE)
                 {
                     let next = next.id;
                     self.checkpoint(EditKind::Other);
@@ -1691,12 +1995,17 @@ impl Core {
     }
 
     fn first_in_quote(&self, id: BlockId) -> bool {
-        self.parent_of(id).is_some_and(|q| matches!(q.kind, BlockKind::Quote | BlockKind::Callout { .. }) && q.children.first().map(|c| c.id) == Some(id))
+        self.parent_of(id).is_some_and(|q| {
+            matches!(q.kind, BlockKind::Quote | BlockKind::Callout { .. })
+                && q.children.first().map(|c| c.id) == Some(id)
+        })
     }
 
     fn merge_into_previous(&mut self, id: BlockId) {
         let us = self.units();
-        let Some(i) = self.unit_index(&us, id) else { return };
+        let Some(i) = self.unit_index(&us, id) else {
+            return;
+        };
         if i == 0 {
             return;
         }
@@ -1709,7 +2018,11 @@ impl Core {
         if let Some(mut p) = self.path(id)
             && let Some(&Seg::Cell(r, c, 0)) = p.last()
         {
-            if self.len_of(id) == 0 && self.block(id).is_some_and(|b| b.children.is_empty() && matches!(b.kind, BlockKind::Text)) {
+            if self.len_of(id) == 0
+                && self
+                    .block(id)
+                    .is_some_and(|b| b.children.is_empty() && matches!(b.kind, BlockKind::Text))
+            {
                 let table = self.table_scope_at(&p);
                 *p.last_mut().unwrap() = Seg::Cell(r, c, 1);
                 match block_at(&self.doc.blocks, &p).map(|b| (b.id, b.kind.has_text())) {
@@ -1733,7 +2046,11 @@ impl Core {
             // an empty paragraph disappears, then the table gets selected so
             // the next Backspace removes it.
             if let Some(t) = self.enclosing_table_in(prev.id, cur.scope) {
-                if self.len_of(id) == 0 && self.block(id).is_some_and(|b| b.children.is_empty() && matches!(b.kind, BlockKind::Text)) {
+                if self.len_of(id) == 0
+                    && self
+                        .block(id)
+                        .is_some_and(|b| b.children.is_empty() && matches!(b.kind, BlockKind::Text))
+                {
                     self.remove_subtree(id);
                     self.normalize();
                     self.sel = Selection::caret(Pos::new(prev.id, self.len_of(prev.id)));
@@ -1764,7 +2081,10 @@ impl Core {
             return;
         }
         let text = self.text_of(id).cloned().unwrap_or_default();
-        let kids = self.block_mut(id).map(|b| std::mem::take(&mut b.children)).unwrap_or_default();
+        let kids = self
+            .block_mut(id)
+            .map(|b| std::mem::take(&mut b.children))
+            .unwrap_or_default();
         let at = self.len_of(prev.id);
         self.text_mut(prev.id).unwrap().append(&text);
         self.remove_subtree(id);
@@ -1797,15 +2117,21 @@ impl Core {
             return;
         }
         let us = self.units();
-        let Some(i) = self.unit_index(&us, p.block) else { return };
-        let Some(next) = us.get(i + 1).copied() else { return };
+        let Some(i) = self.unit_index(&us, p.block) else {
+            return;
+        };
+        let Some(next) = us.get(i + 1).copied() else {
+            return;
+        };
         if next.scope != us[i].scope {
             // A table follows: select it, so the next Delete removes it.
             if let Some(t) = self.enclosing_table_in(next.id, us[i].scope) {
                 self.checkpoint(EditKind::Other);
                 if p.block != TITLE
                     && len == 0
-                    && self.block(p.block).is_some_and(|b| b.children.is_empty() && matches!(b.kind, BlockKind::Text))
+                    && self
+                        .block(p.block)
+                        .is_some_and(|b| b.children.is_empty() && matches!(b.kind, BlockKind::Text))
                 {
                     self.remove_subtree(p.block);
                     self.normalize();
@@ -1816,7 +2142,10 @@ impl Core {
             return;
         }
         // Nor does Delete pull the next cell in.
-        if self.path(next.id).is_some_and(|q| matches!(q.last(), Some(Seg::Cell(_, _, 0)))) {
+        if self
+            .path(next.id)
+            .is_some_and(|q| matches!(q.last(), Some(Seg::Cell(_, _, 0))))
+        {
             return;
         }
         self.checkpoint(EditKind::Other);
@@ -1865,7 +2194,11 @@ impl Core {
         let (s, e) = self.ordered_in(&us);
         let si = self.unit_index(&us, s.block).unwrap_or(0);
         let ei = self.unit_index(&us, e.block).unwrap_or(0);
-        let ids: Vec<BlockId> = us[si..=ei].iter().map(|u| u.id).filter(|id| *id != TITLE).collect();
+        let ids: Vec<BlockId> = us[si..=ei]
+            .iter()
+            .map(|u| u.id)
+            .filter(|id| *id != TITLE)
+            .collect();
         self.topmost_in(&ids, &path_index(&self.doc.blocks))
     }
 
@@ -1889,17 +2222,25 @@ impl Core {
         }
         let mut prev_path = p.clone();
         *prev_path.last_mut().unwrap() = with_index(*p.last().unwrap(), i - 1);
-        let Some(prev) = block_at(&self.doc.blocks, &prev_path) else { return false };
+        let Some(prev) = block_at(&self.doc.blocks, &prev_path) else {
+            return false;
+        };
         let can_parent = prev.kind.nests();
         let me = block_at(&self.doc.blocks, &p).unwrap();
-        can_parent && !matches!(me.kind, BlockKind::Column { .. }) && nest_depth(&p) < MAX_NEST_DEPTH
+        can_parent
+            && !matches!(me.kind, BlockKind::Column { .. })
+            && nest_depth(&p) < MAX_NEST_DEPTH
     }
 
     /// Whether Shift+Tab would lift `id` out of its parent.
     pub fn can_outdent(&self, id: BlockId) -> bool {
         let Some(p) = self.path(id) else { return false };
-        let Some(pp) = parent_path(&p) else { return false };
-        let Some(parent) = block_at(&self.doc.blocks, pp) else { return false };
+        let Some(pp) = parent_path(&p) else {
+            return false;
+        };
+        let Some(parent) = block_at(&self.doc.blocks, pp) else {
+            return false;
+        };
         parent.kind.has_text() && !matches!(p.last(), Some(Seg::Cell(..)))
     }
 
@@ -1911,7 +2252,9 @@ impl Core {
         }
         let mut prev_path = p.clone();
         *prev_path.last_mut().unwrap() = with_index(*p.last().unwrap(), i - 1);
-        let Some(prev) = block_at(&self.doc.blocks, &prev_path) else { return false };
+        let Some(prev) = block_at(&self.doc.blocks, &prev_path) else {
+            return false;
+        };
         // Nestable parents: text, headings and the list kinds.
         let can_parent = matches!(
             prev.kind,
@@ -1922,7 +2265,10 @@ impl Core {
                 | BlockKind::Todo { .. }
         );
         let me = block_at(&self.doc.blocks, &p).unwrap();
-        if !can_parent || matches!(me.kind, BlockKind::Column { .. }) || nest_depth(&p) >= MAX_NEST_DEPTH {
+        if !can_parent
+            || matches!(me.kind, BlockKind::Column { .. })
+            || nest_depth(&p) >= MAX_NEST_DEPTH
+        {
             return false;
         }
         let b = self.remove_subtree(id).unwrap();
@@ -1945,8 +2291,12 @@ impl Core {
     /// Move a nested block after its parent; following siblings become its children.
     fn outdent_one(&mut self, id: BlockId) -> bool {
         let Some(p) = self.path(id) else { return false };
-        let Some(pp) = parent_path(&p) else { return false };
-        let Some(parent) = block_at(&self.doc.blocks, pp) else { return false };
+        let Some(pp) = parent_path(&p) else {
+            return false;
+        };
+        let Some(parent) = block_at(&self.doc.blocks, pp) else {
+            return false;
+        };
         if !parent.kind.has_text() || matches!(p.last(), Some(Seg::Cell(..))) {
             return false;
         }
@@ -1970,7 +2320,8 @@ impl Core {
     /// Whether 全文首行缩进 indents a paragraph (two full-width spaces): a
     /// plain paragraph outside table cells, quotes, callouts and list items.
     pub fn para_indent_scope(&self, id: BlockId) -> bool {
-        if id == TITLE || !matches!(self.kind_of(id), Some(BlockKind::Text)) || self.is_in_table(id) {
+        if id == TITLE || !matches!(self.kind_of(id), Some(BlockKind::Text)) || self.is_in_table(id)
+        {
             return false;
         }
         let Some(p) = self.path(id) else { return false };
@@ -1985,7 +2336,10 @@ impl Core {
     pub fn para_indent_count(&self) -> usize {
         let mut n = 0;
         self.doc.for_each_block(|b| {
-            if matches!(b.kind, BlockKind::Text) && !b.text.text.is_empty() && self.para_indent_scope(b.id) {
+            if matches!(b.kind, BlockKind::Text)
+                && !b.text.text.is_empty()
+                && self.para_indent_scope(b.id)
+            {
                 n += 1;
             }
         });
@@ -1999,13 +2353,19 @@ impl Core {
     pub fn indent_all_paragraphs(&mut self) -> usize {
         let mut ids = vec![];
         self.doc.for_each_block(|b| {
-            if matches!(b.kind, BlockKind::Text) && !b.text.text.is_empty() && self.para_indent_scope(b.id) {
+            if matches!(b.kind, BlockKind::Text)
+                && !b.text.text.is_empty()
+                && self.para_indent_scope(b.id)
+            {
                 ids.push(b.id);
             }
         });
         let todo: Vec<BlockId> = ids
             .into_iter()
-            .filter(|id| self.text_of(*id).is_some_and(|t| !t.text.starts_with(PARA_INDENT)))
+            .filter(|id| {
+                self.text_of(*id)
+                    .is_some_and(|t| !t.text.starts_with(PARA_INDENT))
+            })
             .collect();
         if todo.is_empty() {
             return 0;
@@ -2013,7 +2373,9 @@ impl Core {
         self.checkpoint(EditKind::Other);
         self.break_coalescing();
         for id in &todo {
-            let Some(marks) = self.text_of(*id).map(|t| t.marks_at(0)) else { continue };
+            let Some(marks) = self.text_of(*id).map(|t| t.marks_at(0)) else {
+                continue;
+            };
             if let Some(text) = self.text_mut(*id) {
                 text.insert_plain(0, PARA_INDENT, marks);
             }
@@ -2032,20 +2394,39 @@ impl Core {
     pub fn ordered_number_options(&self, id: BlockId) -> Option<(u32, Option<u32>)> {
         let path = self.path(id)?;
         let (list, i) = siblings_at(&self.doc.blocks, &path)?;
-        if !matches!(list[i].kind, BlockKind::Ordered { .. }) { return None }
-        let previous = (0..i).rev().find(|j| matches!(list[*j].kind, BlockKind::Ordered { .. }));
-        Some((ordered_number(list, i), previous.map(|j| ordered_number(list, j).saturating_add(1))))
+        if !matches!(list[i].kind, BlockKind::Ordered { .. }) {
+            return None;
+        }
+        let previous = (0..i)
+            .rev()
+            .find(|j| matches!(list[*j].kind, BlockKind::Ordered { .. }));
+        Some((
+            ordered_number(list, i),
+            previous.map(|j| ordered_number(list, j).saturating_add(1)),
+        ))
     }
 
     pub fn set_ordered_number(&mut self, id: BlockId, value: u32, continue_previous: bool) {
-        if value == 0 || self.ordered_number_options(id).is_none() { return }
+        if value == 0 || self.ordered_number_options(id).is_none() {
+            return;
+        }
         let seq = if continue_previous {
             let Some(path) = self.path(id) else { return };
-            let Some((list, i)) = siblings_at(&self.doc.blocks, &path) else { return };
-            if i > 0 && matches!(list[i - 1].kind, BlockKind::Ordered { .. }) { None } else { Some(value) }
-        } else { Some(value) };
+            let Some((list, i)) = siblings_at(&self.doc.blocks, &path) else {
+                return;
+            };
+            if i > 0 && matches!(list[i - 1].kind, BlockKind::Ordered { .. }) {
+                None
+            } else {
+                Some(value)
+            }
+        } else {
+            Some(value)
+        };
         self.checkpoint(EditKind::Other);
-        if let Some(b) = self.block_mut(id) { b.kind = BlockKind::Ordered { seq }; }
+        if let Some(b) = self.block_mut(id) {
+            b.kind = BlockKind::Ordered { seq };
+        }
         self.break_coalescing();
     }
 
@@ -2078,7 +2459,9 @@ impl Core {
         };
         let already = !ids.is_empty()
             && ids.iter().all(|id| match kind {
-                BlockKind::Quote => self.parent_of(*id).is_some_and(|p| matches!(p.kind, BlockKind::Quote)),
+                BlockKind::Quote => self
+                    .parent_of(*id)
+                    .is_some_and(|p| matches!(p.kind, BlockKind::Quote)),
                 _ => self.kind_of(*id).is_some_and(same),
             });
         if !already {
@@ -2112,8 +2495,17 @@ impl Core {
         let ids: Vec<BlockId> = ids
             .iter()
             .copied()
-            .filter(|id| !self.parent_of(*id).is_some_and(|p| std::mem::discriminant(&p.kind) == disc))
-            .filter(|id| !(disc == std::mem::discriminant(&BlockKind::Quote) && self.kind_of(*id).is_some_and(|k| matches!(k, BlockKind::Quote | BlockKind::Table(_)))))
+            .filter(|id| {
+                !self
+                    .parent_of(*id)
+                    .is_some_and(|p| std::mem::discriminant(&p.kind) == disc)
+            })
+            .filter(|id| {
+                !(disc == std::mem::discriminant(&BlockKind::Quote)
+                    && self
+                        .kind_of(*id)
+                        .is_some_and(|k| matches!(k, BlockKind::Quote | BlockKind::Table(_))))
+            })
             .collect();
         let mut groups: Vec<Vec<BlockId>> = vec![];
         let mut last: Option<Path> = None;
@@ -2136,14 +2528,19 @@ impl Core {
             let p = self.path(g[0]).unwrap();
             let (list, i) = container_mut(&mut self.doc.blocks, &p).unwrap();
             let inner: Vec<Block> = list.drain(i..i + g.len()).collect();
-            list.insert(i, Block::new(kind.clone(), RichText::default()).with_children(inner));
+            list.insert(
+                i,
+                Block::new(kind.clone(), RichText::default()).with_children(inner),
+            );
         }
     }
 
     /// Move a block out of its quote / callout, splitting the container when
     /// the block sits in the middle.
     fn lift_out_of_container(&mut self, id: BlockId) {
-        let Some(parent) = self.parent_of(id).cloned() else { return };
+        let Some(parent) = self.parent_of(id).cloned() else {
+            return;
+        };
         if !matches!(parent.kind, BlockKind::Quote | BlockKind::Callout { .. }) {
             return;
         }
@@ -2174,7 +2571,9 @@ impl Core {
         match kind {
             BlockKind::Quote | BlockKind::Callout { .. } => {
                 // Already inside such a container? Then nothing to do.
-                if self.parent_of(id).is_some_and(|p| std::mem::discriminant(&p.kind) == std::mem::discriminant(&kind)) {
+                if self.parent_of(id).is_some_and(|p| {
+                    std::mem::discriminant(&p.kind) == std::mem::discriminant(&kind)
+                }) {
                     return;
                 }
                 let Some(p) = self.path(id) else { return };
@@ -2190,14 +2589,17 @@ impl Core {
                     return;
                 }
                 let anchors = crate::comments::ids_on(b);
-                let to_code = matches!(k, BlockKind::Code { .. }) && !matches!(b.kind, BlockKind::Code { .. });
+                let to_code = matches!(k, BlockKind::Code { .. })
+                    && !matches!(b.kind, BlockKind::Code { .. });
                 if let BlockKind::Code { .. } = k {
                     b.text = RichText::plain(b.text.plain_text());
                 }
                 // A folded heading hides its section, a code block its code, any other fold just the
                 // children: drop the fold rather than hide or reveal something else.
-                if matches!(b.kind, BlockKind::Heading { .. }) != matches!(k, BlockKind::Heading { .. })
-                    || matches!(b.kind, BlockKind::Code { .. }) != matches!(k, BlockKind::Code { .. })
+                if matches!(b.kind, BlockKind::Heading { .. })
+                    != matches!(k, BlockKind::Heading { .. })
+                    || matches!(b.kind, BlockKind::Code { .. })
+                        != matches!(k, BlockKind::Code { .. })
                 {
                     b.folded = false;
                 }
@@ -2205,7 +2607,9 @@ impl Core {
                 // subtree stays attached; a code block can't, its children follow it instead.
                 b.kind = k;
                 // 评论 stay on it: a code block's on the whole block, words again once it is text.
-                if to_code || !b.comments.is_empty() { crate::comments::refit(b, &anchors) }
+                if to_code || !b.comments.is_empty() {
+                    crate::comments::refit(b, &anchors)
+                }
                 if !b.kind.nests() {
                     let kids = std::mem::take(&mut b.children);
                     self.insert_all_after(id, kids);
@@ -2242,12 +2646,19 @@ impl Core {
     /// its box.
     pub fn toggle_todo(&mut self, id: BlockId, done_on: Option<&str>) {
         let Some(b) = self.block(id) else { return };
-        let BlockKind::Todo { done } = b.kind else { return };
-        let (inline, align, text) = (b.text.text.contains('\u{fffc}'), b.align, b.text.text.clone());
+        let BlockKind::Todo { done } = b.kind else {
+            return;
+        };
+        let (inline, align, text) = (
+            b.text.text.contains('\u{fffc}'),
+            b.align,
+            b.text.text.clone(),
+        );
         // The line as the file holds it, then the line tasks::toggle makes of it
         // (one line, or two: the next round of a repeating task).
         let line = format!("- [{}] {text}", if done { "x" } else { " " });
-        let after = (!inline).then(|| crate::tasks::toggle(&line, 0, done_on, crate::tasks::RepeatFrom::Due));
+        let after = (!inline)
+            .then(|| crate::tasks::toggle(&line, 0, done_on, crate::tasks::RepeatFrom::Due));
         let out = after.as_deref().unwrap_or(&line);
         let (first, next) = match out.split_once('\n') {
             Some((a, b)) => (a.to_string(), Some(b.to_string())),
@@ -2257,7 +2668,9 @@ impl Core {
         let body = first.get(6..).unwrap_or(&text).to_string();
         self.checkpoint(EditKind::Other);
         if let Some(b) = self.block_mut(id) {
-            b.kind = BlockKind::Todo { done: first.starts_with("- [x]") };
+            b.kind = BlockKind::Todo {
+                done: first.starts_with("- [x]"),
+            };
             if after.is_some() {
                 b.text.retarget(&body);
             }
@@ -2275,15 +2688,22 @@ impl Core {
     pub fn can_fold(&self, id: BlockId) -> bool {
         let Some(p) = self.path(id) else { return false };
         if p.iter().any(|s| matches!(s, Seg::Cell(..)))
-            || (1..p.len()).any(|k| block_at(&self.doc.blocks, &p[..k]).is_some_and(|a| matches!(a.kind, BlockKind::Callout { .. })))
+            || (1..p.len()).any(|k| {
+                block_at(&self.doc.blocks, &p[..k])
+                    .is_some_and(|a| matches!(a.kind, BlockKind::Callout { .. }))
+            })
         {
             return false;
         }
-        let Some(b) = block_at(&self.doc.blocks, &p) else { return false };
+        let Some(b) = block_at(&self.doc.blocks, &p) else {
+            return false;
+        };
         match b.kind {
             BlockKind::Heading { .. } => true,
             BlockKind::Text => !b.children.is_empty(),
-            BlockKind::Bullet | BlockKind::Ordered { .. } | BlockKind::Todo { .. } => !b.children.is_empty() || b.folded,
+            BlockKind::Bullet | BlockKind::Ordered { .. } | BlockKind::Todo { .. } => {
+                !b.children.is_empty() || b.folded
+            }
             _ => false,
         }
     }
@@ -2302,12 +2722,22 @@ impl Core {
     /// history). A caret inside the code it hides leaves for the block itself.
     /// Returns whether anything changed.
     pub fn set_code_folded(&mut self, id: BlockId, folded: bool) -> bool {
-        if !self.block(id).is_some_and(|b| matches!(b.kind, BlockKind::Code { .. }) && b.folded != folded) { return false; }
-        let Some(b) = self.block_mut(id) else { return false };
+        if !self
+            .block(id)
+            .is_some_and(|b| matches!(b.kind, BlockKind::Code { .. }) && b.folded != folded)
+        {
+            return false;
+        }
+        let Some(b) = self.block_mut(id) else {
+            return false;
+        };
         b.folded = folded;
         self.generation += 1;
         self.dirty = true;
-        if folded && self.block_sel.is_none() && (self.sel.head.block == id || self.sel.anchor.block == id) {
+        if folded
+            && self.block_sel.is_none()
+            && (self.sel.head.block == id || self.sel.anchor.block == id)
+        {
             self.select_block(id);
         }
         true
@@ -2317,12 +2747,16 @@ impl Core {
     /// so content added "after" it lands below the folded section.
     pub fn fold_end(&self, id: BlockId) -> BlockId {
         let Some(b) = self.block(id) else { return id };
-        let BlockKind::Heading { level, .. } = b.kind else { return id };
+        let BlockKind::Heading { level, .. } = b.kind else {
+            return id;
+        };
         if !b.folded {
             return id;
         }
         let Some(p) = self.path(id) else { return id };
-        let Some((list, i)) = siblings_at(&self.doc.blocks, &p) else { return id };
+        let Some((list, i)) = siblings_at(&self.doc.blocks, &p) else {
+            return id;
+        };
         list[i + 1..]
             .iter()
             .take_while(|s| !matches!(s.kind, BlockKind::Heading { level: l, .. } if l <= level))
@@ -2337,7 +2771,12 @@ impl Core {
         self.generation += 1;
         // Fold state is saved with the document, so opening one is an edit.
         fn go(list: &mut [Block], id: BlockId, changed: &mut bool) {
-            let Some(i) = list.iter().position(|b| find_path(std::slice::from_ref(b), id).is_some()) else { return };
+            let Some(i) = list
+                .iter()
+                .position(|b| find_path(std::slice::from_ref(b), id).is_some())
+            else {
+                return;
+            };
             loop {
                 let mut hider: Option<(u8, usize)> = None;
                 for (j, b) in list[..i].iter().enumerate() {
@@ -2369,7 +2808,10 @@ impl Core {
                 b.folded = false;
                 go(&mut b.children, id, changed);
                 if let BlockKind::Table(t) = &mut b.kind {
-                    t.rows.iter_mut().flatten().for_each(|cell| go(&mut cell.blocks, id, changed));
+                    t.rows
+                        .iter_mut()
+                        .flatten()
+                        .for_each(|cell| go(&mut cell.blocks, id, changed));
                 }
             }
         }
@@ -2384,7 +2826,9 @@ impl Core {
     pub fn is_hidden(&self, id: BlockId) -> bool {
         let Some(p) = self.path(id) else { return false };
         for n in 1..=p.len() {
-            let Some((list, i)) = siblings_at(&self.doc.blocks, &p[..n]) else { return false };
+            let Some((list, i)) = siblings_at(&self.doc.blocks, &p[..n]) else {
+                return false;
+            };
             if n < p.len() && list[i].folded {
                 return true;
             }
@@ -2431,7 +2875,9 @@ impl Core {
                 self.sel = Selection::caret(Pos::new(id, self.len_of(id)));
             }
         }
-        if !us.iter().any(|u| u.id == self.sel.head.block) || !us.iter().any(|u| u.id == self.sel.anchor.block) {
+        if !us.iter().any(|u| u.id == self.sel.head.block)
+            || !us.iter().any(|u| u.id == self.sel.anchor.block)
+        {
             // The caret got hidden: move it to the end of the folded block.
             self.sel = Selection::caret(Pos::new(id, self.len_of(id)));
             self.fix_selection();
@@ -2445,7 +2891,9 @@ impl Core {
         let id = b.id;
         let at = self.sel.head.block;
         let replace = at != TITLE
-            && self.block(at).is_some_and(|x| matches!(x.kind, BlockKind::Text) && x.text.is_empty() && x.children.is_empty());
+            && self.block(at).is_some_and(|x| {
+                matches!(x.kind, BlockKind::Text) && x.text.is_empty() && x.children.is_empty()
+            });
         if replace {
             let p = self.path(at).unwrap();
             let (list, i) = container_mut(&mut self.doc.blocks, &p).unwrap();
@@ -2490,7 +2938,11 @@ impl Core {
         self.remove_subtree(id);
         self.normalize();
         let us2 = self.units();
-        let target = us2.get(i.min(us2.len() - 1).max(1)).or(us2.last()).map(|u| u.id).unwrap_or(TITLE);
+        let target = us2
+            .get(i.min(us2.len() - 1).max(1))
+            .or(us2.last())
+            .map(|u| u.id)
+            .unwrap_or(TITLE);
         self.sel = Selection::caret(Pos::new(target, 0));
     }
 
@@ -2506,8 +2958,14 @@ impl Core {
             return;
         }
         self.checkpoint(EditKind::Other);
-        let Some(b) = self.remove_subtree(id) else { return };
-        if after { self.insert_after(target, b) } else { self.insert_before(target, b) }
+        let Some(b) = self.remove_subtree(id) else {
+            return;
+        };
+        if after {
+            self.insert_after(target, b)
+        } else {
+            self.insert_before(target, b)
+        }
         self.normalize();
         self.fix_selection();
     }
@@ -2515,18 +2973,28 @@ impl Core {
     /// Drag and drop: move `ids` (top-most blocks, document order) next to
     /// `target` or in as its first children. False when nothing would change.
     pub fn move_blocks(&mut self, ids: &[BlockId], target: BlockId, place: DropPlace) -> bool {
-        let Some(tp) = self.path(target) else { return false };
-        if ids.iter().any(|id| self.path(*id).is_none_or(|p| tp.starts_with(&p))) {
+        let Some(tp) = self.path(target) else {
+            return false;
+        };
+        if ids
+            .iter()
+            .any(|id| self.path(*id).is_none_or(|p| tp.starts_with(&p)))
+        {
             return false;
         }
         if place == DropPlace::FirstChild && !self.holds_dropped(target) {
             return false;
         }
         let before = self.doc.blocks.clone();
-        let blocks: Vec<Block> = ids.iter().filter_map(|id| self.remove_subtree(*id)).collect();
+        let blocks: Vec<Block> = ids
+            .iter()
+            .filter_map(|id| self.remove_subtree(*id))
+            .collect();
         let first = blocks.first().map(|b| b.id);
         match place {
-            DropPlace::Before => blocks.into_iter().for_each(|b| self.insert_before(target, b)),
+            DropPlace::Before => blocks
+                .into_iter()
+                .for_each(|b| self.insert_before(target, b)),
             DropPlace::After => self.insert_all_after(target, blocks),
             DropPlace::FirstChild => {
                 if let Some(t) = self.block_mut(target) {
@@ -2554,17 +3022,30 @@ impl Core {
 
     /// Only text blocks and the containers a drop can open hold children.
     fn holds_dropped(&self, id: BlockId) -> bool {
-        self.kind_of(id).is_some_and(|k| k.nests() || matches!(k, BlockKind::Quote | BlockKind::Callout { .. } | BlockKind::Column { .. }))
+        self.kind_of(id).is_some_and(|k| {
+            k.nests()
+                || matches!(
+                    k,
+                    BlockKind::Quote | BlockKind::Callout { .. } | BlockKind::Column { .. }
+                )
+        })
     }
 
     /// Side drops accept a single image and a root image or an existing grid column.
     pub fn can_move_image_beside(&self, image: BlockId, target: BlockId) -> bool {
-        if image == target || !matches!(self.kind_of(image), Some(BlockKind::Image { .. }))
-            || !matches!(self.kind_of(target), Some(BlockKind::Image { .. })) { return false; }
+        if image == target
+            || !matches!(self.kind_of(image), Some(BlockKind::Image { .. }))
+            || !matches!(self.kind_of(target), Some(BlockKind::Image { .. }))
+        {
+            return false;
+        }
         match self.parent_of(target) {
             None => true,
-            Some(col) if matches!(col.kind, BlockKind::Column { .. }) => self.parent_of(col.id)
-                .is_some_and(|grid| matches!(grid.kind, BlockKind::Grid) && grid.children.len() < MAX_COLUMNS),
+            Some(col) if matches!(col.kind, BlockKind::Column { .. }) => {
+                self.parent_of(col.id).is_some_and(|grid| {
+                    matches!(grid.kind, BlockKind::Grid) && grid.children.len() < MAX_COLUMNS
+                })
+            }
             _ => false,
         }
     }
@@ -2572,18 +3053,23 @@ impl Core {
     /// Move an image to a neighbouring column, creating a grid when needed.
     /// The image id, dimensions and caption survive, and the entire move undoes once.
     pub fn move_image_beside(&mut self, image: BlockId, target: BlockId, before: bool) -> bool {
-        if !self.can_move_image_beside(image, target) { return false; }
+        if !self.can_move_image_beside(image, target) {
+            return false;
+        }
         let column = self.parent_of(target).map(|b| b.id);
         let grid = column.and_then(|col| self.parent_of(col).map(|b| b.id));
         self.checkpoint(EditKind::Other);
         let moved = self.remove_subtree(image).unwrap();
-        let new_column = Block::new(BlockKind::Column { ratio: 0.5 }, RichText::default()).with_children(vec![moved]);
+        let new_column = Block::new(BlockKind::Column { ratio: 0.5 }, RichText::default())
+            .with_children(vec![moved]);
         if let (Some(grid), Some(column)) = (grid, column) {
             let g = self.block_mut(grid).unwrap();
             let at = g.children.iter().position(|c| c.id == column).unwrap() + usize::from(!before);
             let ratio = 1. / (g.children.len() as f32 + 1.);
             for col in &mut g.children {
-                if let BlockKind::Column { ratio: r } = &mut col.kind { *r *= 1. - ratio; }
+                if let BlockKind::Column { ratio: r } = &mut col.kind {
+                    *r *= 1. - ratio;
+                }
             }
             let mut new_column = new_column;
             new_column.kind = BlockKind::Column { ratio };
@@ -2592,8 +3078,13 @@ impl Core {
             let grid = Block::new(BlockKind::Grid, RichText::default());
             let slot = self.block_mut(target).unwrap();
             let original = std::mem::replace(slot, grid);
-            let old_column = Block::new(BlockKind::Column { ratio: 0.5 }, RichText::default()).with_children(vec![original]);
-            slot.children = if before { vec![new_column, old_column] } else { vec![old_column, new_column] };
+            let old_column = Block::new(BlockKind::Column { ratio: 0.5 }, RichText::default())
+                .with_children(vec![original]);
+            slot.children = if before {
+                vec![new_column, old_column]
+            } else {
+                vec![old_column, new_column]
+            };
         }
         self.normalize();
         self.clear_block_sel();
@@ -2611,7 +3102,9 @@ impl Core {
         self.doc.title = doc.title;
         self.doc.cover = doc.cover;
         self.doc.blocks = doc.blocks;
-        if self.doc.blocks.is_empty() { self.doc.blocks.push(Block::text("")); }
+        if self.doc.blocks.is_empty() {
+            self.doc.blocks.push(Block::text(""));
+        }
         self.normalize();
         self.clear_block_sel();
         self.cell_sel = None;
@@ -2626,10 +3119,16 @@ impl Core {
             return;
         }
         self.pasted_comments(&mut blocks);
-        let place = if place == DropPlace::FirstChild && !self.holds_dropped(target) { DropPlace::After } else { place };
+        let place = if place == DropPlace::FirstChild && !self.holds_dropped(target) {
+            DropPlace::After
+        } else {
+            place
+        };
         self.checkpoint(EditKind::Other);
         match place {
-            DropPlace::Before => blocks.into_iter().for_each(|b| self.insert_before(target, b)),
+            DropPlace::Before => blocks
+                .into_iter()
+                .for_each(|b| self.insert_before(target, b)),
             DropPlace::After => self.insert_all_after(target, blocks),
             DropPlace::FirstChild => {
                 if let Some(t) = self.block_mut(target) {
@@ -2642,7 +3141,18 @@ impl Core {
 
     pub fn column_ratios(&self, grid: BlockId) -> Vec<f32> {
         self.block(grid)
-            .map(|g| g.children.iter().map(|c| if let BlockKind::Column { ratio } = c.kind { ratio } else { 0. }).collect())
+            .map(|g| {
+                g.children
+                    .iter()
+                    .map(|c| {
+                        if let BlockKind::Column { ratio } = c.kind {
+                            ratio
+                        } else {
+                            0.
+                        }
+                    })
+                    .collect()
+            })
             .unwrap_or_default()
     }
 
@@ -2659,7 +3169,13 @@ impl Core {
             c.children.push(Block::text(""));
         }
         let m = 1. / (n as f32 + 1.);
-        let ratio = |b: &Block| if let BlockKind::Column { ratio } = b.kind { ratio } else { 0. };
+        let ratio = |b: &Block| {
+            if let BlockKind::Column { ratio } = b.kind {
+                ratio
+            } else {
+                0.
+            }
+        };
         let eligible = |r: f32| r * (1. - m) > MIN_COLUMN_RATIO;
         let o: f32 = g.children.iter().map(ratio).filter(|&r| eligible(r)).sum();
         let i = if m < o { m / o } else { 0. };
@@ -2672,7 +3188,8 @@ impl Core {
         }
         let text = Block::text("");
         let tid = text.id;
-        let col = Block::new(BlockKind::Column { ratio: m }, RichText::default()).with_children(vec![text]);
+        let col = Block::new(BlockKind::Column { ratio: m }, RichText::default())
+            .with_children(vec![text]);
         g.children.insert(at.min(n), col);
         self.sel = Selection::caret(Pos::new(tid, 0));
         Some(tid)
@@ -2697,7 +3214,11 @@ impl Core {
     /// paragraph, creating one if needed.
     pub fn focus_column_end(&mut self, col: BlockId) {
         let Some(c) = self.block(col) else { return };
-        let reuse = c.children.last().filter(|b| matches!(b.kind, BlockKind::Text) && b.text.is_empty()).map(|b| b.id);
+        let reuse = c
+            .children
+            .last()
+            .filter(|b| matches!(b.kind, BlockKind::Text) && b.text.is_empty())
+            .map(|b| b.id);
         let id = match reuse {
             Some(id) => id,
             None => {
@@ -2718,7 +3239,11 @@ impl Core {
     pub fn toggle_mark(&mut self, get: fn(&Marks) -> bool, set: fn(&mut Marks, bool)) {
         if self.sel.is_collapsed() {
             let p = self.sel.head;
-            let mut m = self.pending_marks.clone().unwrap_or_else(|| self.text_of(p.block).map(|t| t.marks_at(p.offset)).unwrap_or_default());
+            let mut m = self.pending_marks.clone().unwrap_or_else(|| {
+                self.text_of(p.block)
+                    .map(|t| t.marks_at(p.offset))
+                    .unwrap_or_default()
+            });
             let v = get(&m);
             set(&mut m, !v);
             self.pending_marks = Some(m);
@@ -2734,7 +3259,9 @@ impl Core {
         if targets.is_empty() {
             return;
         }
-        let all = targets.iter().all(|(id, r)| self.text_of(*id).unwrap().all_marks(r.clone(), get));
+        let all = targets
+            .iter()
+            .all(|(id, r)| self.text_of(*id).unwrap().all_marks(r.clone(), get));
         self.checkpoint(EditKind::Other);
         for (id, r) in targets {
             self.text_mut(id).unwrap().update_marks(r, |m| set(m, !all));
@@ -2763,7 +3290,9 @@ impl Core {
     pub fn apply_marks_to_blocks(&mut self, ids: &[BlockId], f: impl Fn(&mut Marks) + Copy) {
         self.checkpoint(EditKind::Other);
         for &id in ids {
-            if !self.is_code(id) && let Some(t) = self.text_mut(id) {
+            if !self.is_code(id)
+                && let Some(t) = self.text_mut(id)
+            {
                 let len = t.len();
                 t.update_marks(0..len, f);
             }
@@ -2777,21 +3306,44 @@ impl Core {
     /// text in them; a caret or text selection in a code block gives the block.
     pub fn comment_targets(&self) -> Vec<(BlockId, Option<Range<usize>>)> {
         let mut out = vec![];
-        let blocks = if self.block_sel.is_some() { self.block_sel_ids() } else if self.cell_sel.is_some() { self.cell_blocks() } else { vec![] };
+        let blocks = if self.block_sel.is_some() {
+            self.block_sel_ids()
+        } else if self.cell_sel.is_some() {
+            self.cell_blocks()
+        } else {
+            vec![]
+        };
         if !blocks.is_empty() {
             fn walk(b: &Block, out: &mut Vec<(BlockId, Option<Range<usize>>)>) {
-                if crate::comments::whole_block(&b.kind) { out.push((b.id, None)); return }
-                if crate::comments::marks_text(&b.kind) && !b.text.is_empty() { out.push((b.id, Some(0..b.text.len()))) }
+                if crate::comments::whole_block(&b.kind) {
+                    out.push((b.id, None));
+                    return;
+                }
+                if crate::comments::marks_text(&b.kind) && !b.text.is_empty() {
+                    out.push((b.id, Some(0..b.text.len())))
+                }
                 b.children.iter().for_each(|c| walk(c, out));
             }
-            for id in blocks { if let Some(b) = self.block(id) { walk(b, &mut out) } }
+            for id in blocks {
+                if let Some(b) = self.block(id) {
+                    walk(b, &mut out)
+                }
+            }
             return out;
         }
         let us = self.units();
         for u in &us {
-            if !u.text || u.id == TITLE { continue }
-            let Some(r) = self.range_in(u.id, &us) else { continue };
-            if self.is_code(u.id) { out.push((u.id, None)) } else if !r.is_empty() { out.push((u.id, Some(r))) }
+            if !u.text || u.id == TITLE {
+                continue;
+            }
+            let Some(r) = self.range_in(u.id, &us) else {
+                continue;
+            };
+            if self.is_code(u.id) {
+                out.push((u.id, None))
+            } else if !r.is_empty() {
+                out.push((u.id, Some(r)))
+            }
         }
         out
     }
@@ -2803,17 +3355,34 @@ impl Core {
     /// undoing another edit doesn't drop it.
     pub fn add_comment(&mut self, author: &str, text: RichText) -> Option<String> {
         let targets = self.comment_targets();
-        if targets.is_empty() { return None }
-        let quote: Vec<String> = targets.iter().filter_map(|(id, r)| {
-            let b = self.block(*id)?;
-            Some(match r { Some(r) => b.text.slice(r.clone()).plain_text(), None => crate::comments::block_label(b) })
-        }).collect();
+        if targets.is_empty() {
+            return None;
+        }
+        let quote: Vec<String> = targets
+            .iter()
+            .filter_map(|(id, r)| {
+                let b = self.block(*id)?;
+                Some(match r {
+                    Some(r) => b.text.slice(r.clone()).plain_text(),
+                    None => crate::comments::block_label(b),
+                })
+            })
+            .collect();
         let thread = crate::comments::Thread::new(quote.join("\n"), false, author, text);
         let id = thread.id.clone();
-        let anchors: Vec<(BlockId, Option<Range<usize>>, String)> = targets.iter().filter_map(|(b, r)| {
-            let block = self.block(*b)?;
-            Some((*b, r.clone(), r.as_ref().map(|r| block.text.text[r.clone()].to_string()).unwrap_or_default()))
-        }).collect();
+        let anchors: Vec<(BlockId, Option<Range<usize>>, String)> = targets
+            .iter()
+            .filter_map(|(b, r)| {
+                let block = self.block(*b)?;
+                Some((
+                    *b,
+                    r.clone(),
+                    r.as_ref()
+                        .map(|r| block.text.text[r.clone()].to_string())
+                        .unwrap_or_default(),
+                ))
+            })
+            .collect();
         mark_comment(&mut self.doc, &id, &anchors);
         for snapshot in self.undo.iter_mut().chain(self.redo.iter_mut()) {
             mark_comment(&mut std::sync::Arc::make_mut(snapshot).doc, &id, &anchors);
@@ -2832,7 +3401,9 @@ impl Core {
         id
     }
 
-    fn thread_mut(&mut self, id: &str) -> Option<&mut crate::comments::Thread> { self.doc.comments.iter_mut().find(|t| t.id == id) }
+    fn thread_mut(&mut self, id: &str) -> Option<&mut crate::comments::Thread> {
+        self.doc.comments.iter_mut().find(|t| t.id == id)
+    }
 
     /// Adds a reply; its id, or None when the thread is gone.
     pub fn reply_comment(&mut self, id: &str, author: &str, text: RichText) -> Option<String> {
@@ -2844,8 +3415,15 @@ impl Core {
     }
 
     pub fn edit_reply(&mut self, id: &str, reply: &str, text: RichText) -> bool {
-        let Some(r) = self.thread_mut(id).and_then(|t| t.replies.iter_mut().find(|r| r.id == reply)) else { return false };
-        if r.text == text { return true }
+        let Some(r) = self
+            .thread_mut(id)
+            .and_then(|t| t.replies.iter_mut().find(|r| r.id == reply))
+        else {
+            return false;
+        };
+        if r.text == text {
+            return true;
+        }
         r.text = text;
         r.edited = Some(crate::time::now_ms().max(r.at));
         self.comments_changed();
@@ -2855,13 +3433,17 @@ impl Core {
     /// Removes a reply; removing the first (the comment itself) or the last one
     /// left removes the thread, as Feishu does.
     pub fn delete_reply(&mut self, id: &str, reply: &str) -> bool {
-        let Some(t) = self.doc.comments.iter().find(|t| t.id == id) else { return false };
+        let Some(t) = self.doc.comments.iter().find(|t| t.id == id) else {
+            return false;
+        };
         match t.replies.iter().position(|r| r.id == reply) {
             None => false,
             Some(0) => self.delete_comment(id),
             Some(_) if t.replies.len() == 1 => self.delete_comment(id),
             Some(i) => {
-                if let Some(t) = self.thread_mut(id) { t.replies.remove(i); }
+                if let Some(t) = self.thread_mut(id) {
+                    t.replies.remove(i);
+                }
                 self.comments_changed();
                 true
             }
@@ -2870,8 +3452,15 @@ impl Core {
 
     /// 回应: `who`'s `emoji` on a reply, given or taken back.
     pub fn react_comment(&mut self, id: &str, reply: &str, who: &str, emoji: &str) -> bool {
-        if !crate::comments::valid_reaction(emoji) { return false }
-        let Some(r) = self.thread_mut(id).and_then(|t| t.replies.iter_mut().find(|r| r.id == reply)) else { return false };
+        if !crate::comments::valid_reaction(emoji) {
+            return false;
+        }
+        let Some(r) = self
+            .thread_mut(id)
+            .and_then(|t| t.replies.iter_mut().find(|r| r.id == reply))
+        else {
+            return false;
+        };
         r.toggle_reaction(who, emoji);
         self.comments_changed();
         true
@@ -2879,9 +3468,16 @@ impl Core {
 
     /// 解决 (Some) or 重新打开 (None).
     pub fn solve_comment(&mut self, id: &str, by: Option<&str>) -> bool {
-        let Some(t) = self.thread_mut(id) else { return false };
-        let solved = by.map(|by| crate::comments::Solved { by: by.to_string(), at: crate::time::now_ms() });
-        if t.solved.is_some() == solved.is_some() { return true }
+        let Some(t) = self.thread_mut(id) else {
+            return false;
+        };
+        let solved = by.map(|by| crate::comments::Solved {
+            by: by.to_string(),
+            at: crate::time::now_ms(),
+        });
+        if t.solved.is_some() == solved.is_some() {
+            return true;
+        }
         t.solved = solved;
         self.comments_changed();
         true
@@ -2889,10 +3485,14 @@ impl Core {
 
     /// Deletes a thread and takes its anchor off the text, in the history too.
     pub fn delete_comment(&mut self, id: &str) -> bool {
-        let Some(i) = self.doc.comments.iter().position(|t| t.id == id) else { return false };
+        let Some(i) = self.doc.comments.iter().position(|t| t.id == id) else {
+            return false;
+        };
         self.doc.comments.remove(i);
         crate::comments::strip(&mut self.doc, |x| x == id);
-        if let Some(m) = &mut self.pending_marks { m.comments.retain(|x| x != id); }
+        if let Some(m) = &mut self.pending_marks {
+            m.comments.retain(|x| x != id);
+        }
         for snapshot in self.undo.iter_mut().chain(self.redo.iter_mut()) {
             let snapshot = std::sync::Arc::make_mut(snapshot);
             crate::comments::strip(&mut snapshot.doc, |x| x == id);
@@ -2911,7 +3511,8 @@ impl Core {
     /// is anchored elsewhere still: copying commented words copies no comment
     /// (Feishu), cutting and pasting them moves it.
     pub fn pasted_comments(&self, blocks: &mut [Block]) {
-        let known: std::collections::HashSet<&str> = self.doc.comments.iter().map(|t| t.id.as_str()).collect();
+        let known: std::collections::HashSet<&str> =
+            self.doc.comments.iter().map(|t| t.id.as_str()).collect();
         let here = crate::comments::anchored(&self.doc);
         crate::comments::strip_blocks(blocks, &|id: &str| !known.contains(id) || here.contains(id));
     }
@@ -2931,14 +3532,20 @@ impl Core {
         if id == TITLE || self.block(id).is_none() {
             return;
         }
-        self.block_sel = Some(BlockSel { anchor: id, head: id });
+        self.block_sel = Some(BlockSel {
+            anchor: id,
+            head: id,
+        });
         self.cell_sel = None;
     }
 
     /// Block selection from `anchor` to `head` in the visible order (a marquee dragged from the
     /// page's margin, Feishu's 框选); either one missing or the title leaves things as they are.
     pub fn select_blocks(&mut self, anchor: BlockId, head: BlockId) {
-        if [anchor, head].iter().any(|&id| id == TITLE || self.block(id).is_none()) {
+        if [anchor, head]
+            .iter()
+            .any(|&id| id == TITLE || self.block(id).is_none())
+        {
             return;
         }
         self.select_range(anchor, head);
@@ -2996,18 +3603,37 @@ impl Core {
     pub fn cell_vertical(&self, us: &[Unit], i: usize, down: bool) -> Option<Option<usize>> {
         let p = self.path(us[i].id)?;
         let ci = p.iter().rposition(|s| matches!(s, Seg::Cell(..)))?;
-        let Seg::Cell(r, c, _) = p[ci] else { return None };
-        let BlockKind::Table(t) = &block_at(&self.doc.blocks, &p[..ci])?.kind else { return None };
+        let Seg::Cell(r, c, _) = p[ci] else {
+            return None;
+        };
+        let BlockKind::Table(t) = &block_at(&self.doc.blocks, &p[..ci])?.kind else {
+            return None;
+        };
         // In this table, and in cell `rc` when one is given.
         let inside = |id: BlockId, rc: Option<(usize, usize)>| {
-            self.path(id).is_some_and(|q| q.len() > ci && q[..ci] == p[..ci] && matches!(q[ci], Seg::Cell(qr, qc, _) if rc.is_none_or(|x| x == (qr, qc))))
+            self.path(id).is_some_and(|q| {
+                q.len() > ci
+                    && q[..ci] == p[..ci]
+                    && matches!(q[ci], Seg::Cell(qr, qc, _) if rc.is_none_or(|x| x == (qr, qc)))
+            })
         };
         let next = if down { Some(i + 1) } else { i.checked_sub(1) };
-        if next.and_then(|n| us.get(n)).is_some_and(|u| inside(u.id, Some((r, c)))) {
+        if next
+            .and_then(|n| us.get(n))
+            .is_some_and(|u| inside(u.id, Some((r, c))))
+        {
             return None;
         }
-        let tr = if down { Some(r + (t.rows[r][c].rowspan as usize).max(1)).filter(|&x| x < t.rows.len()) } else { r.checked_sub(1) };
-        let mut order: Box<dyn Iterator<Item = usize>> = if down { Box::new(i + 1..us.len()) } else { Box::new((0..i).rev()) };
+        let tr = if down {
+            Some(r + (t.rows[r][c].rowspan as usize).max(1)).filter(|&x| x < t.rows.len())
+        } else {
+            r.checked_sub(1)
+        };
+        let mut order: Box<dyn Iterator<Item = usize>> = if down {
+            Box::new(i + 1..us.len())
+        } else {
+            Box::new((0..i).rev())
+        };
         Some(match tr {
             Some(tr) => {
                 let to = t.origin(tr, c);
@@ -3019,30 +3645,59 @@ impl Core {
 
     pub fn cell_step(&mut self, forward: bool) -> bool {
         let h = self.sel.head;
-        let Some(p) = self.path(h.block) else { return false };
-        let Some(i) = p.iter().rposition(|s| matches!(s, Seg::Cell(..))) else { return false };
-        let Seg::Cell(r, c, _) = p[i] else { return false };
+        let Some(p) = self.path(h.block) else {
+            return false;
+        };
+        let Some(i) = p.iter().rposition(|s| matches!(s, Seg::Cell(..))) else {
+            return false;
+        };
+        let Seg::Cell(r, c, _) = p[i] else {
+            return false;
+        };
         let tpath = p[..i].to_vec();
-        let Some(BlockKind::Table(t)) = block_at(&self.doc.blocks, &tpath).map(|b| &b.kind) else { return false };
+        let Some(BlockKind::Table(t)) = block_at(&self.doc.blocks, &tpath).map(|b| &b.kind) else {
+            return false;
+        };
         let cells: Vec<(usize, usize)> = t.cells().map(|(ri, ci, _)| (ri, ci)).collect();
-        let Some(k) = cells.iter().position(|x| *x == (r, c)) else { return false };
-        let target = if forward { cells.get(k + 1).copied() } else { k.checked_sub(1).map(|j| cells[j]) };
+        let Some(k) = cells.iter().position(|x| *x == (r, c)) else {
+            return false;
+        };
+        let target = if forward {
+            cells.get(k + 1).copied()
+        } else {
+            k.checked_sub(1).map(|j| cells[j])
+        };
         let (tr, tc) = match target {
             Some(x) => x,
             None if forward => {
                 self.checkpoint(EditKind::Other);
-                let Some(Block { kind: BlockKind::Table(t), .. }) = block_at_mut(&mut self.doc.blocks, &tpath) else { return false };
+                let Some(Block {
+                    kind: BlockKind::Table(t),
+                    ..
+                }) = block_at_mut(&mut self.doc.blocks, &tpath)
+                else {
+                    return false;
+                };
                 let n = t.rows.len();
                 t.insert_row(n);
                 (n, 0)
             }
             None => return true,
         };
-        let Some(BlockKind::Table(t)) = block_at(&self.doc.blocks, &tpath).map(|b| &b.kind) else { return false };
+        let Some(BlockKind::Table(t)) = block_at(&self.doc.blocks, &tpath).map(|b| &b.kind) else {
+            return false;
+        };
         // The cell's last stop: its last block may be a container or hidden under a fold.
         let ids: Vec<BlockId> = t.rows[tr][tc].blocks.iter().map(|b| b.id).collect();
         let inside = inside_of(path_index(&self.doc.blocks), &ids);
-        let Some(last) = units(&self.doc).into_iter().rev().find(|u| inside(u.id)).map(|u| u.id) else { return true };
+        let Some(last) = units(&self.doc)
+            .into_iter()
+            .rev()
+            .find(|u| inside(u.id))
+            .map(|u| u.id)
+        else {
+            return true;
+        };
         self.break_coalescing();
         self.sel = Selection::caret(Pos::new(last, self.len_of(last)));
         true
@@ -3073,9 +3728,17 @@ impl Core {
 
     /// `ids` without the blocks nested inside another of them.
     fn topmost_in(&self, ids: &[BlockId], paths: &HashMap<BlockId, Path>) -> Vec<BlockId> {
-        let set: HashSet<&[Seg]> = ids.iter().filter_map(|id| paths.get(id)).map(|p| p.as_slice()).collect();
+        let set: HashSet<&[Seg]> = ids
+            .iter()
+            .filter_map(|id| paths.get(id))
+            .map(|p| p.as_slice())
+            .collect();
         ids.iter()
-            .filter(|id| paths.get(id).is_some_and(|p| !(1..p.len()).any(|n| set.contains(&p[..n]))))
+            .filter(|id| {
+                paths
+                    .get(id)
+                    .is_some_and(|p| !(1..p.len()).any(|n| set.contains(&p[..n])))
+            })
             .copied()
             .collect()
     }
@@ -3083,17 +3746,24 @@ impl Core {
     /// The selected blocks in document order, top-most only. Passing over a
     /// folded heading also takes the blocks it hides.
     pub fn block_sel_ids(&self) -> Vec<BlockId> {
-        let Some(bs) = self.block_sel else { return vec![] };
+        let Some(bs) = self.block_sel else {
+            return vec![];
+        };
         let vis = self.block_order(true);
-        let (Some(a), Some(h)) = (vis.iter().position(|x| *x == bs.anchor), vis.iter().position(|x| *x == bs.head))
-        else {
+        let (Some(a), Some(h)) = (
+            vis.iter().position(|x| *x == bs.anchor),
+            vis.iter().position(|x| *x == bs.head),
+        ) else {
             return vec![];
         };
         let (s, e) = if a <= h { (a, h) } else { (h, a) };
         let all = self.block_order(false);
         let first = all.iter().position(|x| *x == vis[s]).unwrap();
         // Extend the end over anything hidden behind the last visible block.
-        let next_vis = vis.get(e + 1).and_then(|n| all.iter().position(|x| x == n)).unwrap_or(all.len());
+        let next_vis = vis
+            .get(e + 1)
+            .and_then(|n| all.iter().position(|x| x == n))
+            .unwrap_or(all.len());
         let paths = path_index(&self.doc.blocks);
         let last_path = &paths[&vis[e]];
         let mut end = all.iter().position(|x| *x == vis[e]).unwrap();
@@ -3135,17 +3805,30 @@ impl Core {
             .into_iter()
             .filter(|id| paths.get(id).and_then(|p| self.table_scope_at(p)) == scope)
             .collect();
-        let Some(i) = vis.iter().position(|x| *x == bs.head) else { return };
+        let Some(i) = vis.iter().position(|x| *x == bs.head) else {
+            return;
+        };
         // Moving collapses onto the edge of the current range first.
         let ids = self.block_sel_ids();
         let next = if down {
             // Skip descendants of the selection when stepping down.
-            let last = if extend { bs.head } else { *ids.last().unwrap_or(&bs.head) };
+            let last = if extend {
+                bs.head
+            } else {
+                *ids.last().unwrap_or(&bs.head)
+            };
             let lp = paths.get(&last).cloned().unwrap_or_default();
             let li = vis.iter().position(|x| *x == last).unwrap_or(i);
-            vis[li + 1..].iter().copied().find(|id| paths.get(id).is_some_and(|p| extend || !covers(&lp, p)))
+            vis[li + 1..]
+                .iter()
+                .copied()
+                .find(|id| paths.get(id).is_some_and(|p| extend || !covers(&lp, p)))
         } else {
-            let first = if extend { bs.head } else { *ids.first().unwrap_or(&bs.head) };
+            let first = if extend {
+                bs.head
+            } else {
+                *ids.first().unwrap_or(&bs.head)
+            };
             let fi = vis.iter().position(|x| *x == first).unwrap_or(i);
             fi.checked_sub(1).map(|k| vis[k])
         };
@@ -3170,9 +3853,12 @@ impl Core {
         if right {
             if b.folded {
                 self.toggle_fold(id);
-            } else if let Some(c) = b.children.iter().find(|c| !matches!(c.kind, BlockKind::Column { .. })).or_else(|| {
-                b.children.first().and_then(|col| col.children.first())
-            }) {
+            } else if let Some(c) = b
+                .children
+                .iter()
+                .find(|c| !matches!(c.kind, BlockKind::Column { .. }))
+                .or_else(|| b.children.first().and_then(|col| col.children.first()))
+            {
                 let c = c.id;
                 self.select_block(c);
             }
@@ -3180,7 +3866,9 @@ impl Core {
             self.toggle_fold(id);
             self.select_block(id);
         } else {
-            let mut p = self.parent_of(id).map(|p| (p.id, matches!(p.kind, BlockKind::Column { .. })));
+            let mut p = self
+                .parent_of(id)
+                .map(|p| (p.id, matches!(p.kind, BlockKind::Column { .. })));
             // Columns aren't selectable; go to the grid.
             if let Some((pid, true)) = p {
                 p = self.parent_of(pid).map(|g| (g.id, false));
@@ -3194,7 +3882,10 @@ impl Core {
     /// ⌘⇧↑ / ⌘⇧↓: select from the current top-level block (within the
     /// enclosing cell, callout, column or quote) to the start / end.
     pub fn block_sel_to_edge(&mut self, down: bool) {
-        let cur = self.block_sel.map(|b| b.head).unwrap_or(self.sel.head.block);
+        let cur = self
+            .block_sel
+            .map(|b| b.head)
+            .unwrap_or(self.sel.head.block);
         if cur == TITLE {
             let first = self.doc.blocks.first().map(|b| b.id);
             let last = self.doc.blocks.last().map(|b| b.id);
@@ -3212,7 +3903,10 @@ impl Core {
                 break;
             }
             let anc = block_at(&self.doc.blocks, &p[..n]).unwrap();
-            if matches!(anc.kind, BlockKind::Callout { .. } | BlockKind::Column { .. } | BlockKind::Quote) {
+            if matches!(
+                anc.kind,
+                BlockKind::Callout { .. } | BlockKind::Column { .. } | BlockKind::Quote
+            ) {
                 base = n;
                 break;
             }
@@ -3223,12 +3917,18 @@ impl Core {
             Some(pp) => {
                 let parent = block_at(&self.doc.blocks, pp).unwrap();
                 match (p[base], &parent.kind) {
-                    (Seg::Cell(r, c, _), BlockKind::Table(t)) => t.rows[r][c].blocks.iter().map(|b| b.id).collect(),
+                    (Seg::Cell(r, c, _), BlockKind::Table(t)) => {
+                        t.rows[r][c].blocks.iter().map(|b| b.id).collect()
+                    }
                     _ => parent.children.iter().map(|b| b.id).collect(),
                 }
             }
         };
-        let edge = if down { *siblings.last().unwrap() } else { siblings[0] };
+        let edge = if down {
+            *siblings.last().unwrap()
+        } else {
+            siblings[0]
+        };
         self.select_range(top, edge);
     }
 
@@ -3254,7 +3954,12 @@ impl Core {
         let us = self.units();
         let inside = inside_of(path_index(&self.doc.blocks), &ids);
         let first_unit = us.iter().position(|u| inside(u.id));
-        let prev = first_unit.and_then(|i| us[..i].iter().rev().find(|u| u.id == TITLE || !inside(u.id)));
+        let prev = first_unit.and_then(|i| {
+            us[..i]
+                .iter()
+                .rev()
+                .find(|u| u.id == TITLE || !inside(u.id))
+        });
         for id in ids.iter().rev() {
             self.remove_subtree(*id);
         }
@@ -3289,7 +3994,9 @@ impl Core {
     /// or a new paragraph after the selection.
     pub fn enter_from_block_sel(&mut self) {
         let ids = self.block_sel_ids();
-        let Some(last) = ids.last().copied() else { return };
+        let Some(last) = ids.last().copied() else {
+            return;
+        };
         self.block_sel = None;
         let us = self.units();
         let inside = inside_of(path_index(&self.doc.blocks), &ids);
@@ -3312,7 +4019,10 @@ impl Core {
             if s.block == e.block && self.text_of(s.block).is_some() {
                 let len = self.len_of(s.block);
                 if len > 0 && !(s.offset == 0 && e.offset == len) {
-                    self.sel = Selection { anchor: Pos::new(s.block, 0), head: Pos::new(s.block, len) };
+                    self.sel = Selection {
+                        anchor: Pos::new(s.block, 0),
+                        head: Pos::new(s.block, len),
+                    };
                     return;
                 }
             }
@@ -3330,9 +4040,17 @@ impl Core {
             }
         };
         let paths = path_index(&self.doc.blocks);
-        let chains: Vec<Vec<Stop>> = current.iter().filter_map(|id| paths.get(id)).map(|p| self.stop_chain(p)).collect();
+        let chains: Vec<Vec<Stop>> = current
+            .iter()
+            .filter_map(|id| paths.get(id))
+            .map(|p| self.stop_chain(p))
+            .collect();
         let candidates: Vec<Stop> = match chains.first() {
-            Some(c) => c.iter().filter(|s| chains.iter().all(|o| o.contains(s))).cloned().collect(),
+            Some(c) => c
+                .iter()
+                .filter(|s| chains.iter().all(|o| o.contains(s)))
+                .cloned()
+                .collect(),
             None => vec![Stop::Root],
         };
         for stop in candidates {
@@ -3391,7 +4109,11 @@ impl Core {
             && self.kind_of(id).is_some_and(|k| {
                 matches!(
                     k,
-                    BlockKind::Text | BlockKind::Heading { .. } | BlockKind::Bullet | BlockKind::Ordered { .. } | BlockKind::Todo { .. }
+                    BlockKind::Text
+                        | BlockKind::Heading { .. }
+                        | BlockKind::Bullet
+                        | BlockKind::Ordered { .. }
+                        | BlockKind::Todo { .. }
                 )
             })
     }
@@ -3409,8 +4131,12 @@ impl Core {
         let in_quote = self.parent_kind_is(id, |k| matches!(k, BlockKind::Quote));
         let in_callout = self.parent_kind_is(id, |k| matches!(k, BlockKind::Callout { .. }));
         let code = |lang: &str| -> Option<BlockKind> {
-            (!lang.contains(char::is_whitespace) && !in_callout)
-                .then(|| BlockKind::Code { lang: crate::lang::resolve(lang).into(), caption: None, wrap: false, show_code: false })
+            (!lang.contains(char::is_whitespace) && !in_callout).then(|| BlockKind::Code {
+                lang: crate::lang::resolve(lang).into(),
+                caption: None,
+                wrap: false,
+                show_code: false,
+            })
         };
         if enter {
             return prefix.strip_prefix("```").and_then(code);
@@ -3427,7 +4153,10 @@ impl Core {
             if matches!(cur, BlockKind::Heading { level: l, .. } if *l == level) {
                 return None;
             }
-            return Some(BlockKind::Heading { level, seq_auto: false });
+            return Some(BlockKind::Heading {
+                level,
+                seq_auto: false,
+            });
         }
         if let Some(num) = body.strip_suffix('.').or_else(|| body.strip_suffix('。'))
             && !num.is_empty()
@@ -3437,9 +4166,14 @@ impl Core {
             // On a heading, "1. " switches on heading auto-numbering instead
             // (not in Markdown, which can't keep it).
             if let BlockKind::Heading { level, .. } = cur {
-                return (!self.markdown).then_some(BlockKind::Heading { level: *level, seq_auto: true });
+                return (!self.markdown).then_some(BlockKind::Heading {
+                    level: *level,
+                    seq_auto: true,
+                });
             }
-            return Some(BlockKind::Ordered { seq: (n != 1).then_some(n) });
+            return Some(BlockKind::Ordered {
+                seq: (n != 1).then_some(n),
+            });
         }
         // "1.1. ", "1.1.1. " … on a heading switch auto-numbering on too and
         // keep the heading's level; the depth comes from the levels the page
@@ -3448,9 +4182,14 @@ impl Core {
             && !self.markdown
             && let Some(num) = body.strip_suffix('.').or_else(|| body.strip_suffix('。'))
             && num.contains('.')
-            && num.split('.').all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
+            && num
+                .split('.')
+                .all(|part| !part.is_empty() && part.bytes().all(|c| c.is_ascii_digit()))
         {
-            return Some(BlockKind::Heading { level: *level, seq_auto: true });
+            return Some(BlockKind::Heading {
+                level: *level,
+                seq_auto: true,
+            });
         }
         if let Some(lang) = body.strip_prefix("```") {
             return code(lang);
@@ -3474,7 +4213,9 @@ impl Core {
             return false;
         }
         let prefix = self.text_of(p.block).unwrap().text[..p.offset].to_string();
-        let Some(kind) = self.block_trigger(p.block, &prefix, enter) else { return false };
+        let Some(kind) = self.block_trigger(p.block, &prefix, enter) else {
+            return false;
+        };
         // The trigger character was its own undo step; the conversion is
         // another, so the first ⌘Z restores the literal prefix.
         self.checkpoint(EditKind::Other);
@@ -3500,7 +4241,8 @@ impl Core {
     /// a line become a divider; text after the caret moves below it.
     pub fn markdown_divider(&mut self) -> bool {
         let p = self.sel.head;
-        if !self.sel.is_collapsed() || !self.markdown_enabled(p.block) || self.is_in_table(p.block) {
+        if !self.sel.is_collapsed() || !self.markdown_enabled(p.block) || self.is_in_table(p.block)
+        {
             return false;
         }
         let in_callout = self.parent_kind_is(p.block, |k| matches!(k, BlockKind::Callout { .. }));
@@ -3515,7 +4257,10 @@ impl Core {
         let id = p.block;
         let path = self.path(id).unwrap();
         let (list, i) = container_mut(&mut self.doc.blocks, &path).unwrap();
-        let old = std::mem::replace(&mut list[i], Block::new(BlockKind::Divider, RichText::default()));
+        let old = std::mem::replace(
+            &mut list[i],
+            Block::new(BlockKind::Divider, RichText::default()),
+        );
         let mut nb = Block::new(BlockKind::Text, tail);
         nb.children = old.children;
         let nid = nb.id;
@@ -3530,24 +4275,44 @@ impl Core {
         if !self.sel.is_collapsed() || !self.markdown_enabled(p.block) {
             return false;
         }
-        let Some(t) = self.text_of(p.block) else { return false };
-        let Some(before) = t.text[..p.offset].strip_suffix(' ') else { return false };
+        let Some(t) = self.text_of(p.block) else {
+            return false;
+        };
+        let Some(before) = t.text[..p.offset].strip_suffix(' ') else {
+            return false;
+        };
         // after the last space, which may be wider than a byte (U+3000)
-        let start = before.char_indices().rfind(|(_, c)| c.is_whitespace()).map_or(0, |(i, c)| i + c.len_utf8());
-        let word = before[start..].trim_end_matches(|c: char| ".,;:!?)]}'\"。，；：！？）】、".contains(c));
+        let start = before
+            .char_indices()
+            .rfind(|(_, c)| c.is_whitespace())
+            .map_or(0, |(i, c)| i + c.len_utf8());
+        let word = before[start..]
+            .trim_end_matches(|c: char| ".,;:!?)]}'\"。，；：！？）】、".contains(c));
         let lower = word.to_ascii_lowercase();
-        let rest = ["https://", "http://", "www."].iter().find_map(|s| lower.strip_prefix(s));
+        let rest = ["https://", "http://", "www."]
+            .iter()
+            .find_map(|s| lower.strip_prefix(s));
         if !rest.is_some_and(|r| r.len() > 1 && r.contains(|c: char| c.is_alphanumeric())) {
             return false;
         }
         let range = start..start + word.len();
-        if t.slice(range.clone()).runs.iter().any(|r| r.marks.link.is_some() || r.marks.code || r.marks.inline.is_some()) {
+        if t.slice(range.clone())
+            .runs
+            .iter()
+            .any(|r| r.marks.link.is_some() || r.marks.code || r.marks.inline.is_some())
+        {
             return false;
         }
-        let href = if lower.starts_with("www.") { format!("https://{word}") } else { word.to_string() };
+        let href = if lower.starts_with("www.") {
+            format!("https://{word}")
+        } else {
+            word.to_string()
+        };
         self.checkpoint(EditKind::Other);
         self.break_coalescing();
-        self.text_mut(p.block).unwrap().update_marks(range, |m| m.link = Some(href.clone()));
+        self.text_mut(p.block)
+            .unwrap()
+            .update_marks(range, |m| m.link = Some(href.clone()));
         true
     }
 
@@ -3557,11 +4322,22 @@ impl Core {
     /// Coalesces with the typing, so one 撤销 takes both.
     pub fn space_typed(&mut self, n: usize) -> bool {
         let p = self.sel.head;
-        if !self.sel.is_collapsed() || self.is_code(p.block) { return false; }
-        let Some(start) = p.offset.checked_sub(n) else { return false };
-        let Some(t) = self.text_of(p.block) else { return false };
-        let gaps: Vec<usize> = crate::spacing::text_gaps(t).into_iter().filter(|g| (start..p.offset).contains(g)).collect();
-        if gaps.is_empty() { return false; }
+        if !self.sel.is_collapsed() || self.is_code(p.block) {
+            return false;
+        }
+        let Some(start) = p.offset.checked_sub(n) else {
+            return false;
+        };
+        let Some(t) = self.text_of(p.block) else {
+            return false;
+        };
+        let gaps: Vec<usize> = crate::spacing::text_gaps(t)
+            .into_iter()
+            .filter(|g| (start..p.offset).contains(g))
+            .collect();
+        if gaps.is_empty() {
+            return false;
+        }
         self.checkpoint(EditKind::Typing);
         crate::spacing::insert_spaces(self.text_mut(p.block).unwrap(), &gaps);
         self.sel = Selection::caret(Pos::new(p.block, p.offset + gaps.len()));
@@ -3574,19 +4350,31 @@ impl Core {
     pub fn space_document(&mut self) -> usize {
         let mut plan = vec![];
         let title = crate::spacing::text_gaps(&self.doc.title);
-        if !title.is_empty() { plan.push((TITLE, title)); }
-        self.doc.for_each_block(|b| if b.kind.has_text() && !matches!(b.kind, BlockKind::Code { .. }) {
-            let g = crate::spacing::text_gaps(&b.text);
-            if !g.is_empty() { plan.push((b.id, g)); }
+        if !title.is_empty() {
+            plan.push((TITLE, title));
+        }
+        self.doc.for_each_block(|b| {
+            if b.kind.has_text() && !matches!(b.kind, BlockKind::Code { .. }) {
+                let g = crate::spacing::text_gaps(&b.text);
+                if !g.is_empty() {
+                    plan.push((b.id, g));
+                }
+            }
         });
-        if plan.is_empty() { return 0; }
+        if plan.is_empty() {
+            return 0;
+        }
         self.checkpoint(EditKind::Other);
         self.break_coalescing();
         for (id, gaps) in &plan {
-            if let Some(t) = self.text_mut(*id) { crate::spacing::insert_spaces(t, gaps); }
+            if let Some(t) = self.text_mut(*id) {
+                crate::spacing::insert_spaces(t, gaps);
+            }
             // The selection stays on the characters it was on.
             for p in [&mut self.sel.anchor, &mut self.sel.head] {
-                if p.block == *id { p.offset += gaps.iter().filter(|g| **g < p.offset).count(); }
+                if p.block == *id {
+                    p.offset += gaps.iter().filter(|g| **g < p.offset).count();
+                }
             }
         }
         plan.iter().map(|(_, g)| g.len()).sum()
@@ -3600,14 +4388,30 @@ impl Core {
         if !self.sel.is_collapsed() || !self.markdown_enabled(p.block) {
             return false;
         }
-        let Some(t) = self.text_of(p.block) else { return false };
+        let Some(t) = self.text_of(p.block) else {
+            return false;
+        };
         let before = &t.text[..p.offset];
         let after = &t.text[p.offset..];
         type Setter = fn(&mut Marks);
         // (delimiter, mark, needs whitespace/line boundary on both sides)
         let rules: [(&str, Setter, bool); 9] = [
-            ("***", |m| { m.bold = true; m.italic = true }, false),
-            ("___", |m| { m.bold = true; m.italic = true }, true),
+            (
+                "***",
+                |m| {
+                    m.bold = true;
+                    m.italic = true
+                },
+                false,
+            ),
+            (
+                "___",
+                |m| {
+                    m.bold = true;
+                    m.italic = true
+                },
+                true,
+            ),
             ("**", |m| m.bold = true, false),
             ("__", |m| m.bold = true, true),
             ("*", |m| m.italic = true, false),
@@ -3618,12 +4422,21 @@ impl Core {
         ];
         // `$x$` and `$$x$$` become an inline equation.
         for delim in ["$$", "$"] {
-            if !before.ends_with(delim) || t.slice(0..p.offset).runs.last().is_some_and(|r| r.marks.code) {
+            if !before.ends_with(delim)
+                || t.slice(0..p.offset)
+                    .runs
+                    .last()
+                    .is_some_and(|r| r.marks.code)
+            {
                 continue;
             }
             let inner_end = before.len() - delim.len();
-            let Some(open) = before[..inner_end].rfind(delim) else { continue };
-            let Some(src) = equation_between(t, open, inner_end, delim) else { continue };
+            let Some(open) = before[..inner_end].rfind(delim) else {
+                continue;
+            };
+            let Some(src) = equation_between(t, open, inner_end, delim) else {
+                continue;
+            };
             self.make_equation(p.block, open..p.offset, open + delim.len(), src);
             self.sel = Selection::caret(Pos::new(p.block, open + EQUATION.len()));
             return true;
@@ -3633,17 +4446,26 @@ impl Core {
                 continue;
             }
             let inner_end = before.len() - delim.len();
-            let Some(open) = before[..inner_end].rfind(delim) else { continue };
+            let Some(open) = before[..inner_end].rfind(delim) else {
+                continue;
+            };
             let inner = &before[open + delim.len()..inner_end];
             let dc = delim.chars().next().unwrap();
-            if inner.is_empty() || inner.starts_with(char::is_whitespace) || inner.starts_with(dc) || inner.ends_with(dc) {
+            if inner.is_empty()
+                || inner.starts_with(char::is_whitespace)
+                || inner.starts_with(dc)
+                || inner.ends_with(dc)
+            {
                 continue;
             }
             // The delimiter run must be exactly this long on both ends.
             if before[..open].ends_with(dc) {
                 continue;
             }
-            if bounded && !(md_boundary(before[..open].chars().next_back()) && md_boundary(after.chars().next())) {
+            if bounded
+                && !(md_boundary(before[..open].chars().next_back())
+                    && md_boundary(after.chars().next()))
+            {
                 continue;
             }
             if dc != '`' && t.slice(open..inner_end).runs.iter().any(|r| r.marks.code) {
@@ -3676,7 +4498,9 @@ impl Core {
             self.pending_marks = Some(m);
             return true;
         }
-        if equation_around(t, p.offset).is_some() { self.typed_in_equation = Some(p); }
+        if equation_around(t, p.offset).is_some() {
+            self.typed_in_equation = Some(p);
+        }
         false
     }
 
@@ -3684,15 +4508,29 @@ impl Core {
     /// the pair and has now left it, so it becomes an equation by the rules of
     /// a typed closing `$`. While the caret stays inside, nothing happens.
     pub fn equation_on_leave(&mut self) -> bool {
-        let Some(Pos { block, offset }) = self.typed_in_equation.take() else { return false };
-        if !self.markdown_enabled(block) { return false; }
-        let Some(t) = self.text_of(block) else { return false };
+        let Some(Pos { block, offset }) = self.typed_in_equation.take() else {
+            return false;
+        };
+        if !self.markdown_enabled(block) {
+            return false;
+        }
+        let Some(t) = self.text_of(block) else {
+            return false;
+        };
         let at = offset.min(t.len());
-        if !t.text.is_char_boundary(at) { return false; }
-        let Some((range, inner, src)) = equation_around(t, at) else { return false };
+        if !t.text.is_char_boundary(at) {
+            return false;
+        }
+        let Some((range, inner, src)) = equation_around(t, at) else {
+            return false;
+        };
         let head = self.sel.head;
-        if self.sel.is_collapsed() && self.block_sel.is_none() && self.cell_sel.is_none() && head.block == block
-            && equation_around(t, head.offset).is_some_and(|(r, ..)| r.start == range.start) {
+        if self.sel.is_collapsed()
+            && self.block_sel.is_none()
+            && self.cell_sel.is_none()
+            && head.block == block
+            && equation_around(t, head.offset).is_some_and(|(r, ..)| r.start == range.start)
+        {
             self.typed_in_equation = Some(head);
             return false;
         }
@@ -3700,8 +4538,11 @@ impl Core {
         self.make_equation(block, range.clone(), inner, src);
         // The selection stays on the characters it was on.
         for p in [&mut self.sel.anchor, &mut self.sel.head] {
-            if p.block == block && p.offset >= range.end { p.offset -= shrink; }
-            else if p.block == block && p.offset > range.start { p.offset = range.start + EQUATION.len(); }
+            if p.block == block && p.offset >= range.end {
+                p.offset -= shrink;
+            } else if p.block == block && p.offset > range.start {
+                p.offset = range.start + EQUATION.len();
+            }
         }
         true
     }
@@ -3742,7 +4583,9 @@ impl Core {
             // starts the body.
             let first = blocks.remove(0);
             let text = first.text.plain_text().replace('\n', " ");
-            self.text_mut(TITLE).unwrap().insert_plain(p.offset, &text, Marks::default());
+            self.text_mut(TITLE)
+                .unwrap()
+                .insert_plain(p.offset, &text, Marks::default());
             self.sel = Selection::caret(Pos::new(TITLE, p.offset + text.len()));
             let mut prev = TITLE;
             for b in blocks {
@@ -3824,7 +4667,9 @@ impl Core {
             last_inserted = Some(id);
         }
         if let Some(last) = last_inserted {
-            let last_is_text = self.block(last).is_some_and(|b| b.kind.has_text() && !matches!(b.kind, BlockKind::Code { .. }));
+            let last_is_text = self
+                .block(last)
+                .is_some_and(|b| b.kind.has_text() && !matches!(b.kind, BlockKind::Code { .. }));
             if last_is_text {
                 let len = self.len_of(last);
                 self.text_mut(last).unwrap().append(&tail);
@@ -3858,10 +4703,17 @@ impl Core {
     pub fn caret_to_end_of(&mut self, id: BlockId) {
         fn last(b: &Block) -> Option<BlockId> {
             let inner = match &b.kind {
-                BlockKind::Table(t) => t.rows.iter().flatten().rev().find_map(|c| c.blocks.iter().rev().find_map(last)),
+                BlockKind::Table(t) => t
+                    .rows
+                    .iter()
+                    .flatten()
+                    .rev()
+                    .find_map(|c| c.blocks.iter().rev().find_map(last)),
                 _ => b.children.iter().rev().find_map(last),
             };
-            inner.or_else(|| (!b.kind.is_container() && !matches!(b.kind, BlockKind::Table(_))).then_some(b.id))
+            inner.or_else(|| {
+                (!b.kind.is_container() && !matches!(b.kind, BlockKind::Table(_))).then_some(b.id)
+            })
         }
         let target = self.block(id).and_then(last).unwrap_or(id);
         let len = self.len_of(target);
@@ -3891,7 +4743,8 @@ impl Core {
         if id == TITLE || self.is_code(id) {
             return self.paste_text(&s);
         }
-        let empty_target = self.sel.is_collapsed() && self.block_sel.is_none() && self.len_of(id) == 0;
+        let empty_target =
+            self.sel.is_collapsed() && self.block_sel.is_none() && self.len_of(id) == 0;
         if !empty_target {
             return self.paste_blocks(crate::paste::markdown_inline_lines(&s));
         }
@@ -3916,7 +4769,11 @@ impl Core {
     pub fn selected_blocks_content(&self) -> Vec<Block> {
         let index = block_index(&self.doc);
         if self.block_sel.is_some() {
-            return self.block_sel_ids().iter().filter_map(|id| index.get(id).map(|b| (*b).clone())).collect();
+            return self
+                .block_sel_ids()
+                .iter()
+                .filter_map(|id| index.get(id).map(|b| (*b).clone()))
+                .collect();
         }
         let us = self.units();
         let pos = unit_positions(&us);
@@ -3930,11 +4787,16 @@ impl Core {
             }
             return out;
         }
-        let (si, ei) = (pos.get(&s.block).copied().unwrap_or(0), pos.get(&e.block).copied().unwrap_or(0));
+        let (si, ei) = (
+            pos.get(&s.block).copied().unwrap_or(0),
+            pos.get(&e.block).copied().unwrap_or(0),
+        );
         // Selected part of a block's own text (cf. `range_in`).
         let range = |id: BlockId, len: usize| {
             let i = *pos.get(&id)?;
-            (si..=ei).contains(&i).then_some((if i == si { s.offset } else { 0 })..(if i == ei { e.offset } else { len }))
+            (si..=ei).contains(&i).then_some(
+                (if i == si { s.offset } else { 0 })..(if i == ei { e.offset } else { len }),
+            )
         };
         for id in self.selected_blocks() {
             let Some(b) = index.get(&id) else { continue };
@@ -3956,7 +4818,9 @@ impl Core {
 /// removed either way, so ⌘Z still brings back what was typed.
 /// Where inline Markdown may open or close: a line edge, whitespace or CJK
 /// punctuation.
-fn md_boundary(c: Option<char>) -> bool { c.is_none_or(|c| c.is_whitespace() || "，。；：！？、）】》”’".contains(c)) }
+fn md_boundary(c: Option<char>) -> bool {
+    c.is_none_or(|c| c.is_whitespace() || "，。；：！？、）】》”’".contains(c))
+}
 
 /// The equation source of `delim` at `open`, the text up to `close` and
 /// `delim` again, when that reads as one: not empty, not an amount
@@ -3964,14 +4828,18 @@ fn md_boundary(c: Option<char>) -> bool { c.is_none_or(|c| c.is_whitespace() || 
 fn equation_between(t: &RichText, open: usize, close: usize, delim: &str) -> Option<String> {
     let inner = &t.text[open + delim.len()..close];
     let money = delim == "$" && crate::paste::is_money(inner);
-    if money || inner.trim().is_empty()
+    if money
+        || inner.trim().is_empty()
         || inner.starts_with('$')
         || inner.ends_with('$')
         || inner.contains(EQUATION)
         || t.text[..open].ends_with('$')
         || !md_boundary(t.text[..open].chars().next_back())
         || !md_boundary(t.text[close + delim.len()..].chars().next())
-        || t.slice(open..close + delim.len()).runs.iter().any(|r| r.marks.code || r.marks.inline.is_some())
+        || t.slice(open..close + delim.len())
+            .runs
+            .iter()
+            .any(|r| r.marks.code || r.marks.inline.is_some())
     {
         return None;
     }
@@ -3982,12 +4850,19 @@ fn equation_between(t: &RichText, open: usize, close: usize, delim: &str) -> Opt
 /// line) that `equation_between` reads as an equation: its range, where the
 /// source starts, and the source.
 fn equation_around(t: &RichText, offset: usize) -> Option<(Range<usize>, usize, String)> {
-    let line = t.text[..offset].rfind('\n').map_or(0, |i| i + 1)..t.text[offset..].find('\n').map_or(t.len(), |i| offset + i);
+    let line = t.text[..offset].rfind('\n').map_or(0, |i| i + 1)
+        ..t.text[offset..].find('\n').map_or(t.len(), |i| offset + i);
     ["$$", "$"].into_iter().find_map(|delim| {
         let open = line.start + t.text[line.start..offset].rfind(delim)?;
         let close = offset + t.text[offset..line.end].find(delim)?;
-        if open + delim.len() > offset { return None; }
-        Some((open..close + delim.len(), open + delim.len(), equation_between(t, open, close, delim)?))
+        if open + delim.len() > offset {
+            return None;
+        }
+        Some((
+            open..close + delim.len(),
+            open + delim.len(),
+            equation_between(t, open, close, delim)?,
+        ))
     })
 }
 
@@ -3995,7 +4870,10 @@ fn ascii_marker(prefix: &str) -> String {
     if prefix == "—— " {
         return "- ".into();
     }
-    let (fence, rest) = match prefix.strip_prefix("···").or_else(|| prefix.strip_prefix("｀｀｀")) {
+    let (fence, rest) = match prefix
+        .strip_prefix("···")
+        .or_else(|| prefix.strip_prefix("｀｀｀"))
+    {
         Some(rest) => ("```", rest),
         None => ("", prefix),
     };
@@ -4018,9 +4896,19 @@ pub const MAX_COLUMNS: usize = 10;
 pub const MIN_COLUMN_RATIO: f32 = 1. / 24.;
 
 fn drop_empty_columns(cols: &mut Vec<Block>) {
-    let ratio = |b: &Block| if let BlockKind::Column { ratio } = b.kind { ratio } else { 0. };
+    let ratio = |b: &Block| {
+        if let BlockKind::Column { ratio } = b.kind {
+            ratio
+        } else {
+            0.
+        }
+    };
     let total: f32 = cols.iter().map(ratio).sum();
-    let gone: f32 = cols.iter().filter(|c| c.children.is_empty()).map(ratio).sum();
+    let gone: f32 = cols
+        .iter()
+        .filter(|c| c.children.is_empty())
+        .map(ratio)
+        .sum();
     if cols.iter().all(|c| !c.children.is_empty()) {
         return;
     }
@@ -4085,15 +4973,26 @@ pub fn ordered_number(siblings: &[Block], index: usize) -> u32 {
 /// cell) counts on its own, and its depths are the heading levels it uses,
 /// in order, so h2 + h4 number 1. / 1.1.
 pub fn heading_orders(blocks: &[Block]) -> HashMap<BlockId, String> {
-    fn gather<'a>(list: &'a [Block], run: &mut Vec<(BlockId, u8)>, containers: &mut Vec<&'a [Block]>) {
+    fn gather<'a>(
+        list: &'a [Block],
+        run: &mut Vec<(BlockId, u8)>,
+        containers: &mut Vec<&'a [Block]>,
+    ) {
         for b in list {
             match &b.kind {
-                BlockKind::Heading { level, seq_auto: true } => run.push((b.id, *level)),
+                BlockKind::Heading {
+                    level,
+                    seq_auto: true,
+                } => run.push((b.id, *level)),
                 BlockKind::Callout { .. } | BlockKind::Column { .. } => {
                     containers.push(&b.children);
                     continue;
                 }
-                BlockKind::Table(t) => t.rows.iter().flatten().for_each(|c| containers.push(&c.blocks)),
+                BlockKind::Table(t) => t
+                    .rows
+                    .iter()
+                    .flatten()
+                    .for_each(|c| containers.push(&c.blocks)),
                 _ => {}
             }
             gather(&b.children, run, containers);
@@ -4116,7 +5015,11 @@ pub fn heading_orders(blocks: &[Block]) -> HashMap<BlockId, String> {
                 o.truncate(d);
                 o[d - 1] += 1;
             }
-            let s = if d == 1 { format!("{}.", o[0]) } else { o.iter().map(u32::to_string).collect::<Vec<_>>().join(".") };
+            let s = if d == 1 {
+                format!("{}.", o[0])
+            } else {
+                o.iter().map(u32::to_string).collect::<Vec<_>>().join(".")
+            };
             out.insert(id, s);
         }
     }
@@ -4144,8 +5047,19 @@ fn alpha(mut n: u32) -> String {
 
 fn roman(mut n: u32) -> String {
     const T: [(u32, &str); 13] = [
-        (1000, "m"), (900, "cm"), (500, "d"), (400, "cd"), (100, "c"), (90, "xc"),
-        (50, "l"), (40, "xl"), (10, "x"), (9, "ix"), (5, "v"), (4, "iv"), (1, "i"),
+        (1000, "m"),
+        (900, "cm"),
+        (500, "d"),
+        (400, "cd"),
+        (100, "c"),
+        (90, "xc"),
+        (50, "l"),
+        (40, "xl"),
+        (10, "x"),
+        (9, "ix"),
+        (5, "v"),
+        (4, "iv"),
+        (1, "i"),
     ];
     let mut s = String::new();
     for (v, r) in T {
@@ -4175,15 +5089,24 @@ mod tests {
 
     #[test]
     fn ticking_a_todo_writes_the_task_lines_a_toggle_writes() {
-        let mut c = doc("<title>T</title><checkbox done=\"false\">Water the plants @due(2026-12-08) @repeat(weekly)</checkbox>");
-        let t = c.block_order(false).into_iter().find(|id| c.text_of(*id).is_some()).unwrap();
+        let mut c = doc(
+            "<title>T</title><checkbox done=\"false\">Water the plants @due(2026-12-08) @repeat(weekly)</checkbox>",
+        );
+        let t = c
+            .block_order(false)
+            .into_iter()
+            .find(|id| c.text_of(*id).is_some())
+            .unwrap();
         c.toggle_todo(t, Some("2026-12-09"));
         let x = xml(&c);
         // The tick stamps the day it happened, where the line ends.
         assert!(x.contains("<checkbox done=\"true\">Water the plants @due(2026-12-08) @repeat(weekly) @done(2026-12-09)</checkbox>"), "{x}");
         // The repeat leaves a next round right below, dated a week on.
         assert!(x.contains("<checkbox done=\"false\">Water the plants @due(2026-12-15) @repeat(weekly)</checkbox>"), "{x}");
-        assert!(x.find("@done(2026-12-09)").unwrap() < x.find("@due(2026-12-15)").unwrap(), "below, not above: {x}");
+        assert!(
+            x.find("@done(2026-12-09)").unwrap() < x.find("@due(2026-12-15)").unwrap(),
+            "below, not above: {x}"
+        );
         // Unticking takes the stamp back off and leaves the next round alone.
         c.toggle_todo(t, Some("2026-12-10"));
         let x = xml(&c);
@@ -4200,7 +5123,11 @@ mod tests {
              <callout><p>c</p></callout><pre lang=\"plaintext\"><code>x</code></pre>\
              <table><tr><td><p>cell</p></td></tr></table><p>正文</p>",
         );
-        let list_child = c.block_order(false).into_iter().find(|id| c.text_of(*id).is_some_and(|t| t.text == "list child")).unwrap();
+        let list_child = c
+            .block_order(false)
+            .into_iter()
+            .find(|id| c.text_of(*id).is_some_and(|t| t.text == "list child"))
+            .unwrap();
         assert!(matches!(c.kind_of(list_child), Some(BlockKind::Text)));
         assert!(!c.para_indent_scope(list_child));
         let body = c.block_order(false).into_iter().last().unwrap();
@@ -4210,7 +5137,11 @@ mod tests {
         // Only the plain paragraph at the end takes the indent.
         assert_eq!(c.indent_all_paragraphs(), 1);
         assert_eq!(xml(&c).matches(PARA_INDENT).count(), 1, "{}", xml(&c));
-        assert!(xml(&c).ends_with(&format!("<p>{PARA_INDENT}正文</p>\n")), "{}", xml(&c));
+        assert!(
+            xml(&c).ends_with(&format!("<p>{PARA_INDENT}正文</p>\n")),
+            "{}",
+            xml(&c)
+        );
         // Typing right after the indent keeps the paragraph's styling.
         let mut c = doc("<title>T</title><p><b>粗</b>正文</p>");
         let p = id(&c, 1);
@@ -4219,7 +5150,11 @@ mod tests {
         c.insert_text("新");
         let t = c.text_of(p).unwrap();
         assert_eq!(t.text, format!("{PARA_INDENT}新粗正文"));
-        let bold_at = |off: usize| t.spans().find(|(r, _)| r.contains(&off)).is_some_and(|(_, m)| m.bold);
+        let bold_at = |off: usize| {
+            t.spans()
+                .find(|(r, _)| r.contains(&off))
+                .is_some_and(|(_, m)| m.bold)
+        };
         assert!(bold_at(PARA_INDENT.len()));
         assert!(bold_at(PARA_INDENT.len() + "新".len()));
     }
@@ -4236,8 +5171,7 @@ mod tests {
 
     #[test]
     fn indent_all_paragraphs_is_one_undo_step() {
-        let mut c = doc(
-            "<title>T</title>\
+        let mut c = doc("<title>T</title>\
              <p>一</p>\
              <p>\u{3000}\u{3000}二</p>\
              <h1>标题</h1>\
@@ -4245,14 +5179,22 @@ mod tests {
              <blockquote><p>引用</p></blockquote>\
              <callout><p>高亮块</p></callout>\
              <table><tr><td><p>格</p></td></tr></table>\
-             <pre lang=\"plaintext\"><code>f()</code></pre>",
-        );
+             <pre lang=\"plaintext\"><code>f()</code></pre>");
         let before = xml(&c);
         assert_eq!(c.para_indent_count(), 2, "只有两句普通正文在范围内");
         // A selection inside an indented paragraph moves with its characters.
-        c.sel = Selection { anchor: Pos::new(id(&c, 1), 0), head: Pos::new(id(&c, 1), 3) };
+        c.sel = Selection {
+            anchor: Pos::new(id(&c, 1), 0),
+            head: Pos::new(id(&c, 1), 3),
+        };
         assert_eq!(c.indent_all_paragraphs(), 1, "已缩进的那句不重复补");
-        assert_eq!(c.sel, Selection { anchor: Pos::new(id(&c, 1), 0), head: Pos::new(id(&c, 1), 3 + PARA_INDENT.len()) });
+        assert_eq!(
+            c.sel,
+            Selection {
+                anchor: Pos::new(id(&c, 1), 0),
+                head: Pos::new(id(&c, 1), 3 + PARA_INDENT.len())
+            }
+        );
         assert_eq!(c.indent_all_paragraphs(), 0);
         let mut texts = vec![];
         c.doc.for_each_block(|b| {
@@ -4263,7 +5205,10 @@ mod tests {
         let has = |s: &str| texts.iter().any(|t| t.as_str() == s);
         assert!(has("\u{3000}\u{3000}一"), "{texts:?}");
         assert!(has("\u{3000}\u{3000}二"), "{texts:?}");
-        assert!(has("列表项") && has("列表里的段落") && has("引用") && has("高亮块") && has("格"), "{texts:?}");
+        assert!(
+            has("列表项") && has("列表里的段落") && has("引用") && has("高亮块") && has("格"),
+            "{texts:?}"
+        );
         assert!(c.undo());
         assert_eq!(xml(&c), before, "一次撤销退回全文缩进");
         assert!(!c.undo());
@@ -4279,7 +5224,10 @@ mod tests {
         assert!(!c.selection_holds(Pos::new(a, 2)));
         // A selection across blocks: kept anywhere from its start to its end,
         // in the middle block's whole length included.
-        c.sel = Selection { anchor: Pos::new(a, 4), head: Pos::new(b, 5) };
+        c.sel = Selection {
+            anchor: Pos::new(a, 4),
+            head: Pos::new(b, 5),
+        };
         assert!(c.selection_holds(Pos::new(a, 4)));
         assert!(c.selection_holds(Pos::new(a, 6)));
         assert!(c.selection_holds(Pos::new(b, 3)));
@@ -4297,14 +5245,20 @@ mod tests {
     #[test]
     fn relink_image_rewrites_document_and_history() {
         let u = "https://f.cn/a?code=1";
-        let mut c = doc(&format!("<title>t</title><p>x</p><img href=\"{u}\"/><table><tr><td><img href=\"{u}\"/></td></tr></table><img href=\"https://e/b.png\"/>"));
+        let mut c = doc(&format!(
+            "<title>t</title><p>x</p><img href=\"{u}\"/><table><tr><td><img href=\"{u}\"/></td></tr></table><img href=\"https://e/b.png\"/>"
+        ));
         c.checkpoint(EditKind::Other);
         c.doc.blocks.remove(0);
         c.checkpoint(EditKind::Other);
         c.doc.blocks.pop();
         assert!(c.undo());
         assert!(c.relink_image(u, "/lib/assets/a.png"));
-        assert!(!xml(&c).contains(u) && xml(&c).matches("/lib/assets/a.png").count() == 2 && xml(&c).contains("https://e/b.png"));
+        assert!(
+            !xml(&c).contains(u)
+                && xml(&c).matches("/lib/assets/a.png").count() == 2
+                && xml(&c).contains("https://e/b.png")
+        );
         assert!(c.redo());
         assert!(!xml(&c).contains(u));
         assert!(c.undo() && c.undo());
@@ -4354,15 +5308,30 @@ mod tests {
         c.insert_text("y");
         assert!(c.set_code_folded(code, true));
         assert!(!c.set_code_folded(code, true));
-        assert_eq!(c.block_sel_ids(), vec![code], "the caret leaves the hidden code");
-        assert!(xml(&c).contains("<pre lang=\"plaintext\" folded=\"true\"><code>xy</code></pre>"), "{}", xml(&c));
+        assert_eq!(
+            c.block_sel_ids(),
+            vec![code],
+            "the caret leaves the hidden code"
+        );
+        assert!(
+            xml(&c).contains("<pre lang=\"plaintext\" folded=\"true\"><code>xy</code></pre>"),
+            "{}",
+            xml(&c)
+        );
         assert!(c.undo());
-        assert!(xml(&c).contains("<pre lang=\"plaintext\" folded=\"true\"><code>x</code></pre>"), "{}", xml(&c));
+        assert!(
+            xml(&c).contains("<pre lang=\"plaintext\" folded=\"true\"><code>x</code></pre>"),
+            "{}",
+            xml(&c)
+        );
         assert!(!c.set_code_folded(id(&c, 1), true), "only code blocks");
         c.turn_into(&[code], BlockKind::Text);
         assert!(!c.block(code).unwrap().folded, "{}", xml(&c));
         let c = doc("<title>T</title><pre lang=\"plaintext\" folded=\"true\"><code>x</code></pre>");
-        assert_eq!(c.sel.head.block, TITLE, "opening never starts inside folded code");
+        assert_eq!(
+            c.sel.head.block, TITLE,
+            "opening never starts inside folded code"
+        );
     }
 
     #[test]
@@ -4378,26 +5347,58 @@ mod tests {
 
     #[test]
     fn enter_on_a_folded_heading_never_hides_the_new_line() {
-        let mut c = doc("<title>T</title><h1>a</h1><p>x</p><h1 folded=\"true\">b</h1><p>hidden</p>");
+        let mut c =
+            doc("<title>T</title><h1>a</h1><p>x</p><h1 folded=\"true\">b</h1><p>hidden</p>");
         let b = id(&c, 3);
         c.sel = Selection::caret(Pos::new(b, 1));
         c.enter();
         assert!(c.units().iter().any(|u| u.id == c.sel.head.block));
         assert!(c.block(b).unwrap().folded);
-        assert!(xml(&c).ends_with("<p>hidden</p>\n<h1></h1>\n"), "{}", xml(&c));
+        assert!(
+            xml(&c).ends_with("<p>hidden</p>\n<h1></h1>\n"),
+            "{}",
+            xml(&c)
+        );
     }
 
     #[test]
     fn code_keeps_equations_as_source_and_never_holds_children() {
-        let mut c = doc("<title>T</title><p>e <latex>x^2</latex><ul><li>kid</li></ul></p><p>b <b>bold</b></p>");
+        let mut c = doc(
+            "<title>T</title><p>e <latex>x^2</latex><ul><li>kid</li></ul></p><p>b <b>bold</b></p>",
+        );
         let p = id(&c, 1);
-        c.turn_into(&[p], BlockKind::Code { lang: "plaintext".into(), caption: None, wrap: false, show_code: false });
-        assert!(xml(&c).starts_with("<title>T</title>\n<pre lang=\"plaintext\"><code>e x^2</code></pre>\n<ul>"), "{}", xml(&c));
+        c.turn_into(
+            &[p],
+            BlockKind::Code {
+                lang: "plaintext".into(),
+                caption: None,
+                wrap: false,
+                show_code: false,
+            },
+        );
+        assert!(
+            xml(&c).starts_with(
+                "<title>T</title>\n<pre lang=\"plaintext\"><code>e x^2</code></pre>\n<ul>"
+            ),
+            "{}",
+            xml(&c)
+        );
         // Deleting into code merges the tail as plain text, its children after the code block.
-        let mut c = doc("<title>T</title><pre lang=\"plaintext\"><code>c</code></pre><p>b <b>bold</b><ul><li>kid</li></ul></p>");
-        c.sel = Selection { anchor: Pos::new(id(&c, 1), 1), head: Pos::new(id(&c, 2), 2) };
+        let mut c = doc(
+            "<title>T</title><pre lang=\"plaintext\"><code>c</code></pre><p>b <b>bold</b><ul><li>kid</li></ul></p>",
+        );
+        c.sel = Selection {
+            anchor: Pos::new(id(&c, 1), 1),
+            head: Pos::new(id(&c, 2), 2),
+        };
         c.delete_selection();
-        assert!(xml(&c).starts_with("<title>T</title>\n<pre lang=\"plaintext\"><code>cbold</code></pre>\n<ul>"), "{}", xml(&c));
+        assert!(
+            xml(&c).starts_with(
+                "<title>T</title>\n<pre lang=\"plaintext\"><code>cbold</code></pre>\n<ul>"
+            ),
+            "{}",
+            xml(&c)
+        );
         // Nor does a drop open blocks that can't hold children.
         let mut c = doc("<title>T</title><hr/><p>a</p>");
         let (hr, a) = (id(&c, 1), id(&c, 2));
@@ -4408,7 +5409,10 @@ mod tests {
         let (code, hr) = (id(&c, 1), id(&c, 2));
         c.insert_blocks_at(vec![Block::text("x")], code, DropPlace::FirstChild);
         c.insert_blocks_at(vec![Block::text("y")], hr, DropPlace::FirstChild);
-        assert_eq!(xml(&c), "<title>T</title>\n<pre lang=\"rust\"><code>c</code></pre>\n<p>x</p>\n<hr/>\n<p>y</p>\n");
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<pre lang=\"rust\"><code>c</code></pre>\n<p>x</p>\n<hr/>\n<p>y</p>\n"
+        );
     }
 
     /// Found by the fuzzer: ⌘B or a color with blocks selected (Esc, a marquee, cells) styled a
@@ -4422,8 +5426,18 @@ mod tests {
         assert_eq!(ids, [p, code]);
         c.apply_marks_to_blocks(&ids, |m| m.bold = true);
         c.apply_marks_to_blocks(&ids, |m| m.text_color = Some(ColorName("red".into())));
-        assert_eq!(xml(&c), "<title>T</title>\n<p><span text-color=\"red\"><b>a</b></span></p>\n<pre lang=\"rust\"><code>fn</code></pre>\n");
-        assert!(c.block(code).unwrap().text.runs.iter().all(|r| r.marks == Marks::default()));
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<p><span text-color=\"red\"><b>a</b></span></p>\n<pre lang=\"rust\"><code>fn</code></pre>\n"
+        );
+        assert!(
+            c.block(code)
+                .unwrap()
+                .text
+                .runs
+                .iter()
+                .all(|r| r.marks == Marks::default())
+        );
     }
 
     /// Found by the fuzzer: Markdown with a quote pasted on an empty folded heading left the
@@ -4437,8 +5451,16 @@ mod tests {
             c.paste_markdown(md);
             c.reveal_caret();
             let h = c.sel.head.block;
-            assert!(c.units().iter().any(|u| u.id == h && u.text), "{md:?}: caret on {:?} in\n{}", c.block(h).map(|b| &b.kind), xml(&c));
-            assert_eq!(c.text_of(h).unwrap().text, if md.starts_with('>') { "二段" } else { "b" });
+            assert!(
+                c.units().iter().any(|u| u.id == h && u.text),
+                "{md:?}: caret on {:?} in\n{}",
+                c.block(h).map(|b| &b.kind),
+                xml(&c)
+            );
+            assert_eq!(
+                c.text_of(h).unwrap().text,
+                if md.starts_with('>') { "二段" } else { "b" }
+            );
         }
     }
 
@@ -4447,11 +5469,22 @@ mod tests {
     /// document's first place (here a table cell), across the table's edge.
     #[test]
     fn a_selection_end_on_a_picture_a_fold_hides_stays_on_it() {
-        let mut c = doc("<title>T</title><table><tr><td><p>c</p></td></tr></table><p>a</p><img src=\"x.png\"/><h1 folded=\"true\">H</h1><p>藏</p>");
+        let mut c = doc(
+            "<title>T</title><table><tr><td><p>c</p></td></tr></table><p>a</p><img src=\"x.png\"/><h1 folded=\"true\">H</h1><p>藏</p>",
+        );
         let [a, img, h] = [1, 2, 3].map(|i| c.doc.blocks[i].id);
-        c.sel = Selection { anchor: Pos::new(a, 0), head: Pos::new(img, 0) };
+        c.sel = Selection {
+            anchor: Pos::new(a, 0),
+            head: Pos::new(img, 0),
+        };
         c.move_block(h, a, false);
-        assert_eq!(c.sel, Selection { anchor: Pos::new(a, 0), head: Pos::new(img, 0) });
+        assert_eq!(
+            c.sel,
+            Selection {
+                anchor: Pos::new(a, 0),
+                head: Pos::new(img, 0)
+            }
+        );
         c.reveal_caret();
         assert!(c.units().iter().any(|u| u.id == img), "{}", xml(&c));
     }
@@ -4491,7 +5524,9 @@ mod tests {
     #[test]
     fn image_side_drop_creates_and_extends_grid() {
         for before in [false, true] {
-            let mut c = doc("<img src=\"a.png\" caption=\"A\"/><p>Middle</p><img src=\"b.png\" caption=\"B\"/><img src=\"c.png\"/>");
+            let mut c = doc(
+                "<img src=\"a.png\" caption=\"A\"/><p>Middle</p><img src=\"b.png\" caption=\"B\"/><img src=\"c.png\"/>",
+            );
             let (a, b, third) = (c.doc.blocks[0].id, c.doc.blocks[2].id, c.doc.blocks[3].id);
             let original = xml(&c);
             assert!(!c.move_image_beside(a, a, before));
@@ -4508,7 +5543,10 @@ mod tests {
             assert!(c.move_image_beside(b, third, before));
             assert_eq!(c.doc.blocks[0].children.len(), 3);
             let saved = xml(&c);
-            assert_eq!(crate::docxml::serialize(&crate::docxml::parse(&saved).unwrap()), saved);
+            assert_eq!(
+                crate::docxml::serialize(&crate::docxml::parse(&saved).unwrap()),
+                saved
+            );
             assert_eq!(c.block(a).unwrap().id, a);
             assert_eq!(c.block(b).unwrap().id, b);
         }
@@ -4519,16 +5557,27 @@ mod tests {
         let mut c = doc("<title>T</title><p>a</p><p>b</p><ul><li>c</li></ul>");
         let (a, b, li) = (id(&c, 1), id(&c, 2), id(&c, 3));
         assert!(c.move_blocks(&[a], b, DropPlace::After));
-        assert!(xml(&c).starts_with("<title>T</title>\n<p>b</p>\n<p>a</p>"), "{}", xml(&c));
+        assert!(
+            xml(&c).starts_with("<title>T</title>\n<p>b</p>\n<p>a</p>"),
+            "{}",
+            xml(&c)
+        );
         assert!(c.move_blocks(&[a, b], li, DropPlace::FirstChild));
         let li_el = c.block(li).unwrap();
-        assert_eq!(li_el.children.iter().map(|x| x.id).collect::<Vec<_>>(), vec![a, b]);
+        assert_eq!(
+            li_el.children.iter().map(|x| x.id).collect::<Vec<_>>(),
+            vec![a, b]
+        );
         // Into its own subtree, or where it already is: nothing happens.
         assert!(!c.move_blocks(&[li], a, DropPlace::After));
         assert!(!c.move_blocks(&[b], a, DropPlace::After));
         c.undo();
         c.undo();
-        assert!(xml(&c).starts_with("<title>T</title>\n<p>a</p>\n<p>b</p>"), "{}", xml(&c));
+        assert!(
+            xml(&c).starts_with("<title>T</title>\n<p>a</p>\n<p>b</p>"),
+            "{}",
+            xml(&c)
+        );
     }
 
     #[test]
@@ -4541,10 +5590,17 @@ mod tests {
         fn walk(list: &[Block], t: &str) -> Option<BlockId> {
             list.iter().find_map(|b| {
                 let rows = match &b.kind {
-                    BlockKind::Table(tb) => tb.rows.iter().flat_map(|r| r.iter()).find_map(|cell| walk(&cell.blocks, t)),
+                    BlockKind::Table(tb) => tb
+                        .rows
+                        .iter()
+                        .flat_map(|r| r.iter())
+                        .find_map(|cell| walk(&cell.blocks, t)),
                     _ => None,
                 };
-                (b.text.text == t).then_some(b.id).or(rows).or_else(|| walk(&b.children, t))
+                (b.text.text == t)
+                    .then_some(b.id)
+                    .or(rows)
+                    .or_else(|| walk(&b.children, t))
             })
         }
         let find = |t: &str| walk(&c.doc.blocks, t).unwrap();
@@ -4567,7 +5623,11 @@ mod tests {
         assert_eq!(c.undo.len(), UNDO_STEPS);
         // Huge steps: memory wins, down to the minimum.
         for _ in 0..UNDO_MIN_STEPS + 5 {
-            c.push_undo(Snapshot { doc: Document::default(), sel: c.sel, bytes: UNDO_BYTES / 4 });
+            c.push_undo(Snapshot {
+                doc: Document::default(),
+                sel: c.sel,
+                bytes: UNDO_BYTES / 4,
+            });
         }
         assert_eq!(c.undo.len(), UNDO_MIN_STEPS);
         assert!(c.undo());
@@ -4580,7 +5640,10 @@ mod tests {
         c.dirty = false;
         c.unfold_to(b);
         assert!(c.dirty);
-        assert_eq!(xml(&c), "<title>T</title>\n<h1>A</h1>\n<h2>B</h2>\n<p>b1</p>\n");
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<h1>A</h1>\n<h2>B</h2>\n<p>b1</p>\n"
+        );
         // Nothing hidden: nothing to save.
         c.dirty = false;
         c.unfold_to(b);
@@ -4597,7 +5660,10 @@ mod tests {
         assert_eq!(c.sel.head, Pos::new(a, 1));
         assert_eq!(c.units().len(), 3);
         c.enter();
-        assert_eq!(xml(&c), "<title>T</title>\n<h1 folded=\"true\">A</h1>\n<p>a1</p>\n<h2>B</h2>\n<p>b1</p>\n<h1></h1>\n<h1>C</h1>\n");
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<h1 folded=\"true\">A</h1>\n<p>a1</p>\n<h2>B</h2>\n<p>b1</p>\n<h1></h1>\n<h1>C</h1>\n"
+        );
     }
 
     #[test]
@@ -4605,24 +5671,47 @@ mod tests {
         // fuzz seed 1470: a selection inside a cell taken before an edit; the block holding one end
         // folded after it; undo put that end back in the hidden block (folds stay outside the
         // history), out of the cell's units, so the selection crossed the table's edge
-        let mut c = doc("<title>T</title><p>top</p><table><tbody><tr><td><p>A<p>B</p></p><p>C</p></td></tr></tbody></table>");
+        let mut c = doc(
+            "<title>T</title><p>top</p><table><tbody><tr><td><p>A<p>B</p></p><p>C</p></td></tr></tbody></table>",
+        );
         let (a, b, cc) = (id(&c, 2), id(&c, 3), id(&c, 4));
-        c.sel = Selection { anchor: Pos::new(b, 0), head: Pos::new(cc, 1) };
+        c.sel = Selection {
+            anchor: Pos::new(b, 0),
+            head: Pos::new(cc, 1),
+        };
         c.insert_text("x");
         c.toggle_fold(a);
         assert!(c.undo());
-        assert_eq!(c.sel, Selection::caret(Pos::new(a, 1)), "the caret on the folded block, not in what it hides");
+        assert_eq!(
+            c.sel,
+            Selection::caret(Pos::new(a, 1)),
+            "the caret on the folded block, not in what it hides"
+        );
         let us = c.units();
-        assert!(us.iter().any(|u| u.id == a && u.scope.is_some()), "still in the cell");
+        assert!(
+            us.iter().any(|u| u.id == a && u.scope.is_some()),
+            "still in the cell"
+        );
         assert!(c.redo());
         assert_eq!(c.sel, Selection::caret(Pos::new(a, 1)));
         // with nothing hidden the selection comes back as it was
-        let mut c = doc("<title>T</title><p>top</p><table><tbody><tr><td><p>A<p>B</p></p><p>C</p></td></tr></tbody></table>");
+        let mut c = doc(
+            "<title>T</title><p>top</p><table><tbody><tr><td><p>A<p>B</p></p><p>C</p></td></tr></tbody></table>",
+        );
         let (b, cc) = (id(&c, 3), id(&c, 4));
-        c.sel = Selection { anchor: Pos::new(b, 0), head: Pos::new(cc, 1) };
+        c.sel = Selection {
+            anchor: Pos::new(b, 0),
+            head: Pos::new(cc, 1),
+        };
         c.insert_text("x");
         assert!(c.undo());
-        assert_eq!(c.sel, Selection { anchor: Pos::new(b, 0), head: Pos::new(cc, 1) });
+        assert_eq!(
+            c.sel,
+            Selection {
+                anchor: Pos::new(b, 0),
+                head: Pos::new(cc, 1)
+            }
+        );
     }
 
     #[test]
@@ -4646,7 +5735,12 @@ mod tests {
         assert_eq!(xml(&c), "<title>T</title>\n<h2>x</h2>\n");
         assert_eq!(c.sel.head, Pos::new(id(&c, 1), 0));
         // Formatted blocks first turn into a paragraph, then stay put.
-        for src in ["<ul><li>a</li></ul>", "<h1>a</h1>", "<blockquote><p>a</p></blockquote>", "<checkbox done=\"false\">a</checkbox>"] {
+        for src in [
+            "<ul><li>a</li></ul>",
+            "<h1>a</h1>",
+            "<blockquote><p>a</p></blockquote>",
+            "<checkbox done=\"false\">a</checkbox>",
+        ] {
             let mut c = doc(&format!("<title>T</title>{src}"));
             let first = c.units()[1].id;
             c.sel = Selection::caret(Pos::new(first, 0));
@@ -4690,7 +5784,11 @@ mod tests {
         c.sel = Selection::caret(Pos::new(b, c.len_of(b)));
         c.enter();
         c.insert_text("y");
-        assert!(xml(&c).contains("<pre lang=\"python\"><code>def f():\n    x\n    y</code></pre>"), "{}", xml(&c));
+        assert!(
+            xml(&c).contains("<pre lang=\"python\"><code>def f():\n    x\n    y</code></pre>"),
+            "{}",
+            xml(&c)
+        );
         let t = c.trailing_line();
         assert_ne!(t, b);
         assert_eq!(c.trailing_line(), t);
@@ -4704,19 +5802,34 @@ mod tests {
         assert!(c.copied().is_none());
         let marks = |t: &str| ["#", "- ", "**", "*", "`"].iter().any(|m| t.contains(m));
         // Inside one block: the text as it reads.
-        c.sel = Selection { anchor: Pos::new(us[2].id, 0), head: Pos::new(us[2].id, 3) };
+        c.sel = Selection {
+            anchor: Pos::new(us[2].id, 0),
+            head: Pos::new(us[2].id, 3),
+        };
         assert_eq!(c.copied().unwrap().0, "a b");
         // Across blocks, from the title, or blocks selected: still the plain text.
-        c.sel = Selection { anchor: Pos::new(us[1].id, 0), head: Pos::new(us[3].id, 3) };
+        c.sel = Selection {
+            anchor: Pos::new(us[1].id, 0),
+            head: Pos::new(us[3].id, 3),
+        };
         let t = c.copied().unwrap().0;
-        assert!(!marks(&t) && t.contains("Head") && t.contains("a b") && t.contains("one"), "{t:?}");
-        c.sel = Selection { anchor: Pos::new(TITLE, 0), head: Pos::new(us[2].id, 1) };
+        assert!(
+            !marks(&t) && t.contains("Head") && t.contains("a b") && t.contains("one"),
+            "{t:?}"
+        );
+        c.sel = Selection {
+            anchor: Pos::new(TITLE, 0),
+            head: Pos::new(us[2].id, 1),
+        };
         assert_eq!(c.copied().unwrap().0, "T\nHead\na");
         c.select_block(us[1].id);
         c.block_sel_move(true, true);
         c.block_sel_move(true, true);
         let (t, blocks) = c.copied().unwrap();
-        assert!(!marks(&t) && t.contains("Head") && t.contains("a b") && t.contains("one"), "{t:?}");
+        assert!(
+            !marks(&t) && t.contains("Head") && t.contains("a b") && t.contains("one"),
+            "{t:?}"
+        );
         assert_eq!(blocks.len(), 3);
     }
 
@@ -4726,7 +5839,13 @@ mod tests {
         let us = c.units();
         c.sel = Selection::caret(Pos::new(us[2].id, 0));
         let (_, blocks) = c.copied().expect("a clicked picture is selected");
-        assert!(matches!(blocks[..], [Block { kind: BlockKind::Image { .. }, .. }]));
+        assert!(matches!(
+            blocks[..],
+            [Block {
+                kind: BlockKind::Image { .. },
+                ..
+            }]
+        ));
         assert!(c.caret_on_atomic());
         c.backspace();
         assert_eq!(c.doc.blocks.len(), 2);
@@ -4752,18 +5871,28 @@ mod tests {
         assert!(xml(&c).contains("<td><p>y</p></td>"), "{}", xml(&c));
         // Then it stays put too.
         c.backspace();
-        assert!(xml(&c).contains("<td><p>x</p></td><td><p>y</p></td>"), "{}", xml(&c));
+        assert!(
+            xml(&c).contains("<td><p>x</p></td><td><p>y</p></td>"),
+            "{}",
+            xml(&c)
+        );
         assert_eq!(c.sel.head, Pos::new(us[4].id, 0));
         assert!(!c.in_block_mode());
         // Delete at the end of a cell doesn't pull the next one in.
         c.sel = Selection::caret(Pos::new(us[2].id, 1));
         c.delete_forward();
-        assert!(xml(&c).contains("<td><p>x</p></td><td><p>y</p></td>"), "{}", xml(&c));
+        assert!(
+            xml(&c).contains("<td><p>x</p></td><td><p>y</p></td>"),
+            "{}",
+            xml(&c)
+        );
     }
 
     #[test]
     fn backspace_in_empty_cell_selects_then_deletes_table() {
-        let mut c = doc("<title>T</title><p>ab</p><table><tr><td><p>x</p></td><td><p></p></td></tr></table><p>cd</p>");
+        let mut c = doc(
+            "<title>T</title><p>ab</p><table><tr><td><p>x</p></td><td><p></p></td></tr></table><p>cd</p>",
+        );
         let us = c.units();
         c.sel = Selection::caret(Pos::new(us[3].id, 0));
         c.backspace();
@@ -4772,7 +5901,9 @@ mod tests {
         c.delete_selected_blocks();
         assert!(!xml(&c).contains("<table>"), "{}", xml(&c));
         // A nested table goes first, leaving the outer one.
-        let mut c = doc("<title>T</title><table><tr><td><table><tr><td><p></p></td></tr></table></td><td><p>y</p></td></tr></table>");
+        let mut c = doc(
+            "<title>T</title><table><tr><td><table><tr><td><p></p></td></tr></table></td><td><p>y</p></td></tr></table>",
+        );
         let us = c.units();
         c.sel = Selection::caret(Pos::new(us[1].id, 0));
         c.backspace();
@@ -4782,7 +5913,9 @@ mod tests {
 
     #[test]
     fn backspace_after_table_selects_then_deletes_it() {
-        let mut c = doc("<title>T</title><p>ab</p><table><tr><td><p>x</p></td><td><p></p></td></tr></table><p></p>");
+        let mut c = doc(
+            "<title>T</title><p>ab</p><table><tr><td><p>x</p></td><td><p></p></td></tr></table><p></p>",
+        );
         let last = c.units().last().unwrap().id;
         c.sel = Selection::caret(Pos::new(last, 0));
         // Empty line goes, table is selected.
@@ -4816,19 +5949,25 @@ mod tests {
         // 编辑表注:界面按 Typing 检查点后直接改表字段。
         c.checkpoint(EditKind::Typing);
         let Some(b) = c.block_mut(t) else { panic!() };
-        let BlockKind::Table(tt) = &mut b.kind else { panic!("table expected") };
+        let BlockKind::Table(tt) = &mut b.kind else {
+            panic!("table expected")
+        };
         tt.caption = Some("材料 $x^2$".into());
         let saved = xml(&c);
         assert!(saved.contains("<table caption=\"材料 $x^2$\">"), "{saved}");
         // 保存后重开:表注仍在,原样再存一次一个字节都不变。
         let mut c2 = doc(&saved);
         let t2 = c2.doc.blocks[0].id;
-        let BlockKind::Table(t2t) = &c2.doc.blocks[0].kind else { panic!() };
+        let BlockKind::Table(t2t) = &c2.doc.blocks[0].kind else {
+            panic!()
+        };
         assert_eq!(t2t.caption.as_deref(), Some("材料 $x^2$"));
         assert_eq!(xml(&c2), saved);
         // 清空表注等于没有:不写属性,读回是 None。
         c2.checkpoint(EditKind::Typing);
-        let BlockKind::Table(t3) = &mut c2.block_mut(t2).unwrap().kind else { panic!() };
+        let BlockKind::Table(t3) = &mut c2.block_mut(t2).unwrap().kind else {
+            panic!()
+        };
         t3.caption = None;
         assert!(!xml(&c2).contains("caption="), "{}", xml(&c2));
         // 撤销回到有表注的版本。
@@ -4852,7 +5991,8 @@ mod tests {
 
     #[test]
     fn tab_steps_through_table_cells() {
-        let mut c = doc("<title>T</title><table><tr><td><p></p></td><td><p></p></td></tr></table><p></p>");
+        let mut c =
+            doc("<title>T</title><table><tr><td><p></p></td><td><p></p></td></tr></table><p></p>");
         let a = id(&c, 1);
         c.sel = Selection::caret(Pos::new(a, 0));
         c.insert_text("a");
@@ -4875,21 +6015,51 @@ mod tests {
 
     #[test]
     fn up_down_keep_the_table_column() {
-        let row = |r: usize| format!("<tr>{}</tr>", ["A", "B", "C"].map(|k| format!("<td><p>{k}{r}</p></td>")).concat());
-        let c = doc(&format!("<title>T</title><p>before</p><table>{}{}{}</table><p>after</p>", row(1), row(2), row(3)));
+        let row = |r: usize| {
+            format!(
+                "<tr>{}</tr>",
+                ["A", "B", "C"]
+                    .map(|k| format!("<td><p>{k}{r}</p></td>"))
+                    .concat()
+            )
+        };
+        let c = doc(&format!(
+            "<title>T</title><p>before</p><table>{}{}{}</table><p>after</p>",
+            row(1),
+            row(2),
+            row(3)
+        ));
         let us = c.units();
-        let at = |name: &str| us.iter().position(|u| c.text_of(u.id).is_some_and(|t| t.text == name)).unwrap();
+        let at = |name: &str| {
+            us.iter()
+                .position(|u| c.text_of(u.id).is_some_and(|t| t.text == name))
+                .unwrap()
+        };
         let name = |k: Option<usize>| k.map(|k| c.text_of(us[k].id).unwrap().text.clone());
-        assert_eq!(name(c.cell_vertical(&us, at("B2"), false).unwrap()).as_deref(), Some("B1"));
-        assert_eq!(name(c.cell_vertical(&us, at("B2"), true).unwrap()).as_deref(), Some("B3"));
-        assert_eq!(name(c.cell_vertical(&us, at("C1"), false).unwrap()).as_deref(), Some("before"));
-        assert_eq!(name(c.cell_vertical(&us, at("A3"), true).unwrap()).as_deref(), Some("after"));
+        assert_eq!(
+            name(c.cell_vertical(&us, at("B2"), false).unwrap()).as_deref(),
+            Some("B1")
+        );
+        assert_eq!(
+            name(c.cell_vertical(&us, at("B2"), true).unwrap()).as_deref(),
+            Some("B3")
+        );
+        assert_eq!(
+            name(c.cell_vertical(&us, at("C1"), false).unwrap()).as_deref(),
+            Some("before")
+        );
+        assert_eq!(
+            name(c.cell_vertical(&us, at("A3"), true).unwrap()).as_deref(),
+            Some("after")
+        );
         assert_eq!(c.cell_vertical(&us, at("before"), true), None);
         let c = doc("<title>T</title><table><tr><td><p>a</p></td><td><p>b</p></td></tr></table>");
         let us = c.units();
         assert_eq!(c.cell_vertical(&us, 1, true), Some(None));
         // A cell holding two paragraphs steps between them first.
-        let c = doc("<title>T</title><table><tr><td><p>x</p><p>y</p></td></tr><tr><td><p>z</p></td></tr></table>");
+        let c = doc(
+            "<title>T</title><table><tr><td><p>x</p><p>y</p></td></tr><tr><td><p>z</p></td></tr></table>",
+        );
         let us = c.units();
         assert_eq!(c.cell_vertical(&us, 1, true), None);
         assert_eq!(c.cell_vertical(&us, 2, true), Some(Some(3)));
@@ -4906,7 +6076,12 @@ mod tests {
         assert!(c.autolink());
         c.insert_text("https:// ");
         assert!(!c.autolink());
-        assert!(xml(&c).contains("<p>见 <a href=\"https://www.a.com/x\">www.a.com/x</a>). https:// </p>"), "{}", xml(&c));
+        assert!(
+            xml(&c)
+                .contains("<p>见 <a href=\"https://www.a.com/x\">www.a.com/x</a>). https:// </p>"),
+            "{}",
+            xml(&c)
+        );
     }
 
     /// 中英文之间自动加空格 (#293): typing, IME commits of several characters,
@@ -4929,13 +6104,17 @@ mod tests {
         assert!(!c.space_typed("文".len()));
         assert_eq!(c.text_of(code).unwrap().text, "中a文");
 
-        let mut c = doc("<title>标题v2</title><h2 folded=\"true\">折叠a</h2><p>藏b</p><table><tr><td><p>格c</p></td></tr></table><ul><li>一<ul><li>二d</li></ul></li></ul><pre><code>码e</code></pre>");
+        let mut c = doc(
+            "<title>标题v2</title><h2 folded=\"true\">折叠a</h2><p>藏b</p><table><tr><td><p>格c</p></td></tr></table><ul><li>一<ul><li>二d</li></ul></li></ul><pre><code>码e</code></pre>",
+        );
         let b = id(&c, 1);
         c.sel = Selection::caret(Pos::new(b, "折叠a".len()));
         let before = xml(&c);
         assert_eq!(c.space_document(), 5);
         let after = xml(&c);
-        for t in ["标题 v2", "折叠 a", "藏 b", "格 c", "二 d", "码e"] { assert!(after.contains(t), "{t}: {after}"); }
+        for t in ["标题 v2", "折叠 a", "藏 b", "格 c", "二 d", "码e"] {
+            assert!(after.contains(t), "{t}: {after}");
+        }
         assert_eq!(c.sel.head.offset, "折叠 a".len());
         assert_eq!(c.space_document(), 0);
         c.undo();
@@ -4949,7 +6128,11 @@ mod tests {
         c.sel = Selection::caret(Pos::new(b, 1));
         c.enter();
         c.enter();
-        assert!(xml(&c).contains("<ul>\n  <li>a</li>\n</ul>\n<p></p>"), "{}", xml(&c));
+        assert!(
+            xml(&c).contains("<ul>\n  <li>a</li>\n</ul>\n<p></p>"),
+            "{}",
+            xml(&c)
+        );
     }
 
     #[test]
@@ -4961,7 +6144,10 @@ mod tests {
             c.insert_text(ch);
         }
         assert!(c.markdown_block_shortcut());
-        assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { level: 2, .. })));
+        assert!(matches!(
+            c.kind_of(b),
+            Some(BlockKind::Heading { level: 2, .. })
+        ));
         c.insert_text("a**b*");
         assert!(!c.markdown_inline_shortcut());
         c.insert_text("*");
@@ -4990,7 +6176,11 @@ mod tests {
             match src {
                 Some(src) => {
                     let at = t.rfind(EQUATION).unwrap();
-                    assert_eq!(c.equation_source(Pos::new(b, at)).as_deref(), Some(src), "{typed_text}");
+                    assert_eq!(
+                        c.equation_source(Pos::new(b, at)).as_deref(),
+                        Some(src),
+                        "{typed_text}"
+                    );
                     assert_eq!(c.sel.head.offset, t.len());
                 }
                 None => assert!(!t.contains(EQUATION), "{typed_text}"),
@@ -5015,9 +6205,16 @@ mod tests {
                 let raw = c.text_of(b).unwrap().text.clone();
                 c.sel = Selection::caret(Pos::new(b, raw.len()));
                 assert!(c.equation_on_leave());
-                assert_eq!(c.equation_source(Pos::new(b, 3)).as_deref(), Some(source.replace("\\\\", "\\").as_str()));
+                assert_eq!(
+                    c.equation_source(Pos::new(b, 3)).as_deref(),
+                    Some(source.replace("\\\\", "\\").as_str())
+                );
                 assert_eq!(c.text_of(b).unwrap().text, format!("ab {EQUATION}{after}"));
-                assert_eq!(c.sel.head.offset, c.text_of(b).unwrap().len(), "the caret stays after the text");
+                assert_eq!(
+                    c.sel.head.offset,
+                    c.text_of(b).unwrap().len(),
+                    "the caret stays after the text"
+                );
                 assert!(!c.equation_on_leave(), "once");
                 c.undo();
                 assert_eq!(c.text_of(b).unwrap().text, raw);
@@ -5050,7 +6247,10 @@ mod tests {
             let len = c.text_of(b).unwrap().len();
             c.sel = Selection::caret(Pos::new(b, len));
             assert!(!c.equation_on_leave(), "{text} {typed_in}");
-            assert!(!c.text_of(b).unwrap().text.contains(EQUATION), "{text} {typed_in}");
+            assert!(
+                !c.text_of(b).unwrap().text.contains(EQUATION),
+                "{text} {typed_in}"
+            );
         }
         let mut c = doc("<title>T</title><p>$a$ b</p>");
         let b = id(&c, 1);
@@ -5095,14 +6295,19 @@ mod tests {
         let mut c = doc("<title>T</title><p>abc</p><hr/><h1>def</h1>");
         let a = id(&c, 1);
         let d = id(&c, 3);
-        c.sel = Selection { anchor: Pos::new(a, 1), head: Pos::new(d, 2) };
+        c.sel = Selection {
+            anchor: Pos::new(a, 1),
+            head: Pos::new(d, 2),
+        };
         c.backspace();
         assert_eq!(xml(&c), "<title>T</title>\n<p>af</p>\n");
     }
 
     #[test]
     fn ordered_numbering() {
-        let c = doc("<title>T</title><ol><li>a</li><li>b</li></ol><p>x</p><ol><li seq=\"5\">c</li><li>d</li></ol>");
+        let c = doc(
+            "<title>T</title><ol><li>a</li><li>b</li></ol><p>x</p><ol><li seq=\"5\">c</li><li>d</li></ol>",
+        );
         let bl = &c.doc.blocks;
         assert_eq!(ordered_number(bl, 1), 2);
         assert_eq!(ordered_number(bl, 4), 6);
@@ -5116,7 +6321,10 @@ mod tests {
         let a = id(&c, 1);
         c.sel = Selection::caret(Pos::new(a, 1));
         c.paste_text("1\n2\n3");
-        assert_eq!(xml(&c), "<title>T</title>\n<p>x1</p>\n<p>2</p>\n<p>3y</p>\n");
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<p>x1</p>\n<p>2</p>\n<p>3y</p>\n"
+        );
         assert_eq!(c.sel.head.offset, 1);
     }
 
@@ -5126,7 +6334,10 @@ mod tests {
         let mut c = doc("<title>T</title><p></p>");
         c.sel = Selection::caret(Pos::new(id(&c, 1), 0));
         c.paste_markdown("# H\n- a\n**b**");
-        assert_eq!(xml(&c), "<title>T</title>\n<h1>H</h1>\n<ul>\n  <li>a</li>\n</ul>\n<p><b>b</b></p>\n");
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<h1>H</h1>\n<ul>\n  <li>a</li>\n</ul>\n<p><b>b</b></p>\n"
+        );
         // A non-empty one only inline rules, one paragraph per line.
         let mut c = doc("<title>T</title><p>xy</p>");
         c.sel = Selection::caret(Pos::new(id(&c, 1), 1));
@@ -5148,8 +6359,16 @@ mod tests {
         c.paste_markdown("$$\nV = I R\n$$\nafter");
         assert_eq!(c.doc.blocks[0].text.text, "x");
         assert_eq!(c.doc.blocks[1].text.text, EQUATION);
-        let equation = c.doc.blocks.iter().find(|b| b.text.text == EQUATION).unwrap();
-        assert_eq!(c.equation_source(Pos::new(equation.id, 0)).as_deref(), Some("V = I R"));
+        let equation = c
+            .doc
+            .blocks
+            .iter()
+            .find(|b| b.text.text == EQUATION)
+            .unwrap();
+        assert_eq!(
+            c.equation_source(Pos::new(equation.id, 0)).as_deref(),
+            Some("V = I R")
+        );
         assert!(c.doc.blocks.iter().any(|b| b.text.text == "after"));
     }
 
@@ -5162,17 +6381,27 @@ mod tests {
         ] {
             let mut c = doc(&format!("<title>T</title><p>{body}</p>"));
             let p = id(&c, 1);
-            c.sel = Selection { anchor: Pos::new(p, range.start), head: Pos::new(p, range.end) };
+            c.sel = Selection {
+                anchor: Pos::new(p, range.start),
+                head: Pos::new(p, range.end),
+            };
             let original = xml(&c);
             let selection = c.sel;
-            let images = crate::docxml::parse("<title></title><img src=\"a.png\"/><img src=\"b.png\"/><p></p>").unwrap();
+            let images = crate::docxml::parse(
+                "<title></title><img src=\"a.png\"/><img src=\"b.png\"/><p></p>",
+            )
+            .unwrap();
             c.paste_blocks(images.blocks);
             let blocks = &c.doc.blocks;
             let first = usize::from(!before.is_empty());
             assert_eq!(blocks.len(), first + 3);
-            if first > 0 { assert_eq!(blocks[0].text.text, before); }
+            if first > 0 {
+                assert_eq!(blocks[0].text.text, before);
+            }
             assert!(matches!(&blocks[first].kind, BlockKind::Image { src, .. } if src == "a.png"));
-            assert!(matches!(&blocks[first + 1].kind, BlockKind::Image { src, .. } if src == "b.png"));
+            assert!(
+                matches!(&blocks[first + 1].kind, BlockKind::Image { src, .. } if src == "b.png")
+            );
             assert_eq!(blocks[first + 2].text.text, after);
             assert_eq!(c.sel, Selection::caret(Pos::new(blocks[first + 2].id, 0)));
             let pasted = xml(&c);
@@ -5189,14 +6418,19 @@ mod tests {
     fn paste_blocks_into_code_flattens() {
         let mut c = doc("<title>T</title><pre lang=\"python\"><code></code></pre>");
         c.sel = Selection::caret(Pos::new(id(&c, 1), 0));
-        let src = crate::docxml::parse("<title>x</title><ul><li><b>a</b><ul><li>b</li></ul></li></ul><p>c</p>").unwrap();
+        let src = crate::docxml::parse(
+            "<title>x</title><ul><li><b>a</b><ul><li>b</li></ul></li></ul><p>c</p>",
+        )
+        .unwrap();
         c.paste_blocks(src.blocks);
         assert_eq!(c.text_of(id(&c, 1)).unwrap().text, "a\n  b\nc");
     }
 
     #[test]
     fn paste_table_into_table() {
-        let mut c = doc("<title>T</title><table><tbody><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>");
+        let mut c = doc(
+            "<title>T</title><table><tbody><tr><td><p>1</p></td><td><p>2</p></td></tr></tbody></table>",
+        );
         let cell = id(&c, 2);
         c.sel = Selection::caret(Pos::new(cell, 0));
         let src = crate::docxml::parse("<title>x</title><table><tbody><tr><td><p>a</p></td><td><p>b</p></td></tr><tr><td><p>c</p></td><td><p>d</p></td></tr></tbody></table>").unwrap();
@@ -5206,14 +6440,20 @@ mod tests {
             _ => None,
         });
         let t = t.unwrap();
-        let cells: Vec<String> = t.cells().map(|(_, _, c)| c.blocks[0].text.text.clone()).collect();
+        let cells: Vec<String> = t
+            .cells()
+            .map(|(_, _, c)| c.blocks[0].text.text.clone())
+            .collect();
         assert_eq!((t.rows.len(), t.ncols()), (2, 3));
         assert_eq!(cells, ["1", "a", "b", "", "c", "d"]);
         assert!(c.cell_sel.is_some());
         // Anything else with a table drops it, with a notice.
         let mut c = doc("<title>T</title><table><tbody><tr><td><p>1</p></td></tr></tbody></table>");
         c.sel = Selection::caret(Pos::new(id(&c, 1), 1));
-        let src = crate::docxml::parse("<title>x</title><p>p</p><table><tbody><tr><td><p>a</p></td></tr></tbody></table>").unwrap();
+        let src = crate::docxml::parse(
+            "<title>x</title><p>p</p><table><tbody><tr><td><p>a</p></td></tr></tbody></table>",
+        )
+        .unwrap();
         c.paste_blocks(src.blocks);
         assert_eq!(c.notice, Some("当前位置不支持粘贴表格"));
         assert_eq!(c.text_of(id(&c, 1)).unwrap().text, "1p");
@@ -5271,14 +6511,22 @@ mod tests {
             c.sel = Selection::caret(Pos::new(b, 0));
             typed(&mut c, input);
             assert!(xml(&c).contains(want), "{input:?} -> {}", xml(&c));
-            assert!(!xml(&c).contains(input.trim_end()), "{input:?} -> {}", xml(&c));
+            assert!(
+                !xml(&c).contains(input.trim_end()),
+                "{input:?} -> {}",
+                xml(&c)
+            );
         }
         // Not a marker: full-width text stays as typed.
         for input in ["＃标题 ", "——破折号 ", "中＃ ", "1．5 ", "· ", "·· "] {
             let mut c = doc("<title>T</title><p></p>");
             c.sel = Selection::caret(Pos::new(id(&c, 1), 0));
             typed(&mut c, input);
-            assert_eq!(xml(&c), format!("<title>T</title>\n<p>{input}</p>\n"), "{input:?}");
+            assert_eq!(
+                xml(&c),
+                format!("<title>T</title>\n<p>{input}</p>\n"),
+                "{input:?}"
+            );
         }
         // "[x] " stays literal.
         let mut c = doc("<title>T</title><p></p>");
@@ -5309,7 +6557,11 @@ mod tests {
         c.sel = Selection::caret(Pos::new(b, 0));
         typed(&mut c, "···java");
         assert!(c.markdown_enter_shortcut());
-        assert!(matches!(c.kind_of(b), Some(BlockKind::Code { lang, .. }) if lang == "Java"), "{}", xml(&c));
+        assert!(
+            matches!(c.kind_of(b), Some(BlockKind::Code { lang, .. }) if lang == "Java"),
+            "{}",
+            xml(&c)
+        );
         assert_eq!(c.text_of(b).unwrap().text, "x");
         let mut c = doc("<title>T</title><p></p>");
         c.sel = Selection::caret(Pos::new(id(&c, 1), 0));
@@ -5330,25 +6582,56 @@ mod tests {
         let b = id(&c, 1);
         c.sel = Selection::caret(Pos::new(b, 0));
         typed(&mut c, "## ");
-        assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { level: 2, seq_auto: false })));
+        assert!(matches!(
+            c.kind_of(b),
+            Some(BlockKind::Heading {
+                level: 2,
+                seq_auto: false
+            })
+        ));
         typed(&mut c, "1. ");
-        assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { level: 2, seq_auto: true })));
+        assert!(matches!(
+            c.kind_of(b),
+            Some(BlockKind::Heading {
+                level: 2,
+                seq_auto: true
+            })
+        ));
     }
 
     /// "1.1. ", "1.1.1. " … at a heading's start switch auto-numbering on at
     /// any depth, keep the level and the text; elsewhere the prefix stays.
     #[test]
     fn multilevel_heading_shortcuts() {
-        for (level, prefix) in [(2u8, "1.1. "), (3, "1.1.1. "), (4, "1.1.1.1. "), (2, "1.1。 "), (2, "1．1． ")] {
+        for (level, prefix) in [
+            (2u8, "1.1. "),
+            (3, "1.1.1. "),
+            (4, "1.1.1.1. "),
+            (2, "1.1。 "),
+            (2, "1．1． "),
+        ] {
             let mut c = doc(&format!("<title>T</title><h{level}>内容</h{level}>"));
             let b = id(&c, 1);
             c.sel = Selection::caret(Pos::new(b, 0));
             typed(&mut c, prefix);
-            assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { level: l, seq_auto: true }) if *l == level), "{prefix:?}");
+            assert!(
+                matches!(c.kind_of(b), Some(BlockKind::Heading { level: l, seq_auto: true }) if *l == level),
+                "{prefix:?}"
+            );
             assert_eq!(c.text_of(b).unwrap().text, "内容");
             assert!(c.undo());
-            assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { seq_auto: false, .. })));
-            assert_eq!(c.text_of(b).unwrap().text, format!("{prefix}内容"), "{prefix:?}");
+            assert!(matches!(
+                c.kind_of(b),
+                Some(BlockKind::Heading {
+                    seq_auto: false,
+                    ..
+                })
+            ));
+            assert_eq!(
+                c.text_of(b).unwrap().text,
+                format!("{prefix}内容"),
+                "{prefix:?}"
+            );
             assert!(c.undo());
             assert_eq!(c.text_of(b).unwrap().text, "内容");
         }
@@ -5366,7 +6649,13 @@ mod tests {
         let b = id(&c, 1);
         c.sel = Selection::caret(Pos::new(b, 0));
         typed(&mut c, "1. ");
-        assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { level: 2, seq_auto: true })));
+        assert!(matches!(
+            c.kind_of(b),
+            Some(BlockKind::Heading {
+                level: 2,
+                seq_auto: true
+            })
+        ));
     }
 
     /// Markdown can't keep heading auto-numbering, so there "1. " and "1.1. "
@@ -5379,7 +6668,16 @@ mod tests {
             let b = id(&c, 1);
             c.sel = Selection::caret(Pos::new(b, 0));
             typed(&mut c, prefix);
-            assert!(matches!(c.kind_of(b), Some(BlockKind::Heading { level: 2, seq_auto: false })), "{prefix:?}");
+            assert!(
+                matches!(
+                    c.kind_of(b),
+                    Some(BlockKind::Heading {
+                        level: 2,
+                        seq_auto: false
+                    })
+                ),
+                "{prefix:?}"
+            );
             assert_eq!(c.text_of(b).unwrap().text, prefix);
         }
     }
@@ -5392,14 +6690,25 @@ mod tests {
         let b = id(&c, 1);
         c.sel = Selection::caret(Pos::new(b, 0));
         typed(&mut c, "1.1. ");
-        assert_eq!(heading_orders(&c.doc.blocks).get(&b).map(String::as_str), Some("1."));
+        assert_eq!(
+            heading_orders(&c.doc.blocks).get(&b).map(String::as_str),
+            Some("1.")
+        );
         let mut c = doc("<title>T</title><h2 seq=\"auto\"></h2><h4></h4>");
-        let ids: Vec<BlockId> = c.block_order(false).into_iter().filter(|id| matches!(c.kind_of(*id), Some(BlockKind::Heading { .. }))).collect();
+        let ids: Vec<BlockId> = c
+            .block_order(false)
+            .into_iter()
+            .filter(|id| matches!(c.kind_of(*id), Some(BlockKind::Heading { .. })))
+            .collect();
         c.sel = Selection::caret(Pos::new(ids[1], 0));
         typed(&mut c, "1.1.1. ");
         let orders = heading_orders(&c.doc.blocks);
         assert_eq!(orders.get(&ids[0]).map(String::as_str), Some("1."));
-        assert_eq!(orders.get(&ids[1]).map(String::as_str), Some("1.1"), "{orders:?}");
+        assert_eq!(
+            orders.get(&ids[1]).map(String::as_str),
+            Some("1.1"),
+            "{orders:?}"
+        );
     }
 
     #[test]
@@ -5437,11 +6746,19 @@ mod tests {
     /// for neighbours (the same place in their cells) and wrapped as one group: a panic.
     #[test]
     fn turn_into_a_quote_across_cells_wraps_each_cells_own() {
-        let mut c = doc("<title>T</title><table><tr><td><p>a</p></td><td><p>b</p><p>c</p></td></tr><tr><td><p>d</p><p>e</p></td><td><p>f</p></td></tr></table>");
-        let ids = |c: &Core, cell: (usize, usize), i: usize| match &c.doc.blocks[0].kind { BlockKind::Table(t) => t.rows[cell.0][cell.1].blocks[i].id, _ => unreachable!() };
+        let mut c = doc(
+            "<title>T</title><table><tr><td><p>a</p></td><td><p>b</p><p>c</p></td></tr><tr><td><p>d</p><p>e</p></td><td><p>f</p></td></tr></table>",
+        );
+        let ids = |c: &Core, cell: (usize, usize), i: usize| match &c.doc.blocks[0].kind {
+            BlockKind::Table(t) => t.rows[cell.0][cell.1].blocks[i].id,
+            _ => unreachable!(),
+        };
         let (b, e) = (ids(&c, (0, 1), 0), ids(&c, (1, 0), 1));
         c.turn_into(&[b, e], BlockKind::Quote);
-        assert_eq!(xml(&c), "<title>T</title>\n<table>\n  <colgroup><col width=\"100\"/><col width=\"100\"/></colgroup>\n  <tbody>\n    <tr><td><p>a</p></td><td><blockquote><p>b</p></blockquote><p>c</p></td></tr>\n    <tr><td><p>d</p><blockquote><p>e</p></blockquote></td><td><p>f</p></td></tr>\n  </tbody>\n</table>\n");
+        assert_eq!(
+            xml(&c),
+            "<title>T</title>\n<table>\n  <colgroup><col width=\"100\"/><col width=\"100\"/></colgroup>\n  <tbody>\n    <tr><td><p>a</p></td><td><blockquote><p>b</p></blockquote><p>c</p></td></tr>\n    <tr><td><p>d</p><blockquote><p>e</p></blockquote></td><td><p>f</p></td></tr>\n  </tbody>\n</table>\n"
+        );
     }
 
     #[test]
@@ -5452,7 +6769,18 @@ mod tests {
         ));
         let o = heading_orders(&c.doc.blocks);
         let n = |i| o.get(&id(&c, i)).map(String::as_str);
-        assert_eq!([n(1), n(2), n(3), n(4), n(5), n(6), n(7)], [Some("1."), Some("1.1"), Some("1.2"), Some("2."), None, Some("1."), Some("2.1")]);
+        assert_eq!(
+            [n(1), n(2), n(3), n(4), n(5), n(6), n(7)],
+            [
+                Some("1."),
+                Some("1.1"),
+                Some("1.2"),
+                Some("2."),
+                None,
+                Some("1."),
+                Some("2.1")
+            ]
+        );
     }
 
     #[test]
@@ -5496,16 +6824,24 @@ mod tests {
         let b = id(&c, 1);
         c.sel = Selection::caret(Pos::new(b, 1));
         let p = c.insert_equation("X_t").unwrap();
-        c.sel = Selection { anchor: Pos::new(b, 0), head: Pos::new(b, p.offset + EQUATION.len() + 1) };
+        c.sel = Selection {
+            anchor: Pos::new(b, 0),
+            head: Pos::new(b, p.offset + EQUATION.len() + 1),
+        };
         assert_eq!(c.selected_text(), "aX_tb");
     }
 
     #[test]
     fn selection_to_equation() {
-        let mut c = doc("<title>T</title><p>a <b>x^2</b><code>+1</code> b</p><p>c</p><pre lang=\"plaintext\"><code>y</code></pre>");
+        let mut c = doc(
+            "<title>T</title><p>a <b>x^2</b><code>+1</code> b</p><p>c</p><pre lang=\"plaintext\"><code>y</code></pre>",
+        );
         let (b, cb, code) = (id(&c, 1), id(&c, 2), id(&c, 3));
         let before = xml(&c);
-        c.sel = Selection { anchor: Pos::new(b, 7), head: Pos::new(b, 2) };
+        c.sel = Selection {
+            anchor: Pos::new(b, 7),
+            head: Pos::new(b, 2),
+        };
         assert_eq!(c.selection_equation_source().as_deref(), Some("x^2+1"));
         let p = c.selection_to_equation().unwrap();
         assert_eq!(p, Pos::new(b, 2));
@@ -5513,15 +6849,31 @@ mod tests {
         assert_eq!(c.sel, Selection::caret(Pos::new(b, 2 + EQUATION.len())));
         let after = xml(&c);
         // (bold like the text it was: its first run's marks, links and code aside)
-        assert!(after.contains("<p>a <b><latex>x^2+1</latex></b> b</p>"), "{after}");
+        assert!(
+            after.contains("<p>a <b><latex>x^2+1</latex></b> b</p>"),
+            "{after}"
+        );
         // Markdown keeps it as `$...$`, and reads it back as the same equation.
         let md = crate::markdown::write_file(&c.doc, "", None);
         assert!(md.contains("a $x^2+1$ b"), "{md}");
         let back = crate::markdown::parse_file(&md, "T", None);
         assert_eq!(crate::markdown::write_file(&back, "", None), md);
-        assert_eq!(back.blocks[0].text.runs.iter().find_map(|r| r.marks.inline.as_ref()?.equation().map(str::to_string)).as_deref(), Some("x^2+1"));
+        assert_eq!(
+            back.blocks[0]
+                .text
+                .runs
+                .iter()
+                .find_map(|r| r.marks.inline.as_ref()?.equation().map(str::to_string))
+                .as_deref(),
+            Some("x^2+1")
+        );
         // The equation itself, across blocks, blank, in code: refused.
-        for (a, h) in [(Pos::new(b, 2), Pos::new(b, 2 + EQUATION.len())), (Pos::new(b, 0), Pos::new(cb, 1)), (Pos::new(b, 1), Pos::new(b, 2)), (Pos::new(code, 0), Pos::new(code, 1))] {
+        for (a, h) in [
+            (Pos::new(b, 2), Pos::new(b, 2 + EQUATION.len())),
+            (Pos::new(b, 0), Pos::new(cb, 1)),
+            (Pos::new(b, 1), Pos::new(b, 2)),
+            (Pos::new(code, 0), Pos::new(code, 1)),
+        ] {
             c.sel = Selection { anchor: a, head: h };
             assert!(c.selection_to_equation().is_none());
         }

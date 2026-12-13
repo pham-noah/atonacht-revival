@@ -46,7 +46,10 @@ fn fired_file() -> PathBuf {
 
 /// What fired, newest first.
 pub fn fired() -> Vec<Fired> {
-    let mut all: Vec<Fired> = std::fs::read(fired_file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    let mut all: Vec<Fired> = std::fs::read(fired_file())
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_default();
     all.sort_by_key(|f| -f.at);
     all
 }
@@ -68,38 +71,65 @@ pub fn clock(at: i64) -> String {
 /// anyone hears about.
 fn record(f: Fired) {
     let mut all = fired();
-    if all.iter().any(|x| x.at == f.at && x.title == f.title && x.body == f.body) { return }
+    if all
+        .iter()
+        .any(|x| x.at == f.at && x.title == f.title && x.body == f.body)
+    {
+        return;
+    }
     all.insert(0, f);
     all.truncate(KEPT);
     let file = fired_file();
-    if let Some(dir) = file.parent() { let _ = std::fs::create_dir_all(dir); }
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
     if let Ok(json) = serde_json::to_vec_pretty(&all) {
         let tmp = file.with_extension("json.tmp");
-        if std::fs::write(&tmp, json).is_ok() { let _ = std::fs::rename(&tmp, &file); }
+        if std::fs::write(&tmp, json).is_ok() {
+            let _ = std::fs::rename(&tmp, &file);
+        }
     }
 }
 
 /// Once a launch, with the first window.
 pub fn start(cx: &mut App) {
-    if cx.has_global::<Started>() { return }
+    if cx.has_global::<Started>() {
+        return;
+    }
     cx.set_global(Started);
     cx.set_global(Plans::default());
     cx.spawn(async |cx: &mut AsyncApp| {
         let mut last = crate::time::now_ms() as i64;
         loop {
             let next = cx.update(|cx| {
-                let tasks = task_plan(cx, last).into_iter().find(|r| r.at > last).map(|r| r.at);
-                let docs = workspaces(cx).iter().filter_map(|w| w.read(cx).next_reminder(last, cx)).min();
+                let tasks = task_plan(cx, last)
+                    .into_iter()
+                    .find(|r| r.at > last)
+                    .map(|r| r.at);
+                let docs = workspaces(cx)
+                    .iter()
+                    .filter_map(|w| w.read(cx).next_reminder(last, cx))
+                    .min();
                 [tasks, docs].into_iter().flatten().min()
             });
             let wait = next.map_or(60_000, |t| (t - last).clamp(250, 60_000)) as u64;
-            cx.background_executor().timer(Duration::from_millis(wait)).await;
+            cx.background_executor()
+                .timer(Duration::from_millis(wait))
+                .await;
             let now = crate::time::now_ms() as i64;
             cx.update(|cx| {
                 let _s = crate::devtools::span("reminders");
-                let due: Vec<Vec<Due>> = workspaces(cx).iter().map(|w| w.read(cx).due_reminders(last, now, cx)).collect();
+                let due: Vec<Vec<Due>> = workspaces(cx)
+                    .iter()
+                    .map(|w| w.read(cx).due_reminders(last, now, cx))
+                    .collect();
                 for (id, title, text) in once(due) {
-                    record(Fired { at: now, title: title.clone(), body: text.clone(), id: id.clone() });
+                    record(Fired {
+                        at: now,
+                        title: title.clone(),
+                        body: text.clone(),
+                        id: id.clone(),
+                    });
                     crate::app::notify_system_to(&title, &text, Some(id));
                 }
                 let posted: Vec<core::Reminder> = task_plan(cx, now)
@@ -107,50 +137,91 @@ pub fn start(cx: &mut App) {
                     .filter(|r| last < r.at && r.at <= now)
                     .collect();
                 for r in posted {
-                    record(Fired { at: now, title: r.title.clone(), body: r.body.clone(), id: r.path.clone() });
+                    record(Fired {
+                        at: now,
+                        title: r.title.clone(),
+                        body: r.body.clone(),
+                        id: r.path.clone(),
+                    });
                     crate::app::notify_system_to(&r.title, &r.body, Some(r.path));
                 }
             });
             last = now;
         }
-    }).detach();
+    })
+    .detach();
     // A click on a balloon means "take me there", and a wait of up to a minute would feel broken.
-    cx.spawn(async |cx: &mut AsyncApp| loop {
-        cx.background_executor().timer(Duration::from_millis(1000)).await;
-        let Some(note) = crate::notify::take_clicked() else { continue };
-        cx.update(|cx| {
-            for handle in cx.windows().into_iter().filter_map(|h| h.downcast::<Workspace>()) {
-                if handle.update(cx, |w, window, cx| w.open_fired_note(&note, window, cx)).unwrap_or(false) { break }
-            }
-        });
-    }).detach();
+    cx.spawn(async |cx: &mut AsyncApp| {
+        loop {
+            cx.background_executor()
+                .timer(Duration::from_millis(1000))
+                .await;
+            let Some(note) = crate::notify::take_clicked() else {
+                continue;
+            };
+            cx.update(|cx| {
+                for handle in cx
+                    .windows()
+                    .into_iter()
+                    .filter_map(|h| h.downcast::<Workspace>())
+                {
+                    if handle
+                        .update(cx, |w, window, cx| w.open_fired_note(&note, window, cx))
+                        .unwrap_or(false)
+                    {
+                        break;
+                    }
+                }
+            });
+        }
+    })
+    .detach();
 }
 
 /// Forget the plan a settings change made stale; the next look remakes it.
 pub fn forget(cx: &mut App) {
-    if cx.has_global::<Plans>() { cx.global_mut::<Plans>().refreshed = 0 }
+    if cx.has_global::<Plans>() {
+        cx.global_mut::<Plans>().refreshed = 0
+    }
 }
 
 /// The task reminders of the next two weeks, over every open folder. Nothing when the switch is
 /// off; otherwise the same plan is handed back for a minute, because scanning the vault is a
 /// stat per note and the loop asks at least every minute anyway.
 fn task_plan(cx: &mut App, now: i64) -> Vec<core::Reminder> {
-    if !cx.has_global::<Plans>() { cx.set_global(Plans::default()) }
+    if !cx.has_global::<Plans>() {
+        cx.set_global(Plans::default())
+    }
     let settings = crate::settings::reminder_settings();
-    if !settings.enabled { return Vec::new() }
-    if now - cx.global::<Plans>().refreshed < 60_000 { return cx.global::<Plans>().reminders.clone() }
-    let roots: Vec<PathBuf> = cx.global::<SharedStore>().shown_tops().into_iter().map(|t| t.2).collect();
+    if !settings.enabled {
+        return Vec::new();
+    }
+    if now - cx.global::<Plans>().refreshed < 60_000 {
+        return cx.global::<Plans>().reminders.clone();
+    }
+    let roots: Vec<PathBuf> = cx
+        .global::<SharedStore>()
+        .shown_tops()
+        .into_iter()
+        .map(|t| t.2)
+        .collect();
     let reminders = {
         let plans = cx.global_mut::<Plans>();
         // A folder closed since the last plan takes its index with it.
-        plans.indexes.retain(|(root, _)| roots.iter().any(|r| r == root));
+        plans
+            .indexes
+            .retain(|(root, _)| roots.iter().any(|r| r == root));
         for root in &roots {
             if !plans.indexes.iter().any(|(r, _)| r == root) {
-                plans.indexes.push((root.clone(), TaskIndex::new(root.clone())));
+                plans
+                    .indexes
+                    .push((root.clone(), TaskIndex::new(root.clone())));
             }
         }
         let mut tasks = Vec::new();
-        for (_, index) in plans.indexes.iter_mut() { tasks.extend(index.scan()); }
+        for (_, index) in plans.indexes.iter_mut() {
+            tasks.extend(index.scan());
+        }
         core::plan(&tasks, now, &settings, 14, 60)
     };
     let plans = cx.global_mut::<Plans>();
@@ -169,7 +240,9 @@ fn once(windows: Vec<Vec<Due>>) -> Vec<(String, String, String)> {
     let mut post = vec![];
     for (id, title, at, text) in windows.into_iter().flatten() {
         let key = (id, at, text);
-        if seen.contains(&key) { continue }
+        if seen.contains(&key) {
+            continue;
+        }
         post.push((key.0.clone(), title, key.2.clone()));
         seen.push(key);
     }
@@ -177,7 +250,10 @@ fn once(windows: Vec<Vec<Due>>) -> Vec<(String, String, String)> {
 }
 
 fn workspaces(cx: &App) -> Vec<Entity<Workspace>> {
-    cx.windows().into_iter().filter_map(|w| w.downcast::<Workspace>()?.entity(cx).ok()).collect()
+    cx.windows()
+        .into_iter()
+        .filter_map(|w| w.downcast::<Workspace>()?.entity(cx).ok())
+        .collect()
 }
 
 #[cfg(test)]
@@ -193,14 +269,27 @@ mod tests {
 
     #[test]
     fn two_windows_one_notification() {
-        let due = |id: &str, at: i64| (id.to_string(), format!("{id} title"), at, format!("Reminder {at}"));
+        let due = |id: &str, at: i64| {
+            (
+                id.to_string(),
+                format!("{id} title"),
+                at,
+                format!("Reminder {at}"),
+            )
+        };
         // Both windows show page a's reminder; window two also has b's and a second one of a's.
-        let post = once(vec![vec![due("a", 10)], vec![due("a", 10), due("b", 10), due("a", 20)]]);
-        assert_eq!(post, [
-            ("a".into(), "a title".into(), "Reminder 10".into()),
-            ("b".into(), "b title".into(), "Reminder 10".into()),
-            ("a".into(), "a title".into(), "Reminder 20".into()),
+        let post = once(vec![
+            vec![due("a", 10)],
+            vec![due("a", 10), due("b", 10), due("a", 20)],
         ]);
+        assert_eq!(
+            post,
+            [
+                ("a".into(), "a title".into(), "Reminder 10".into()),
+                ("b".into(), "b title".into(), "Reminder 10".into()),
+                ("a".into(), "a title".into(), "Reminder 20".into()),
+            ]
+        );
         assert!(once(vec![vec![], vec![]]).is_empty());
     }
 }

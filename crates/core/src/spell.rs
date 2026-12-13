@@ -8,7 +8,9 @@ use pinyin::ToPinyin;
 /// on, each character by its whole reading or its first letter, the last one by any start of
 /// its reading. Letters and digits in `text` stand for themselves; spaces are skipped. Only
 /// where `q` is ASCII letters (and digits) and `text` has a character with a reading.
-pub fn matches(text: &str, q: &str) -> bool { spelling(text).is_some_and(|s| s.finds(q)) }
+pub fn matches(text: &str, q: &str) -> bool {
+    spelling(text).is_some_and(|s| s.finds(q))
+}
 
 /// What `text` spells, kept to try many queries on (a search index's titles).
 #[derive(Clone, Debug)]
@@ -17,7 +19,13 @@ pub struct Spelling(Box<[Reading]>);
 impl Spelling {
     /// `matches` on the text this was made from.
     pub fn finds(&self, q: &str) -> bool {
-        if !q.bytes().any(|b| b.is_ascii_lowercase()) || !q.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit()) { return false; }
+        if !q.bytes().any(|b| b.is_ascii_lowercase())
+            || !q
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        {
+            return false;
+        }
         let read = &self.0;
         // (what fails from a character on fails whichever character the try began at: one `seen` for all)
         let mut seen = vec![false; (read.len() + 1) * (q.len() + 1)];
@@ -31,9 +39,14 @@ pub fn spelling(text: &str) -> Option<Spelling> {
     let mut any = false;
     let mut out = Vec::with_capacity(text.len());
     for c in text.chars() {
-        if c.is_whitespace() { continue; }
+        if c.is_whitespace() {
+            continue;
+        }
         match c.to_pinyin() {
-            Some(p) => { any = true; out.push(Reading::Word(p.plain())) }
+            Some(p) => {
+                any = true;
+                out.push(Reading::Word(p.plain()))
+            }
             None => out.push(Reading::Char(c.to_ascii_lowercase())),
         }
     }
@@ -41,15 +54,22 @@ pub fn spelling(text: &str) -> Option<Spelling> {
 }
 
 #[derive(Clone, Copy, Debug)]
-enum Reading { Word(&'static str), Char(char) }
+enum Reading {
+    Word(&'static str),
+    Char(char),
+}
 
 /// `q` spelled from character `i` on (`seen`: the (character, rest) pairs already tried).
 fn spells(read: &[Reading], i: usize, q: &[u8], seen: &mut [bool]) -> bool {
-    if q.is_empty() { return true; }
+    if q.is_empty() {
+        return true;
+    }
     let Some(r) = read.get(i) else { return false };
     // (by what is left of `q`: `seen` holds `q.len() + 1` of them for each character)
     let key = i * (seen.len() / (read.len() + 1)) + q.len();
-    if seen[key] { return false; }
+    if seen[key] {
+        return false;
+    }
     seen[key] = true;
     match *r {
         Reading::Char(c) => c.is_ascii() && q[0] == c as u8 && spells(read, i + 1, &q[1..], seen),
@@ -68,17 +88,30 @@ mod tests {
 
     #[test]
     fn whole_readings_first_letters_and_mixes() {
-        for q in ["biji", "bj", "bji", "bij", "b", "jiben", "jb", "jibe", "pythonbj", "nbiji"] {
+        for q in [
+            "biji", "bj", "bji", "bij", "b", "jiben", "jb", "jibe", "pythonbj", "nbiji",
+        ] {
             assert!(matches("Python 笔记基本", q), "{q}");
         }
-        assert!(matches("读书笔记", "dushu") && matches("读书笔记", "dsbj") && matches("读书笔记", "shubiji"));
+        assert!(
+            matches("读书笔记", "dushu")
+                && matches("读书笔记", "dsbj")
+                && matches("读书笔记", "shubiji")
+        );
         assert!(matches("2026 计划", "jihua") && matches("第2章", "d2z"));
     }
 
     #[test]
     fn only_from_a_character_and_only_letters() {
         // inside a reading, typed with a tone, in capitals (the caller lowercases), or no Chinese at all
-        for (text, q) in [("笔记", "iji"), ("笔记", "bi3"), ("笔记", "BJ"), ("notes", "no"), ("笔记", ""), ("笔记", "bjx")] {
+        for (text, q) in [
+            ("笔记", "iji"),
+            ("笔记", "bi3"),
+            ("笔记", "BJ"),
+            ("notes", "no"),
+            ("笔记", ""),
+            ("笔记", "bjx"),
+        ] {
             assert!(!matches(text, q), "{text} {q}");
         }
     }
@@ -87,9 +120,13 @@ mod tests {
     #[test]
     #[ignore]
     fn fast_enough() {
-        let titles: Vec<_> = (0..15_000).map(|i| super::spelling(&format!("第{i}篇读书笔记：关于时间管理的思考")).unwrap()).collect();
+        let titles: Vec<_> = (0..15_000)
+            .map(|i| super::spelling(&format!("第{i}篇读书笔记：关于时间管理的思考")).unwrap())
+            .collect();
         let t = std::time::Instant::now();
-        for q in ["biji", "sjgl", "zzz", "dsbjgy"] { assert!(titles.iter().filter(|s| s.finds(q)).count() <= titles.len()); }
+        for q in ["biji", "sjgl", "zzz", "dsbjgy"] {
+            assert!(titles.iter().filter(|s| s.finds(q)).count() <= titles.len());
+        }
         eprintln!("4 queries over 15k titles: {:?}", t.elapsed());
     }
 }

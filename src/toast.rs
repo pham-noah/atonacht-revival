@@ -6,14 +6,17 @@
 //! balloon, then the icon goes. Text is cut to what the balloon's fixed buffers hold (64 and 256
 //! wide characters) rather than failing.
 use std::time::{Duration, Instant};
-use windows::core::PCWSTR;
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
-use windows::Win32::UI::Shell::{Shell_NotifyIconW, NIF_ICON, NIF_INFO, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW};
-use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, LoadIconW, PeekMessageW, RegisterClassW, TranslateMessage,
-    HICON, IDI_APPLICATION, MSG, PM_REMOVE, WINDOW_EX_STYLE, WNDCLASSW, WS_OVERLAPPED,
+use windows::Win32::UI::Shell::{
+    NIF_ICON, NIF_INFO, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
+use windows::Win32::UI::WindowsAndMessaging::{
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, HICON, IDI_APPLICATION,
+    LoadIconW, MSG, PM_REMOVE, PeekMessageW, RegisterClassW, TranslateMessage, WINDOW_EX_STYLE,
+    WNDCLASSW, WS_OVERLAPPED,
+};
+use windows::core::PCWSTR;
 
 /// What the user clicked, waiting to be opened: the note id of the balloon they hit.
 static CLICKED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -45,7 +48,9 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
     if m == WM_BALLOON_CLICK {
         // The click is worth nothing without the note, and the thread that owns it is asleep.
         if let Some(note) = OFFERED.lock().ok().and_then(|mut o| o.take()) {
-            if let Ok(mut q) = CLICKED.lock() { q.push(note) }
+            if let Ok(mut q) = CLICKED.lock() {
+                q.push(note)
+            }
         }
         return LRESULT(0);
     }
@@ -54,17 +59,43 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
 
 fn show(title: &str, body: &str, note: Option<String>) {
     unsafe {
-        let Ok(hinst) = GetModuleHandleW(None) else { return };
+        let Ok(hinst) = GetModuleHandleW(None) else {
+            return;
+        };
         let class = wide("AtonachtNotify", 64);
-        let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: hinst.into(), lpszClassName: PCWSTR(class.as_ptr()), ..Default::default() };
+        let wc = WNDCLASSW {
+            lpfnWndProc: Some(wndproc),
+            hInstance: hinst.into(),
+            lpszClassName: PCWSTR(class.as_ptr()),
+            ..Default::default()
+        };
         RegisterClassW(&wc);
         let Ok(hwnd) = CreateWindowExW(
-            WINDOW_EX_STYLE(0), PCWSTR(class.as_ptr()), PCWSTR(class.as_ptr()), WS_OVERLAPPED,
-            0, 0, 0, 0, None, None, Some(hinst.into()), None,
-        ) else { return };
-        if let Ok(mut o) = OFFERED.lock() { *o = note }
+            WINDOW_EX_STYLE(0),
+            PCWSTR(class.as_ptr()),
+            PCWSTR(class.as_ptr()),
+            WS_OVERLAPPED,
+            0,
+            0,
+            0,
+            0,
+            None,
+            None,
+            Some(hinst.into()),
+            None,
+        ) else {
+            return;
+        };
+        if let Ok(mut o) = OFFERED.lock() {
+            *o = note
+        }
         let icon: HICON = LoadIconW(None, IDI_APPLICATION).unwrap_or_default();
-        let mut nid = NOTIFYICONDATAW { cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32, hWnd: hwnd, uID: 1, ..Default::default() };
+        let mut nid = NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: hwnd,
+            uID: 1,
+            ..Default::default()
+        };
         nid.uFlags = NIF_ICON | NIF_TIP | NIF_INFO;
         nid.hIcon = icon;
         let tip = wide("Atonacht", 128);

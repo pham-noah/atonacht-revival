@@ -15,7 +15,14 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Folders that hold machinery, not notes.
-const SKIP: [&str; 6] = [".quiet", ".trash", ".stfolder", ".obsidian", ".assets", ".git"];
+const SKIP: [&str; 6] = [
+    ".quiet",
+    ".trash",
+    ".stfolder",
+    ".obsidian",
+    ".assets",
+    ".git",
+];
 /// The extensions quiet reads as Markdown.
 const MARKDOWN: [&str; 3] = ["md", "markdown", "mdown"];
 
@@ -39,7 +46,10 @@ pub struct TaskIndex {
 impl TaskIndex {
     /// An index over `root` — the vault folder whose contents are the notes.
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into(), notes: HashMap::new() }
+        Self {
+            root: root.into(),
+            notes: HashMap::new(),
+        }
     }
 
     pub fn root(&self) -> &Path {
@@ -70,7 +80,13 @@ impl TaskIndex {
         match vfs::read_to_string(path) {
             Ok(text) => {
                 let tasks = parse_tasks(&self.rel(path), &text);
-                self.notes.insert(path.to_path_buf(), Cached { stamp, tasks: tasks.clone() });
+                self.notes.insert(
+                    path.to_path_buf(),
+                    Cached {
+                        stamp,
+                        tasks: tasks.clone(),
+                    },
+                );
                 tasks
             }
             // Unreadable is not "no tasks", but it is not worth remembering either:
@@ -84,7 +100,13 @@ impl TaskIndex {
     pub fn note(&mut self, path: &Path, text: &str) -> Vec<Task> {
         let tasks = parse_tasks(&self.rel(path), text);
         let stamp = self.stamp(path);
-        self.notes.insert(path.to_path_buf(), Cached { stamp, tasks: tasks.clone() });
+        self.notes.insert(
+            path.to_path_buf(),
+            Cached {
+                stamp,
+                tasks: tasks.clone(),
+            },
+        );
         tasks
     }
 
@@ -115,11 +137,16 @@ impl TaskIndex {
     /// so the same task has the same id on every machine that syncs the vault.
     fn rel(&self, path: &Path) -> String {
         let tail = path.strip_prefix(&self.root).unwrap_or(path);
-        tail.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/")
+        tail.components()
+            .map(|c| c.as_os_str().to_string_lossy().to_string())
+            .collect::<Vec<_>>()
+            .join("/")
     }
 
     fn walk(&self, dir: &Path, out: &mut Vec<PathBuf>) {
-        let Ok(entries) = vfs::read_dir(dir) else { return };
+        let Ok(entries) = vfs::read_dir(dir) else {
+            return;
+        };
         for entry in entries.flatten() {
             let path = entry.path();
             let name = entry.file_name().to_string_lossy().to_string();
@@ -130,7 +157,10 @@ impl TaskIndex {
             if kind.is_some_and(|k| k.is_dir()) {
                 self.walk(&path, out);
             } else if kind.is_some_and(|k| k.is_file()) {
-                let ext = name.rsplit_once('.').map(|(_, e)| e.to_lowercase()).unwrap_or_default();
+                let ext = name
+                    .rsplit_once('.')
+                    .map(|(_, e)| e.to_lowercase())
+                    .unwrap_or_default();
                 if MARKDOWN.contains(&ext.as_str()) {
                     out.push(path);
                 }
@@ -146,7 +176,9 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     fn vault(name: &str) -> PathBuf {
-        let dir = vfs::temp_dir().join("task-index-tests").join(format!("{name}-{}", vfs::process_id()));
+        let dir = vfs::temp_dir()
+            .join("task-index-tests")
+            .join(format!("{name}-{}", vfs::process_id()));
         let _ = vfs::remove_dir_all(&dir);
         vfs::create_dir_all(dir.join("Daily notes")).unwrap();
         vfs::create_dir_all(dir.join(".quiet/local")).unwrap();
@@ -161,7 +193,10 @@ mod tests {
     #[test]
     fn a_vault_yields_its_tasks_and_its_machinery_yields_none() {
         let root = vault("scan");
-        write(&root.join("Daily notes/2026-11-06.md"), "- [ ] a @due(2026-11-06)\n- [x] b\n");
+        write(
+            &root.join("Daily notes/2026-11-06.md"),
+            "- [ ] a @due(2026-11-06)\n- [x] b\n",
+        );
         write(&root.join("Plan.md"), "- [ ] c\n");
         write(&root.join(".quiet/local/notes.md"), "- [ ] not a task\n");
         write(&root.join(".trash/old.md"), "- [ ] not a task either\n");
@@ -169,7 +204,14 @@ mod tests {
         write(&root.join("notes.txt"), "- [ ] not markdown\n");
         let mut index = TaskIndex::new(&root);
         let tasks: Vec<String> = index.scan().into_iter().map(|t| t.id()).collect();
-        assert_eq!(tasks, ["Daily notes/2026-11-06.md:0", "Daily notes/2026-11-06.md:1", "Plan.md:0"]);
+        assert_eq!(
+            tasks,
+            [
+                "Daily notes/2026-11-06.md:0",
+                "Daily notes/2026-11-06.md:1",
+                "Plan.md:0"
+            ]
+        );
         assert_eq!(index.held(), 2);
     }
 
@@ -184,7 +226,12 @@ mod tests {
         // within the same second would not, which is why the store also forgets.
         write(&note, "- [ ] first\n- [ ] second\n");
         let tasks = index.scan();
-        assert_eq!(tasks.len(), 2, "{:?}", tasks.iter().map(|t| t.title.clone()).collect::<Vec<_>>());
+        assert_eq!(
+            tasks.len(),
+            2,
+            "{:?}",
+            tasks.iter().map(|t| t.title.clone()).collect::<Vec<_>>()
+        );
         assert_eq!(tasks[1].title, "second");
     }
 
@@ -194,7 +241,10 @@ mod tests {
         let note = root.join("Plan.md");
         write(&note, "- [ ] saved\n");
         let mut index = TaskIndex::new(&root);
-        assert_eq!(index.note(&note, "- [ ] typed but unsaved\n")[0].title, "typed but unsaved");
+        assert_eq!(
+            index.note(&note, "- [ ] typed but unsaved\n")[0].title,
+            "typed but unsaved"
+        );
         // The cache now describes the buffer, not the file: the file is behind it.
         assert_eq!(index.tasks_of(&note)[0].title, "typed but unsaved");
         // A write through the app says so, and the file is read again.
@@ -222,6 +272,9 @@ mod tests {
         let tasks = index.scan();
         assert_eq!(tasks[0].path, "Daily notes/2026-11-06.md");
         assert_eq!(tasks[0].id(), "Daily notes/2026-11-06.md:0");
-        assert!(!tasks[0].id().contains('\\'), "a task id is the same on every platform");
+        assert!(
+            !tasks[0].id().contains('\\'),
+            "a task id is the same on every platform"
+        );
     }
 }

@@ -20,8 +20,15 @@ pub fn post_note(title: &str, body: &str, note: Option<String>) {
         let (title, body) = (title.to_string(), body.to_string());
         std::thread::spawn(move || {
             let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
-            let script = format!("display notification \"{}\" with title \"{}\"", q(&body), q(&title));
-            let _ = std::process::Command::new("osascript").arg("-e").arg(script).status();
+            let script = format!(
+                "display notification \"{}\" with title \"{}\"",
+                q(&body),
+                q(&title)
+            );
+            let _ = std::process::Command::new("osascript")
+                .arg("-e")
+                .arg(script)
+                .status();
         });
         let _ = note;
     }
@@ -32,7 +39,10 @@ pub fn post_note(title: &str, body: &str, note: Option<String>) {
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "android")))]
     {
-        eprintln!("notification: {title} / {body}{}", note.map(|n| format!(" ({n})")).unwrap_or_default());
+        eprintln!(
+            "notification: {title} / {body}{}",
+            note.map(|n| format!(" ({n})")).unwrap_or_default()
+        );
     }
 }
 

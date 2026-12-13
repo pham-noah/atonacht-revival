@@ -10,9 +10,9 @@ use crate::input::{TextField, TextFieldEvent};
 use crate::shared_store::SharedStore;
 use crate::theme::Theme;
 use crate::ui::TitleBarExt;
-use fdl_core::dates::{Date, DAY_NAMES, MONTHS};
-use fdl_core::time::days_in_month;
+use fdl_core::dates::{DAY_NAMES, Date, MONTHS};
 use fdl_core::tasks::{self, RepeatFrom, Task};
+use fdl_core::time::days_in_month;
 use gpui::prelude::*;
 use gpui::*;
 use std::path::PathBuf;
@@ -37,19 +37,31 @@ pub struct Tasks {
 
 impl Tasks {
     pub fn new(window: &mut Window, cx: &mut Context<Workspace>) -> Self {
-        let adding = cx.new(|cx| TextField::new(crate::settings::tr("添加任务…", "Add a task…"), cx));
+        let adding =
+            cx.new(|cx| TextField::new(crate::settings::tr("添加任务…", "Add a task…"), cx));
         let focus = adding.read(cx).focus_handle(cx);
         window.focus(&focus, cx);
         // Enter in the field writes the task into today's note and clears the field;
         // Escape puts the keyboard back in the page.
-        let subs = vec![cx.subscribe_in(&adding, window, |w, _, ev: &TextFieldEvent, _, cx| {
-            if matches!(ev, TextFieldEvent::Submit) {
-                if let Some(t) = w.tasks.as_mut() { t.add(cx); }
-            }
-        })];
+        let subs = vec![
+            cx.subscribe_in(&adding, window, |w, _, ev: &TextFieldEvent, _, cx| {
+                if matches!(ev, TextFieldEvent::Submit) {
+                    if let Some(t) = w.tasks.as_mut() {
+                        t.add(cx);
+                    }
+                }
+            }),
+        ];
         let mut this = Self {
-            tasks: Rc::new(vec![]), notes: 0, scanning: false, error: None, adding,
-            roots: Rc::new(vec![]), month: None, day: None, _subs: subs,
+            tasks: Rc::new(vec![]),
+            notes: 0,
+            scanning: false,
+            error: None,
+            adding,
+            roots: Rc::new(vec![]),
+            month: None,
+            day: None,
+            _subs: subs,
         };
         this.rescan(cx);
         this
@@ -57,8 +69,15 @@ impl Tasks {
 
     /// Read every open folder off the main thread and show what came back.
     pub fn rescan(&mut self, cx: &mut Context<Workspace>) {
-        if self.scanning { return }
-        let roots: Vec<PathBuf> = cx.global::<SharedStore>().shown_tops().into_iter().map(|t| t.2).collect();
+        if self.scanning {
+            return;
+        }
+        let roots: Vec<PathBuf> = cx
+            .global::<SharedStore>()
+            .shown_tops()
+            .into_iter()
+            .map(|t| t.2)
+            .collect();
         if roots.is_empty() {
             self.tasks = Rc::new(vec![]);
             self.notes = 0;
@@ -97,7 +116,9 @@ impl Tasks {
         let line = task.line;
         let today = Date::today().to_string();
         self.error = crate::tasks_page::write(cx, &path, move |store, id| {
-            store.toggle_task(id, line, Some(&today), RepeatFrom::Due).map(|_| ())
+            store
+                .toggle_task(id, line, Some(&today), RepeatFrom::Due)
+                .map(|_| ())
         })
         .err()
         .map(|e| format!("{e}"));
@@ -110,13 +131,19 @@ impl Tasks {
     /// vault's template, through the store, like any other.
     fn add(&mut self, cx: &mut Context<Workspace>) {
         let text = self.adding.read(cx).text.trim().to_string();
-        if text.is_empty() { return }
+        if text.is_empty() {
+            return;
+        }
         let today = Date::today();
         let dir = fdl_core::daily::DEFAULT_DIR;
         let rel = fdl_core::daily::path(dir, today);
         self.adding.update(cx, |f, cx| f.set_text("", cx));
         let result = crate::tasks_page::write_to_note(cx, &rel, move |content| {
-            let content = if content.is_empty() { fdl_core::daily::new_note(today, None) } else { content.to_string() };
+            let content = if content.is_empty() {
+                fdl_core::daily::new_note(today, None)
+            } else {
+                content.to_string()
+            };
             tasks::add(&content, &text, "Plan")
         });
         if let Err(e) = result {
@@ -128,7 +155,9 @@ impl Tasks {
 }
 
 /// Today as a task line writes it (`2026-12-09`).
-pub(crate) fn today_str() -> String { Date::today().to_string() }
+pub(crate) fn today_str() -> String {
+    Date::today().to_string()
+}
 
 /// `f` on the store that owns `path`, with that file open: the write every task
 /// change goes through. `Open, edit, save` — never a bare file write.
@@ -142,13 +171,22 @@ pub(crate) fn write(
     // A task's path is vault-relative (`Projects/plan.md`), so it is joined to
     // each open folder in turn: whichever store holds the file is the one that
     // writes it, and a file outside the folders is an error, not a silent write.
-    let roots: Vec<PathBuf> = cx.global::<SharedStore>().shown_tops().into_iter().map(|t| t.2).collect();
+    let roots: Vec<PathBuf> = cx
+        .global::<SharedStore>()
+        .shown_tops()
+        .into_iter()
+        .map(|t| t.2)
+        .collect();
     for root in roots {
-        if out.is_some() { break }
+        if out.is_some() {
+            break;
+        }
         let abs = root.join(path);
         let store = cx.global::<SharedStore>();
         store.each(|s| {
-            if out.is_some() { return }
+            if out.is_some() {
+                return;
+            }
             if let Ok(id) = s.open_local(&abs) {
                 if let Some(f) = f.take() {
                     out = Some(f(s, &id));
@@ -170,13 +208,17 @@ pub(crate) fn write_to_note(
     f: impl FnOnce(&str) -> String + 'static,
 ) -> anyhow::Result<()> {
     let roots = cx.global::<SharedStore>().shown_tops();
-    let Some((_, _, root, _)) = roots.first().cloned() else { return Err(anyhow::anyhow!("no folder open")) };
+    let Some((_, _, root, _)) = roots.first().cloned() else {
+        return Err(anyhow::anyhow!("no folder open"));
+    };
     let path = root.join(rel.replace('/', std::path::MAIN_SEPARATOR_STR));
     let mut f = Some(f);
     let mut out: Option<anyhow::Result<()>> = None;
     let store = cx.global::<SharedStore>();
     store.each(|s| {
-        if out.is_some() { return }
+        if out.is_some() {
+            return;
+        }
         let existing = s.open_local(&path).ok();
         let Some(g) = f.take() else { return };
         out = Some(match existing {
@@ -191,15 +233,27 @@ pub(crate) fn write_to_note(
 }
 
 impl Workspace {
-    pub(crate) fn render_tasks(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_tasks(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         if self.tasks.is_none() {
             self.tasks = Some(Tasks::new(window, cx));
         }
-        let Some(t) = self.tasks.as_mut() else { return div().into_any_element() };
+        let Some(t) = self.tasks.as_mut() else {
+            return div().into_any_element();
+        };
         let today = Date::today();
         let groups = tasks::group(&t.tasks, today);
 
-        let mut page = div().w_full().h_full().flex().flex_col().bg(Theme::bg_body()).text_color(Theme::text());
+        let mut page = div()
+            .w_full()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(Theme::bg_body())
+            .text_color(Theme::text());
 
         // The header: what this is, how much of it, and the field that adds one.
         // The header is this page's title bar: holding it moves the window (no tab strip is
@@ -216,10 +270,22 @@ impl Workspace {
                 .gap(px(10.))
                 .border_b(px(1.))
                 .border_color(Theme::line_border())
-                .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child("Tasks"))
-                .child(div().text_size(px(12.)).text_color(Theme::text_caption()).child(
-                    crate::localized_format!("{} 项未完成", "{} open", groups.open()),
-                ))
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child("Tasks"),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(Theme::text_caption())
+                        .child(crate::localized_format!(
+                            "{} 项未完成",
+                            "{} open",
+                            groups.open()
+                        )),
+                )
                 .child(
                     div()
                         .ml_auto()
@@ -239,7 +305,14 @@ impl Workspace {
         let mut list = div().id("tasks-list").flex_1().min_h_0().flex().flex_col();
 
         if let Some(e) = t.error.clone() {
-            list = list.child(div().px(px(16.)).py(px(8.)).text_size(px(12.)).text_color(Theme::text_caption()).child(e));
+            list = list.child(
+                div()
+                    .px(px(16.))
+                    .py(px(8.))
+                    .text_size(px(12.))
+                    .text_color(Theme::text_caption())
+                    .child(e),
+            );
         }
 
         let mut any = false;
@@ -251,7 +324,9 @@ impl Workspace {
             (crate::settings::tr("以后", "Later"), &groups.later),
             (crate::settings::tr("无日期", "No date"), &groups.no_date),
         ] {
-            if tasks.is_empty() { continue }
+            if tasks.is_empty() {
+                continue;
+            }
             any = true;
             list = list.child(
                 div()
@@ -270,7 +345,11 @@ impl Workspace {
                 let t2 = task.clone();
                 let path = task.path.clone();
                 let caption = path.strip_suffix(".md").unwrap_or(&path).to_string();
-                let due = task.due.as_ref().filter(|d| !d.is_empty()).map(|d| short_date(d));
+                let due = task
+                    .due
+                    .as_ref()
+                    .filter(|d| !d.is_empty())
+                    .map(|d| short_date(d));
                 let mut row = div()
                     .id(("tasks-row", ix))
                     .flex_none()
@@ -284,17 +363,54 @@ impl Workspace {
                     .cursor_pointer()
                     .hover(|s| s.bg(Theme::bg_overlay()))
                     .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
-                        if let Some(t) = w.tasks.as_mut() { t.tick(&t2, cx); }
+                        if let Some(t) = w.tasks.as_mut() {
+                            t.tick(&t2, cx);
+                        }
                     }))
-                    .child(div().flex_none().size(px(14.)).rounded(px(4.)).border_1().border_color(Theme::line_sheet()))
-                    .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(task.title.clone()));
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(14.))
+                            .rounded(px(4.))
+                            .border_1()
+                            .border_color(Theme::line_sheet()),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(13.))
+                            .child(task.title.clone()),
+                    );
                 if let Some(r) = &task.repeat {
-                    row = row.child(div().flex_none().text_size(px(11.)).text_color(Theme::text_caption()).child(r.clone()));
+                    row = row.child(
+                        div()
+                            .flex_none()
+                            .text_size(px(11.))
+                            .text_color(Theme::text_caption())
+                            .child(r.clone()),
+                    );
                 }
                 if let Some(d) = due {
-                    row = row.child(div().flex_none().text_size(px(11.)).text_color(Theme::text_caption()).child(d));
+                    row = row.child(
+                        div()
+                            .flex_none()
+                            .text_size(px(11.))
+                            .text_color(Theme::text_caption())
+                            .child(d),
+                    );
                 }
-                row = row.child(div().flex_none().w(px(150.)).truncate().text_align(TextAlign::Right).text_size(px(11.)).text_color(Theme::text_caption()).child(caption));
+                row = row.child(
+                    div()
+                        .flex_none()
+                        .w(px(150.))
+                        .truncate()
+                        .text_align(TextAlign::Right)
+                        .text_size(px(11.))
+                        .text_color(Theme::text_caption())
+                        .child(caption),
+                );
                 list = list.child(row);
             }
         }
@@ -329,7 +445,6 @@ fn short_date(due: &str) -> String {
     }
 }
 
-
 /// 日历 and 看板, over the same scan as the list: one dataset, three ways to see
 /// it. Both are made of the same parts — hairline rows, quiet captions, the
 /// window's own colours — so they read as pages of this app, not widgets.
@@ -339,9 +454,24 @@ impl Workspace {
     /// week out — and take `@due` away for "no date". A task already in that
     /// column stays where it is. Everything else on the line is written back
     /// as it was, through the store, like a tick.
-    fn reschedule(&mut self, path: &str, line: usize, due: Option<&str>, column: usize, cx: &mut Context<Self>) {
-        let Some(wanted) = column_date(column, due.and_then(Date::parse), Date::today()) else { return };
-        let (path, edit) = (path.to_string(), tasks::TaskEdit { due: Some(wanted), ..Default::default() });
+    fn reschedule(
+        &mut self,
+        path: &str,
+        line: usize,
+        due: Option<&str>,
+        column: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(wanted) = column_date(column, due.and_then(Date::parse), Date::today()) else {
+            return;
+        };
+        let (path, edit) = (
+            path.to_string(),
+            tasks::TaskEdit {
+                due: Some(wanted),
+                ..Default::default()
+            },
+        );
         let outcome = crate::tasks_page::write(cx, &path, move |store, id| {
             store.edit_task(id, line, &edit).map(|_| ())
         })
@@ -363,9 +493,15 @@ impl Workspace {
 
     /// 日历: the month, a count on every day that has work, and the day's tasks
     /// under it. The same tasks as the list, in time instead of in buckets.
-    pub(crate) fn render_calendar(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_calendar(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let today = Date::today();
-        let Some(t) = self.task_state(window, cx) else { return div().into_any_element() };
+        let Some(t) = self.task_state(window, cx) else {
+            return div().into_any_element();
+        };
         let (y, m) = t.month.unwrap_or((today.y, today.m));
         let day = t.day.unwrap_or(today);
 
@@ -378,15 +514,38 @@ impl Workspace {
                 }
             }
         }
-        let of_day: Vec<Task> = t.tasks.iter().filter(|x| x.due_date() == Some(day)).cloned().collect();
+        let of_day: Vec<Task> = t
+            .tasks
+            .iter()
+            .filter(|x| x.due_date() == Some(day))
+            .cloned()
+            .collect();
 
         let month_name = crate::settings::tr(MONTHS_ZH[m as usize - 1], MONTHS[m as usize - 1]);
-        let mut grid = div().flex_none().flex().flex_col().border_b(px(1.)).border_color(Theme::line_divider());
+        let mut grid = div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .border_b(px(1.))
+            .border_color(Theme::line_divider());
 
         // Mon … Sun, the week the grid is cut into.
-        let mut head = div().flex_none().h(px(24.)).flex().items_center().border_b(px(1.)).border_color(Theme::line_divider());
+        let mut head = div()
+            .flex_none()
+            .h(px(24.))
+            .flex()
+            .items_center()
+            .border_b(px(1.))
+            .border_color(Theme::line_divider());
         for d in DAY_NAMES.iter() {
-            head = head.child(div().flex_1().pl(px(8.)).text_size(px(10.)).text_color(Theme::text_caption()).child(&d[..3]));
+            head = head.child(
+                div()
+                    .flex_1()
+                    .pl(px(8.))
+                    .text_size(px(10.))
+                    .text_color(Theme::text_caption())
+                    .child(&d[..3]),
+            );
         }
         grid = grid.child(head);
 
@@ -414,7 +573,13 @@ impl Workspace {
                 cell = cell.bg(Theme::bg_overlay());
                 row.push(cell.into_any_element());
                 if row.len() == 7 {
-                    grid = grid.child(div().flex_none().flex().child(div().flex_1().flex().flex_col()).children(row));
+                    grid = grid.child(
+                        div()
+                            .flex_none()
+                            .flex()
+                            .child(div().flex_1().flex().flex_col())
+                            .children(row),
+                    );
                     row = Vec::new();
                 }
                 continue;
@@ -426,18 +591,35 @@ impl Workspace {
                 cell = cell.bg(Theme::bg_overlay());
             }
             let mut top = div().flex().items_center().gap(px(4.));
-            top = top.child(div().text_size(px(11.)).font_weight(if is_today { FontWeight::SEMIBOLD } else { FontWeight::NORMAL }).child(format!("{n}")));
+            top = top.child(
+                div()
+                    .text_size(px(11.))
+                    .font_weight(if is_today {
+                        FontWeight::SEMIBOLD
+                    } else {
+                        FontWeight::NORMAL
+                    })
+                    .child(format!("{n}")),
+            );
             let mut cell = cell.child(top);
             if let Some(c) = counts.get(&date) {
                 let label = crate::localized_format!("{} 项", "{} due", c);
-                cell = cell.child(div().text_size(px(10.)).text_color(Theme::text_caption()).truncate().child(label));
+                cell = cell.child(
+                    div()
+                        .text_size(px(10.))
+                        .text_color(Theme::text_caption())
+                        .truncate()
+                        .child(label),
+                );
             }
             let cell = cell
                 .id(("cal-day", i as usize))
                 .cursor_pointer()
                 .hover(|s| s.bg(Theme::bg_overlay()))
                 .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
-                    if let Some(t) = w.tasks.as_mut() { t.day = Some(date); }
+                    if let Some(t) = w.tasks.as_mut() {
+                        t.day = Some(date);
+                    }
                     cx.notify();
                 }));
             row.push(cell.into_any_element());
@@ -450,7 +632,13 @@ impl Workspace {
             grid = grid.child(div().flex_none().flex().children(row));
         }
 
-        let mut page = div().w_full().h_full().flex().flex_col().bg(Theme::bg_body()).text_color(Theme::text());
+        let mut page = div()
+            .w_full()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(Theme::bg_body())
+            .text_color(Theme::text());
         page = page.child(
             div()
                 .flex_none()
@@ -463,37 +651,80 @@ impl Workspace {
                 .gap(px(10.))
                 .border_b(px(1.))
                 .border_color(Theme::line_border())
-                .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(crate::settings::tr("日历", "Calendar")))
-                .child(div().text_size(px(12.)).text_color(Theme::text_caption()).child(format!("{month_name} {y}")))
-                .child(div().no_drag().flex().items_center().gap(px(2.))
-                    .child(step_button(cx, "‹", -1))
-                    .child(step_button(cx, "›", 1)))
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(crate::settings::tr("日历", "Calendar")),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(Theme::text_caption())
+                        .child(format!("{month_name} {y}")),
+                )
+                .child(
+                    div()
+                        .no_drag()
+                        .flex()
+                        .items_center()
+                        .gap(px(2.))
+                        .child(step_button(cx, "‹", -1))
+                        .child(step_button(cx, "›", 1)),
+                )
                 .child(today_button(cx)),
         );
         page = page.child(div().flex_none().px(px(16.)).pt(px(12.)).child(grid));
         page = page.child(
-            div().flex_none().px(px(16.)).h(px(34.)).flex().items_center()
-                .child(div().text_size(px(12.)).font_weight(FontWeight::MEDIUM).child(day.long())),
+            div()
+                .flex_none()
+                .px(px(16.))
+                .h(px(34.))
+                .flex()
+                .items_center()
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(day.long()),
+                ),
         );
 
         let mut list = div().flex_1().min_h_0().flex().flex_col();
         if of_day.is_empty() {
             list = list.child(
-                div().px(px(16.)).py(px(8.)).text_size(px(12.)).text_color(Theme::text_caption())
-                    .child(crate::settings::tr("这一天没有任务", "Nothing due this day")),
+                div()
+                    .px(px(16.))
+                    .py(px(8.))
+                    .text_size(px(12.))
+                    .text_color(Theme::text_caption())
+                    .child(crate::settings::tr(
+                        "这一天没有任务",
+                        "Nothing due this day",
+                    )),
             );
         }
         for task in of_day {
-            list = list.child(task_row(cx, &task, short_date(&task.due.clone().unwrap_or_default())));
+            list = list.child(task_row(
+                cx,
+                &task,
+                short_date(&task.due.clone().unwrap_or_default()),
+            ));
         }
         page.child(list).into_any_element()
     }
 
     /// 看板: the five buckets as columns, a card per task. A card is the task
     /// itself: click it to tick it, and the note it lives in is on the card.
-    pub(crate) fn render_board(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn render_board(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let today = Date::today();
-        let Some(t) = self.task_state(window, cx) else { return div().into_any_element() };
+        let Some(t) = self.task_state(window, cx) else {
+            return div().into_any_element();
+        };
         let groups = tasks::group(&t.tasks, today);
         let columns: [(&str, &Vec<Task>); 5] = [
             (crate::settings::tr("逾期", "Overdue"), &groups.overdue),
@@ -503,7 +734,13 @@ impl Workspace {
             (crate::settings::tr("无日期", "No date"), &groups.no_date),
         ];
 
-        let mut board = div().flex_1().min_h_0().flex().gap(px(12.)).px(px(16.)).pt(px(12.));
+        let mut board = div()
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .gap(px(12.))
+            .px(px(16.))
+            .pt(px(12.));
         let mut ix = 0usize;
         for (column, (name, bucket)) in columns.into_iter().enumerate() {
             // A column is a drop target: dropping a card on it moves the task's `@due` to that
@@ -520,18 +757,45 @@ impl Workspace {
                 .p(px(4.))
                 .gap(px(6.))
                 .drag_over::<DraggedTask>(|s, _, _, _| s.border_color(Theme::primary()))
-                .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)));
+                .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| {
+                    w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)
+                }));
             col = col.child(
-                div().flex().items_center().gap(px(6.)).pb(px(2.))
-                    .child(div().text_size(px(11.)).font_weight(FontWeight::MEDIUM).text_color(Theme::text_caption()).child(name))
-                    .child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(format!("{}", bucket.len()))),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .pb(px(2.))
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(Theme::text_caption())
+                            .child(name),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(Theme::text_caption())
+                            .child(format!("{}", bucket.len())),
+                    ),
             );
             for task in bucket {
-                let note = task.path.strip_suffix(".md").unwrap_or(&task.path).to_string();
+                let note = task
+                    .path
+                    .strip_suffix(".md")
+                    .unwrap_or(&task.path)
+                    .to_string();
                 let due = task.due.as_ref().map(|d| short_date(d));
                 let t2 = task.clone();
                 // The raw `@due`, not its display form: a drop compares it with today.
-                let ghost = DraggedTask { title: task.title.clone(), due: task.due.clone(), note: note.clone(), path: task.path.clone(), line: task.line };
+                let ghost = DraggedTask {
+                    title: task.title.clone(),
+                    due: task.due.clone(),
+                    note: note.clone(),
+                    path: task.path.clone(),
+                    line: task.line,
+                };
                 let card = div()
                     .id(("board-card", ix))
                     .flex_none()
@@ -546,26 +810,49 @@ impl Workspace {
                     .cursor_pointer()
                     .hover(|s| s.bg(Theme::bg_overlay()).border_color(Theme::line_sheet()))
                     .drag_over::<DraggedTask>(|s, _, _, _| s.border_color(Theme::primary()))
-                    .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)))
+                    .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| {
+                        w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)
+                    }))
                     // Hold and move: the card follows the pointer, and the column it lands on
                     // dates it. A press that does not move is a click, and a click ticks.
                     .on_drag(ghost, |d, _, _, cx| cx.new(|_| d.clone()))
                     .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
-                        if let Some(t) = w.tasks.as_mut() { t.tick(&t2, cx); }
+                        if let Some(t) = w.tasks.as_mut() {
+                            t.tick(&t2, cx);
+                        }
                     }))
                     .child(div().text_size(px(12.)).child(task.title.clone()));
                 let mut foot = div().flex().items_center().gap(px(6.));
                 if let Some(d) = due {
-                    foot = foot.child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(d));
+                    foot = foot.child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(Theme::text_caption())
+                            .child(d),
+                    );
                 }
-                foot = foot.child(div().flex_1().truncate().text_align(TextAlign::Right).text_size(px(10.)).text_color(Theme::text_caption()).child(note));
+                foot = foot.child(
+                    div()
+                        .flex_1()
+                        .truncate()
+                        .text_align(TextAlign::Right)
+                        .text_size(px(10.))
+                        .text_color(Theme::text_caption())
+                        .child(note),
+                );
                 col = col.child(card.child(foot));
                 ix += 1;
             }
             board = board.child(col);
         }
 
-        let mut page = div().w_full().h_full().flex().flex_col().bg(Theme::bg_body()).text_color(Theme::text());
+        let mut page = div()
+            .w_full()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(Theme::bg_body())
+            .text_color(Theme::text());
         page = page.child(
             div()
                 .flex_none()
@@ -578,10 +865,22 @@ impl Workspace {
                 .gap(px(10.))
                 .border_b(px(1.))
                 .border_color(Theme::line_border())
-                .child(div().text_size(px(15.)).font_weight(FontWeight::SEMIBOLD).child(crate::settings::tr("看板", "Board")))
-                .child(div().text_size(px(12.)).text_color(Theme::text_caption()).child(
-                    crate::localized_format!("{} 项未完成", "{} open", groups.open()),
-                )),
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(crate::settings::tr("看板", "Board")),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(Theme::text_caption())
+                        .child(crate::localized_format!(
+                            "{} 项未完成",
+                            "{} open",
+                            groups.open()
+                        )),
+                ),
         );
         page.child(board).into_any_element()
     }
@@ -599,7 +898,9 @@ fn column_date(column: usize, due: Option<Date>, today: Date) -> Option<Option<S
         Some(d) if d <= today.add_days(6) => 2,
         Some(_) => 3,
     };
-    if in_column == column { return None }
+    if in_column == column {
+        return None;
+    }
     let date = match column {
         0 => Some(today.add_days(-1)),
         1 => Some(today),
@@ -626,10 +927,22 @@ impl Render for DraggedTask {
     fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         let mut foot = div().flex().items_center().gap(px(6.));
         if let Some(d) = &self.due {
-            foot = foot.child(div().text_size(px(10.)).text_color(Theme::text_caption()).child(short_date(d)));
+            foot = foot.child(
+                div()
+                    .text_size(px(10.))
+                    .text_color(Theme::text_caption())
+                    .child(short_date(d)),
+            );
         }
-        foot = foot
-            .child(div().flex_1().truncate().text_align(TextAlign::Right).text_size(px(10.)).text_color(Theme::text_caption()).child(self.note.clone()));
+        foot = foot.child(
+            div()
+                .flex_1()
+                .truncate()
+                .text_align(TextAlign::Right)
+                .text_size(px(10.))
+                .text_color(Theme::text_caption())
+                .child(self.note.clone()),
+        );
         div()
             .w(px(180.))
             .opacity(0.9)
@@ -652,7 +965,11 @@ impl Render for DraggedTask {
 /// captions.
 fn task_row(cx: &mut Context<Workspace>, task: &Task, due: String) -> AnyElement {
     let t2 = task.clone();
-    let note = task.path.strip_suffix(".md").unwrap_or(&task.path).to_string();
+    let note = task
+        .path
+        .strip_suffix(".md")
+        .unwrap_or(&task.path)
+        .to_string();
     div()
         .id(("tasks-cal-row", t2.line + t2.path.len() * 1000))
         .flex_none()
@@ -666,12 +983,43 @@ fn task_row(cx: &mut Context<Workspace>, task: &Task, due: String) -> AnyElement
         .cursor_pointer()
         .hover(|s| s.bg(Theme::bg_overlay()))
         .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
-            if let Some(t) = w.tasks.as_mut() { t.tick(&t2, cx); }
+            if let Some(t) = w.tasks.as_mut() {
+                t.tick(&t2, cx);
+            }
         }))
-        .child(div().flex_none().size(px(14.)).rounded(px(4.)).border_1().border_color(Theme::line_sheet()))
-        .child(div().flex_1().min_w_0().truncate().text_size(px(13.)).child(task.title.clone()))
-        .child(div().flex_none().text_size(px(11.)).text_color(Theme::text_caption()).child(due))
-        .child(div().flex_none().w(px(150.)).truncate().text_align(TextAlign::Right).text_size(px(11.)).text_color(Theme::text_caption()).child(note))
+        .child(
+            div()
+                .flex_none()
+                .size(px(14.))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(Theme::line_sheet()),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(px(13.))
+                .child(task.title.clone()),
+        )
+        .child(
+            div()
+                .flex_none()
+                .text_size(px(11.))
+                .text_color(Theme::text_caption())
+                .child(due),
+        )
+        .child(
+            div()
+                .flex_none()
+                .w(px(150.))
+                .truncate()
+                .text_align(TextAlign::Right)
+                .text_size(px(11.))
+                .text_color(Theme::text_caption())
+                .child(note),
+        )
         .into_any_element()
 }
 
@@ -697,8 +1045,14 @@ fn step_button(cx: &mut Context<Workspace>, glyph: &'static str, by: i64) -> Any
                 let (y, m) = t.month.unwrap_or((today.y, today.m));
                 let mut m = m as i64 + by;
                 let mut y = y;
-                if m < 1 { m = 12; y -= 1 }
-                if m > 12 { m = 1; y += 1 }
+                if m < 1 {
+                    m = 12;
+                    y -= 1
+                }
+                if m > 12 {
+                    m = 1;
+                    y += 1
+                }
                 t.month = Some((y, m as u32));
             }
             cx.notify();
@@ -735,6 +1089,16 @@ fn today_button(cx: &mut Context<Workspace>) -> AnyElement {
 
 /// The month names in the two languages, indexed by `Date::m - 1`.
 const MONTHS_ZH: [&str; 12] = [
-    "一月", "二月", "三月", "四月", "五月", "六月", "七月", "八月", "九月", "十月", "十一月", "十二月",
+    "一月",
+    "二月",
+    "三月",
+    "四月",
+    "五月",
+    "六月",
+    "七月",
+    "八月",
+    "九月",
+    "十月",
+    "十一月",
+    "十二月",
 ];
-

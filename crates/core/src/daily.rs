@@ -62,8 +62,14 @@ mod tests {
 
     #[test]
     fn a_day_is_a_file_named_after_it() {
-        assert_eq!(path("Daily notes", day(2026, 12, 9)), "Daily notes/2026-12-09.md");
-        assert_eq!(path("Daily notes/", day(2026, 12, 9)), "Daily notes/2026-12-09.md");
+        assert_eq!(
+            path("Daily notes", day(2026, 12, 9)),
+            "Daily notes/2026-12-09.md"
+        );
+        assert_eq!(
+            path("Daily notes/", day(2026, 12, 9)),
+            "Daily notes/2026-12-09.md"
+        );
         assert_eq!(path("", day(2026, 12, 9)), "2026-12-09.md");
         assert_eq!(date_of("2026-12-09.md"), Some(day(2026, 12, 9)));
         assert_eq!(date_of("2026-12-09.txt"), None);

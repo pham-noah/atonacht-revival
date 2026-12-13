@@ -21,7 +21,10 @@ pub(crate) struct Layout {
 /// never shrinks below it.
 pub(crate) fn columns(width: f32, target: f32, gap: f32) -> (usize, f32) {
     let cols = (((width + gap) / (target + gap)).floor() as usize).max(1);
-    (cols, ((width - gap * (cols - 1) as f32) / cols as f32).max(1.))
+    (
+        cols,
+        ((width - gap * (cols - 1) as f32) / cols as f32).max(1.),
+    )
 }
 
 /// `ratios`: each card's width / height.
@@ -30,18 +33,35 @@ pub(crate) fn layout(ratios: &[f32], width: f32, target: f32, gap: f32) -> Layou
     let (cols, col_w) = columns(width, target, gap);
     let col_w = col_w.floor();
     let mut ends = vec![0f32; cols];
-    let rects = ratios.iter().map(|r| {
-        let (c, y) = ends.iter().copied().enumerate().min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, 0.));
-        let h = card_h(col_w, *r);
-        ends[c] = y + h + gap;
-        [c as f32 * (col_w + gap), y, col_w, h]
-    }).collect();
-    Layout { col_w, width: cols as f32 * col_w + (cols - 1) as f32 * gap, rects, height: (ends.iter().copied().fold(0., f32::max) - gap).max(0.) }
+    let rects = ratios
+        .iter()
+        .map(|r| {
+            let (c, y) = ends
+                .iter()
+                .copied()
+                .enumerate()
+                .min_by(|a, b| a.1.total_cmp(&b.1))
+                .unwrap_or((0, 0.));
+            let h = card_h(col_w, *r);
+            ends[c] = y + h + gap;
+            [c as f32 * (col_w + gap), y, col_w, h]
+        })
+        .collect();
+    Layout {
+        col_w,
+        width: cols as f32 * col_w + (cols - 1) as f32 * gap,
+        rects,
+        height: (ends.iter().copied().fold(0., f32::max) - gap).max(0.),
+    }
 }
 
 /// A card's height at `w` wide for a picture of width / height `ratio`, whole points.
 pub(crate) fn card_h(w: f32, ratio: f32) -> f32 {
-    let r = if ratio.is_finite() && ratio > 0. { ratio.clamp(MIN_RATIO, MAX_RATIO) } else { 1. };
+    let r = if ratio.is_finite() && ratio > 0. {
+        ratio.clamp(MIN_RATIO, MAX_RATIO)
+    } else {
+        1.
+    };
     (w / r).round().max(1.)
 }
 

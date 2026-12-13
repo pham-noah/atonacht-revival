@@ -1,0 +1,21 @@
+# Weekly dependency updates. Cargo covers the workspace (root + crates/core +
+# crates/cli), GitHub Actions covers the workflows, and Gradle covers the
+# Android app's plugin versions. Vendored path dependencies (vendor/zed,
+# vendor/xim-ctext) are not registry packages, so Dependabot leaves them alone.
+version: 2
+updates:
+  - package-ecosystem: "cargo"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+  - package-ecosystem: "gradle"
+    directory: "/packaging/android"
+    schedule:
+      interval: "weekly"
+      day: "monday"

@@ -4,9 +4,9 @@
 //! times. The design's `Dialog` shell, quiet row fills, monochrome page glyphs.
 
 use crate::app::Workspace;
+use crate::design::{Button, ButtonSize, Dialog, Separator, scrim};
 use crate::settings::display_title;
 use crate::store::Entry;
-use crate::design::{Button, ButtonSize, Dialog, Separator, scrim};
 use crate::theme::{self, Theme};
 use crate::ui::{ROW_RADIUS, TipExt, TipSide, format_visit, icon, ui_runs, ui_text};
 use gpui::{prelude::FluentBuilder, *};
@@ -47,7 +47,8 @@ pub(crate) fn find_ci(hay: &str, needle_lower: &str) -> Option<Range<usize>> {
 fn find_folded(hay: &str, lower: &str, needle_lower: &str) -> Option<Range<usize>> {
     if lower.len() == hay.len() {
         let i = lower.find(needle_lower)?;
-        (hay.is_char_boundary(i) && hay.is_char_boundary(i + needle_lower.len())).then(|| i..i + needle_lower.len())
+        (hay.is_char_boundary(i) && hay.is_char_boundary(i + needle_lower.len()))
+            .then(|| i..i + needle_lower.len())
     } else {
         let i = hay.find(needle_lower)?;
         Some(i..i + needle_lower.len())
@@ -68,20 +69,30 @@ pub(crate) struct SearchOptions {
 /// A letter, digit or `_` that 全词匹配 won't cut through. CJK ideographs,
 /// kana and Hangul are written without spaces, so each stands alone.
 fn wordy(c: char) -> bool {
-    (c.is_alphanumeric() || c == '_') && !matches!(c as u32, 0x3040..=0x30ff | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xac00..=0xd7a3 | 0xf900..=0xfaff | 0x20000..=0x2fa1f)
+    (c.is_alphanumeric() || c == '_')
+        && !matches!(c as u32, 0x3040..=0x30ff | 0x3400..=0x4dbf | 0x4e00..=0x9fff | 0xac00..=0xd7a3 | 0xf900..=0xfaff | 0x20000..=0x2fa1f)
 }
 
 /// `m` (a match of `q`) is a whole word of `hay`: a word character at
 /// either end of `q` doesn't continue into one outside.
 fn whole(hay: &str, m: &Range<usize>, q: &str) -> bool {
-    let joins = |inner: Option<char>, outer: Option<char>| inner.is_some_and(wordy) && outer.is_some_and(wordy);
-    !joins(q.chars().next(), hay[..m.start].chars().next_back()) && !joins(q.chars().next_back(), hay[m.end..].chars().next())
+    let joins = |inner: Option<char>, outer: Option<char>| {
+        inner.is_some_and(wordy) && outer.is_some_and(wordy)
+    };
+    !joins(q.chars().next(), hay[..m.start].chars().next_back())
+        && !joins(q.chars().next_back(), hay[m.end..].chars().next())
 }
 
 /// The first match of `q` in `hay` at or after `from`, under `o`, in `hay`'s
 /// byte offsets. `lower` is `hay.to_lowercase()` (unused with `o.case`); `q`
 /// is lowercase unless `o.case`.
-fn find_opt(hay: &str, lower: &str, q: &str, o: SearchOptions, mut from: usize) -> Option<Range<usize>> {
+fn find_opt(
+    hay: &str,
+    lower: &str,
+    q: &str,
+    o: SearchOptions,
+    mut from: usize,
+) -> Option<Range<usize>> {
     if q.is_empty() {
         return None;
     }
@@ -105,24 +116,44 @@ fn find_opt(hay: &str, lower: &str, q: &str, o: SearchOptions, mut from: usize) 
 /// anywhere in the document; text written without them (CJK) is one term.
 fn terms(q: &str) -> Vec<&str> {
     let mut ts: Vec<&str> = vec![];
-    for t in q.split_whitespace() { if !ts.contains(&t) { ts.push(t) } }
+    for t in q.split_whitespace() {
+        if !ts.contains(&t) {
+            ts.push(t)
+        }
+    }
     ts
 }
 
 /// [`find_opt`] for whichever term of `q` comes first (the longer at a tie).
-fn find_any(hay: &str, lower: &str, q: &str, o: SearchOptions, from: usize) -> Option<Range<usize>> {
-    terms(q).into_iter().filter_map(|t| find_opt(hay, lower, t, o, from)).min_by_key(|m| (m.start, std::cmp::Reverse(m.end)))
+fn find_any(
+    hay: &str,
+    lower: &str,
+    q: &str,
+    o: SearchOptions,
+    from: usize,
+) -> Option<Range<usize>> {
+    terms(q)
+        .into_iter()
+        .filter_map(|t| find_opt(hay, lower, t, o, from))
+        .min_by_key(|m| (m.start, std::cmp::Reverse(m.end)))
 }
 
 /// Every term of `q` is in `hay`.
 fn has_all(hay: &str, lower: &str, q: &str, o: SearchOptions) -> bool {
     let ts = terms(q);
-    !ts.is_empty() && ts.into_iter().all(|t| find_opt(hay, lower, t, o, 0).is_some())
+    !ts.is_empty()
+        && ts
+            .into_iter()
+            .all(|t| find_opt(hay, lower, t, o, 0).is_some())
 }
 
 /// Every match of a term of `q` in `hay`, in order, none overlapping.
 fn find_all(hay: &str, q: &str, o: SearchOptions) -> Vec<Range<usize>> {
-    let lower = if o.case { String::new() } else { hay.to_lowercase() };
+    let lower = if o.case {
+        String::new()
+    } else {
+        hay.to_lowercase()
+    };
     let mut out = vec![];
     let mut at = 0;
     while let Some(m) = find_any(hay, &lower, q, o, at) {
@@ -136,10 +167,16 @@ fn find_all(hay: &str, q: &str, o: SearchOptions) -> Vec<Range<usize>> {
 /// each of up to `MORE` lines after the line of its first hit.
 fn more_hits(body: &str, lower: &str, q: &str, o: SearchOptions) -> Vec<usize> {
     let mut out = vec![];
-    let Some(mut m) = find_any(body, lower, q, o, 0) else { return out };
+    let Some(mut m) = find_any(body, lower, q, o, 0) else {
+        return out;
+    };
     while out.len() < MORE {
-        let Some(nl) = body[m.end..].find('\n') else { break };
-        let Some(next) = find_any(body, lower, q, o, m.end + nl + 1) else { break };
+        let Some(nl) = body[m.end..].find('\n') else {
+            break;
+        };
+        let Some(next) = find_any(body, lower, q, o, m.end + nl + 1) else {
+            break;
+        };
         out.push(next.start);
         m = next;
     }
@@ -151,8 +188,15 @@ fn more_hits(body: &str, lower: &str, q: &str, o: SearchOptions) -> Vec<usize> {
 fn hit_line(body: &str, at: usize, q: &str, o: SearchOptions) -> (String, Vec<Range<usize>>) {
     let start = body[..at].rfind('\n').map_or(0, |i| i + 1);
     let end = body[at..].find('\n').map_or(body.len(), |i| at + i);
-    let before: Vec<usize> = body[start..at].char_indices().map(|(i, _)| start + i).collect();
-    let cut = if before.len() > 16 { before[before.len() - 16] } else { start };
+    let before: Vec<usize> = body[start..at]
+        .char_indices()
+        .map(|(i, _)| start + i)
+        .collect();
+    let cut = if before.len() > 16 {
+        before[before.len() - 16]
+    } else {
+        start
+    };
     let mut text = String::from(if cut > start { "…" } else { "" });
     text.extend(body[cut..end].trim_end().chars().take(LINE_CHARS));
     let hits = find_all(&text, q, o);
@@ -162,29 +206,64 @@ fn hit_line(body: &str, at: usize, q: &str, o: SearchOptions) -> (String, Vec<Ra
 /// Where the editor finds the body hit at `at` (#467): its text lowercased,
 /// the body line it is on, and how many hits of that text (as the editor
 /// finds them, without regard to case) come before it on lines reading the same.
-pub(crate) fn hit_anchor(body: &str, at: usize, q: &str, o: SearchOptions) -> Option<(String, String, usize)> {
-    let lower = if o.case { String::new() } else { body.to_lowercase() };
+pub(crate) fn hit_anchor(
+    body: &str,
+    at: usize,
+    q: &str,
+    o: SearchOptions,
+) -> Option<(String, String, usize)> {
+    let lower = if o.case {
+        String::new()
+    } else {
+        body.to_lowercase()
+    };
     let m = find_any(body, &lower, q, o, at)?;
     let term = body[m.clone()].to_lowercase();
     let start = body[..m.start].rfind('\n').map_or(0, |i| i + 1);
-    let end = body[m.start..].find('\n').map_or(body.len(), |i| m.start + i);
+    let end = body[m.start..]
+        .find('\n')
+        .map_or(body.len(), |i| m.start + i);
     let line = &body[start..end];
-    let count = |s: &str| fdl_core::find::find_in(&fdl_core::model::RichText::plain(s), &term).len();
-    let nth = body[..start].split('\n').filter(|l| *l == line).map(count).sum::<usize>() + count(&line[..m.start - start]);
+    let count =
+        |s: &str| fdl_core::find::find_in(&fdl_core::model::RichText::plain(s), &term).len();
+    let nth = body[..start]
+        .split('\n')
+        .filter(|l| *l == line)
+        .map(count)
+        .sum::<usize>()
+        + count(&line[..m.start - start]);
     Some((term, line.to_string(), nth))
 }
 
 /// Body text from the block holding the first match, with about 16
 /// characters of context before it and the following blocks after it.
-pub(crate) fn snippet(body: &str, q: &str, o: SearchOptions) -> Option<(String, Vec<Range<usize>>)> {
+pub(crate) fn snippet(
+    body: &str,
+    q: &str,
+    o: SearchOptions,
+) -> Option<(String, Vec<Range<usize>>)> {
     if q.is_empty() || o.title_only {
         return None;
     }
-    snippet_folded(body, &if o.case { String::new() } else { body.to_lowercase() }, q, o)
+    snippet_folded(
+        body,
+        &if o.case {
+            String::new()
+        } else {
+            body.to_lowercase()
+        },
+        q,
+        o,
+    )
 }
 
 /// [`snippet`] with `body.to_lowercase()` already at hand.
-fn snippet_folded(body: &str, lower: &str, q: &str, o: SearchOptions) -> Option<(String, Vec<Range<usize>>)> {
+fn snippet_folded(
+    body: &str,
+    lower: &str,
+    q: &str,
+    o: SearchOptions,
+) -> Option<(String, Vec<Range<usize>>)> {
     let text = snippet_text(body, lower, q, o)?;
     let hits = find_all(&text, q, o);
     Some((text, hits))
@@ -198,10 +277,18 @@ fn snippet_text(body: &str, lower: &str, q: &str, o: SearchOptions) -> Option<St
     let m = find_any(body, lower, q, o, 0)?;
     let line_start = body[..m.start].rfind('\n').map(|i| i + 1).unwrap_or(0);
     let before: Vec<(usize, char)> = body[line_start..m.start].char_indices().collect();
-    let cut = if before.len() > 16 { line_start + before[before.len() - 16].0 } else { line_start };
+    let cut = if before.len() > 16 {
+        line_start + before[before.len() - 16].0
+    } else {
+        line_start
+    };
     let mut text = String::from(if cut > line_start { "…" } else { "" });
     let mut chars = 0;
-    for line in body[cut..].lines().map(str::trim_end).filter(|l| !l.trim().is_empty()) {
+    for line in body[cut..]
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.trim().is_empty())
+    {
         if !text.is_empty() && text != "…" {
             text.push_str(SUMMARY_SEP);
         }
@@ -221,7 +308,12 @@ fn snippet_text(body: &str, lower: &str, q: &str, o: SearchOptions) -> Option<St
 
 /// The summary as two lines at most, ending in "…" when cut. GPUI's own
 /// `line_clamp` truncates at twice the width, ignoring wrap leftovers.
-pub(crate) fn summary_text(text: String, mut hits: Vec<Range<usize>>, width: f32, window: &Window) -> StyledText {
+pub(crate) fn summary_text(
+    text: String,
+    mut hits: Vec<Range<usize>>,
+    width: f32,
+    window: &Window,
+) -> StyledText {
     let style = summary_style(window);
     let lines = |s: &str| summary_lines(s, &style, &[], width, window);
     let text = if lines(&text) <= 2 {
@@ -231,7 +323,11 @@ pub(crate) fn summary_text(text: String, mut hits: Vec<Range<usize>>, width: f32
         let (mut lo, mut hi) = (0, ends.len());
         while lo + 1 < hi {
             let mid = (lo + hi) / 2;
-            if lines(&format!("{}…", &text[..ends[mid]])) <= 2 { lo = mid } else { hi = mid }
+            if lines(&format!("{}…", &text[..ends[mid]])) <= 2 {
+                lo = mid
+            } else {
+                hi = mid
+            }
         }
         let cut = ends[lo];
         hits.retain(|r| r.end <= cut);
@@ -250,11 +346,27 @@ fn summary_style(window: &Window) -> TextStyle {
 }
 
 /// How many lines `s`, with `hits` in the link colour, wraps to in a summary `width` wide.
-fn summary_lines(s: &str, style: &TextStyle, hits: &[Range<usize>], width: f32, window: &Window) -> usize {
+fn summary_lines(
+    s: &str,
+    style: &TextStyle,
+    hits: &[Range<usize>],
+    width: f32,
+    window: &Window,
+) -> usize {
     window
         .text_system()
-        .shape_text(s.to_string().into(), px(12.), &ui_runs(s, style, hits, crate::design::color::foreground()), Some(px(width)), None)
-        .map(|ls| ls.iter().map(|l| l.wrap_boundaries().len() + 1).sum::<usize>())
+        .shape_text(
+            s.to_string().into(),
+            px(12.),
+            &ui_runs(s, style, hits, crate::design::color::foreground()),
+            Some(px(width)),
+            None,
+        )
+        .map(|ls| {
+            ls.iter()
+                .map(|l| l.wrap_boundaries().len() + 1)
+                .sum::<usize>()
+        })
         .unwrap_or(1)
 }
 
@@ -284,11 +396,17 @@ impl Folded {
             spelling: fdl_core::spell::spelling(&e.title),
         }
     }
-    fn title_l(&self) -> &str { self.title_l.as_deref().unwrap_or(&self.title) }
-    fn body_l(&self) -> &str { self.body_l.as_deref().unwrap_or(&self.body) }
+    fn title_l(&self) -> &str {
+        self.title_l.as_deref().unwrap_or(&self.title)
+    }
+    fn body_l(&self) -> &str {
+        self.body_l.as_deref().unwrap_or(&self.body)
+    }
     /// Still describes `e`'s text.
     fn holds(&self, e: &Entry) -> bool {
-        self.id == e.id && self.title == e.title && (Arc::ptr_eq(&self.body, &e.body) || self.body == e.body)
+        self.id == e.id
+            && self.title == e.title
+            && (Arc::ptr_eq(&self.body, &e.body) || self.body == e.body)
     }
 }
 
@@ -324,16 +442,26 @@ struct Hits {
 
 impl SearchCache {
     fn sync(&mut self, entries: &[Entry]) {
-        if self.docs.len() == entries.len() && self.docs.iter().zip(entries).all(|(d, e)| d.holds(e)) {
+        if self.docs.len() == entries.len()
+            && self.docs.iter().zip(entries).all(|(d, e)| d.holds(e))
+        {
             // Same text in a new allocation: keep the new one so the next check is a pointer compare.
-            for (d, e) in self.docs.iter_mut().zip(entries) { d.body = e.body.clone(); }
+            for (d, e) in self.docs.iter_mut().zip(entries) {
+                d.body = e.body.clone();
+            }
             return;
         }
-        let mut old: HashMap<String, Folded> = std::mem::take(&mut self.docs).into_iter().map(|d| (d.id.clone(), d)).collect();
+        let mut old: HashMap<String, Folded> = std::mem::take(&mut self.docs)
+            .into_iter()
+            .map(|d| (d.id.clone(), d))
+            .collect();
         self.docs = entries
             .iter()
             .map(|e| match old.remove(&e.id) {
-                Some(d) if d.holds(e) => Folded { body: e.body.clone(), ..d },
+                Some(d) if d.holds(e) => Folded {
+                    body: e.body.clone(),
+                    ..d
+                },
                 _ => Folded::new(e),
             })
             .collect();
@@ -344,22 +472,39 @@ impl SearchCache {
     fn rows(&mut self, entries: &[Entry], q: &str, twins: Vec<bool>) -> &mut Hits {
         self.sync(entries);
         let o = self.options;
-        if !matches!(&self.hits, Some(h) if h.generation == self.generation && h.q == q && h.options == o && h.twins == twins) {
+        if !matches!(&self.hits, Some(h) if h.generation == self.generation && h.q == q && h.options == o && h.twins == twins)
+        {
             // No toggle on: a plain `contains` on the lowercased text.
             let plain = o == SearchOptions::default();
             let ts = terms(q);
-            let hit = |text: &str, lower: &str, t: &str| if plain { lower.contains(t) } else { find_opt(text, lower, t, o, 0).is_some() };
+            let hit = |text: &str, lower: &str, t: &str| {
+                if plain {
+                    lower.contains(t)
+                } else {
+                    find_opt(text, lower, t, o, 0).is_some()
+                }
+            };
             let (mut rows, mut body) = (vec![], vec![]);
             let mut in_title = vec![false; ts.len()];
             for (i, d) in self.docs.iter().enumerate() {
                 // A folder with a 正文 is found as that document (#357), not twice.
-                if entries[i].note.is_some() || twins[i] { continue; }
+                if entries[i].note.is_some() || twins[i] {
+                    continue;
+                }
                 // Every term, each in the title or the body (#467).
                 // A Chinese title by its 拼音 too, where case doesn't count, from two letters on (one would find most titles) (#563).
-                for (k, t) in ts.iter().enumerate() { in_title[k] = hit(&d.title, d.title_l(), t) || !o.case && t.len() > 1 && d.spelling.as_ref().is_some_and(|s| s.finds(t)) }
+                for (k, t) in ts.iter().enumerate() {
+                    in_title[k] = hit(&d.title, d.title_l(), t)
+                        || !o.case && t.len() > 1 && d.spelling.as_ref().is_some_and(|s| s.finds(t))
+                }
                 if in_title.iter().all(|&b| b) {
                     rows.push(i)
-                } else if !o.title_only && ts.iter().zip(&in_title).all(|(t, &b)| b || hit(&d.body, d.body_l(), t)) {
+                } else if !o.title_only
+                    && ts
+                        .iter()
+                        .zip(&in_title)
+                        .all(|(t, &b)| b || hit(&d.body, d.body_l(), t))
+                {
                     body.push(i)
                 }
             }
@@ -367,9 +512,24 @@ impl SearchCache {
             let mut items = Vec::with_capacity(rows.len());
             for &i in &rows {
                 items.push((i, None));
-                if !o.title_only { let d = &self.docs[i]; items.extend(more_hits(&d.body, d.body_l(), q, o).into_iter().map(|at| (i, Some(at)))) }
+                if !o.title_only {
+                    let d = &self.docs[i];
+                    items.extend(
+                        more_hits(&d.body, d.body_l(), q, o)
+                            .into_iter()
+                            .map(|at| (i, Some(at))),
+                    )
+                }
             }
-            self.hits = Some(Hits { generation: self.generation, q: q.into(), options: o, rows, items, twins, heights: None });
+            self.hits = Some(Hits {
+                generation: self.generation,
+                q: q.into(),
+                options: o,
+                rows,
+                items,
+                twins,
+                heights: None,
+            });
         }
         self.hits.as_mut().unwrap()
     }
@@ -378,15 +538,26 @@ impl SearchCache {
 /// A lower bound for the summary width of `s`: ASCII at 90% of its advance
 /// (cached in `ascii`), CJK ideographs, kana and Hangul at 80% of the em,
 /// the rest 0.
-fn min_width(ascii: &mut Option<(&'static str, [f32; 128])>, s: &str, style: &TextStyle, window: &Window) -> f32 {
+fn min_width(
+    ascii: &mut Option<(&'static str, [f32; 128])>,
+    s: &str,
+    style: &TextStyle,
+    window: &Window,
+) -> f32 {
     let family = theme::ui_family();
     if ascii.as_ref().is_none_or(|(f, _)| *f != family) {
         let ts = window.text_system();
         let font = ts.resolve_font(&style.font());
-        *ascii = Some((family, std::array::from_fn(|c| match c as u8 {
-            b' '..=b'~' => ts.advance(font, px(12.), c as u8 as char).map(|s| f32::from(s.width)).unwrap_or(0.),
-            _ => 0.,
-        })));
+        *ascii = Some((
+            family,
+            std::array::from_fn(|c| match c as u8 {
+                b' '..=b'~' => ts
+                    .advance(font, px(12.), c as u8 as char)
+                    .map(|s| f32::from(s.width))
+                    .unwrap_or(0.),
+                _ => 0.,
+            }),
+        ));
     }
     let adv = &ascii.as_ref().unwrap().1;
     s.chars()
@@ -400,7 +571,18 @@ fn min_width(ascii: &mut Option<(&'static str, [f32; 128])>, s: &str, style: &Te
 
 /// `e` is a result for `q` through its body, not its title alone (see `SearchCache::rows`).
 fn body_hit(e: &Entry, q: &str, o: SearchOptions) -> bool {
-    !q.is_empty() && !o.title_only && !has_all(&e.title, &if o.case { String::new() } else { e.title.to_lowercase() }, q, o)
+    !q.is_empty()
+        && !o.title_only
+        && !has_all(
+            &e.title,
+            &if o.case {
+                String::new()
+            } else {
+                e.title.to_lowercase()
+            },
+            q,
+            o,
+        )
 }
 
 /// The glyph of a file titled by its name: Markdown, a 画板; else a page.
@@ -417,14 +599,24 @@ pub(crate) fn file_glyph(m: &crate::store::Meta) -> &'static str {
 pub(crate) fn entry_icon(e: &Entry) -> Div {
     match &e.icon {
         _ if e.meta.named_by_file() => doc_icon_named(file_glyph(&e.meta)),
-        Some(em) => div().flex_none().size(px(24.)).mr(px(10.)).flex().items_center().justify_center().text_size(px(20.)).child(em.clone()),
+        Some(em) => div()
+            .flex_none()
+            .size(px(24.))
+            .mr(px(10.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_size(px(20.))
+            .child(em.clone()),
         None => doc_icon(),
     }
 }
 
 /// A page without an emoji: the monochrome page glyph (the sidebar's), in
 /// a 24 slot.
-pub(crate) fn doc_icon() -> Div { doc_icon_named("doc") }
+pub(crate) fn doc_icon() -> Div {
+    doc_icon_named("doc")
+}
 
 /// A page glyph by name (`doc`, `doc-md` for a Markdown file), in a 24 slot.
 pub(crate) fn doc_icon_named(name: &str) -> Div {
@@ -440,9 +632,21 @@ pub(crate) fn doc_icon_named(name: &str) -> Div {
 
 /// A text-glyph toggle of the input row, as 文档内查找's `.*`: a small ghost
 /// button, selected while on.
-fn option_toggle(id: &'static str, glyph: &'static str, underline: bool, on: bool, tip: &'static str) -> Button {
-    Button::ghost(id).sized(ButtonSize::Xs).selected(on).w(px(24.)).font_weight(FontWeight::SEMIBOLD)
-        .when(underline, |d| d.underline()).label(glyph).tip_label(tip.into(), TipSide::Below)
+fn option_toggle(
+    id: &'static str,
+    glyph: &'static str,
+    underline: bool,
+    on: bool,
+    tip: &'static str,
+) -> Button {
+    Button::ghost(id)
+        .sized(ButtonSize::Xs)
+        .selected(on)
+        .w(px(24.))
+        .font_weight(FontWeight::SEMIBOLD)
+        .when(underline, |d| d.underline())
+        .label(glyph)
+        .tip_label(tip.into(), TipSide::Below)
 }
 
 /// One `·`-separated part of a row's extra line.
@@ -457,18 +661,37 @@ fn extra_segment(glyph: Option<&'static str>, text: String) -> Div {
 
 /// A result's extra line: 所有者 and the opened / modified times.
 pub(crate) fn extra_line(e: &Entry) -> Div {
-    let mut extra = vec![extra_segment(None, crate::settings::tr("所有者：我", "Owner: me").into())];
+    let mut extra = vec![extra_segment(
+        None,
+        crate::settings::tr("所有者：我", "Owner: me").into(),
+    )];
     if e.meta.opened > 0 {
-        extra.push(extra_segment(Some("eye"), crate::localized_format!("你在 {}打开过", "Opened {}", format_visit(e.meta.opened))));
+        extra.push(extra_segment(
+            Some("eye"),
+            crate::localized_format!("你在 {}打开过", "Opened {}", format_visit(e.meta.opened)),
+        ));
     }
     // a row with no modified time (a folder never written) says nothing rather than 1970
     if e.meta.modified > 0 {
-        extra.push(extra_segment(Some("pen-line"), crate::localized_format!("我在 {}修改过", "Modified {}", format_visit(e.meta.modified))));
+        extra.push(extra_segment(
+            Some("pen-line"),
+            crate::localized_format!(
+                "我在 {}修改过",
+                "Modified {}",
+                format_visit(e.meta.modified)
+            ),
+        ));
     }
     let last = extra.len() - 1;
     let extra = extra.into_iter().enumerate().flat_map(|(i, seg)| {
-        let seg = if i == last { seg.flex_shrink_1().min_w_0().overflow_hidden() } else { seg };
-        [(i > 0).then(|| div().flex_none().child(" · ")), Some(seg)].into_iter().flatten()
+        let seg = if i == last {
+            seg.flex_shrink_1().min_w_0().overflow_hidden()
+        } else {
+            seg
+        };
+        [(i > 0).then(|| div().flex_none().child(" · ")), Some(seg)]
+            .into_iter()
+            .flatten()
     });
     div()
         .mt(px(2.))
@@ -485,7 +708,14 @@ pub(crate) fn extra_line(e: &Entry) -> Div {
 }
 
 /// A result's title (13pt semibold, hits in the link colour), summary and extra line.
-pub(crate) fn result_info(e: &Entry, q: &str, o: SearchOptions, summary: Option<(String, Vec<Range<usize>>)>, width: f32, window: &Window) -> Div {
+pub(crate) fn result_info(
+    e: &Entry,
+    q: &str,
+    o: SearchOptions,
+    summary: Option<(String, Vec<Range<usize>>)>,
+    width: f32,
+    window: &Window,
+) -> Div {
     let title = display_title(&e.title);
     let title_hits = find_all(&title, q, o);
     div()
@@ -505,13 +735,20 @@ pub(crate) fn result_info(e: &Entry, q: &str, o: SearchOptions, summary: Option<
                 .text_ellipsis()
                 .child(ui_text(title).hits(title_hits, crate::design::color::foreground())),
         )
-        .children(summary.map(|(text, hits)| div().text_size(px(12.)).line_height(px(20.)).child(summary_text(text, hits, width, window))))
+        .children(summary.map(|(text, hits)| {
+            div()
+                .text_size(px(12.))
+                .line_height(px(20.))
+                .child(summary_text(text, hits, width, window))
+        }))
         .child(extra_line(e))
 }
 
 impl Workspace {
     pub(crate) fn open_search(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.still_loading(cx) { return }
+        if self.still_loading(cx) {
+            return;
+        }
         self.search_open = true;
         self.search_sel = Some(0);
         self.row_menu = None;
@@ -524,7 +761,9 @@ impl Workspace {
             s.size = 15.;
             s.line_height = 22.;
             // A phone's field, as iOS sets it.
-            if phone { s.size = 16.; }
+            if phone {
+                s.size = 16.;
+            }
             s.set_text("", cx)
         });
         window.focus(&search.focus_handle(cx), cx);
@@ -538,7 +777,10 @@ impl Workspace {
         }
         self.search_open = false;
         if let Some(ed) = &self.editor {
-            { let f = ed.read(cx).focus.clone(); window.focus(&f, cx); }
+            {
+                let f = ed.read(cx).focus.clone();
+                window.focus(&f, cx);
+            }
         }
         cx.notify();
     }
@@ -550,7 +792,9 @@ impl Workspace {
 
     pub(crate) fn pick_search(&mut self, row: usize, window: &mut Window, cx: &mut Context<Self>) {
         let (q, o) = (self.search_query(cx), self.search_options());
-        let Some(&(i, at)) = self.search_items(&q).get(row) else { return };
+        let Some(&(i, at)) = self.search_items(&q).get(row) else {
+            return;
+        };
         let e = &self.entries[i];
         let id = e.id.clone();
         // Found in the body: open at that hit, selected (#64) — a further hit's
@@ -561,16 +805,26 @@ impl Workspace {
         self.close_search(window, cx);
         self.open(&id, window, cx);
         if let Some(ed) = &self.editor {
-            if let Some((term, line, nth)) = anchor && self.current.as_deref() == Some(id.as_str()) {
-                ed.update(cx, |e, cx| e.reveal_body_hit(&term, Some((&line, nth)), window, cx));
+            if let Some((term, line, nth)) = anchor
+                && self.current.as_deref() == Some(id.as_str())
+            {
+                ed.update(cx, |e, cx| {
+                    e.reveal_body_hit(&term, Some((&line, nth)), window, cx)
+                });
             }
-            { let f = ed.read(cx).focus.clone(); window.focus(&f, cx); }
+            {
+                let f = ed.read(cx).focus.clone();
+                window.focus(&f, cx);
+            }
         }
     }
 
     pub(crate) fn move_search_sel(&mut self, delta: isize, cx: &mut Context<Self>) {
         let n = self.search_items(&self.search_query(cx)).len();
-        if n == 0 { self.search_sel = None; return; }
+        if n == 0 {
+            self.search_sel = None;
+            return;
+        }
         let next = match self.search_sel {
             Some(i) => (i as isize + delta).rem_euclid(n as isize) as usize,
             None if delta > 0 => 0,
@@ -584,12 +838,19 @@ impl Workspace {
 
     /// Title hits first, then body hits; with no query, 最近浏览.
     pub fn search_results(&self, cx: &App) -> Vec<&Entry> {
-        self.search_rows(&self.search_query(cx)).into_iter().map(|i| &self.entries[i]).collect()
+        self.search_rows(&self.search_query(cx))
+            .into_iter()
+            .map(|i| &self.entries[i])
+            .collect()
     }
 
     /// The query: trimmed, and lowercased unless 区分大小写.
     fn search_query(&self, cx: &App) -> String {
-        if self.search_cache.borrow().options.case { self.search.read(cx).text.trim().to_string() } else { self.query(cx) }
+        if self.search_cache.borrow().options.case {
+            self.search.read(cx).text.trim().to_string()
+        } else {
+            self.query(cx)
+        }
     }
 
     fn search_options(&self) -> SearchOptions {
@@ -597,7 +858,12 @@ impl Workspace {
     }
 
     /// Flip one toggle; the list starts over at its first hit.
-    fn toggle_search_option(&mut self, flip: fn(&mut SearchOptions), window: &mut Window, cx: &mut Context<Self>) {
+    fn toggle_search_option(
+        &mut self,
+        flip: fn(&mut SearchOptions),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         flip(&mut self.search_cache.borrow_mut().options);
         self.search_sel = self.default_search_sel(cx);
         self.search_scroll.set_offset(point(px(0.), px(0.)));
@@ -608,42 +874,82 @@ impl Workspace {
     /// [`Self::search_results`] as indices into `entries`.
     fn search_rows(&self, q: &str) -> Vec<usize> {
         // A file in two nested top-level folders is one row: the active one's (workspaces.md 2.6).
-        let twins = self.store.twins(&self.entries, &self.store.active_top().unwrap_or_default());
+        let twins = self
+            .store
+            .twins(&self.entries, &self.store.active_top().unwrap_or_default());
         if q.is_empty() {
             // An attachment opened in its own window belongs to its page, not to 最近浏览.
-            let mut recent: Vec<usize> = (0..self.entries.len()).filter(|&i| self.entries[i].note.is_none() && !self.entries[i].meta.attachment() && !twins[i]).collect();
-            recent.sort_by_key(|&i| std::cmp::Reverse(self.entries[i].meta.opened.max(self.entries[i].meta.modified)));
+            let mut recent: Vec<usize> = (0..self.entries.len())
+                .filter(|&i| {
+                    self.entries[i].note.is_none()
+                        && !self.entries[i].meta.attachment()
+                        && !twins[i]
+                })
+                .collect();
+            recent.sort_by_key(|&i| {
+                std::cmp::Reverse(
+                    self.entries[i]
+                        .meta
+                        .opened
+                        .max(self.entries[i].meta.modified),
+                )
+            });
             recent.truncate(RECENT);
             return recent;
         }
-        self.search_cache.borrow_mut().rows(&self.entries, q, twins).rows.clone()
+        self.search_cache
+            .borrow_mut()
+            .rows(&self.entries, q, twins)
+            .rows
+            .clone()
     }
 
     /// What the list shows for `q`, a row per item: each result's entry, and
     /// for a hit its further hits in the body (#467).
     fn search_items(&self, q: &str) -> Vec<(usize, Option<usize>)> {
-        if q.is_empty() { return self.search_rows(q).into_iter().map(|i| (i, None)).collect() }
-        let twins = self.store.twins(&self.entries, &self.store.active_top().unwrap_or_default());
-        self.search_cache.borrow_mut().rows(&self.entries, q, twins).items.clone()
+        if q.is_empty() {
+            return self.search_rows(q).into_iter().map(|i| (i, None)).collect();
+        }
+        let twins = self
+            .store
+            .twins(&self.entries, &self.store.active_top().unwrap_or_default());
+        self.search_cache
+            .borrow_mut()
+            .rows(&self.entries, q, twins)
+            .items
+            .clone()
     }
 
     /// Each hit row's height for `q` (not empty): the summary's line count
     /// decides it, so only rows near the view need building.
     fn search_heights(&self, q: &str, window: &Window) -> Vec<f32> {
-        let twins = self.store.twins(&self.entries, &self.store.active_top().unwrap_or_default());
+        let twins = self
+            .store
+            .twins(&self.entries, &self.store.active_top().unwrap_or_default());
         let mut cache = self.search_cache.borrow_mut();
         let cache = &mut *cache;
-        if let Some((font, h)) = &cache.rows(&self.entries, q, twins).heights && *font == theme::ui_family() {
+        if let Some((font, h)) = &cache.rows(&self.entries, q, twins).heights
+            && *font == theme::ui_family()
+        {
             return h.clone();
         }
-        let SearchCache { docs, hits, ascii, options, .. } = cache;
+        let SearchCache {
+            docs,
+            hits,
+            ascii,
+            options,
+            ..
+        } = cache;
         let o = *options;
         let hits = hits.as_mut().unwrap();
         let style = summary_style(window);
         let mut heights = Vec::with_capacity(hits.items.len());
         for &(i, at) in &hits.items {
             let d = &docs[i];
-            if at.is_some() { heights.push(MORE_H); continue }
+            if at.is_some() {
+                heights.push(MORE_H);
+                continue;
+            }
             heights.push(match snippet_text(&d.body, d.body_l(), q, o) {
                 None => ROW_H,
                 // Clearly wider than a line: two lines, cut by `summary_text` if longer.
@@ -661,7 +967,14 @@ impl Workspace {
     }
 
     /// Result `ix`, the entry at `i`.
-    fn search_row(&self, i: usize, ix: usize, q: &str, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn search_row(
+        &self,
+        i: usize,
+        ix: usize,
+        q: &str,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let e = &self.entries[i];
         let o = self.search_options();
         let summary = match self.search_cache.borrow().docs.get(i) {
@@ -695,7 +1008,14 @@ impl Workspace {
 
     /// Item `ix`, a further hit of the entry at `i`, at `at` in its body (#467):
     /// its line, under the result's text column, opening the page at it.
-    fn search_more_row(&self, i: usize, at: usize, ix: usize, q: &str, cx: &mut Context<Self>) -> impl IntoElement {
+    fn search_more_row(
+        &self,
+        i: usize,
+        at: usize,
+        ix: usize,
+        q: &str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let (text, hits) = hit_line(&self.entries[i].body, at, q, self.search_options());
         div()
             .id(("search-more", ix))
@@ -730,11 +1050,17 @@ impl Workspace {
             )
     }
 
-    pub(crate) fn render_search(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(crate) fn render_search(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         if !self.search_open {
             return None;
         }
-        if theme::compact(f32::from(window.viewport_size().width)) { return Some(self.render_search_page(window, cx)); }
+        if theme::compact(f32::from(window.viewport_size().width)) {
+            return Some(self.render_search_page(window, cx));
+        }
         let q = self.search_query(cx);
         let o = self.search_options();
         let has_text = !self.search.read(cx).text.is_empty();
@@ -757,28 +1083,81 @@ impl Workspace {
                     .size(px(16.))
                     .ml(px(4.))
                     .mr(px(10.))
-                    .child(icon("search", 17.5, Theme::icon_muted()).absolute().top(px(-0.75)).left(px(-0.75))),
+                    .child(
+                        icon("search", 17.5, Theme::icon_muted())
+                            .absolute()
+                            .top(px(-0.75))
+                            .left(px(-0.75)),
+                    ),
             )
-            .child(div().flex_1().min_w_0().pl(px(2.)).flex().child(self.search.clone()))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .pl(px(2.))
+                    .flex()
+                    .child(self.search.clone()),
+            )
             .when(has_text, |d| {
-                d.child(Button::ghost("search-clear").icon("search-clear").sized(ButtonSize::Xs).ml(px(8.)).on_click(cx.listener(
-                    |w, _, window, cx| {
-                        w.search.update(cx, |s, cx| s.set_text("", cx));
-                        window.focus(&w.search.focus_handle(cx), cx);
-                        w.search_sel = Some(0);
-                        w.search_scroll.set_offset(point(px(0.), px(0.)));
-                        cx.notify();
-                    },
-                )))
+                d.child(
+                    Button::ghost("search-clear")
+                        .icon("search-clear")
+                        .sized(ButtonSize::Xs)
+                        .ml(px(8.))
+                        .on_click(cx.listener(|w, _, window, cx| {
+                            w.search.update(cx, |s, cx| s.set_text("", cx));
+                            window.focus(&w.search.focus_handle(cx), cx);
+                            w.search_sel = Some(0);
+                            w.search_scroll.set_offset(point(px(0.), px(0.)));
+                            cx.notify();
+                        })),
+                )
             })
             // Aa / ab / T: 区分大小写, 全词匹配, 只搜标题 — styled as 文档内查找's `.*`.
-            .child(div().flex_none().ml(px(8.)).flex().items_center().gap(px(2.))
-                .child(option_toggle("search-case", "Aa", false, o.case, crate::settings::tr("区分大小写", "Match case"))
-                    .on_click(cx.listener(|w, _, window, cx| w.toggle_search_option(|o| o.case = !o.case, window, cx))))
-                .child(option_toggle("search-word", "ab", true, o.word, crate::settings::tr("全词匹配", "Match whole word"))
-                    .on_click(cx.listener(|w, _, window, cx| w.toggle_search_option(|o| o.word = !o.word, window, cx))))
-                .child(option_toggle("search-title", "T", false, o.title_only, crate::settings::tr("只搜标题", "Titles only"))
-                    .on_click(cx.listener(|w, _, window, cx| w.toggle_search_option(|o| o.title_only = !o.title_only, window, cx)))));
+            .child(
+                div()
+                    .flex_none()
+                    .ml(px(8.))
+                    .flex()
+                    .items_center()
+                    .gap(px(2.))
+                    .child(
+                        option_toggle(
+                            "search-case",
+                            "Aa",
+                            false,
+                            o.case,
+                            crate::settings::tr("区分大小写", "Match case"),
+                        )
+                        .on_click(cx.listener(|w, _, window, cx| {
+                            w.toggle_search_option(|o| o.case = !o.case, window, cx)
+                        })),
+                    )
+                    .child(
+                        option_toggle(
+                            "search-word",
+                            "ab",
+                            true,
+                            o.word,
+                            crate::settings::tr("全词匹配", "Match whole word"),
+                        )
+                        .on_click(cx.listener(|w, _, window, cx| {
+                            w.toggle_search_option(|o| o.word = !o.word, window, cx)
+                        })),
+                    )
+                    .child(
+                        option_toggle(
+                            "search-title",
+                            "T",
+                            false,
+                            o.title_only,
+                            crate::settings::tr("只搜标题", "Titles only"),
+                        )
+                        .on_click(cx.listener(|w, _, window, cx| {
+                            w.toggle_search_option(|o| o.title_only = !o.title_only, window, cx)
+                        })),
+                    ),
+            );
 
         let mut list = div()
             .id("search-results")
@@ -816,7 +1195,9 @@ impl Workspace {
                     .text_size(px(12.))
                     .line_height(px(18.))
                     .text_color(Theme::text_caption())
-                    .child(crate::settings::text("没有找到匹配的结果，尝试其他关键词进行搜索")),
+                    .child(crate::settings::text(
+                        "没有找到匹配的结果，尝试其他关键词进行搜索",
+                    )),
             );
         }
         if q.is_empty() {
@@ -833,20 +1214,28 @@ impl Workspace {
             let top = -f32::from(self.search_scroll.offset().y);
             let (mut y, mut sel) = (4., None);
             if let Some(s) = self.search_sel.filter(|&s| s < heights.len()) {
-                let (y0, y1) = (4. + heights[..s].iter().sum::<f32>(), 4. + heights[..=s].iter().sum::<f32>());
+                let (y0, y1) = (
+                    4. + heights[..s].iter().sum::<f32>(),
+                    4. + heights[..=s].iter().sum::<f32>(),
+                );
                 // Off screen, it is scrolled to the top or bottom edge.
-                if y0 < top || y1 > top + view { sel = Some((y0 - view, y1 + view)) }
+                if y0 < top || y1 > top + view {
+                    sel = Some((y0 - view, y1 + view))
+                }
             }
             for (ix, (&(i, at), &h)) in results.iter().zip(&heights).enumerate() {
                 let near = |(a, b): (f32, f32)| y + h > a && y < b;
-                list = if near((top - 100., top + view + 100.)) || sel.is_some_and(near) {
-                    match at {
-                        Some(at) => list.child(self.search_more_row(i, at, ix, &q, cx).into_any_element()),
-                        None => list.child(self.search_row(i, ix, &q, window, cx).into_any_element()),
-                    }
-                } else {
-                    list.child(div().flex_none().h(px(h)).into_any_element())
-                };
+                list =
+                    if near((top - 100., top + view + 100.)) || sel.is_some_and(near) {
+                        match at {
+                            Some(at) => list
+                                .child(self.search_more_row(i, at, ix, &q, cx).into_any_element()),
+                            None => list
+                                .child(self.search_row(i, ix, &q, window, cx).into_any_element()),
+                        }
+                    } else {
+                        list.child(div().flex_none().h(px(h)).into_any_element())
+                    };
                 y += h;
             }
         }
@@ -868,7 +1257,10 @@ impl Workspace {
             .text_color(Theme::text_caption())
             .whitespace_nowrap()
             .overflow_hidden()
-            .child(ui_text(crate::settings::tr("支持 ↑↓ 键选择、Enter 键打开", "Use ↑↓ to select, Enter to open")));
+            .child(ui_text(crate::settings::tr(
+                "支持 ↑↓ 键选择、Enter 键打开",
+                "Use ↑↓ to select, Enter to open",
+            )));
 
         // The dialog's shell only: the input row, list and footer run edge to edge.
         let modal = Dialog::new("search-dialog")
@@ -880,14 +1272,30 @@ impl Workspace {
             .child(input)
             .child(Separator::new())
             // The thumb sits in the list's right padding (`make_room`), over no row.
-            .child(div().flex_1().min_h_0().relative().flex().flex_col().child(list).child(self.folder_page.search_scrollbar.render(&self.search_scroll)))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .flex()
+                    .flex_col()
+                    .child(list)
+                    .child(
+                        self.folder_page
+                            .search_scrollbar
+                            .render(&self.search_scroll),
+                    ),
+            )
             .child(footer);
 
         Some(
             deferred(
                 scrim()
                     .id("search-mask")
-                    .on_mouse_down(MouseButton::Left, cx.listener(|w, _, window, cx| w.close_search(window, cx)))
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(|w, _, window, cx| w.close_search(window, cx)),
+                    )
                     .child(modal),
             )
             .with_priority(3)
@@ -905,64 +1313,199 @@ impl Workspace {
         let size = window.viewport_size();
         let insets = window.insets();
         let (vw, vh) = (f32::from(size.width), f32::from(size.height));
-        let (top, bottom, keyboard) = (f32::from(insets.safe_area.top), f32::from(insets.safe_area.bottom), f32::from(insets.ime.bottom));
+        let (top, bottom, keyboard) = (
+            f32::from(insets.safe_area.top),
+            f32::from(insets.safe_area.bottom),
+            f32::from(insets.ime.bottom),
+        );
         let (q, o) = (self.search_query(cx), self.search_options());
         let has_text = !self.search.read(cx).text.is_empty();
         // Thousands of hits read no better on a phone; the first ones are what is looked at.
         let results: Vec<usize> = self.search_rows(&q).into_iter().take(PHONE_ROWS).collect();
         let field = div()
-            .flex_1().min_w_0().h(px(36.)).px(px(10.)).flex().items_center().gap(px(6.))
-            .rounded(px(10.)).bg(crate::design::color::muted())
+            .flex_1()
+            .min_w_0()
+            .h(px(36.))
+            .px(px(10.))
+            .flex()
+            .items_center()
+            .gap(px(6.))
+            .rounded(px(10.))
+            .bg(crate::design::color::muted())
             .child(icon("search", 16., Theme::text_caption()).flex_none())
             .child(div().flex_1().min_w_0().flex().child(self.search.clone()))
-            .when(has_text, |d| d.child(Button::ghost("search-clear").icon("search-clear").sized(ButtonSize::Xs).on_click(cx.listener(|w, _, window, cx| {
-                w.search.update(cx, |s, cx| s.set_text("", cx));
-                window.focus(&w.search.focus_handle(cx), cx);
-                w.search_scroll.set_offset(point(px(0.), px(0.)));
-                cx.notify();
-            }))));
-        let cancel = div().id("search-cancel").flex_none().h(px(36.)).pl(px(12.)).flex().items_center().cursor_pointer()
-            .text_size(px(16.)).text_color(crate::design::color::foreground()).child(crate::settings::text("取消"))
+            .when(has_text, |d| {
+                d.child(
+                    Button::ghost("search-clear")
+                        .icon("search-clear")
+                        .sized(ButtonSize::Xs)
+                        .on_click(cx.listener(|w, _, window, cx| {
+                            w.search.update(cx, |s, cx| s.set_text("", cx));
+                            window.focus(&w.search.focus_handle(cx), cx);
+                            w.search_scroll.set_offset(point(px(0.), px(0.)));
+                            cx.notify();
+                        })),
+                )
+            });
+        let cancel = div()
+            .id("search-cancel")
+            .flex_none()
+            .h(px(36.))
+            .pl(px(12.))
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .text_size(px(16.))
+            .text_color(crate::design::color::foreground())
+            .child(crate::settings::text("取消"))
             .on_click(cx.listener(|w, _, window, cx| w.close_search(window, cx)));
-        let mut list = div().id("search-results").flex_1().min_h_0().flex().flex_col().overflow_y_scroll().track_scroll(&self.search_scroll).pb(px(if keyboard > 0. { 8. } else { bottom }));
+        let mut list = div()
+            .id("search-results")
+            .flex_1()
+            .min_h_0()
+            .flex()
+            .flex_col()
+            .overflow_y_scroll()
+            .track_scroll(&self.search_scroll)
+            .pb(px(if keyboard > 0. { 8. } else { bottom }));
         if q.is_empty() && !results.is_empty() {
-            list = list.child(div().flex_none().px(px(16.)).pt(px(12.)).pb(px(4.)).text_size(px(13.)).text_color(Theme::text_caption()).child(crate::settings::tr("最近浏览", "Recently viewed")));
+            list = list.child(
+                div()
+                    .flex_none()
+                    .px(px(16.))
+                    .pt(px(12.))
+                    .pb(px(4.))
+                    .text_size(px(13.))
+                    .text_color(Theme::text_caption())
+                    .child(crate::settings::tr("最近浏览", "Recently viewed")),
+            );
         }
         if results.is_empty() && !q.is_empty() {
-            list = list.child(div().flex_none().px(px(16.)).pt(px(16.)).text_size(px(14.)).line_height(px(20.)).text_color(Theme::text_caption()).child(crate::settings::text("没有找到匹配的结果，尝试其他关键词进行搜索")));
+            list = list.child(
+                div()
+                    .flex_none()
+                    .px(px(16.))
+                    .pt(px(16.))
+                    .text_size(px(14.))
+                    .line_height(px(20.))
+                    .text_color(Theme::text_caption())
+                    .child(crate::settings::text(
+                        "没有找到匹配的结果，尝试其他关键词进行搜索",
+                    )),
+            );
         }
         for (ix, &i) in results.iter().enumerate() {
             let e = &self.entries[i];
             let title = display_title(&e.title);
             let title_hit = find_ci(&title, &q);
-            let line = (!q.is_empty()).then(|| snippet(&e.body, &q, o)).flatten().map(|(t, _)| t)
-                .unwrap_or_else(|| crate::localized_format!("我在 {}修改过", "Modified {}", format_visit(e.meta.modified)));
-            list = list.child(div().id(("search-hit", ix)).flex_none().h(px(PHONE_ROW_H)).pl(px(16.)).flex().items_center().gap(px(12.)).cursor_pointer()
-                .on_click(cx.listener(move |w, _, window, cx| w.pick_search(ix, window, cx)))
-                .child(entry_icon(e))
-                .child(div().flex_1().min_w_0().h_full().pr(px(16.)).flex().flex_col().justify_center().border_b_1().border_color(Theme::line_divider())
-                    .child(div().text_size(px(16.)).line_height(px(22.)).text_color(Theme::text()).overflow_hidden().whitespace_nowrap().text_ellipsis()
-                        .child(ui_text(title).hits(title_hit.into_iter().collect(), crate::design::color::foreground())))
-                    .child(div().text_size(px(13.)).line_height(px(18.)).text_color(Theme::text_caption()).overflow_hidden().whitespace_nowrap().text_ellipsis()
-                        .child(ui_text(line)))));
+            let line = (!q.is_empty())
+                .then(|| snippet(&e.body, &q, o))
+                .flatten()
+                .map(|(t, _)| t)
+                .unwrap_or_else(|| {
+                    crate::localized_format!(
+                        "我在 {}修改过",
+                        "Modified {}",
+                        format_visit(e.meta.modified)
+                    )
+                });
+            list = list.child(
+                div()
+                    .id(("search-hit", ix))
+                    .flex_none()
+                    .h(px(PHONE_ROW_H))
+                    .pl(px(16.))
+                    .flex()
+                    .items_center()
+                    .gap(px(12.))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |w, _, window, cx| w.pick_search(ix, window, cx)))
+                    .child(entry_icon(e))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .h_full()
+                            .pr(px(16.))
+                            .flex()
+                            .flex_col()
+                            .justify_center()
+                            .border_b_1()
+                            .border_color(Theme::line_divider())
+                            .child(
+                                div()
+                                    .text_size(px(16.))
+                                    .line_height(px(22.))
+                                    .text_color(Theme::text())
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(ui_text(title).hits(
+                                        title_hit.into_iter().collect(),
+                                        crate::design::color::foreground(),
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .text_size(px(13.))
+                                    .line_height(px(18.))
+                                    .text_color(Theme::text_caption())
+                                    .overflow_hidden()
+                                    .whitespace_nowrap()
+                                    .text_ellipsis()
+                                    .child(ui_text(line)),
+                            ),
+                    ),
+            );
         }
         // To the window's bottom edge, behind the keyboard too (its round corners show the page).
-        let page = div().id("search-page").w(px(vw)).h(px(vh)).pt(px(top)).pb(px(keyboard)).flex().flex_col().bg(Theme::bg_body())
+        let page = div()
+            .id("search-page")
+            .w(px(vw))
+            .h(px(vh))
+            .pt(px(top))
+            .pb(px(keyboard))
+            .flex()
+            .flex_col()
+            .bg(Theme::bg_body())
             .font_family(theme::ui_family())
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(div().flex_none().px(px(16.)).py(px(8.)).flex().items_center().child(field).child(cancel))
+            .child(
+                div()
+                    .flex_none()
+                    .px(px(16.))
+                    .py(px(8.))
+                    .flex()
+                    .items_center()
+                    .child(field)
+                    .child(cancel),
+            )
             .child(list);
-        deferred(anchored().position(point(px(0.), px(0.))).child(page)).with_priority(3).into_any_element()
+        deferred(anchored().position(point(px(0.), px(0.))).child(page))
+            .with_priority(3)
+            .into_any_element()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::{SearchCache, SearchOptions, body_hit, find_all, hit_anchor, hit_line, more_hits, snippet};
+    use super::{
+        SearchCache, SearchOptions, body_hit, find_all, hit_anchor, hit_line, more_hits, snippet,
+    };
     use crate::store::Entry;
 
     fn entry(id: &str, title: &str, body: &str) -> Entry {
-        Entry { id: id.into(), meta: Default::default(), title: title.into(), icon: None, body: body.into(), reminders: vec![], links: vec![], note: None, top: String::new() }
+        Entry {
+            id: id.into(),
+            meta: Default::default(),
+            title: title.into(),
+            icon: None,
+            body: body.into(),
+            reminders: vec![],
+            links: vec![],
+            note: None,
+            top: String::new(),
+        }
     }
 
     /// The pre-#332 ranking: lowercase each title, then each body.
@@ -971,7 +1514,13 @@ mod tests {
             .iter()
             .enumerate()
             .filter_map(|(i, e)| {
-                if e.title.to_lowercase().contains(q) { Some((0, i)) } else if e.body.to_lowercase().contains(q) { Some((1, i)) } else { None }
+                if e.title.to_lowercase().contains(q) {
+                    Some((0, i))
+                } else if e.body.to_lowercase().contains(q) {
+                    Some((1, i))
+                } else {
+                    None
+                }
             })
             .collect();
         hits.sort_by_key(|(rank, _)| *rank);
@@ -980,9 +1529,14 @@ mod tests {
 
     #[test]
     fn chinese_titles_are_found_by_pinyin() {
-        let entries = vec![entry("a", "读书笔记", ""), entry("b", "Notes", "dsbj"), entry("c", "笔记 2026", "")];
+        let entries = vec![
+            entry("a", "读书笔记", ""),
+            entry("b", "Notes", "dsbj"),
+            entry("c", "笔记 2026", ""),
+        ];
         let mut cache = SearchCache::default();
-        let rows = |cache: &mut SearchCache, q: &str| cache.rows(&entries, q, vec![false; 3]).rows.clone();
+        let rows =
+            |cache: &mut SearchCache, q: &str| cache.rows(&entries, q, vec![false; 3]).rows.clone();
         assert_eq!(rows(&mut cache, "dsbj"), [0, 1]);
         assert_eq!(rows(&mut cache, "biji"), [0, 2]);
         assert_eq!(rows(&mut cache, "bj 2026"), [2]);
@@ -1002,55 +1556,136 @@ mod tests {
         ];
         let mut cache = SearchCache::default();
         for q in ["apple", "äp", "ä", "苹果", "e", "zzz"] {
-            assert_eq!(cache.rows(&entries, q, vec![false; entries.len()]).rows, reference(&entries, q), "{q}");
+            assert_eq!(
+                cache.rows(&entries, q, vec![false; entries.len()]).rows,
+                reference(&entries, q),
+                "{q}"
+            );
         }
-        assert_eq!(cache.rows(&entries, "apple", vec![false; entries.len()]).rows, [1, 4, 0, 2, 5]);
+        assert_eq!(
+            cache
+                .rows(&entries, "apple", vec![false; entries.len()])
+                .rows,
+            [1, 4, 0, 2, 5]
+        );
         // A twin through a nested top-level folder is left out, and found again once it is not one.
         let twins = vec![false, false, false, false, true, false];
         assert_eq!(cache.rows(&entries, "apple", twins).rows, [1, 0, 2, 5]);
-        assert_eq!(cache.rows(&entries, "apple", vec![false; entries.len()]).rows, [1, 4, 0, 2, 5]);
+        assert_eq!(
+            cache
+                .rows(&entries, "apple", vec![false; entries.len()])
+                .rows,
+            [1, 4, 0, 2, 5]
+        );
     }
 
     #[test]
     fn hits_follow_library_changes() {
         let mut entries = vec![entry("a", "One", "alpha"), entry("b", "Two", "beta")];
         let mut cache = SearchCache::default();
-        assert_eq!(cache.rows(&entries, "beta", vec![false; entries.len()]).rows, [1]);
-        cache.rows(&entries, "beta", vec![false; entries.len()]).heights = Some(("", vec![58.]));
+        assert_eq!(
+            cache
+                .rows(&entries, "beta", vec![false; entries.len()])
+                .rows,
+            [1]
+        );
+        cache
+            .rows(&entries, "beta", vec![false; entries.len()])
+            .heights = Some(("", vec![58.]));
         let generation = cache.generation;
         // The same text in new allocations (a fresh `Store::list`) keeps the hits.
-        let fresh: Vec<Entry> = entries.iter().map(|e| entry(&e.id, &e.title, e.body.as_ref())).collect();
-        assert!(cache.rows(&fresh, "beta", vec![false; fresh.len()]).heights.is_some());
+        let fresh: Vec<Entry> = entries
+            .iter()
+            .map(|e| entry(&e.id, &e.title, e.body.as_ref()))
+            .collect();
+        assert!(
+            cache
+                .rows(&fresh, "beta", vec![false; fresh.len()])
+                .heights
+                .is_some()
+        );
         assert_eq!(cache.generation, generation);
         // An edited body, a renamed title, an added and a removed document each drop them.
         entries[0].body = "alpha beta".into();
-        assert_eq!(cache.rows(&entries, "beta", vec![false; entries.len()]).rows, [0, 1]);
-        assert!(cache.rows(&entries, "beta", vec![false; entries.len()]).heights.is_none());
+        assert_eq!(
+            cache
+                .rows(&entries, "beta", vec![false; entries.len()])
+                .rows,
+            [0, 1]
+        );
+        assert!(
+            cache
+                .rows(&entries, "beta", vec![false; entries.len()])
+                .heights
+                .is_none()
+        );
         entries[1].title = "Beta".into();
-        assert_eq!(cache.rows(&entries, "beta", vec![false; entries.len()]).rows, [1, 0]);
+        assert_eq!(
+            cache
+                .rows(&entries, "beta", vec![false; entries.len()])
+                .rows,
+            [1, 0]
+        );
         entries.insert(0, entry("c", "Gamma", "BETA"));
-        assert_eq!(cache.rows(&entries, "beta", vec![false; entries.len()]).rows, [2, 0, 1]);
+        assert_eq!(
+            cache
+                .rows(&entries, "beta", vec![false; entries.len()])
+                .rows,
+            [2, 0, 1]
+        );
         entries.remove(2);
-        assert_eq!(cache.rows(&entries, "beta", vec![false; entries.len()]).rows, [0, 1]);
-        assert_eq!(cache.rows(&entries, "gamma", vec![false; entries.len()]).rows, [0]);
+        assert_eq!(
+            cache
+                .rows(&entries, "beta", vec![false; entries.len()])
+                .rows,
+            [0, 1]
+        );
+        assert_eq!(
+            cache
+                .rows(&entries, "gamma", vec![false; entries.len()])
+                .rows,
+            [0]
+        );
         // Reordered (sorted by modification) entries map to their new places.
         entries.reverse();
-        assert_eq!(cache.rows(&entries, "gamma", vec![false; entries.len()]).rows, [1]);
+        assert_eq!(
+            cache
+                .rows(&entries, "gamma", vec![false; entries.len()])
+                .rows,
+            [1]
+        );
         assert_eq!(cache.rows(&[], "gamma", vec![]).rows, Vec::<usize>::new());
     }
 
     #[test]
     fn body_hits_open_at_the_hit() {
         // `rows` puts a document whose title holds the query with the title hits.
-        assert!(!body_hit(&entry("a", "APPLE harvest", "apple"), "apple", SearchOptions::default()));
-        assert!(body_hit(&entry("b", "Notes", "the Apple pie"), "apple", SearchOptions::default()));
-        assert!(!body_hit(&entry("c", "Notes", "x"), "", SearchOptions::default()));
+        assert!(!body_hit(
+            &entry("a", "APPLE harvest", "apple"),
+            "apple",
+            SearchOptions::default()
+        ));
+        assert!(body_hit(
+            &entry("b", "Notes", "the Apple pie"),
+            "apple",
+            SearchOptions::default()
+        ));
+        assert!(!body_hit(
+            &entry("c", "Notes", "x"),
+            "",
+            SearchOptions::default()
+        ));
     }
 
     #[test]
     fn snippet_context() {
         let d = SearchOptions::default();
-        let (s, r) = snippet("first line\nsome long prefix text before the Needle here\nnext", "needle", d).unwrap();
+        let (s, r) = snippet(
+            "first line\nsome long prefix text before the Needle here\nnext",
+            "needle",
+            d,
+        )
+        .unwrap();
         assert_eq!(&s[r[0].clone()], "Needle");
         assert!(s.starts_with('…'));
         assert!(s.ends_with("\u{a0}\u{a0}\u{a0}next"));
@@ -1060,18 +1695,49 @@ mod tests {
         assert!(snippet("abc", "x", d).is_none());
     }
 
-    const CASE: SearchOptions = SearchOptions { case: true, word: false, title_only: false };
-    const WORD: SearchOptions = SearchOptions { case: false, word: true, title_only: false };
-    const TITLE: SearchOptions = SearchOptions { case: false, word: false, title_only: true };
+    const CASE: SearchOptions = SearchOptions {
+        case: true,
+        word: false,
+        title_only: false,
+    };
+    const WORD: SearchOptions = SearchOptions {
+        case: false,
+        word: true,
+        title_only: false,
+    };
+    const TITLE: SearchOptions = SearchOptions {
+        case: false,
+        word: false,
+        title_only: true,
+    };
 
     #[test]
     fn match_case_and_whole_word() {
-        let all = |hay: &str, q: &str, o| find_all(hay, q, o).into_iter().map(|r| hay[r].to_string()).collect::<Vec<_>>();
-        assert_eq!(all("Apple apple APPLE", "apple", SearchOptions::default()), ["Apple", "apple", "APPLE"]);
+        let all = |hay: &str, q: &str, o| {
+            find_all(hay, q, o)
+                .into_iter()
+                .map(|r| hay[r].to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            all("Apple apple APPLE", "apple", SearchOptions::default()),
+            ["Apple", "apple", "APPLE"]
+        );
         assert_eq!(all("Apple apple APPLE", "Apple", CASE), ["Apple"]);
         // Whole words: not inside pineapple / apples / apple_pie; punctuation and CJK end a word.
-        assert_eq!(all("pineapple apples apple_pie (apple) 吃apple了 Apple.", "apple", WORD), ["apple", "apple", "Apple"]);
-        let both = SearchOptions { case: true, word: true, title_only: false };
+        assert_eq!(
+            all(
+                "pineapple apples apple_pie (apple) 吃apple了 Apple.",
+                "apple",
+                WORD
+            ),
+            ["apple", "apple", "Apple"]
+        );
+        let both = SearchOptions {
+            case: true,
+            word: true,
+            title_only: false,
+        };
         assert_eq!(all("Apple apple Apples", "Apple", both), ["Apple"]);
         // A query ending in punctuation only needs the word side bounded.
         assert_eq!(all("a.b a.bc xa.b", "a.b", WORD), ["a.b"]);
@@ -1090,20 +1756,59 @@ mod tests {
             entry("d", "Other", "Rust"),
         ];
         let mut cache = SearchCache::default();
-        assert_eq!(cache.rows(&entries, "rust", vec![false; entries.len()]).rows, [0, 2, 1, 3]);
+        assert_eq!(
+            cache
+                .rows(&entries, "rust", vec![false; entries.len()])
+                .rows,
+            [0, 2, 1, 3]
+        );
         cache.options = WORD;
-        assert_eq!(cache.rows(&entries, "rust", vec![false; entries.len()]).rows, [0, 1, 2, 3]);
+        assert_eq!(
+            cache
+                .rows(&entries, "rust", vec![false; entries.len()])
+                .rows,
+            [0, 1, 2, 3]
+        );
         cache.options = CASE;
-        assert_eq!(cache.rows(&entries, "Rust", vec![false; entries.len()]).rows, [0, 3]);
-        assert_eq!(cache.rows(&entries, "rust", vec![false; entries.len()]).rows, [2, 0, 1]);
+        assert_eq!(
+            cache
+                .rows(&entries, "Rust", vec![false; entries.len()])
+                .rows,
+            [0, 3]
+        );
+        assert_eq!(
+            cache
+                .rows(&entries, "rust", vec![false; entries.len()])
+                .rows,
+            [2, 0, 1]
+        );
         cache.options = TITLE;
-        assert_eq!(cache.rows(&entries, "rust", vec![false; entries.len()]).rows, [0, 2]);
+        assert_eq!(
+            cache
+                .rows(&entries, "rust", vec![false; entries.len()])
+                .rows,
+            [0, 2]
+        );
         assert!(snippet("learn rust", "rust", TITLE).is_none());
-        cache.options = SearchOptions { case: true, word: true, title_only: true };
-        assert_eq!(cache.rows(&entries, "Rust", vec![false; entries.len()]).rows, [0]);
+        cache.options = SearchOptions {
+            case: true,
+            word: true,
+            title_only: true,
+        };
+        assert_eq!(
+            cache
+                .rows(&entries, "Rust", vec![false; entries.len()])
+                .rows,
+            [0]
+        );
         // Switching back gives the plain hits again, not a stale cache.
         cache.options = SearchOptions::default();
-        assert_eq!(cache.rows(&entries, "rust", vec![false; entries.len()]).rows, [0, 2, 1, 3]);
+        assert_eq!(
+            cache
+                .rows(&entries, "rust", vec![false; entries.len()])
+                .rows,
+            [0, 2, 1, 3]
+        );
     }
 
     /// Words set apart are each to be found, in the title or the body, not
@@ -1118,7 +1823,12 @@ mod tests {
             entry("e", "Notes and Rust", ""),
         ];
         let mut cache = SearchCache::default();
-        let rows = |cache: &mut SearchCache, q: &str| cache.rows(&entries, q, vec![false; entries.len()]).rows.clone();
+        let rows = |cache: &mut SearchCache, q: &str| {
+            cache
+                .rows(&entries, q, vec![false; entries.len()])
+                .rows
+                .clone()
+        };
         // Both in the title ranks first; one in the title and one in the body still counts.
         assert_eq!(rows(&mut cache, "rust notes"), [0, 4, 1]);
         assert_eq!(rows(&mut cache, "notes  rust notes"), [0, 4, 1]);
@@ -1126,13 +1836,29 @@ mod tests {
         assert_eq!(rows(&mut cache, "rust missing"), Vec::<usize>::new());
         assert_eq!(rows(&mut cache, "搜索功能"), [3]);
         assert_eq!(rows(&mut cache, "笔记 说明"), [3]);
-        assert!(body_hit(&entries[0], "rust borrow", SearchOptions::default()));
-        assert!(!body_hit(&entries[4], "rust notes", SearchOptions::default()));
+        assert!(body_hit(
+            &entries[0],
+            "rust borrow",
+            SearchOptions::default()
+        ));
+        assert!(!body_hit(
+            &entries[4],
+            "rust notes",
+            SearchOptions::default()
+        ));
         cache.options = TITLE;
         assert_eq!(rows(&mut cache, "rust notes"), [0, 4]);
         // Every term is lit in a summary, the first found leading it.
-        let (s, r) = snippet("x\nlearn rust, then write notes", "notes rust", SearchOptions::default()).unwrap();
-        assert_eq!(r.iter().map(|r| &s[r.clone()]).collect::<Vec<_>>(), ["rust", "notes"]);
+        let (s, r) = snippet(
+            "x\nlearn rust, then write notes",
+            "notes rust",
+            SearchOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            r.iter().map(|r| &s[r.clone()]).collect::<Vec<_>>(),
+            ["rust", "notes"]
+        );
     }
 
     /// A result lists the hits on later lines, up to three, each line once,
@@ -1140,22 +1866,44 @@ mod tests {
     #[test]
     fn further_hits_are_listed_and_found_again() {
         let d = SearchOptions::default();
-        let body = "an apple here, apple there\nno fruit\nApple pie\npear\nbig apple\napple\napple again";
+        let body =
+            "an apple here, apple there\nno fruit\nApple pie\npear\nbig apple\napple\napple again";
         let more = more_hits(body, &body.to_lowercase(), "apple", d);
-        assert_eq!(more.iter().map(|&at| &body[at..at + 5]).collect::<Vec<_>>(), ["Apple", "apple", "apple"]);
+        assert_eq!(
+            more.iter().map(|&at| &body[at..at + 5]).collect::<Vec<_>>(),
+            ["Apple", "apple", "apple"]
+        );
         let (text, hits) = hit_line(body, more[1], "apple", d);
-        assert_eq!((text.as_str(), hits.len(), hits[0].clone()), ("big apple", 1, 4..9));
+        assert_eq!(
+            (text.as_str(), hits.len(), hits[0].clone()),
+            ("big apple", 1, 4..9)
+        );
         let long = format!("{}apple", "字".repeat(30));
         let (text, hits) = hit_line(&long, long.find("apple").unwrap(), "apple", d);
         assert!(text.starts_with('…') && text.chars().count() == 22 && hits.len() == 1);
         assert!(more_hits("apple apple", "apple apple", "apple", d).is_empty());
         // Two terms: the next line with either.
-        assert_eq!(more_hits("rust\nnone\nnotes", "rust\nnone\nnotes", "notes rust", d), [10]);
+        assert_eq!(
+            more_hits("rust\nnone\nnotes", "rust\nnone\nnotes", "notes rust", d),
+            [10]
+        );
         // A hit's place: its line, and the hits before it on lines reading the same.
         let body = "Apple pie\nan apple, apple\nAPPLE PIE\nan apple, apple";
-        assert_eq!(hit_anchor(body, 0, "apple", d), Some(("apple".into(), "Apple pie".into(), 0)));
-        assert_eq!(hit_anchor(body, 20, "apple", d), Some(("apple".into(), "an apple, apple".into(), 1)));
-        assert_eq!(hit_anchor(body, 26, "pie", d), Some(("pie".into(), "APPLE PIE".into(), 0)));
-        assert_eq!(hit_anchor(body, 46, "apple", d), Some(("apple".into(), "an apple, apple".into(), 3)));
+        assert_eq!(
+            hit_anchor(body, 0, "apple", d),
+            Some(("apple".into(), "Apple pie".into(), 0))
+        );
+        assert_eq!(
+            hit_anchor(body, 20, "apple", d),
+            Some(("apple".into(), "an apple, apple".into(), 1))
+        );
+        assert_eq!(
+            hit_anchor(body, 26, "pie", d),
+            Some(("pie".into(), "APPLE PIE".into(), 0))
+        );
+        assert_eq!(
+            hit_anchor(body, 46, "apple", d),
+            Some(("apple".into(), "an apple, apple".into(), 3))
+        );
     }
 }

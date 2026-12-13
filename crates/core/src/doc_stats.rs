@@ -16,7 +16,8 @@ pub fn word_count(s: &str) -> usize {
     let mut n = 0;
     let mut in_word = false;
     for c in s.chars() {
-        let wordy = c.is_alphanumeric() && !is_cjk(c) || (in_word && matches!(c, '\'' | '’' | '-' | '.' | '_'));
+        let wordy = c.is_alphanumeric() && !is_cjk(c)
+            || (in_word && matches!(c, '\'' | '’' | '-' | '.' | '_'));
         if wordy {
             if !in_word {
                 n += 1;
@@ -35,7 +36,9 @@ pub fn word_count(s: &str) -> usize {
 
 /// 字符数: every visible character (letters, digits, CJK, punctuation); no spaces.
 pub fn char_count(s: &str) -> usize {
-    s.chars().filter(|c| !c.is_whitespace() && *c != '\u{fffc}').count()
+    s.chars()
+        .filter(|c| !c.is_whitespace() && *c != '\u{fffc}')
+        .count()
 }
 
 /// Title plus body, the text the counts run over.
@@ -49,7 +52,9 @@ pub fn doc_text(doc: &Document) -> String {
 /// library's record (`Meta::created`: when it was made here, or the file's birth time when it was
 /// found, the earliest any device recorded: `meta.rs`); 0 when neither knows.
 pub fn created(recorded: u64, props: Option<&str>) -> u64 {
-    props.and_then(|y| crate::markdown::front_matter_times(&format!("---\n{y}")).0).unwrap_or(recorded)
+    props
+        .and_then(|y| crate::markdown::front_matter_times(&format!("---\n{y}")).0)
+        .unwrap_or(recorded)
 }
 
 #[cfg(test)]
@@ -61,7 +66,14 @@ mod tests {
         assert_eq!(created(500, None), 500);
         assert_eq!(created(500, Some("title: x\ntags: [a]")), 500);
         assert_eq!(created(500, Some("created: 1970-01-02T00:00:00Z")), 86_400);
-        assert_eq!(created(500, Some("date: 1970-01-03T00:00:00Z\ncreated: 1970-01-02T00:00:00Z")), 86_400, "created before date");
+        assert_eq!(
+            created(
+                500,
+                Some("date: 1970-01-03T00:00:00Z\ncreated: 1970-01-02T00:00:00Z")
+            ),
+            86_400,
+            "created before date"
+        );
         assert_eq!(created(0, Some("date: 1970-01-03T00:00:00Z")), 2 * 86_400);
         assert_eq!(created(500, Some("created: someday")), 500);
     }

@@ -74,7 +74,7 @@ jobs:
           # mingw on 22.04 targets an old Windows by default; sqlite needs Vista+ APIs (GetTickCount64).
           CFLAGS_x86_64_pc_windows_gnu: -D_WIN32_WINNT=0x0A00
         run: |
-          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then cargo clippy --locked --target wasm32-unknown-unknown --bin quiet_md; exit; fi
+          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then cargo clippy --locked --target wasm32-unknown-unknown --bin atonacht; exit; fi
           if [ "${{ matrix.target }}" = aarch64-linux-android ]; then
             zsh -c 'export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME; source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p quiet_md -p fdl_core -- -D warnings'; exit
           fi
@@ -183,7 +183,7 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         run: |
           sudo softwareupdate --install-rosetta --agree-to-license
-          cargo test --release --locked --no-fail-fast --target x86_64-apple-darwin --bin quiet_md update::tests
+          cargo test --release --locked --no-fail-fast --target x86_64-apple-darwin --bin atonacht update::tests
 
       # The packages as shipped, end to end (src/selftest.rs): unpacked into a
       # path with spaces and CJK, each runs its built-in scenarios on a
@@ -193,7 +193,7 @@ jobs:
         run: |
           status=0
           for arch in arm64 x86_64; do
-            scripts/self-test-macos.sh dist-release.*/quiet-md-*-macos-$arch-unsigned.zip "self-test/macos-$arch" || status=1
+            scripts/self-test-macos.sh dist-release.*/atonacht-*-macos-$arch-unsigned.zip "self-test/macos-$arch" || status=1
           done
           exit $status
 
@@ -214,8 +214,8 @@ jobs:
         with:
           name: macos-validation-packages
           path: |
-            dist-release.*/quiet-md-*-macos-*-unsigned.zip
-            dist-release.*/quiet-md-*-macos-*-unsigned.zip.sha256
+            dist-release.*/atonacht-*-macos-*-unsigned.zip
+            dist-release.*/atonacht-*-macos-*-unsigned.zip.sha256
           if-no-files-found: error
           retention-days: 7
 
@@ -276,7 +276,7 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         shell: pwsh
         run: |
-          $setup = Get-ChildItem dist/windows/unsigned/quiet-md-*-windows-x64-setup.exe | Select-Object -First 1
+          $setup = Get-ChildItem dist/windows/unsigned/atonacht-*-windows-x64-setup.exe | Select-Object -First 1
           & scripts/self-test-windows.ps1 -Installer $setup.FullName -Output self-test/windows-x64
           if ($LASTEXITCODE -ne 0) { throw 'Release self-test failed' }
 
@@ -297,8 +297,8 @@ jobs:
         with:
           name: windows-x64-package
           path: |
-            dist/windows/unsigned/quiet-md-*-windows-x64-setup.exe
-            dist/windows/unsigned/quiet-md-*-windows-x64-setup.exe.sha256
+            dist/windows/unsigned/atonacht-*-windows-x64-setup.exe
+            dist/windows/unsigned/atonacht-*-windows-x64-setup.exe.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -356,7 +356,7 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         run: |
           rustup target add wasm32-unknown-unknown
-          cargo check --locked --target wasm32-unknown-unknown --bin quiet_md
+          cargo check --locked --target wasm32-unknown-unknown --bin atonacht
           cargo check --locked --target wasm32-unknown-unknown -p quiet_web_sync
 
       - name: Verify Linux package

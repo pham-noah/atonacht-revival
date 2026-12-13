@@ -5,29 +5,40 @@
 
 use super::{Backend, Issue, Kind, utf16_map, utf16_to_byte};
 use objc2::encode::{Encode, Encoding};
+use objc2::msg_send;
 use objc2::rc::{Retained, autoreleasepool};
 use objc2::runtime::{AnyClass, AnyObject, Bool};
-use objc2::msg_send;
 use objc2_foundation::{NSArray, NSString};
 use std::ops::Range;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct NSRange { location: usize, length: usize }
+struct NSRange {
+    location: usize,
+    length: usize,
+}
 unsafe impl Encode for NSRange {
     const ENCODING: Encoding = Encoding::Struct("_NSRange", &[usize::ENCODING, usize::ENCODING]);
 }
 /// NSNotFound.
 const NOT_FOUND: usize = isize::MAX as usize;
 
-pub struct Ios { checker: Retained<AnyObject> }
+pub struct Ios {
+    checker: Retained<AnyObject>,
+}
 
 // One thread at a time (`spelling::LOCK`).
 unsafe impl Send for Ios {}
 unsafe impl Sync for Ios {}
 
 fn strings(a: Option<Retained<NSArray<NSString>>>) -> Vec<String> {
-    a.map(|a| a.iter().map(|s| s.to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default()
+    a.map(|a| {
+        a.iter()
+            .map(|s| s.to_string())
+            .filter(|s| !s.is_empty())
+            .collect()
+    })
+    .unwrap_or_default()
 }
 
 impl Ios {
@@ -43,12 +54,19 @@ impl Ios {
 
 impl Backend for Ios {
     fn languages(&self) -> Vec<String> {
-        let Some(cls) = AnyClass::get(c"UITextChecker") else { return vec![] };
+        let Some(cls) = AnyClass::get(c"UITextChecker") else {
+            return vec![];
+        };
         autoreleasepool(|_| strings(unsafe { msg_send![cls, availableLanguages] }))
     }
 
     fn check(&self, masked: &str, lang: Option<&str>, _grammar: bool) -> Vec<Issue> {
-        let Some(lang) = lang.map(str::to_string).or_else(|| self.languages().into_iter().next()) else { return vec![] };
+        let Some(lang) = lang
+            .map(str::to_string)
+            .or_else(|| self.languages().into_iter().next())
+        else {
+            return vec![];
+        };
         autoreleasepool(|_| {
             let map = utf16_map(masked);
             let n = map.len() - 1;
@@ -56,9 +74,19 @@ impl Backend for Ios {
             let mut out = vec![];
             let mut at = 0usize;
             while at < n {
-                let r: NSRange = unsafe { msg_send![&*self.checker, rangeOfMisspelledWordInString: &*s, range: NSRange { location: 0, length: n }, startingAt: at as isize, wrap: Bool::NO, language: &*l] };
-                if r.location == NOT_FOUND || r.length == 0 || r.location < at { break }
-                out.push(Issue { range: utf16_to_byte(&map, r.location)..utf16_to_byte(&map, r.location + r.length), kind: Kind::Spelling, detail: String::new(), guesses: vec![] });
+                let r: NSRange = unsafe {
+                    msg_send![&*self.checker, rangeOfMisspelledWordInString: &*s, range: NSRange { location: 0, length: n }, startingAt: at as isize, wrap: Bool::NO, language: &*l]
+                };
+                if r.location == NOT_FOUND || r.length == 0 || r.location < at {
+                    break;
+                }
+                out.push(Issue {
+                    range: utf16_to_byte(&map, r.location)
+                        ..utf16_to_byte(&map, r.location + r.length),
+                    kind: Kind::Spelling,
+                    detail: String::new(),
+                    guesses: vec![],
+                });
                 at = r.location + r.length;
             }
             out
@@ -66,11 +94,21 @@ impl Backend for Ios {
     }
 
     fn guesses(&self, text: &str, range: Range<usize>, lang: Option<&str>) -> Vec<String> {
-        let Some(lang) = lang.map(str::to_string).or_else(|| self.languages().into_iter().next()) else { return vec![] };
+        let Some(lang) = lang
+            .map(str::to_string)
+            .or_else(|| self.languages().into_iter().next())
+        else {
+            return vec![];
+        };
         autoreleasepool(|_| {
-            let r = NSRange { location: text[..range.start].encode_utf16().count(), length: text[range].encode_utf16().count() };
+            let r = NSRange {
+                location: text[..range.start].encode_utf16().count(),
+                length: text[range].encode_utf16().count(),
+            };
             let (s, l) = (NSString::from_str(text), NSString::from_str(&lang));
-            strings(unsafe { msg_send![&*self.checker, guessesForWordRange: r, inString: &*s, language: &*l] })
+            strings(unsafe {
+                msg_send![&*self.checker, guessesForWordRange: r, inString: &*s, language: &*l]
+            })
         })
     }
 }

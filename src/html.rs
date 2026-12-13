@@ -85,28 +85,39 @@ a { color: $a.color|inherit:#0f5492$; text-decoration: $a.underline:underline$; 
 "#;
 
 /// The document as a standalone page, always in the light colours (it is printed or opened elsewhere).
-pub fn to_html(doc: &Document, opts: &Options) -> String { crate::theme::light(|| page(doc, opts)) }
+pub fn to_html(doc: &Document, opts: &Options) -> String {
+    crate::theme::light(|| page(doc, opts))
+}
 
 fn page(doc: &Document, opts: &Options) -> String {
     let title = crate::settings::display_title(&doc.title.text);
     let sheet = sheet(opts.style);
     let mut out = String::new();
-    let _ = write!(out, "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'; object-src 'none'; base-uri 'none'\"><title>{}</title><style>{sheet}</style></head><body>", esc(&title));
+    let _ = write!(
+        out,
+        "<!DOCTYPE html>\n<html lang=\"zh-CN\"><head><meta charset=\"utf-8\"><meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'; object-src 'none'; base-uri 'none'\"><title>{}</title><style>{sheet}</style></head><body>",
+        esc(&title)
+    );
     if let Some(c) = &doc.cover
         && let Some(uri) = data_uri(&c.src)
     {
-        let _ = write!(out, "<div class=\"cover\" style=\"background-image:url('{uri}')\"></div>");
+        let _ = write!(
+            out,
+            "<div class=\"cover\" style=\"background-image:url('{uri}')\"></div>"
+        );
     }
     if let Some(i) = &doc.icon {
         let _ = write!(out, "<div class=\"icon\">{}</div>", esc(i));
     }
     let _ = write!(out, "<h1 class=\"title\">{}</h1>", esc(&title));
-    let w = Writer { opts, headings: crate::editor::core::heading_orders(&doc.blocks) };
+    let w = Writer {
+        opts,
+        headings: crate::editor::core::heading_orders(&doc.blocks),
+    };
     w.blocks(&doc.blocks, 0, &mut out);
     out.push_str("</body></html>\n");
     out
 }
-
 
 /// The stylesheet for theme `st` at the reader's 文档字体 and 正文字号: `CSS` with each
 /// value the theme changes from craft's filled in, then what `CSS` doesn't set.
@@ -117,7 +128,9 @@ fn sheet(st: &Style) -> String {
     let mut rest = CSS;
     while let Some(i) = rest.find('$') {
         out.push_str(&rest[..i]);
-        let (slot, after) = rest[i + 1..].split_once('$').unwrap_or((&rest[i + 1..], ""));
+        let (slot, after) = rest[i + 1..]
+            .split_once('$')
+            .unwrap_or((&rest[i + 1..], ""));
         let (key, literal) = slot.split_once(':').unwrap_or((slot, ""));
         out.push_str(&v.slot(key, literal).unwrap_or_else(|| literal.to_string()));
         rest = after;
@@ -127,41 +140,83 @@ fn sheet(st: &Style) -> String {
     out
 }
 
-struct Values<'a> { st: &'a Style, base: &'a Style }
+struct Values<'a> {
+    st: &'a Style,
+    base: &'a Style,
+}
 
 impl Values<'_> {
     /// What slot `key` (`key|fallback`) holds for this theme, `None` while it gives what craft gives.
     fn slot(&self, key: &str, literal: &str) -> Option<String> {
         let (key, fallback) = key.split_once('|').unwrap_or((key, "inherit"));
         let (st, base) = (self.st, self.base);
-        let kind = themes::PROPS.iter().find(|p| p.key == key).map(|p| p.kind)?;
+        let kind = themes::PROPS
+            .iter()
+            .find(|p| p.key == key)
+            .map(|p| p.kind)?;
         match kind {
             Kind::Color => {
                 let c = st.color(key);
-                if rgba8(c) == rgba8(base.color(key)) { return None }
-                Some(match c { Some(c) => css(c), None => match fallback.contains('.') { true => st.color(fallback).map_or_else(|| "inherit".into(), css), false => fallback.into() } })
+                if rgba8(c) == rgba8(base.color(key)) {
+                    return None;
+                }
+                Some(match c {
+                    Some(c) => css(c),
+                    None => match fallback.contains('.') {
+                        true => st.color(fallback).map_or_else(|| "inherit".into(), css),
+                        false => fallback.into(),
+                    },
+                })
             }
             Kind::Font => {
-                let f = if key == "pre.font" { st.font(key) } else { themes::doc_font_in(st, key) };
+                let f = if key == "pre.font" {
+                    st.font(key)
+                } else {
+                    themes::doc_font_in(st, key)
+                };
                 (f != base.font(key)).then(|| font_stack(f, key == "pre.font"))
             }
             Kind::Len | Kind::Weight => {
                 // the title and headings are one scale: a theme that sizes any of them gives all of their metrics (feishu's
                 // title is craft's 34, its h1 its own 26, and the page's 21px title came out smaller than the h1)
-                let scale = key.starts_with("title.") || key.starts_with('h') && key[1..].starts_with(|c: char| c.is_ascii_digit());
-                let own = st.num(key) != base.num(key) || scale && ["title.size", "h1.size", "h2.size", "h3.size", "h4.size", "h5.size"].iter().any(|k| st.num(k) != base.num(k));
-                let lit = literal.strip_suffix("px").and_then(|n| n.parse::<f32>().ok());
+                let scale = key.starts_with("title.")
+                    || key.starts_with('h') && key[1..].starts_with(|c: char| c.is_ascii_digit());
+                let own = st.num(key) != base.num(key)
+                    || scale
+                        && [
+                            "title.size",
+                            "h1.size",
+                            "h2.size",
+                            "h3.size",
+                            "h4.size",
+                            "h5.size",
+                        ]
+                        .iter()
+                        .any(|k| st.num(k) != base.num(k));
+                let lit = literal
+                    .strip_suffix("px")
+                    .and_then(|n| n.parse::<f32>().ok());
                 // a type metric keeps the page's own size until the theme changes it, and follows 正文字号 like the note
                 let n = match lit {
-                    Some(lit) if scaled(key) => themes::doc_len_in(st, if own { st.num(key) } else { lit }),
+                    Some(lit) if scaled(key) => {
+                        themes::doc_len_in(st, if own { st.num(key) } else { lit })
+                    }
                     _ if own => st.num(key),
                     _ => return None,
                 };
-                if !own && Some(n) == lit { return None }
-                Some(if literal.ends_with("px") { format!("{}px", css_num(n)) } else { css_num(n) })
+                if !own && Some(n) == lit {
+                    return None;
+                }
+                Some(if literal.ends_with("px") {
+                    format!("{}px", css_num(n))
+                } else {
+                    css_num(n)
+                })
             }
-            Kind::Strike => (st.flag(key) != base.flag(key)).then(|| if st.flag(key) { "line-through" } else { "none" }.into()),
-            Kind::Underline => (st.flag(key) != base.flag(key)).then(|| if st.flag(key) { "underline" } else { "none" }.into()),
+            Kind::Strike => (st.flag(key) != base.flag(key))
+                .then(|| if st.flag(key) { "line-through" } else { "none" }.into()),
+            Kind::Underline => (st.flag(key) != base.flag(key))
+                .then(|| if st.flag(key) { "underline" } else { "none" }.into()),
             _ => None,
         }
     }
@@ -171,51 +226,139 @@ impl Values<'_> {
         let (st, base) = (self.st, self.base);
         let len = |k: &str| themes::doc_len_in(st, st.num(k));
         let body = themes::doc_font_in(st, "page.font");
-        if rgba8(st.color("page.bg")) != rgba8(base.color("page.bg")) && let Some(c) = st.color("page.bg") {
+        if rgba8(st.color("page.bg")) != rgba8(base.color("page.bg"))
+            && let Some(c) = st.color("page.bg")
+        {
             let _ = write!(out, "body{{background:{}}}", css(c));
         }
         let mut rule = |sel: &str, decls: Vec<(&str, Option<String>)>| {
-            let decls: Vec<_> = decls.into_iter().filter_map(|(p, v)| v.map(|v| format!("{p}:{v}"))).collect();
-            if !decls.is_empty() { let _ = write!(out, "{sel}{{{}}}", decls.join(";")); }
+            let decls: Vec<_> = decls
+                .into_iter()
+                .filter_map(|(p, v)| v.map(|v| format!("{p}:{v}")))
+                .collect();
+            if !decls.is_empty() {
+                let _ = write!(out, "{sel}{{{}}}", decls.join(";"));
+            }
         };
-        let font = |k: &str| { let f = themes::doc_font_in(st, k); (f != body).then(|| font_stack(f, false)) };
-        let color = |k: &str| st.color(k).filter(|c| rgba8(Some(*c)) != rgba8(base.color(k))).map(css);
-        rule("h1.title", vec![("font-family", font("title.font")), ("color", color("title.color"))]);
+        let font = |k: &str| {
+            let f = themes::doc_font_in(st, k);
+            (f != body).then(|| font_stack(f, false))
+        };
+        let color = |k: &str| {
+            st.color(k)
+                .filter(|c| rgba8(Some(*c)) != rgba8(base.color(k)))
+                .map(css)
+        };
+        rule(
+            "h1.title",
+            vec![
+                ("font-family", font("title.font")),
+                ("color", color("title.color")),
+            ],
+        );
         for l in 1..=9 {
             let h = |p: &str| format!("h{l}.{p}");
             // `.h5` sets h5 … h9 together, and h3 … h9 take `.h`'s weight: a level that differs is written on its own
-            let differs = |p: &str, n: f32| (l > 5 && st.num(&h(p)) != st.num(&format!("h5.{p}"))).then(|| format!("{}px", css_num(n)));
-            let weight = (l > 2 && st.num(&h("weight")) != base.num(&h("weight"))).then(|| css_num(st.num(&h("weight"))));
-            let line = (l >= 5 && len(&h("line")) != len("page.line")).then(|| format!("{}px", css_num(len(&h("line")))));
-            rule(&format!(".h{l}"), vec![
-                ("font-family", font(&h("font"))), ("color", color(&h("color"))), ("font-weight", weight), ("line-height", line),
-                ("font-size", differs("size", len(&h("size")))), ("margin-top", differs("mt", st.num(&h("mt")))),
-                ("margin-bottom", (l >= 5 && st.num(&h("mb")) != st.num("p.gap")).then(|| format!("{}px", css_num(st.num(&h("mb")))))),
-            ]);
+            let differs = |p: &str, n: f32| {
+                (l > 5 && st.num(&h(p)) != st.num(&format!("h5.{p}")))
+                    .then(|| format!("{}px", css_num(n)))
+            };
+            let weight = (l > 2 && st.num(&h("weight")) != base.num(&h("weight")))
+                .then(|| css_num(st.num(&h("weight"))));
+            let line = (l >= 5 && len(&h("line")) != len("page.line"))
+                .then(|| format!("{}px", css_num(len(&h("line")))));
+            rule(
+                &format!(".h{l}"),
+                vec![
+                    ("font-family", font(&h("font"))),
+                    ("color", color(&h("color"))),
+                    ("font-weight", weight),
+                    ("line-height", line),
+                    ("font-size", differs("size", len(&h("size")))),
+                    ("margin-top", differs("mt", st.num(&h("mt")))),
+                    (
+                        "margin-bottom",
+                        (l >= 5 && st.num(&h("mb")) != st.num("p.gap"))
+                            .then(|| format!("{}px", css_num(st.num(&h("mb"))))),
+                    ),
+                ],
+            );
         }
-        rule("strong", vec![("font-weight", (st.num("strong.weight") != 700.).then(|| css_num(st.num("strong.weight")))), ("color", color("strong.color"))]);
+        rule(
+            "strong",
+            vec![
+                (
+                    "font-weight",
+                    (st.num("strong.weight") != 700.).then(|| css_num(st.num("strong.weight"))),
+                ),
+                ("color", color("strong.color")),
+            ],
+        );
         rule("em", vec![("color", color("em.color"))]);
         rule("code", vec![("color", color("code.color"))]);
-        rule("a", vec![("text-decoration-color", color("a.underline-color"))]);
-        rule(".quote", vec![("color", color("quote.color")), ("font-style", st.flag("quote.italic").then(|| "italic".into()))]);
-        let hr = |s: &Style| (s.line("hr.style"), s.num("hr.width"), rgba8(s.color("hr.color")));
+        rule(
+            "a",
+            vec![("text-decoration-color", color("a.underline-color"))],
+        );
+        rule(
+            ".quote",
+            vec![
+                ("color", color("quote.color")),
+                (
+                    "font-style",
+                    st.flag("quote.italic").then(|| "italic".into()),
+                ),
+            ],
+        );
+        let hr = |s: &Style| {
+            (
+                s.line("hr.style"),
+                s.num("hr.width"),
+                rgba8(s.color("hr.color")),
+            )
+        };
         if hr(st) != hr(base) {
-            let style = match st.line("hr.style") { LineStyle::Dotted => "dotted", LineStyle::Solid => "solid", LineStyle::Dashed => "dashed" };
-            let c = st.color("hr.color").or(st.color("page.color")).map(css).unwrap_or_default();
-            let _ = write!(out, "hr{{height:0;background:none;border-top:{}px {style} {c}}}", css_num(st.num("hr.width")));
+            let style = match st.line("hr.style") {
+                LineStyle::Dotted => "dotted",
+                LineStyle::Solid => "solid",
+                LineStyle::Dashed => "dashed",
+            };
+            let c = st
+                .color("hr.color")
+                .or(st.color("page.color"))
+                .map(css)
+                .unwrap_or_default();
+            let _ = write!(
+                out,
+                "hr{{height:0;background:none;border-top:{}px {style} {c}}}",
+                css_num(st.num("hr.width"))
+            );
         }
     }
 }
 
 /// A colour as a theme file writes it (8 bits a channel), to compare.
-fn rgba8(c: Option<Hsla>) -> Option<[u8; 4]> { c.map(|c| { let c = c.to_rgb(); [c.r, c.g, c.b, c.a].map(|v| (v * 255.).round() as u8) }) }
+fn rgba8(c: Option<Hsla>) -> Option<[u8; 4]> {
+    c.map(|c| {
+        let c = c.to_rgb();
+        [c.r, c.g, c.b, c.a].map(|v| (v * 255.).round() as u8)
+    })
+}
 
 /// Type metrics, which 正文字号 scales.
-fn scaled(key: &str) -> bool { key.ends_with(".size") && key != "task.size" || key.ends_with(".line") || key == "table.line-height" }
+fn scaled(key: &str) -> bool {
+    key.ends_with(".size") && key != "task.size"
+        || key.ends_with(".line")
+        || key == "table.line-height"
+}
 
 /// Family `f` with fallbacks for what it lacks (CJK, or a monospace face).
 fn font_stack(f: &str, mono: bool) -> String {
-    let fallback = if mono { "ui-monospace, Menlo, monospace" } else { "-apple-system, \"PingFang SC\", sans-serif" };
+    let fallback = if mono {
+        "ui-monospace, Menlo, monospace"
+    } else {
+        "-apple-system, \"PingFang SC\", sans-serif"
+    };
     match f {
         themes::SYSTEM => fallback.into(),
         ".AppleSystemUIFontMonospaced" => "ui-monospace, \"SF Mono\", Menlo, monospace".into(),
@@ -237,9 +380,18 @@ impl Writer<'_> {
 
     fn block(&self, b: &Block, siblings: &[Block], idx: usize, depth: usize, out: &mut String) {
         // A block background wraps the block and its children.
-        match b.bg.as_ref().filter(|_| b.kind.takes_bg()).and_then(|c| self.opts.style.named("background", &c.0)) {
+        match b
+            .bg
+            .as_ref()
+            .filter(|_| b.kind.takes_bg())
+            .and_then(|c| self.opts.style.named("background", &c.0))
+        {
             Some(fill) => {
-                let _ = write!(out, "<div class=\"bgb\" style=\"background:{}\">", css(fill));
+                let _ = write!(
+                    out,
+                    "<div class=\"bgb\" style=\"background:{}\">",
+                    css(fill)
+                );
                 self.block_body(b, siblings, idx, depth, out);
                 out.push_str("</div>");
             }
@@ -247,7 +399,14 @@ impl Writer<'_> {
         }
     }
 
-    fn block_body(&self, b: &Block, siblings: &[Block], idx: usize, depth: usize, out: &mut String) {
+    fn block_body(
+        &self,
+        b: &Block,
+        siblings: &[Block],
+        idx: usize,
+        depth: usize,
+        out: &mut String,
+    ) {
         let align = match b.align {
             Align::Left => "",
             Align::Center => " style=\"text-align:center\"",
@@ -262,29 +421,62 @@ impl Writer<'_> {
                 {
                     let _ = write!(out, "<div class=\"mathb\">{}</div>", math(&src));
                 } else {
-                    let _ = write!(out, "<div class=\"b\"{align}>{}</div>", inline(&b.text, self.opts.style));
+                    let _ = write!(
+                        out,
+                        "<div class=\"b\"{align}>{}</div>",
+                        inline(&b.text, self.opts.style)
+                    );
                 }
                 self.kids(b, depth, out);
             }
             BlockKind::Heading { level, .. } => {
-                let n = self.headings.get(&b.id).map(|n| format!("<span class=\"hn\">{}</span>", esc(n))).unwrap_or_default();
-                let _ = write!(out, "<div class=\"b h h{}\"{align}>{n}{}</div>", level.clamp(&1, &9), inline(&b.text, self.opts.style));
+                let n = self
+                    .headings
+                    .get(&b.id)
+                    .map(|n| format!("<span class=\"hn\">{}</span>", esc(n)))
+                    .unwrap_or_default();
+                let _ = write!(
+                    out,
+                    "<div class=\"b h h{}\"{align}>{n}{}</div>",
+                    level.clamp(&1, &9),
+                    inline(&b.text, self.opts.style)
+                );
                 self.kids(b, depth, out);
             }
             BlockKind::Bullet | BlockKind::Ordered { .. } | BlockKind::Todo { .. } => {
                 let (marker, body_class) = match b.kind {
-                    BlockKind::Bullet => (format!("<span class=\"dot\"><i class=\"d{}\"></i></span>", depth % 3), ""),
-                    BlockKind::Ordered { .. } => (
+                    BlockKind::Bullet => (
                         format!(
-                            "<span class=\"mk\">{}</span>",
-                            crate::editor::core::ordered_marker(crate::editor::core::ordered_number(siblings, idx), depth)
+                            "<span class=\"dot\"><i class=\"d{}\"></i></span>",
+                            depth % 3
                         ),
                         "",
                     ),
-                    BlockKind::Todo { done } => (format!("<span class=\"box{}\"></span>", if done { " on" } else { "" }), if done { " done" } else { "" }),
+                    BlockKind::Ordered { .. } => (
+                        format!(
+                            "<span class=\"mk\">{}</span>",
+                            crate::editor::core::ordered_marker(
+                                crate::editor::core::ordered_number(siblings, idx),
+                                depth
+                            )
+                        ),
+                        "",
+                    ),
+                    BlockKind::Todo { done } => (
+                        format!(
+                            "<span class=\"box{}\"></span>",
+                            if done { " on" } else { "" }
+                        ),
+                        if done { " done" } else { "" },
+                    ),
                     _ => unreachable!(),
                 };
-                let _ = write!(out, "<div class=\"li\">{marker}<div class=\"lb\"><div class=\"{}\"{align}>{}</div>", body_class.trim(), inline(&b.text, self.opts.style));
+                let _ = write!(
+                    out,
+                    "<div class=\"li\">{marker}<div class=\"lb\"><div class=\"{}\"{align}>{}</div>",
+                    body_class.trim(),
+                    inline(&b.text, self.opts.style)
+                );
                 if !b.children.is_empty() {
                     out.push_str("<div>");
                     self.blocks(&b.children, depth + 1, out);
@@ -308,13 +500,38 @@ impl Writer<'_> {
                 self.blocks(&b.children, depth, out);
                 out.push_str("</div>");
             }
-            BlockKind::Callout { emoji, bg, border, text_color, .. } => {
+            BlockKind::Callout {
+                emoji,
+                bg,
+                border,
+                text_color,
+                ..
+            } => {
                 // no colour of its own: what the editor draws, the feishu base's light orange or craft's
                 let st = self.opts.style;
-                let (fill, line) = if st.feishu { (st.named("callout", "light-orange"), st.callout_border("orange")) } else { (None, None) };
-                let fill = bg.as_ref().and_then(|c| st.named("callout", &c.0)).or(fill).unwrap_or(theme::c(theme::craft::O50));
-                let line = border.as_ref().and_then(|c| st.callout_border(&c.0)).or(line).unwrap_or(theme::c(theme::craft::O200));
-                let color = text_color.as_ref().and_then(|c| self.opts.style.named("color", &c.0)).map(|c| format!("color:{};", css(c))).unwrap_or_default();
+                let (fill, line) = if st.feishu {
+                    (
+                        st.named("callout", "light-orange"),
+                        st.callout_border("orange"),
+                    )
+                } else {
+                    (None, None)
+                };
+                let fill = bg
+                    .as_ref()
+                    .and_then(|c| st.named("callout", &c.0))
+                    .or(fill)
+                    .unwrap_or(theme::c(theme::craft::O50));
+                let line = border
+                    .as_ref()
+                    .and_then(|c| st.callout_border(&c.0))
+                    .or(line)
+                    .unwrap_or(theme::c(theme::craft::O200));
+                let color = text_color
+                    .as_ref()
+                    .and_then(|c| self.opts.style.named("color", &c.0))
+                    .map(|c| format!("color:{};", css(c)))
+                    .unwrap_or_default();
                 let _ = write!(
                     out,
                     "<div class=\"callout\" style=\"background:{};border-color:{};{color}\"><span class=\"em\">{}</span><div class=\"cb\">",
@@ -326,12 +543,23 @@ impl Writer<'_> {
                 out.push_str("</div></div>");
             }
             BlockKind::Divider => out.push_str("<hr>"),
-            BlockKind::Image { src, width, height, caption, crop, .. } => {
+            BlockKind::Image {
+                src,
+                width,
+                height,
+                caption,
+                crop,
+                ..
+            } => {
                 let _ = write!(out, "<div class=\"img\"{align}>");
                 match data_uri(src) {
                     Some(uri) => out.push_str(&image(&uri, *width, *height, *crop)),
                     None => {
-                        let _ = write!(out, "<div class=\"raw\">{}</div>", esc(crate::settings::tr("图片不可用", "Image unavailable")));
+                        let _ = write!(
+                            out,
+                            "<div class=\"raw\">{}</div>",
+                            esc(crate::settings::tr("图片不可用", "Image unavailable"))
+                        );
                     }
                 }
                 if let Some(c) = caption.as_ref().filter(|c| !c.is_empty()) {
@@ -342,10 +570,29 @@ impl Writer<'_> {
             BlockKind::Table(t) => self.table(t, out),
             BlockKind::Grid => {
                 out.push_str("<div class=\"grid\">");
-                let total: f32 = b.children.iter().map(|c| if let BlockKind::Column { ratio } = c.kind { ratio } else { 1. }).sum::<f32>().max(0.01);
+                let total: f32 = b
+                    .children
+                    .iter()
+                    .map(|c| {
+                        if let BlockKind::Column { ratio } = c.kind {
+                            ratio
+                        } else {
+                            1.
+                        }
+                    })
+                    .sum::<f32>()
+                    .max(0.01);
                 for col in &b.children {
-                    let ratio = if let BlockKind::Column { ratio } = col.kind { ratio } else { 1. };
-                    let _ = write!(out, "<div class=\"col\" style=\"flex:{:.4} 1 0\">", ratio / total);
+                    let ratio = if let BlockKind::Column { ratio } = col.kind {
+                        ratio
+                    } else {
+                        1.
+                    };
+                    let _ = write!(
+                        out,
+                        "<div class=\"col\" style=\"flex:{:.4} 1 0\">",
+                        ratio / total
+                    );
                     self.blocks(&col.children, depth, out);
                     out.push_str("</div>");
                 }
@@ -363,7 +610,14 @@ impl Writer<'_> {
                     out.push_str("<table>");
                     for (i, row) in grid.iter().enumerate() {
                         out.push_str("<tr>");
-                        for cell in row { let _ = write!(out, "<{0}>{1}</{0}>", if i == 0 { "th" } else { "td" }, esc(cell)); }
+                        for cell in row {
+                            let _ = write!(
+                                out,
+                                "<{0}>{1}</{0}>",
+                                if i == 0 { "th" } else { "td" },
+                                esc(cell)
+                            );
+                        }
                         out.push_str("</tr>");
                     }
                     out.push_str("</table>");
@@ -372,14 +626,27 @@ impl Writer<'_> {
             // A 画板 as an inline SVG of its scene (images inlined).
             BlockKind::Board(bd) => {
                 if !bd.elements.is_empty() {
-                    let _ = write!(out, "<div class=\"board\">{}</div>", bd.svg_in(&crate::store::Store::active_dir()));
+                    let _ = write!(
+                        out,
+                        "<div class=\"board\">{}</div>",
+                        bd.svg_in(&crate::store::Store::active_dir())
+                    );
                 }
             }
             BlockKind::Countdown(c) => {
                 // The add-on's face as of the export.
                 let left = c.remaining(crate::time::now_ms());
-                let parts = [(left / 86_400, crate::settings::text("天")), (left / 3600 % 24, crate::settings::text("时")), (left / 60 % 60, crate::settings::text("分")), (left % 60, crate::settings::text("秒"))];
-                let _ = write!(out, "<div class=\"countdown\" style=\"--cd:{}\">", esc(&c.color));
+                let parts = [
+                    (left / 86_400, crate::settings::text("天")),
+                    (left / 3600 % 24, crate::settings::text("时")),
+                    (left / 60 % 60, crate::settings::text("分")),
+                    (left % 60, crate::settings::text("秒")),
+                ];
+                let _ = write!(
+                    out,
+                    "<div class=\"countdown\" style=\"--cd:{}\">",
+                    esc(&c.color)
+                );
                 for (i, (v, unit)) in parts.iter().enumerate() {
                     if i > 0 {
                         out.push_str("<b class=\"sep\">:</b>");
@@ -391,17 +658,30 @@ impl Writer<'_> {
             BlockKind::SubPageList => {
                 out.push_str("<div class=\"subpages\">");
                 for t in self.opts.sub_pages {
-                    let _ = write!(out, "<div>📄 {}</div>", esc(&crate::settings::display_title(t)));
+                    let _ = write!(
+                        out,
+                        "<div>📄 {}</div>",
+                        esc(&crate::settings::display_title(t))
+                    );
                 }
                 out.push_str("</div>");
             }
             BlockKind::Raw { xml, .. } => match crate::docxml::raw_summary(xml) {
                 (text, Some(link)) if crate::paste::link_ok(&link) => {
                     let label = if text.is_empty() { &link } else { &text };
-                    let _ = write!(out, "<div class=\"raw\"><a href=\"{}\">{}</a></div>", esc(&link), esc(label));
+                    let _ = write!(
+                        out,
+                        "<div class=\"raw\"><a href=\"{}\">{}</a></div>",
+                        esc(&link),
+                        esc(label)
+                    );
                 }
                 (text, _) if !text.is_empty() => {
-                    let _ = write!(out, "<div class=\"raw\">{}</div>", esc(&text).replace('\n', "<br>"));
+                    let _ = write!(
+                        out,
+                        "<div class=\"raw\">{}</div>",
+                        esc(&text).replace('\n', "<br>")
+                    );
                 }
                 _ => {}
             },
@@ -441,11 +721,23 @@ impl Writer<'_> {
                 let head = r < t.header_rows || (t.header_col && c == 0);
                 let tag = if head { "th" } else { "td" };
                 let mut style = String::new();
-                if let Some(bg) = cell.bg.as_ref().and_then(|b| self.opts.style.named("background", &b.0)) {
+                if let Some(bg) = cell
+                    .bg
+                    .as_ref()
+                    .and_then(|b| self.opts.style.named("background", &b.0))
+                {
                     let _ = write!(style, "background:{};", css(bg));
                 }
-                if let Some(v) = cell.valign.as_ref().filter(|v| matches!(v.as_str(), "top" | "center" | "middle" | "bottom")) {
-                    let _ = write!(style, "vertical-align:{};", if v == "center" { "middle" } else { v.as_str() });
+                if let Some(v) = cell
+                    .valign
+                    .as_ref()
+                    .filter(|v| matches!(v.as_str(), "top" | "center" | "middle" | "bottom"))
+                {
+                    let _ = write!(
+                        style,
+                        "vertical-align:{};",
+                        if v == "center" { "middle" } else { v.as_str() }
+                    );
                 }
                 let _ = write!(out, "<{tag}");
                 if cell.rowspan > 1 {
@@ -478,7 +770,9 @@ fn image(uri: &str, width: Option<f32>, height: Option<f32>, crop: Option<[f32; 
             )
         }
         _ => {
-            let size = width.map(|w| format!(" style=\"width:{w:.0}px\"")).unwrap_or_default();
+            let size = width
+                .map(|w| format!(" style=\"width:{w:.0}px\""))
+                .unwrap_or_default();
             format!("<img src=\"{uri}\"{size}>")
         }
     }
@@ -489,14 +783,30 @@ fn image(uri: &str, width: Option<f32>, height: Option<f32>, crop: Option<[f32; 
 fn data_uri(src: &str) -> Option<String> {
     use base64::Engine;
     if src.starts_with("data:") {
-        let encoded = ["data:image/png;base64,", "data:image/jpeg;base64,", "data:image/jpg;base64,", "data:image/gif;base64,", "data:image/webp;base64,", "data:image/bmp;base64,"]
-            .iter().find_map(|prefix| src.strip_prefix(prefix))?;
-        return (encoded.len() <= 28 * 1024 * 1024 && base64::engine::general_purpose::STANDARD.decode(encoded).is_ok())
-            .then(|| src.to_string());
+        let encoded = [
+            "data:image/png;base64,",
+            "data:image/jpeg;base64,",
+            "data:image/jpg;base64,",
+            "data:image/gif;base64,",
+            "data:image/webp;base64,",
+            "data:image/bmp;base64,",
+        ]
+        .iter()
+        .find_map(|prefix| src.strip_prefix(prefix))?;
+        return (encoded.len() <= 28 * 1024 * 1024
+            && base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .is_ok())
+        .then(|| src.to_string());
     }
     let remote = src.starts_with("http://") || src.starts_with("https://");
-    let path = if remote { crate::editor::image::cached_remote(src) } else { crate::store::export_path(src) };
-    let Some(bytes) = path.and_then(|p| crate::store::read_bounded(&p, 20 * 1024 * 1024).ok()) else {
+    let path = if remote {
+        crate::editor::image::cached_remote(src)
+    } else {
+        crate::store::export_path(src)
+    };
+    let Some(bytes) = path.and_then(|p| crate::store::read_bounded(&p, 20 * 1024 * 1024).ok())
+    else {
         return remote.then(|| src.replace('"', "%22"));
     };
     let mime = match image::guess_format(&bytes) {
@@ -504,7 +814,10 @@ fn data_uri(src: &str) -> Option<String> {
         Err(_) if bytes.starts_with(b"<svg") || bytes.starts_with(b"<?xml") => "image/svg+xml",
         Err(_) => "image/png",
     };
-    Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+    Some(format!(
+        "data:{mime};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
 }
 
 fn code(lang: &str, text: &str) -> String {
@@ -518,7 +831,13 @@ fn code(lang: &str, text: &str) -> String {
             continue;
         }
         out.push_str(&esc(&text[at..r.start]));
-        let _ = write!(out, "<span style=\"color:{}{}\">{}</span>", css(color), if italic { ";font-style:italic" } else { "" }, esc(&text[r.clone()]));
+        let _ = write!(
+            out,
+            "<span style=\"color:{}{}\">{}</span>",
+            css(color),
+            if italic { ";font-style:italic" } else { "" },
+            esc(&text[r.clone()])
+        );
         at = r.end;
     }
     out.push_str(&esc(&text[at..]));
@@ -527,7 +846,12 @@ fn code(lang: &str, text: &str) -> String {
 
 fn lone_equation(t: &RichText) -> Option<String> {
     match t.runs.as_slice() {
-        [run] if t.text == "\u{fffc}" => run.marks.inline.as_ref().and_then(Inline::equation).map(str::to_string),
+        [run] if t.text == "\u{fffc}" => run
+            .marks
+            .inline
+            .as_ref()
+            .and_then(Inline::equation)
+            .map(str::to_string),
         _ => None,
     }
 }
@@ -541,13 +865,24 @@ fn inline(t: &RichText, theme_style: &crate::themes::Style) -> String {
     for (r, m) in t.spans() {
         let s = &t.text[r];
         let mut x = match &m.inline {
-            Some(Inline { kind: InlineKind::File(f), .. }) => s.chars().map(|_| esc(&f.name)).collect(),
-            Some(Inline { kind: InlineKind::Footnote(id), .. }) => s.chars().map(|_| format!("<sup>{}</sup>", esc(id))).collect(),
+            Some(Inline {
+                kind: InlineKind::File(f),
+                ..
+            }) => s.chars().map(|_| esc(&f.name)).collect(),
+            Some(Inline {
+                kind: InlineKind::Footnote(id),
+                ..
+            }) => s
+                .chars()
+                .map(|_| format!("<sup>{}</sup>", esc(id)))
+                .collect(),
             Some(obj) => match obj.equation() {
                 Some(src) => s.chars().map(|_| math(src)).collect(),
                 None => {
                     let (text, link) = crate::docxml::raw_summary(&obj.xml);
-                    let x = match link.filter(|l| matches!(obj.kind, InlineKind::Button(_)) && crate::paste::link_ok(l)) {
+                    let x = match link.filter(|l| {
+                        matches!(obj.kind, InlineKind::Button(_)) && crate::paste::link_ok(l)
+                    }) {
                         Some(l) => format!("<a href=\"{}\">{}</a>", esc(&l), esc(&text)),
                         None => esc(&text),
                     };
@@ -563,10 +898,18 @@ fn inline(t: &RichText, theme_style: &crate::themes::Style) -> String {
             x = format!("<code>{x}</code>");
         }
         let mut style = String::new();
-        if let Some(c) = m.text_color.as_ref().and_then(|c| theme_style.named("color", &c.0)) {
+        if let Some(c) = m
+            .text_color
+            .as_ref()
+            .and_then(|c| theme_style.named("color", &c.0))
+        {
             let _ = write!(style, "color:{};", css(c));
         }
-        if let Some(c) = m.bg_color.as_ref().and_then(|c| theme_style.named("highlight", &c.0)) {
+        if let Some(c) = m
+            .bg_color
+            .as_ref()
+            .and_then(|c| theme_style.named("highlight", &c.0))
+        {
             let _ = write!(style, "background:{};", css(c));
         }
         if !style.is_empty() {
@@ -594,11 +937,21 @@ fn inline(t: &RichText, theme_style: &crate::themes::Style) -> String {
 
 fn css(c: Hsla) -> String {
     let c = c.to_rgb();
-    let (r, g, b) = ((c.r * 255.).round() as u8, (c.g * 255.).round() as u8, (c.b * 255.).round() as u8);
-    if c.a >= 0.999 { format!("#{r:02x}{g:02x}{b:02x}") } else { format!("rgba({r},{g},{b},{:.3})", c.a) }
+    let (r, g, b) = (
+        (c.r * 255.).round() as u8,
+        (c.g * 255.).round() as u8,
+        (c.b * 255.).round() as u8,
+    );
+    if c.a >= 0.999 {
+        format!("#{r:02x}{g:02x}{b:02x}")
+    } else {
+        format!("rgba({r},{g},{b},{:.3})", c.a)
+    }
 }
 
-fn css_num(n: f32) -> String { format!("{}", (n * 100.).round() / 100.) }
+fn css_num(n: f32) -> String {
+    format!("{}", (n * 100.).round() / 100.)
+}
 
 fn css_font(f: &str) -> String {
     match f {
@@ -608,9 +961,14 @@ fn css_font(f: &str) -> String {
             let mut out = String::from("\"");
             for c in f.chars() {
                 match c {
-                    '\\' | '"' => { out.push('\\'); out.push(c); }
+                    '\\' | '"' => {
+                        out.push('\\');
+                        out.push(c);
+                    }
                     '<' => out.push_str("\\3c "),
-                    c if c.is_control() => { let _ = write!(out, "\\{:x} ", c as u32); }
+                    c if c.is_control() => {
+                        let _ = write!(out, "\\{:x} ", c as u32);
+                    }
                     _ => out.push(c),
                 }
             }
@@ -621,7 +979,12 @@ fn css_font(f: &str) -> String {
 }
 
 fn esc(s: &str) -> String {
-    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;").replace('\'', "&#39;").replace('`', "&#96;")
+    s.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
+        .replace('"', "&quot;")
+        .replace('\'', "&#39;")
+        .replace('`', "&#96;")
 }
 
 #[cfg(test)]
@@ -635,7 +998,13 @@ mod tests {
         assert!(data_uri("data:image/png;base64,\" onerror=\"alert(1)").is_none());
         assert!(data_uri("data:image/png;base64,aGVsbG8=").is_some());
         let mut text = RichText::default();
-        text.push("click", Marks { link: Some("javascript:alert(1)".into()), ..Default::default() });
+        text.push(
+            "click",
+            Marks {
+                link: Some("javascript:alert(1)".into()),
+                ..Default::default()
+            },
+        );
         assert_eq!(inline(&text, crate::themes::active()), "click");
         assert_eq!(esc("'`\"<>"), "&#39;&#96;&quot;&lt;&gt;");
     }
@@ -644,19 +1013,55 @@ mod tests {
     /// the four it can be, never text spliced into the style.
     #[test]
     fn exports_forbid_scripts_and_odd_vertical_align() {
-        let cell = |v: &str| TableCell { blocks: vec![Block::new(BlockKind::Text, RichText::plain("x"))], bg: None, valign: Some(v.into()), colspan: 1, rowspan: 1 };
-        let table = Table { col_widths: vec![100., 100.], header_rows: 0, header_col: false, caption: None, rows: vec![vec![cell("center"), cell("top\"><img src=x onerror=alert(1)><x \"")]], nowrap: vec![] };
-        let doc = Document { title: RichText::plain("T"), blocks: vec![Block::new(BlockKind::Table(table), RichText::default())], ..Default::default() };
-        let h = to_html(&doc, &Options { sub_pages: &[], style: crate::themes::active() });
+        let cell = |v: &str| TableCell {
+            blocks: vec![Block::new(BlockKind::Text, RichText::plain("x"))],
+            bg: None,
+            valign: Some(v.into()),
+            colspan: 1,
+            rowspan: 1,
+        };
+        let table = Table {
+            col_widths: vec![100., 100.],
+            header_rows: 0,
+            header_col: false,
+            caption: None,
+            rows: vec![vec![
+                cell("center"),
+                cell("top\"><img src=x onerror=alert(1)><x \""),
+            ]],
+            nowrap: vec![],
+        };
+        let doc = Document {
+            title: RichText::plain("T"),
+            blocks: vec![Block::new(BlockKind::Table(table), RichText::default())],
+            ..Default::default()
+        };
+        let h = to_html(
+            &doc,
+            &Options {
+                sub_pages: &[],
+                style: crate::themes::active(),
+            },
+        );
         assert!(h.contains("<meta http-equiv=\"Content-Security-Policy\" content=\"script-src 'none'; object-src 'none'; base-uri 'none'\">"));
         assert!(h.contains("vertical-align:middle;"));
-        assert!(!h.contains("onerror") && !h.contains("vertical-align:top"), "{h}");
+        assert!(
+            !h.contains("onerror") && !h.contains("vertical-align:top"),
+            "{h}"
+        );
     }
 
     #[test]
     fn renders_blocks_and_marks() {
         let mut t = RichText::plain("a ");
-        t.push("b", Marks { bold: true, text_color: Some(ColorName("red".into())), ..Default::default() });
+        t.push(
+            "b",
+            Marks {
+                bold: true,
+                text_color: Some(ColorName("red".into())),
+                ..Default::default()
+            },
+        );
         let doc = Document {
             title: RichText::plain("T"),
             blocks: vec![
@@ -664,11 +1069,23 @@ mod tests {
                 Block::new(BlockKind::Ordered { seq: None }, RichText::plain("x")),
                 Block::new(BlockKind::Ordered { seq: None }, RichText::plain("y")),
                 Block::new(BlockKind::SubPageList, RichText::default()),
-                Block::new(BlockKind::Raw { tag: "iframe".into(), xml: "<iframe url=\"https://e.x\"/>".into() }, RichText::default()),
+                Block::new(
+                    BlockKind::Raw {
+                        tag: "iframe".into(),
+                        xml: "<iframe url=\"https://e.x\"/>".into(),
+                    },
+                    RichText::default(),
+                ),
             ],
             ..Default::default()
         };
-        let h = to_html(&doc, &Options { sub_pages: &["子页".into()], style: crate::themes::active() });
+        let h = to_html(
+            &doc,
+            &Options {
+                sub_pages: &["子页".into()],
+                style: crate::themes::active(),
+            },
+        );
         assert!(h.contains("a <b><span style=\"color:#cb0424;\">b</span></b>"));
         assert!(h.contains(">2.</span>"));
         assert!(h.contains("📄 子页"));
@@ -678,26 +1095,54 @@ mod tests {
     /// Craft exports as the page always has; another theme fills in its own values, the feishu base drawing its checkbox unfilled.
     #[test]
     fn export_css_follows_the_theme() {
-        let literal = |s: &str| { let mut out = String::new(); for (i, part) in s.split('$').enumerate() { out.push_str(if i % 2 == 1 { part.split_once(':').map_or(part, |p| p.1) } else { part }) } out };
-        assert_eq!(crate::theme::light(|| sheet(&Style::plain(false))), literal(CSS));
+        let literal = |s: &str| {
+            let mut out = String::new();
+            for (i, part) in s.split('$').enumerate() {
+                out.push_str(if i % 2 == 1 {
+                    part.split_once(':').map_or(part, |p| p.1)
+                } else {
+                    part
+                })
+            }
+            out
+        };
+        assert_eq!(
+            crate::theme::light(|| sheet(&Style::plain(false))),
+            literal(CSS)
+        );
         let (craft, _, _) = themes::parse(include_str!("../assets/themes/craft.css"), &[]).unwrap();
         assert_eq!(crate::theme::light(|| sheet(&craft)), literal(CSS));
-        assert!(literal(CSS).contains("font: 15px/22px -apple-system, \"SF Pro Text\", \"PingFang SC\", sans-serif;"));
-        let (notion, _, _) = themes::parse(include_str!("../assets/themes/notion.css"), &[]).unwrap();
+        assert!(literal(CSS).contains(
+            "font: 15px/22px -apple-system, \"SF Pro Text\", \"PingFang SC\", sans-serif;"
+        ));
+        let (notion, _, _) =
+            themes::parse(include_str!("../assets/themes/notion.css"), &[]).unwrap();
         let css = crate::theme::light(|| sheet(&notion));
-        assert!(css.contains("body { margin: 0; color: #37352f; font: 16px/24px"), "{css}");
+        assert!(
+            css.contains("body { margin: 0; color: #37352f; font: 16px/24px"),
+            "{css}"
+        );
         assert!(css.contains("h1.title { font-size: 40px; line-height: 48px;"));
         assert!(css.contains(".h1 { font-size: 30px; line-height: 39px; font-weight: 600; margin-top: 32px; margin-bottom: 4px; }"));
         assert!(css.contains(".b { margin: 8px 0; min-height: 24px; }"));
         assert!(!css.contains("max-width: 708px") && !css.contains('$'));
         let mut text = RichText::default();
-        text.push("red", Marks { text_color: Some(ColorName("red".into())), ..Default::default() });
+        text.push(
+            "red",
+            Marks {
+                text_color: Some(ColorName("red".into())),
+                ..Default::default()
+            },
+        );
         assert!(inline(&text, &notion).contains("color:#d44c47;"));
         let feishu = Style::plain(true);
         let css = crate::theme::light(|| sheet(&feishu));
         assert!(css.contains(".box.on { background: transparent;"), "{css}");
         // its title is craft's size but its headings aren't: the title stays above the h1, as in the editor
-        assert!(css.contains("h1.title { font-size: 34px;") && css.contains(".h1 { font-size: 26px;"), "{css}");
+        assert!(
+            css.contains("h1.title { font-size: 34px;") && css.contains(".h1 { font-size: 26px;"),
+            "{css}"
+        );
         assert!(css.contains("hr{height:0;background:none;border-top:1px solid"));
     }
 
@@ -706,9 +1151,21 @@ mod tests {
     fn exports_justified_paragraphs() {
         let mut p = Block::new(BlockKind::Text, RichText::plain("x"));
         p.align = Align::Justify;
-        let doc = Document { title: RichText::plain("T"), blocks: vec![p], ..Default::default() };
-        let h = to_html(&doc, &Options { sub_pages: &[], style: crate::themes::active() });
-        assert!(h.contains("<div class=\"b\" style=\"text-align:justify\">x</div>"), "{h}");
+        let doc = Document {
+            title: RichText::plain("T"),
+            blocks: vec![p],
+            ..Default::default()
+        };
+        let h = to_html(
+            &doc,
+            &Options {
+                sub_pages: &[],
+                style: crate::themes::active(),
+            },
+        );
+        assert!(
+            h.contains("<div class=\"b\" style=\"text-align:justify\">x</div>"),
+            "{h}"
+        );
     }
 }
-

@@ -9,9 +9,14 @@ use std::ops::Range;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
-struct NSRange { location: usize, length: usize }
+struct NSRange {
+    location: usize,
+    length: usize,
+}
 unsafe impl objc::Encode for NSRange {
-    fn encode() -> objc::Encoding { unsafe { objc::Encoding::from_str("{_NSRange=QQ}") } }
+    fn encode() -> objc::Encoding {
+        unsafe { objc::Encoding::from_str("{_NSRange=QQ}") }
+    }
 }
 
 #[link(name = "AppKit", kind = "framework")]
@@ -37,23 +42,41 @@ pub struct Mac {
 unsafe impl Send for Mac {}
 unsafe impl Sync for Mac {}
 
-fn checker() -> *mut Object { unsafe { msg_send![class!(NSSpellChecker), sharedSpellChecker] } }
+fn checker() -> *mut Object {
+    unsafe { msg_send![class!(NSSpellChecker), sharedSpellChecker] }
+}
 
-fn ns(s: &str) -> *mut Object { unsafe { crate::printing::native::ns_string(s) } }
+fn ns(s: &str) -> *mut Object {
+    unsafe { crate::printing::native::ns_string(s) }
+}
 
 fn rust(s: *mut Object) -> String {
-    if s.is_null() { return String::new() }
+    if s.is_null() {
+        return String::new();
+    }
     unsafe {
         let p: *const std::os::raw::c_char = msg_send![s, UTF8String];
-        if p.is_null() { String::new() } else { std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned() }
+        if p.is_null() {
+            String::new()
+        } else {
+            std::ffi::CStr::from_ptr(p).to_string_lossy().into_owned()
+        }
     }
 }
 
 fn strings(a: *mut Object) -> Vec<String> {
-    if a.is_null() { return vec![] }
+    if a.is_null() {
+        return vec![];
+    }
     unsafe {
         let n: usize = msg_send![a, count];
-        (0..n).map(|i| { let s: *mut Object = msg_send![a, objectAtIndex: i]; rust(s) }).filter(|s| !s.is_empty()).collect()
+        (0..n)
+            .map(|i| {
+                let s: *mut Object = msg_send![a, objectAtIndex: i];
+                rust(s)
+            })
+            .filter(|s| !s.is_empty())
+            .collect()
     }
 }
 
@@ -70,7 +93,9 @@ fn pooled<T>(f: impl FnOnce() -> T) -> T {
 impl Mac {
     pub fn new() -> Option<Self> {
         pooled(|| {
-            if checker().is_null() { return None }
+            if checker().is_null() {
+                return None;
+            }
             let tag: isize = unsafe { msg_send![class!(NSSpellChecker), uniqueSpellDocumentTag] };
             Some(Mac { tag })
         })
@@ -78,21 +103,35 @@ impl Mac {
 }
 
 impl Backend for Mac {
-    fn languages(&self) -> Vec<String> { pooled(|| strings(unsafe { msg_send![checker(), availableLanguages] })) }
+    fn languages(&self) -> Vec<String> {
+        pooled(|| strings(unsafe { msg_send![checker(), availableLanguages] }))
+    }
 
-    fn grammar(&self) -> bool { true }
+    fn grammar(&self) -> bool {
+        true
+    }
 
-    fn detects(&self) -> bool { true }
+    fn detects(&self) -> bool {
+        true
+    }
 
     fn check(&self, masked: &str, lang: Option<&str>, grammar: bool) -> Vec<Issue> {
         pooled(|| unsafe {
             let map = utf16_map(masked);
-            let whole = NSRange { location: 0, length: map.len() - 1 };
+            let whole = NSRange {
+                location: 0,
+                length: map.len() - 1,
+            };
             let s = ns(masked);
             let opts: *mut Object = match lang {
                 Some(l) => {
-                    let orth: *mut Object = msg_send![class!(NSOrthography), defaultOrthographyForLanguage: ns(l)];
-                    if orth.is_null() { std::ptr::null_mut() } else { msg_send![class!(NSDictionary), dictionaryWithObject: orth forKey: NSTextCheckingOrthographyKey] }
+                    let orth: *mut Object =
+                        msg_send![class!(NSOrthography), defaultOrthographyForLanguage: ns(l)];
+                    if orth.is_null() {
+                        std::ptr::null_mut()
+                    } else {
+                        msg_send![class!(NSDictionary), dictionaryWithObject: orth forKey: NSTextCheckingOrthographyKey]
+                    }
                 }
                 None => std::ptr::null_mut(),
             };
@@ -105,36 +144,61 @@ impl Backend for Mac {
             // itself checks no grammar).
             if grammar && opts.is_null() && !orth.is_null() {
                 let lang: *mut Object = msg_send![orth, dominantLanguage];
-                let o: *mut Object = if lang.is_null() { std::ptr::null_mut() } else { msg_send![class!(NSOrthography), defaultOrthographyForLanguage: lang] };
+                let o: *mut Object = if lang.is_null() {
+                    std::ptr::null_mut()
+                } else {
+                    msg_send![class!(NSOrthography), defaultOrthographyForLanguage: lang]
+                };
                 if !o.is_null() {
                     let opts: *mut Object = msg_send![class!(NSDictionary), dictionaryWithObject: o forKey: NSTextCheckingOrthographyKey];
                     let both: *mut Object = msg_send![checker(), checkString: s range: whole types: SPELLING | GRAMMAR options: opts inSpellDocumentWithTag: self.tag orthography: none wordCount: count];
-                    if !both.is_null() { results = both }
+                    if !both.is_null() {
+                        results = both
+                    }
                 }
             }
-            if results.is_null() { return vec![] }
+            if results.is_null() {
+                return vec![];
+            }
             let n: usize = msg_send![results, count];
             let mut out = vec![];
             for i in 0..n {
                 let r: *mut Object = msg_send![results, objectAtIndex: i];
                 let ty: u64 = msg_send![r, resultType];
                 let range: NSRange = msg_send![r, range];
-                let bytes = |a: usize, len: usize| utf16_to_byte(&map, a)..utf16_to_byte(&map, a + len);
+                let bytes =
+                    |a: usize, len: usize| utf16_to_byte(&map, a)..utf16_to_byte(&map, a + len);
                 if ty == SPELLING {
-                    out.push(Issue { range: bytes(range.location, range.length), kind: Kind::Spelling, detail: String::new(), guesses: vec![] });
+                    out.push(Issue {
+                        range: bytes(range.location, range.length),
+                        kind: Kind::Spelling,
+                        detail: String::new(),
+                        guesses: vec![],
+                    });
                 } else if ty == GRAMMAR {
                     // each detail: its range (from the result's start), what is wrong, corrections
                     let details: *mut Object = msg_send![r, grammarDetails];
-                    let dn: usize = if details.is_null() { 0 } else { msg_send![details, count] };
+                    let dn: usize = if details.is_null() {
+                        0
+                    } else {
+                        msg_send![details, count]
+                    };
                     for d in 0..dn {
                         let det: *mut Object = msg_send![details, objectAtIndex: d];
                         let v: *mut Object = msg_send![det, objectForKey: NSGrammarRange];
-                        if v.is_null() { continue }
+                        if v.is_null() {
+                            continue;
+                        }
                         let dr: NSRange = msg_send![v, rangeValue];
                         let detail = rust(msg_send![det, objectForKey: NSGrammarUserDescription]);
                         let guesses = strings(msg_send![det, objectForKey: NSGrammarCorrections]);
                         let a = range.location + dr.location;
-                        out.push(Issue { range: bytes(a, dr.length), kind: Kind::Grammar, detail, guesses });
+                        out.push(Issue {
+                            range: bytes(a, dr.length),
+                            kind: Kind::Grammar,
+                            detail,
+                            guesses,
+                        });
                     }
                 }
             }
@@ -160,7 +224,10 @@ mod tests {
 
     fn flagged(b: &Mac, s: &str, grammar: bool) -> Vec<(String, Kind, String, Vec<String>)> {
         let m = masked_str(s);
-        b.check(&m, None, grammar).into_iter().map(|i| (s[i.range].to_string(), i.kind, i.detail, i.guesses)).collect()
+        b.check(&m, None, grammar)
+            .into_iter()
+            .map(|i| (s[i.range].to_string(), i.kind, i.detail, i.guesses))
+            .collect()
     }
 
     #[test]
@@ -180,7 +247,16 @@ mod tests {
             // grammar, with the language left to the system (which issue it names varies by macOS:
             // "has" → "have" on one, "a" → "an" on another)
             let gr = flagged(&b, "I has a apple. 我有一个苹果。", true);
-            assert!(gr.iter().any(|(w, k, d, g)| ["has", "a"].contains(&w.as_str()) && *k == Kind::Grammar && !d.is_empty() && !g.is_empty()), "{gr:?}");
-        }).join().unwrap();
+            assert!(
+                gr.iter()
+                    .any(|(w, k, d, g)| ["has", "a"].contains(&w.as_str())
+                        && *k == Kind::Grammar
+                        && !d.is_empty()
+                        && !g.is_empty()),
+                "{gr:?}"
+            );
+        })
+        .join()
+        .unwrap();
     }
 }

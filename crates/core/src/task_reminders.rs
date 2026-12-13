@@ -82,7 +82,11 @@ pub fn in_quiet_hours(hhmm: &str, s: &Settings) -> bool {
     if from == to {
         return false;
     }
-    if from < to { t >= from && t < to } else { t >= from || t < to }
+    if from < to {
+        t >= from && t < to
+    } else {
+        t >= from || t < to
+    }
 }
 
 /// The same instant, held back until the quiet window has ended.
@@ -109,13 +113,25 @@ pub fn at_ms(date: Date, hhmm: &str) -> i64 {
 
 /// What the notification says under the task's title.
 pub fn body(days_before: i64, due: &str) -> String {
-    let short = Date::parse(due).map(|d| format!("{} {}", d.d, &MONTHS[d.m as usize - 1][..3])).unwrap_or_else(|| due.to_string());
-    if days_before >= 1 { format!("Due tomorrow, {short}") } else { "Due today".to_string() }
+    let short = Date::parse(due)
+        .map(|d| format!("{} {}", d.d, &MONTHS[d.m as usize - 1][..3]))
+        .unwrap_or_else(|| due.to_string());
+    if days_before >= 1 {
+        format!("Due tomorrow, {short}")
+    } else {
+        "Due today".to_string()
+    }
 }
 
 /// Everything that should go off between `now` and `horizon_days` from now,
 /// soonest first, at most `max` of them.
-pub fn plan(tasks: &[Task], now: i64, s: &Settings, horizon_days: i64, max: usize) -> Vec<Reminder> {
+pub fn plan(
+    tasks: &[Task],
+    now: i64,
+    s: &Settings,
+    horizon_days: i64,
+    max: usize,
+) -> Vec<Reminder> {
     if !s.enabled {
         return Vec::new();
     }
@@ -125,15 +141,30 @@ pub fn plan(tasks: &[Task], now: i64, s: &Settings, horizon_days: i64, max: usiz
         if t.done {
             continue;
         }
-        let Some(due) = t.due.as_deref().and_then(Date::parse) else { continue };
+        let Some(due) = t.due.as_deref().and_then(Date::parse) else {
+            continue;
+        };
         // a task can name its own time; otherwise the default time applies
         let time = t.at.clone().unwrap_or_else(|| s.time.clone());
         let at = after_quiet_hours(at_ms(due.add_days(-s.days_before), &time), s);
         if at <= now || at > end {
             continue;
         }
-        let id = hash_id(&format!("task|{}|{}|{}|{}|{}", t.path, t.title, t.due.as_deref().unwrap_or_default(), s.days_before, time));
-        out.push(Reminder { id, at, title: t.title.clone(), body: body(s.days_before, t.due.as_deref().unwrap_or_default()), path: t.path.clone() });
+        let id = hash_id(&format!(
+            "task|{}|{}|{}|{}|{}",
+            t.path,
+            t.title,
+            t.due.as_deref().unwrap_or_default(),
+            s.days_before,
+            time
+        ));
+        out.push(Reminder {
+            id,
+            at,
+            title: t.title.clone(),
+            body: body(s.days_before, t.due.as_deref().unwrap_or_default()),
+            path: t.path.clone(),
+        });
     }
     out.sort_by_key(|r| r.at);
     out.truncate(max);
@@ -180,7 +211,10 @@ mod tests {
     fn a_task_can_name_its_own_hour() {
         let all = tasks("- [ ] call mum @due(2026-12-10) @at(18:30)\n");
         let now = local(2026, 12, 9, 12, 0);
-        assert_eq!(plan(&all, now, &settings(), 14, 60)[0].at, local(2026, 12, 10, 18, 30));
+        assert_eq!(
+            plan(&all, now, &settings(), 14, 60)[0].at,
+            local(2026, 12, 10, 18, 30)
+        );
     }
 
     #[test]
@@ -212,35 +246,66 @@ mod tests {
         assert!(!in_quiet_hours("07:00", &s));
         assert!(!in_quiet_hours("21:59", &s));
         // before midnight today: tomorrow morning
-        assert_eq!(after_quiet_hours(local(2026, 12, 9, 23, 30), &s), local(2026, 12, 10, 7, 0));
+        assert_eq!(
+            after_quiet_hours(local(2026, 12, 9, 23, 30), &s),
+            local(2026, 12, 10, 7, 0)
+        );
         // after midnight already: this morning
-        assert_eq!(after_quiet_hours(local(2026, 12, 9, 6, 0), &s), local(2026, 12, 9, 7, 0));
+        assert_eq!(
+            after_quiet_hours(local(2026, 12, 9, 6, 0), &s),
+            local(2026, 12, 9, 7, 0)
+        );
         // outside the window nothing moves
-        assert_eq!(after_quiet_hours(local(2026, 12, 9, 9, 0), &s), local(2026, 12, 9, 9, 0));
+        assert_eq!(
+            after_quiet_hours(local(2026, 12, 9, 9, 0), &s),
+            local(2026, 12, 9, 9, 0)
+        );
         // a window that does not cross midnight
-        let s = Settings { quiet_from: "12:00".into(), quiet_to: "13:00".into(), ..settings() };
-        assert_eq!(after_quiet_hours(local(2026, 12, 9, 12, 30), &s), local(2026, 12, 9, 13, 0));
+        let s = Settings {
+            quiet_from: "12:00".into(),
+            quiet_to: "13:00".into(),
+            ..settings()
+        };
+        assert_eq!(
+            after_quiet_hours(local(2026, 12, 9, 12, 30), &s),
+            local(2026, 12, 9, 13, 0)
+        );
         // and a window with no length is no window
-        let s = Settings { quiet_from: "09:00".into(), quiet_to: "09:00".into(), ..settings() };
+        let s = Settings {
+            quiet_from: "09:00".into(),
+            quiet_to: "09:00".into(),
+            ..settings()
+        };
         assert!(!in_quiet_hours("09:00", &s));
     }
 
     #[test]
     fn the_same_task_gets_the_same_id_and_a_changed_plan_a_new_one() {
-        let all = tasks("- [ ] call mum @due(2026-12-10) @at(18:30)\n- [ ] pay rent @due(2026-12-10) @at(18:30)\n");
+        let all = tasks(
+            "- [ ] call mum @due(2026-12-10) @at(18:30)\n- [ ] pay rent @due(2026-12-10) @at(18:30)\n",
+        );
         let now = local(2026, 12, 9, 12, 0);
         let first = plan(&all, now, &settings(), 14, 60);
         assert_eq!(first, plan(&all, now, &settings(), 14, 60));
         assert_ne!(first[0].id, first[1].id);
-        assert_ne!(first[0].id, hash_id("task|Plan.md|call mum|2026-12-10|0|09:00"));
-        assert_eq!(first[0].id, hash_id("task|Plan.md|call mum|2026-12-10|0|18:30"));
+        assert_ne!(
+            first[0].id,
+            hash_id("task|Plan.md|call mum|2026-12-10|0|09:00")
+        );
+        assert_eq!(
+            first[0].id,
+            hash_id("task|Plan.md|call mum|2026-12-10|0|18:30")
+        );
     }
 
     #[test]
     fn off_means_nothing_is_planned() {
         let all = tasks("- [ ] call mum @due(2026-12-10)\n");
         let now = local(2026, 12, 9, 12, 0);
-        let s = Settings { enabled: false, ..settings() };
+        let s = Settings {
+            enabled: false,
+            ..settings()
+        };
         assert!(plan(&all, now, &s, 14, 60).is_empty());
     }
 
@@ -253,7 +318,10 @@ mod tests {
         ));
         let now = local(2026, 12, 9, 12, 0);
         let sorted = plan(&all, now, &settings(), 14, 60);
-        assert_eq!(sorted.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(), ["first", "second", "third"]);
+        assert_eq!(
+            sorted.iter().map(|r| r.title.as_str()).collect::<Vec<_>>(),
+            ["first", "second", "third"]
+        );
         assert_eq!(plan(&all, now, &settings(), 14, 2).len(), 2);
     }
 }
