@@ -1,7 +1,7 @@
-<h1 align="center">Quiet</h1>
+<h1 align="center">Atonacht</h1>
 
 <p align="center">
-  <b>Fast, quiet notes that live on your computer.</b><br>
+  <b>Notes that live on your computer.</b><br>
   A native notes app built with Rust + GPUI: real folders, Markdown that formats itself, and a whiteboard inside your notes. Free and open source.
 </p>
 
@@ -10,24 +10,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1dashu/quiet-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/quiet-md?label=release&color=2f6feb" alt="Latest release"></a>
-  <a href="https://github.com/s1dashu/quiet-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/quiet-md/ci.yml?branch=main&event=schedule&label=CI" alt="CI status"></a>
-  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows and Linux">
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest"><img src="https://img.shields.io/github/v/release/pham-noah/atonacht-revival?label=release&color=2f6feb" alt="Latest release"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pham-noah/atonacht-revival/ci.yml?branch=main&event=schedule&label=CI" alt="CI status"></a>
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey" alt="macOS, Windows and Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-dea584?logo=rust" alt="Built with Rust and GPUI">
-  <a href="LICENSE"><img src="https://img.shields.io/github/license/s1dashu/quiet-md?color=green" alt="MIT license"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/pham-noah/atonacht-revival?color=green" alt="MIT license"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
 </p>
 
 <p align="center">
-  <a href="https://download.quiet.md/latest/quiet-md-macos-arm64.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-x86_64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 <p align="center">
-  <a href="https://quiet.md/?lang=en"><b>Website</b></a> ·
+  <a href="https://github.com/pham-noah/atonacht-revival/releases"><b>Releases</b></a> ·
   <a href="#download"><b>Download</b></a> ·
   <a href="#features">Features</a> ·
   <a href="#performance">Performance</a> ·
@@ -39,9 +39,9 @@
 </p>
 
 > [!NOTE]
-> Quiet is in **beta** and changing quickly. If you hit a bug or have an idea, please [open an issue](https://github.com/s1dashu/quiet-md/issues). For now we prefer issues over pull requests: our bandwidth for reviewing PRs is limited.
+> Atonacht is in **beta** and changing quickly. If you hit a bug or have an idea, please [open an issue](https://github.com/pham-noah/atonacht-revival/issues).
 
-## Why Quiet
+## Why Atonacht
 
 **📁 Your notes are just files.** No account, no cloud, and nothing goes over the network by default, apart from the optional update check, anonymous daily usage counts from the app and the `quiet` command line tool (only counts such as how often the app was opened; turn them off in Settings › Network & Privacy › Anonymous usage statistics), and font downloads you cause: the handwriting font for Chinese, Japanese and Korean the first time a whiteboard needs it, and a downloadable document font when you pick one. Every folder in the sidebar is a real folder on your disk, and every note is a file named after its title: `.md` for Markdown, `.xml` for rich documents. Sync them with iCloud, Git or anything you like. If you ever stop using Quiet, your files stay right where they are.
 
@@ -111,45 +111,46 @@ The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) r
 ## Download
 
 <p align="center">
-  <a href="https://download.quiet.md/latest/quiet-md-macos-arm64.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-x86_64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
 </p>
 
 | Platform | Package | Requirements |
 |---|---|---|
-| **macOS** (Apple Silicon) | [quiet-md-macos-arm64.dmg](https://download.quiet.md/latest/quiet-md-macos-arm64.dmg) | macOS 13 or later |
-| **Windows** (x64) | [quiet-md-windows-x64-setup.exe](https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe) | Windows 10 version 1809 or later |
-| **Linux** (x86_64, experimental) | [quiet-md-x86_64.AppImage](https://download.quiet.md/latest/quiet-md-x86_64.AppImage) | glibc 2.35 or later (Ubuntu 22.04 and newer) |
-| **macOS** (Intel) | [quiet-md-macos-x86_64.dmg](https://download.quiet.md/latest/quiet-md-macos-x86_64.dmg) | macOS 13 or later |
+| **macOS** (Apple Silicon) | [quiet-md-macos-arm64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg) | macOS 13 or later |
+| **Windows** (x64) | [quiet-md-windows-x64-setup.exe](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe) | Windows 10 version 1809 or later |
+| **Linux** (x86_64, experimental) | [quiet-md-x86_64.AppImage](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage) | glibc 2.35 or later (Ubuntu 22.04 and newer) |
+| **macOS** (Intel) | [atonacht-macos-x86_64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-x86_64.dmg) | macOS 13 or later |
 
-- **macOS**: open the `.dmg` and drag Quiet onto the Applications shortcut beside it, then open it from Applications. The app and the disk image are signed and notarized by Apple. The `.zip` on the Releases page holds the same app; it is what in-app updates download. Or install it with Homebrew: `brew install --cask quiet-md` (this also puts `quiet` on your PATH).
+- **macOS**: open the `.dmg` and drag Atonacht onto the Applications shortcut beside it, then open it from Applications. The `.zip` on the Releases page holds the same app; it is what in-app updates download.
 - **Windows**: run the installer. By default it installs for the current user only, and uninstalling never deletes your notes. If SmartScreen appears on first launch, click **More info → Run anyway**.
-- **Linux** (experimental): `chmod +x quiet-md-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. AppImage 0.1.10 and later support in-app updates; older Linux versions need a one-time manual install. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
+- **Linux** (experimental): `chmod +x atonacht-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
+- **Android**: install the APK directly (sideloading). The app reads and edits the same folders on the device; sync folders with Syncthing or another file sync.
 
-You can also download from [quiet.md](https://quiet.md/?lang=en). Every release and its SHA-256 checksums are on [GitHub Releases](https://github.com/s1dashu/quiet-md/releases).
+Every release and its SHA-256 checksums are on [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
-On first launch, Quiet opens straight into a **Quiet Notes** folder in your Documents (or the `Quiet.md` folder an earlier version made there) with a **Getting started** guide — a ten-minute tour of the main features. Existing notes are never overwritten. Add other folders or bring notes from other apps whenever you like, from the File menu.
+On first launch, Atonacht opens straight into an **Atonacht** folder in your Documents (a `Quiet.md` or `Quiet Notes` folder from an earlier version is still recognised and opened the same way) with a **Getting started** guide — a ten-minute tour of the main features. Existing notes are never overwritten. Add other folders or bring notes from other apps whenever you like, from the File menu.
 
 ## Use with AI agents
 
-> **Requires Quiet 0.2.0 or later.** The Agent settings page and the `quiet` commands the skill relies on arrive in 0.2.0; earlier versions may not have `quiet` at all. If `quiet` isn't found, a command is unknown, or Settings has no Agent, update to the latest Quiet from [quiet.md](https://quiet.md).
+> **Requires Atonacht 0.2.0 or later.** The Agent settings page and the `quiet` commands the skill relies on. If `quiet` isn't found, a command is unknown, or Settings has no Agent, update to the latest Atonacht from [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
-Two pieces: the `quiet` command line tool, which ships inside the Quiet app, and the agent skill in [`skills/quiet-md`](skills/quiet-md/SKILL.md), which teaches the agent to use it.
+Two pieces: the `quiet` command line tool, which ships inside the Atonacht app, and the agent skill in [`skills/quiet-md`](skills/quiet-md/SKILL.md), which teaches the agent to use it.
 
 1. **Install the skill** with the [skills](https://github.com/vercel-labs/skills) CLI (needs Node.js):
 
    ```sh
-   npx skills add s1dashu/quiet-md -g -y -a claude-code   # or -a codex, …; leave out -a to choose
+   npx skills add pham-noah/atonacht-revival -g -y -a claude-code   # or -a codex, …; leave out -a to choose
    ```
 
-2. **Put `quiet` on your PATH.** macOS: Settings › Agent › Install Command (设置 › Agent › 安装命令行工具; called Agent Connector in 0.2.0) in Quiet (it links `quiet` into `~/.local/bin`), or `ln -sf /Applications/Quiet.app/Contents/MacOS/quiet ~/.local/bin/quiet`; `brew install --cask quiet-md` links it for you. Windows: the installer adds it to your PATH (open a new terminal). Linux: `bin/quiet` in the `.tar.gz`, or a link named `quiet` to the AppImage.
+2. **Put `quiet` on your PATH.** macOS: Settings › Agent › Install Command in Atonacht (it links `quiet` into `~/.local/bin`), or `ln -sf /Applications/Atonacht.app/Contents/MacOS/quiet ~/.local/bin/quiet`. Windows: the installer adds it to your PATH (open a new terminal). Linux: `bin/quiet` in the `.tar.gz`, or a link named `quiet` to the AppImage.
 
-3. **Check:** `quiet ls` lists the folders Quiet has open.
+3. **Check:** `quiet ls` lists the folders Atonacht has open.
 
-An agent can do all of this for you. Tell it: *Install the Quiet skill and CLI by following https://github.com/s1dashu/quiet-md/blob/main/docs/AGENT_INSTALL.md*. That page gives each agent (Claude Code, Codex, others) the exact commands.
+An agent can do all of this for you. Tell it: *Install the Atonacht skill and CLI by following https://github.com/pham-noah/atonacht-revival/blob/main/docs/AGENT_INSTALL.md*. That page gives each agent (Claude Code, Codex, others) the exact commands.
 
 ## Performance
 
@@ -173,9 +174,9 @@ A 120 Hz display gives each frame 8.3 ms. Even at P95 on a million-character doc
 
 ## Contributors
 
-Thanks to everyone who has helped build Quiet. Issues are welcome; for now we prefer them over pull requests. Building, testing and code conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
+Thanks to everyone who has helped build Atonacht. Issues and pull requests are welcome. Building, testing and code conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-[![Contributors](https://raw.githubusercontent.com/s1dashu/quiet-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/quiet-md/graphs/contributors)
+[![Contributors](https://raw.githubusercontent.com/pham-noah/atonacht-revival/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/pham-noah/atonacht-revival/graphs/contributors)
 
 ## Community
 
@@ -187,7 +188,7 @@ WeChat users can scan the code below to join our user group. A Discord server is
 
 - **0.2.3** (Dec 5): fixes signing in to sync with Google on the desktop, which failed in 0.2.2.
 - **0.2.2** (Dec 5): Sync across devices (beta), Vim mode, pinyin search, justified text and first-line indent, a sort of its own for each folder, full keyboard control, and Mermaid diagrams are back; almost no CPU at rest; Markdown files and Obsidian vaults kept far more faithfully.
-- **0.2.1** (Dec 1): the app is now called Quiet, large libraries use far less memory and feel smoother, and many fixes for what people reported after 0.2.0.
+- **0.2.1** (Dec 1): the app got a new name, large libraries use far less memory and feel smoother, and many fixes for what people reported after 0.2.0.
 - **0.2.0** (Nov 28): folders became the top level, with no separate Home; one design system after shadcn/ui; databases for everyone; Focus, Typewriter and Paragraph Focus writing modes; the `quiet` command line for AI agents; clearer dark mode; libraries upgrade to FORMAT 6.
 - **0.1.14** (Nov 22): regular-expression find and replace; Obsidian `[[wikilinks]]` open their note; Turkish and right-to-left Arabic interfaces; choose interface and document fonts; clean up unused images and files; faster search and bulk delete in large libraries.
 - **0.1.13** (Nov 17): boards, a whiteboard ported from Excalidraw, inside a note or as a `.excalidraw` file; version history for every note; French and Arabic interfaces; Copy as Markdown; pasted web images are saved into the library.
@@ -204,7 +205,9 @@ WeChat users can scan the code below to join our user group. A Discord server is
 - **0.1.2** (Nov 4): the standard macOS menus and shortcuts; the Dock icon reopens a window.
 - **0.1.1** (Nov 3): first Windows x64 release.
 
-Full notes for each version are on [Releases](https://github.com/s1dashu/quiet-md/releases).
+Full notes for each version are on [Releases](https://github.com/pham-noah/atonacht-revival/releases).
+
+- **0.2.3+** (Dec 12): this fork's first releases — the Atonacht rename, the Android app, and the Quiet-branding cleanup.
 
 ## License
 
@@ -213,13 +216,13 @@ The code is licensed under [MIT](LICENSE). Third-party code, fonts and assets ar
 The following are not covered by the MIT license and should be replaced in forks:
 
 - The Nucleo icons in `assets/icons/` (82) and `assets/editor-icons/` (24) are under a commercial Nucleo license. Do not extract or redistribute them on their own.
-- The name "Quiet" and the app icon.
+- The name "Quiet" and upstream's app icon. This fork ships its own icon (`tools/branding/`).
 
 ## Star History
 
-<a href="https://www.star-history.com/#s1dashu/quiet-md&type=date">
+<a href="https://www.star-history.com/#pham-noah/atonacht-revival&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/quiet-md&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/quiet-md&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date" />
   </picture>
 </a>

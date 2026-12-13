@@ -29,7 +29,12 @@ pub enum ActorKind {
 
 impl ActorKind {
     /// Not a person in Quiet: what 只读 for agents (`Guard::AgentReadOnly`) holds back.
-    pub fn is_agent(self) -> bool { matches!(self, ActorKind::Cli | ActorKind::Mcp | ActorKind::Script | ActorKind::External) }
+    pub fn is_agent(self) -> bool {
+        matches!(
+            self,
+            ActorKind::Cli | ActorKind::Mcp | ActorKind::Script | ActorKind::External
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -45,23 +50,45 @@ pub struct Actor {
 }
 
 impl Actor {
-    pub fn new(kind: ActorKind, name: impl Into<String>) -> Actor { Actor { kind, name: name.into(), detail: None } }
-    pub fn app() -> Actor { Actor::new(ActorKind::App, crate::store::device().name) }
-    pub fn external() -> Actor { Actor::new(ActorKind::External, "") }
+    pub fn new(kind: ActorKind, name: impl Into<String>) -> Actor {
+        Actor {
+            kind,
+            name: name.into(),
+            detail: None,
+        }
+    }
+    pub fn app() -> Actor {
+        Actor::new(ActorKind::App, crate::store::device().name)
+    }
+    pub fn external() -> Actor {
+        Actor::new(ActorKind::External, "")
+    }
 
     /// The command line tool, named after the agent it runs in when the environment
     /// says (`QUIET_ACTOR` first: an agent or script that names itself).
     pub fn cli(kind: ActorKind) -> Actor {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-        let name = env("QUIET_ACTOR").or_else(|| agent_from_env(&|k| env(k)).map(str::to_string)).unwrap_or_default();
+        let name = env("QUIET_ACTOR")
+            .or_else(|| agent_from_env(&|k| env(k)).map(str::to_string))
+            .unwrap_or_default();
         Actor::new(kind, name)
     }
 
     /// "Claude Code", or "命令行" / "MCP" / "脚本" … when there is no name (the
     /// app translates the kind words; `label` is for logs and the CLI).
     pub fn label(&self) -> String {
-        if !self.name.is_empty() { return self.name.clone() }
-        match self.kind { ActorKind::App => "Quiet", ActorKind::Cli => "quiet CLI", ActorKind::Mcp => "MCP", ActorKind::Script => "quiet run", ActorKind::Sync => "Sync", ActorKind::External => "another program" }.into()
+        if !self.name.is_empty() {
+            return self.name.clone();
+        }
+        match self.kind {
+            ActorKind::App => "Quiet",
+            ActorKind::Cli => "quiet CLI",
+            ActorKind::Mcp => "MCP",
+            ActorKind::Script => "quiet run",
+            ActorKind::Sync => "Sync",
+            ActorKind::External => "another program",
+        }
+        .into()
     }
 }
 
@@ -69,9 +96,13 @@ impl Actor {
 /// it starts. Order matters only where two could both be present.
 pub fn agent_from_env(get: &dyn Fn(&str) -> Option<String>) -> Option<&'static str> {
     const KNOWN: &[(&str, &str)] = &[
-        ("CLAUDECODE", "Claude Code"), ("CLAUDE_CODE_ENTRYPOINT", "Claude Code"),
-        ("CODEX_SANDBOX", "Codex"), ("CODEX_HOME", "Codex"), ("CODEX_MANAGED_BY_NPM", "Codex"),
-        ("CURSOR_TRACE_ID", "Cursor"), ("CURSOR_AGENT", "Cursor"),
+        ("CLAUDECODE", "Claude Code"),
+        ("CLAUDE_CODE_ENTRYPOINT", "Claude Code"),
+        ("CODEX_SANDBOX", "Codex"),
+        ("CODEX_HOME", "Codex"),
+        ("CODEX_MANAGED_BY_NPM", "Codex"),
+        ("CURSOR_TRACE_ID", "Cursor"),
+        ("CURSOR_AGENT", "Cursor"),
         ("GEMINI_CLI", "Gemini CLI"),
         ("WINDSURF_SESSION_ID", "Windsurf"),
         ("AIDER_MODEL", "Aider"),
@@ -80,10 +111,16 @@ pub fn agent_from_env(get: &dyn Fn(&str) -> Option<String>) -> Option<&'static s
         ("CLINE_TASK_ID", "Cline"),
         ("ZED_TERM", "Zed"),
     ];
-    KNOWN.iter().find(|(k, _)| get(k).is_some()).map(|(_, n)| *n)
+    KNOWN
+        .iter()
+        .find(|(k, _)| get(k).is_some())
+        .map(|(_, n)| *n)
 }
 
-struct State { actor: Actor, batch: Option<String> }
+struct State {
+    actor: Actor,
+    batch: Option<String>,
+}
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 
 /// This process's actor from now on (the CLI and MCP say so at start; the app
@@ -98,41 +135,68 @@ pub fn set_actor(actor: Actor) {
 /// write alone.
 pub fn current() -> (Actor, String) {
     let s = STATE.lock().unwrap();
-    let actor = s.as_ref().map(|s| s.actor.clone()).unwrap_or_else(Actor::app);
-    let batch = s.as_ref().and_then(|s| s.batch.clone()).unwrap_or_else(new_batch);
+    let actor = s
+        .as_ref()
+        .map(|s| s.actor.clone())
+        .unwrap_or_else(Actor::app);
+    let batch = s
+        .as_ref()
+        .and_then(|s| s.batch.clone())
+        .unwrap_or_else(new_batch);
     (actor, batch)
 }
 
-pub fn actor() -> Actor { current().0 }
+pub fn actor() -> Actor {
+    current().0
+}
 
 /// The open batch's id, if one is open.
-pub fn batch() -> Option<String> { STATE.lock().unwrap().as_ref().and_then(|s| s.batch.clone()) }
+pub fn batch() -> Option<String> {
+    STATE.lock().unwrap().as_ref().and_then(|s| s.batch.clone())
+}
 
-pub fn new_batch() -> String { uuid::Uuid::new_v4().to_string() }
+pub fn new_batch() -> String {
+    uuid::Uuid::new_v4().to_string()
+}
 
 /// Writes until the returned guard drops are one batch (a CLI command, a
 /// script, a sync, an import). Nested calls join the outer batch.
 #[must_use]
-pub fn begin_batch() -> BatchGuard { begin_batch_as(None) }
+pub fn begin_batch() -> BatchGuard {
+    begin_batch_as(None)
+}
 
 /// `begin_batch` with an id of the caller's (a rollback names the batch it is).
 #[must_use]
 pub fn begin_batch_as(id: Option<String>) -> BatchGuard {
     let mut s = STATE.lock().unwrap();
-    let st = s.get_or_insert_with(|| State { actor: Actor::app(), batch: None });
-    if st.batch.is_some() { return BatchGuard { owner: false } }
+    let st = s.get_or_insert_with(|| State {
+        actor: Actor::app(),
+        batch: None,
+    });
+    if st.batch.is_some() {
+        return BatchGuard { owner: false };
+    }
     st.batch = Some(id.unwrap_or_else(new_batch));
     BatchGuard { owner: true }
 }
 
-pub struct BatchGuard { owner: bool }
+pub struct BatchGuard {
+    owner: bool,
+}
 impl BatchGuard {
     /// The batch's id while it is open.
-    pub fn id(&self) -> Option<String> { batch() }
+    pub fn id(&self) -> Option<String> {
+        batch()
+    }
 }
 impl Drop for BatchGuard {
     fn drop(&mut self) {
-        if self.owner && let Some(s) = STATE.lock().unwrap().as_mut() { s.batch = None; }
+        if self.owner
+            && let Some(s) = STATE.lock().unwrap().as_mut()
+        {
+            s.batch = None;
+        }
     }
 }
 
@@ -142,7 +206,10 @@ pub fn as_actor<T>(actor: Actor, f: impl FnOnce() -> T) -> T {
     let before = STATE.lock().unwrap().as_ref().map(|s| s.actor.clone());
     set_actor(actor);
     let out = f();
-    match before { Some(a) => set_actor(a), None => *STATE.lock().unwrap() = None }
+    match before {
+        Some(a) => set_actor(a),
+        None => *STATE.lock().unwrap() = None,
+    }
     out
 }
 
@@ -152,12 +219,33 @@ mod tests {
 
     #[test]
     fn agents_are_told_apart_by_their_environment() {
-        let env = |pairs: &'static [(&'static str, &'static str)]| move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string());
-        assert_eq!(agent_from_env(&env(&[("CLAUDECODE", "1")])), Some("Claude Code"));
-        assert_eq!(agent_from_env(&env(&[("CODEX_SANDBOX", "seatbelt")])), Some("Codex"));
-        assert_eq!(agent_from_env(&env(&[("CURSOR_TRACE_ID", "x")])), Some("Cursor"));
+        let env = |pairs: &'static [(&'static str, &'static str)]| {
+            move |k: &str| {
+                pairs
+                    .iter()
+                    .find(|(n, _)| *n == k)
+                    .map(|(_, v)| v.to_string())
+            }
+        };
+        assert_eq!(
+            agent_from_env(&env(&[("CLAUDECODE", "1")])),
+            Some("Claude Code")
+        );
+        assert_eq!(
+            agent_from_env(&env(&[("CODEX_SANDBOX", "seatbelt")])),
+            Some("Codex")
+        );
+        assert_eq!(
+            agent_from_env(&env(&[("CURSOR_TRACE_ID", "x")])),
+            Some("Cursor")
+        );
         assert_eq!(agent_from_env(&env(&[("HOME", "/h")])), None);
-        assert!(ActorKind::Cli.is_agent() && ActorKind::External.is_agent() && !ActorKind::App.is_agent() && !ActorKind::Sync.is_agent());
+        assert!(
+            ActorKind::Cli.is_agent()
+                && ActorKind::External.is_agent()
+                && !ActorKind::App.is_agent()
+                && !ActorKind::Sync.is_agent()
+        );
     }
 
     #[test]
@@ -166,8 +254,15 @@ mod tests {
         assert!(batch().is_none());
         let outer = begin_batch();
         let id = outer.id().unwrap();
-        { let inner = begin_batch(); assert_eq!(inner.id().as_deref(), Some(id.as_str())); }
-        assert_eq!(current().1, id, "the inner guard leaves the outer batch open");
+        {
+            let inner = begin_batch();
+            assert_eq!(inner.id().as_deref(), Some(id.as_str()));
+        }
+        assert_eq!(
+            current().1,
+            id,
+            "the inner guard leaves the outer batch open"
+        );
         drop(outer);
         assert!(batch().is_none());
         let (a, b) = (current().1, current().1);

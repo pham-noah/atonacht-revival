@@ -63,14 +63,20 @@ struct Found {
 
 /// A paragraph to check: masked on the checking thread, so typing in a long
 /// one costs the main thread a copy and no more.
-struct Job { id: BlockId, text: RichText }
+struct Job {
+    id: BlockId,
+    text: RichText,
+}
 
 /// The runs' lengths and the marks that make text no prose (code, links,
 /// objects): turning a word into code asks for a new check.
 fn marks_sig(t: &RichText) -> u64 {
     t.runs.iter().fold(0xcbf29ce484222325u64, |h, r| {
         let m = &r.marks;
-        let v = (r.len as u64) << 3 | (m.code as u64) << 2 | (m.link.is_some() as u64) << 1 | m.inline.is_some() as u64;
+        let v = (r.len as u64) << 3
+            | (m.code as u64) << 2
+            | (m.link.is_some() as u64) << 1
+            | m.inline.is_some() as u64;
         (h ^ v).wrapping_mul(0x100000001b3)
     })
 }
@@ -86,61 +92,123 @@ pub struct SpellMenu {
     pub guesses: Vec<String>,
 }
 
-fn ignore_key(kind: Kind, word: &str) -> String { if kind == Kind::Grammar { format!("g:{word}") } else { word.to_string() } }
+fn ignore_key(kind: Kind, word: &str) -> String {
+    if kind == Kind::Grammar {
+        format!("g:{word}")
+    } else {
+        word.to_string()
+    }
+}
 
 impl Editor {
     /// Whether block `id` holds prose (the title, table cells and captions do;
     /// code blocks don't).
     fn proofed(&self, id: BlockId) -> bool {
-        id == TITLE || self.core.block(id).is_none_or(|b| b.kind.has_text() && !matches!(b.kind, BlockKind::Code { .. }))
+        id == TITLE
+            || self
+                .core
+                .block(id)
+                .is_none_or(|b| b.kind.has_text() && !matches!(b.kind, BlockKind::Code { .. }))
     }
 
     /// The wavy lines of paragraph `id` showing `text`: (range, grammar). Asks
     /// for a check when what was found is not for this text.
     pub(super) fn spell_marks(&self, id: BlockId, text: &RichText) -> Vec<(Range<usize>, bool)> {
-        if self.read_only || text.text.is_empty() || !spelling::enabled() || !self.proofed(id) { return vec![] }
+        if self.read_only || text.text.is_empty() || !spelling::enabled() || !self.proofed(id) {
+            return vec![];
+        }
         let epoch = spelling::epoch();
-        let caret = (self.core.sel.head.block == id && self.core.sel.is_collapsed()).then_some(self.core.sel.head.offset);
-        let composing = self.marked.as_ref().filter(|(b, _)| *b == id).map(|(_, r)| r.clone());
+        let caret = (self.core.sel.head.block == id && self.core.sel.is_collapsed())
+            .then_some(self.core.sel.head.offset);
+        let composing = self
+            .marked
+            .as_ref()
+            .filter(|(b, _)| *b == id)
+            .map(|(_, r)| r.clone());
         let sig = marks_sig(text);
         let mut found = self.spell.found.borrow_mut();
-        let f = found.entry(id).or_insert_with(|| Found { text: text.text.clone(), epoch, issues: vec![], sig, fresh: false, asked: false });
+        let f = found.entry(id).or_insert_with(|| Found {
+            text: text.text.clone(),
+            epoch,
+            issues: vec![],
+            sig,
+            fresh: false,
+            asked: false,
+        });
         if f.text != text.text {
             f.issues = proofing::carry(&f.text, &text.text, &f.issues);
             f.text = text.text.clone();
             (f.fresh, f.asked) = (false, false);
-            if let Some(c) = caret { self.spell.typing.set(Some((id, c, Instant::now()))) }
+            if let Some(c) = caret {
+                self.spell.typing.set(Some((id, c, Instant::now())))
+            }
         }
-        if f.epoch != epoch || f.sig != sig { (f.epoch, f.sig, f.fresh, f.asked) = (epoch, sig, false, false); }
+        if f.epoch != epoch || f.sig != sig {
+            (f.epoch, f.sig, f.fresh, f.asked) = (epoch, sig, false, false);
+        }
         if !f.fresh && !f.asked && composing.is_none() {
             let mut want = self.spell.want.borrow_mut();
             want.retain(|j| j.id != id);
-            want.push(Job { id, text: text.clone() });
+            want.push(Job {
+                id,
+                text: text.clone(),
+            });
         }
-        self.shown_issues(id, f, caret, composing).map(|i| (i.range.clone(), i.kind == Kind::Grammar)).collect()
+        self.shown_issues(id, f, caret, composing)
+            .map(|i| (i.range.clone(), i.kind == Kind::Grammar))
+            .collect()
     }
 
     /// The issues of `f` worth drawing: grammar while it is on, words neither
     /// taught nor ignored, not the word being typed nor the composition.
-    fn shown_issues<'a>(&'a self, id: BlockId, f: &'a Found, caret: Option<usize>, composing: Option<Range<usize>>) -> impl Iterator<Item = &'a Issue> + 'a {
+    fn shown_issues<'a>(
+        &'a self,
+        id: BlockId,
+        f: &'a Found,
+        caret: Option<usize>,
+        composing: Option<Range<usize>>,
+    ) -> impl Iterator<Item = &'a Issue> + 'a {
         let grammar = spelling::grammar_on();
-        let typing = self.spell.typing.get().filter(|(b, at, _)| *b == id && Some(*at) == caret).map(|(_, at, _)| at);
+        let typing = self
+            .spell
+            .typing
+            .get()
+            .filter(|(b, at, _)| *b == id && Some(*at) == caret)
+            .map(|(_, at, _)| at);
         let ignored = self.spell.ignored.borrow();
-        let ok: Vec<bool> = f.issues.iter().map(|i| {
-            let Some(w) = f.text.get(i.range.clone()) else { return false };
-            let kind_on = match i.kind { Kind::Grammar => grammar, Kind::Spelling => !spelling::knows(w) };
-            kind_on && !ignored.contains(&ignore_key(i.kind, w))
-                && !typing.is_some_and(|c| i.range.start <= c && c <= i.range.end)
-                && !composing.as_ref().is_some_and(|m| m.start < i.range.end && i.range.start < m.end)
-        }).collect();
-        f.issues.iter().zip(ok).filter(|(_, ok)| *ok).map(|(i, _)| i)
+        let ok: Vec<bool> = f
+            .issues
+            .iter()
+            .map(|i| {
+                let Some(w) = f.text.get(i.range.clone()) else {
+                    return false;
+                };
+                let kind_on = match i.kind {
+                    Kind::Grammar => grammar,
+                    Kind::Spelling => !spelling::knows(w),
+                };
+                kind_on
+                    && !ignored.contains(&ignore_key(i.kind, w))
+                    && !typing.is_some_and(|c| i.range.start <= c && c <= i.range.end)
+                    && !composing
+                        .as_ref()
+                        .is_some_and(|m| m.start < i.range.end && i.range.start < m.end)
+            })
+            .collect();
+        f.issues
+            .iter()
+            .zip(ok)
+            .filter(|(_, ok)| *ok)
+            .map(|(i, _)| i)
     }
 
     /// Sends what waits to be checked, unless a batch is under way (its end
     /// sends the next) or typing has not paused yet. Called after a frame lays
     /// out its rows.
     pub(super) fn spell_kick(&mut self, cx: &mut Context<Self>) {
-        if self.spell.busy.get() || self.spell.want.borrow().is_empty() { return }
+        if self.spell.busy.get() || self.spell.want.borrow().is_empty() {
+            return;
+        }
         // typing: wait for a pause, then look again (the paragraph's text by then)
         if let Some((id, _, at)) = self.spell.typing.get()
             && self.spell.want.borrow().iter().any(|j| j.id == id)
@@ -150,42 +218,68 @@ impl Editor {
             let wait = PAUSE - at.elapsed();
             cx.spawn(async move |this, cx| {
                 cx.background_executor().timer(wait).await;
-                let _ = this.update(cx, |e, cx| { e.spell.busy.set(false); e.spell_kick(cx) });
-            }).detach();
+                let _ = this.update(cx, |e, cx| {
+                    e.spell.busy.set(false);
+                    e.spell_kick(cx)
+                });
+            })
+            .detach();
             return;
         }
         let epoch = spelling::epoch();
         let jobs: Vec<Job> = {
             let mut want = self.spell.want.borrow_mut();
             let (mut n, mut bytes) = (0, 0);
-            while n < want.len() && n < BATCH_JOBS && (n == 0 || bytes + want[n].text.text.len() <= BATCH_BYTES) { bytes += want[n].text.text.len(); n += 1 }
+            while n < want.len()
+                && n < BATCH_JOBS
+                && (n == 0 || bytes + want[n].text.text.len() <= BATCH_BYTES)
+            {
+                bytes += want[n].text.text.len();
+                n += 1
+            }
             want.drain(..n).collect()
         };
         {
             let mut found = self.spell.found.borrow_mut();
-            for j in &jobs { if let Some(f) = found.get_mut(&j.id).filter(|f| f.text == j.text.text) { f.asked = true } }
+            for j in &jobs {
+                if let Some(f) = found.get_mut(&j.id).filter(|f| f.text == j.text.text) {
+                    f.asked = true
+                }
+            }
         }
         let grammar = spelling::grammar_on();
         self.spell.busy.set(true);
         cx.spawn(async move |this, cx| {
-            let out = cx.background_spawn(async move {
-                let _s = crate::devtools::span("spell-check");
-                jobs.into_iter().map(|j| { let issues = spelling::check(&proofing::masked(&j.text), grammar); (j, issues) }).collect::<Vec<_>>()
-            }).await;
+            let out = cx
+                .background_spawn(async move {
+                    let _s = crate::devtools::span("spell-check");
+                    jobs.into_iter()
+                        .map(|j| {
+                            let issues = spelling::check(&proofing::masked(&j.text), grammar);
+                            (j, issues)
+                        })
+                        .collect::<Vec<_>>()
+                })
+                .await;
             let _ = this.update(cx, |e, cx| {
                 e.spell.busy.set(false);
                 e.spell_store(out, epoch);
                 cx.notify();
             });
-        }).detach();
+        })
+        .detach();
     }
 
     fn spell_store(&mut self, out: Vec<(Job, Vec<Issue>)>, epoch: u64) {
         let now = spelling::epoch();
         let found = self.spell.found.get_mut();
         for (j, issues) in out {
-            let Some(f) = found.get_mut(&j.id) else { continue };
-            if epoch != now || f.epoch != epoch { continue }
+            let Some(f) = found.get_mut(&j.id) else {
+                continue;
+            };
+            if epoch != now || f.epoch != epoch {
+                continue;
+            }
             if f.text == j.text.text {
                 (f.issues, f.fresh) = (issues, f.sig == marks_sig(&j.text));
             } else {
@@ -197,30 +291,56 @@ impl Editor {
 
     /// The flagged word at `pos` as shown, with what the menu offers for it.
     pub(super) fn spell_hit(&self, pos: Pos) -> Option<SpellMenu> {
-        if self.read_only || !spelling::enabled() || !self.proofed(pos.block) { return None }
+        if self.read_only || !spelling::enabled() || !self.proofed(pos.block) {
+            return None;
+        }
         let text = self.core.text_of(pos.block)?;
         let found = self.spell.found.borrow();
         let f = found.get(&pos.block).filter(|f| f.text == text.text)?;
-        let i = self.shown_issues(pos.block, f, None, None).find(|i| i.range.start <= pos.offset && pos.offset <= i.range.end)?.clone();
+        let i = self
+            .shown_issues(pos.block, f, None, None)
+            .find(|i| i.range.start <= pos.offset && pos.offset <= i.range.end)?
+            .clone();
         let word = text.text.get(i.range.clone())?.to_string();
         let guesses = match i.kind {
             Kind::Grammar => i.guesses.clone(),
             Kind::Spelling if !i.guesses.is_empty() => i.guesses.clone(),
-            Kind::Spelling => spelling::guesses(&text.text, &proofing::masked(text), i.range.clone()),
+            Kind::Spelling => {
+                spelling::guesses(&text.text, &proofing::masked(text), i.range.clone())
+            }
         };
-        Some(SpellMenu { block: pos.block, range: i.range, word, kind: i.kind, detail: i.detail, guesses })
+        Some(SpellMenu {
+            block: pos.block,
+            range: i.range,
+            word,
+            kind: i.kind,
+            detail: i.detail,
+            guesses,
+        })
     }
 
     /// Right-click on a flagged word: select it and open the menu with its
     /// corrections on top (TextEdit's way). False when `pos` is on none.
-    pub(super) fn spell_right_click(&mut self, pos: Pos, at: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(m) = self.spell_hit(pos) else { return false };
+    pub(super) fn spell_right_click(
+        &mut self,
+        pos: Pos,
+        at: Point<Pixels>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(m) = self.spell_hit(pos) else {
+            return false;
+        };
         self.core.clear_block_sel();
         self.set_caret(Pos::new(m.block, m.range.start), false);
         self.core.sel.head = Pos::new(m.block, m.range.end);
         self.restart_blink(window, cx);
         self.spell.menu = Some(m);
-        self.menu = Some(Menu::Ctx { pos: at, kind: CtxKind::Selection, sub: None });
+        self.menu = Some(Menu::Ctx {
+            pos: at,
+            kind: CtxKind::Selection,
+            sub: None,
+        });
         cx.notify();
         true
     }
@@ -229,15 +349,35 @@ impl Editor {
     pub(super) fn spell_menu(&self) -> Option<&SpellMenu> {
         let m = self.spell.menu.as_ref()?;
         let (a, b) = self.core.ordered();
-        (a.block == m.block && b.block == m.block && a.offset == m.range.start && b.offset == m.range.end).then_some(m)
+        (a.block == m.block
+            && b.block == m.block
+            && a.offset == m.range.start
+            && b.offset == m.range.end)
+            .then_some(m)
     }
 
     /// A correction picked: it replaces the word, the caret after it.
-    pub(super) fn spell_replace(&mut self, with: &str, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(m) = self.spell.menu.take() else { return };
-        if self.core.text_of(m.block).and_then(|t| t.text.get(m.range.clone())) != Some(m.word.as_str()) { return }
+    pub(super) fn spell_replace(
+        &mut self,
+        with: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(m) = self.spell.menu.take() else {
+            return;
+        };
+        if self
+            .core
+            .text_of(m.block)
+            .and_then(|t| t.text.get(m.range.clone()))
+            != Some(m.word.as_str())
+        {
+            return;
+        }
         self.core.checkpoint(EditKind::Other);
-        let Some(t) = self.core.text_mut(m.block) else { return };
+        let Some(t) = self.core.text_mut(m.block) else {
+            return;
+        };
         super::find::replace_in(t, m.range.clone(), with, m.block == TITLE);
         self.set_caret(Pos::new(m.block, m.range.start + with.len()), false);
         self.changed(window, cx);
@@ -245,15 +385,24 @@ impl Editor {
 
     /// 学习拼写: the word joins the user's dictionary, in every window.
     pub(super) fn spell_learn(&mut self, cx: &mut Context<Self>) {
-        let Some(m) = self.spell.menu.take() else { return };
-        if let Err(e) = spelling::learn(&m.word) { log::warn!("spelling: learning {:?} failed: {e}", m.word) }
+        let Some(m) = self.spell.menu.take() else {
+            return;
+        };
+        if let Err(e) = spelling::learn(&m.word) {
+            log::warn!("spelling: learning {:?} failed: {e}", m.word)
+        }
         cx.refresh_windows();
     }
 
     /// 忽略拼写 / 忽略语法: not marked again in this document while it is open.
     pub(super) fn spell_ignore(&mut self, cx: &mut Context<Self>) {
-        let Some(m) = self.spell.menu.take() else { return };
-        self.spell.ignored.get_mut().insert(ignore_key(m.kind, &m.word));
+        let Some(m) = self.spell.menu.take() else {
+            return;
+        };
+        self.spell
+            .ignored
+            .get_mut()
+            .insert(ignore_key(m.kind, &m.word));
         cx.notify();
     }
 }
@@ -265,7 +414,10 @@ mod tests {
 
     #[test]
     fn grammar_and_spelling_are_ignored_apart() {
-        assert_ne!(ignore_key(Kind::Grammar, "a apple"), ignore_key(Kind::Spelling, "a apple"));
+        assert_ne!(
+            ignore_key(Kind::Grammar, "a apple"),
+            ignore_key(Kind::Spelling, "a apple")
+        );
         assert_eq!(ignore_key(Kind::Spelling, "teh"), "teh");
     }
 }

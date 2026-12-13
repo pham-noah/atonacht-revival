@@ -36,7 +36,7 @@ concurrency:
 
 jobs:
   aur:
-    if: github.repository == 's1dashu/quiet-md' && !github.event.release.prerelease
+    if: github.repository == 'pham-noah/atonacht-revival' && !github.event.release.prerelease
     runs-on: ubuntu-latest
     timeout-minutes: 30
     container: archlinux:base-devel

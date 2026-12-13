@@ -107,13 +107,20 @@ pattern!(mark_re, r"\[[ xX>-]\]");
 /// Which line ending the file uses: the one it already has, so a save never
 /// converts a whole note.
 fn eol_of(content: &str) -> &'static str {
-    if content.contains("\r\n") { "\r\n" } else { "\n" }
+    if content.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    }
 }
 
 /// `content.split(/\r?\n/)` — a trailing newline leaves a final empty line, so
 /// joining puts it back.
 fn split_lines(content: &str) -> Vec<String> {
-    content.split('\n').map(|l| l.strip_suffix('\r').unwrap_or(l).to_string()).collect()
+    content
+        .split('\n')
+        .map(|l| l.strip_suffix('\r').unwrap_or(l).to_string())
+        .collect()
 }
 
 /// `@due`, `@at`, `@repeat`, `@done`, `@status` and `!prio` out of the text,
@@ -139,7 +146,11 @@ fn priority_of(text: &str) -> Option<Priority> {
 pub fn parse_task_line(path: &str, line: usize, raw: &str) -> Option<Task> {
     let m = task_re().captures(raw)?;
     let text = m.get(4).map_or("", |x| x.as_str()).to_string();
-    let first = |re: &Regex| re.captures(&text).and_then(|c| c.get(1)).map(|x| x.as_str().to_string());
+    let first = |re: &Regex| {
+        re.captures(&text)
+            .and_then(|c| c.get(1))
+            .map(|x| x.as_str().to_string())
+    };
     Some(Task {
         path: path.to_string(),
         line,
@@ -151,8 +162,16 @@ pub fn parse_task_line(path: &str, line: usize, raw: &str) -> Option<Task> {
         repeat: first(repeat_re()),
         done_on: first(done_re()),
         status: first(status_re()),
-        tags: tag_re().captures_iter(&text).filter_map(|c| c.get(1)).map(|x| x.as_str().to_string()).collect(),
-        links: link_re().captures_iter(&text).filter_map(|c| c.get(1)).map(|x| x.as_str().to_string()).collect(),
+        tags: tag_re()
+            .captures_iter(&text)
+            .filter_map(|c| c.get(1))
+            .map(|x| x.as_str().to_string())
+            .collect(),
+        links: link_re()
+            .captures_iter(&text)
+            .filter_map(|c| c.get(1))
+            .map(|x| x.as_str().to_string())
+            .collect(),
         text,
     })
 }
@@ -191,10 +210,22 @@ pub enum RepeatFrom {
 /// Checking stamps `@done(date)` when `done_on` is given, and a repeating task
 /// gets its next round inserted right below. Unchecking removes `@done` and
 /// leaves the rest of the line alone.
-pub fn toggle(content: &str, line: usize, done_on: Option<&str>, repeat_from: RepeatFrom) -> String {
+pub fn toggle(
+    content: &str,
+    line: usize,
+    done_on: Option<&str>,
+    repeat_from: RepeatFrom,
+) -> String {
     let mut lines = split_lines(content);
-    let Some(m) = lines.get(line).and_then(|l| task_re().captures(l)) else { return content.to_string() };
-    let (indent, bullet, mark, text) = (m[1].to_string(), m[2].to_string(), m[3].to_string(), m[4].to_string());
+    let Some(m) = lines.get(line).and_then(|l| task_re().captures(l)) else {
+        return content.to_string();
+    };
+    let (indent, bullet, mark, text) = (
+        m[1].to_string(),
+        m[2].to_string(),
+        m[3].to_string(),
+        m[4].to_string(),
+    );
     if mark == " " {
         let stamp = done_on.map(|d| format!(" @done({d})")).unwrap_or_default();
         lines[line] = format!("{indent}{bullet} [x] {text}{stamp}");
@@ -206,7 +237,9 @@ pub fn toggle(content: &str, line: usize, done_on: Option<&str>, repeat_from: Re
                 _ => due,
             };
             if let Some(next) = next_occurrence(&from, &rule) {
-                let next_text = due_re().replace(&text, format!("@due({next})").as_str()).to_string();
+                let next_text = due_re()
+                    .replace(&text, format!("@due({next})").as_str())
+                    .to_string();
                 lines.insert(line + 1, format!("{indent}{bullet} [ ] {next_text}"));
             }
         }
@@ -223,7 +256,9 @@ pub fn toggle(content: &str, line: usize, done_on: Option<&str>, repeat_from: Re
 pub fn set_mark(content: &str, line: usize, mark: &str) -> String {
     let mut lines = split_lines(content);
     if let Some(l) = lines.get_mut(line) {
-        *l = mark_re().replace(l, format!("[{mark}]").as_str()).to_string();
+        *l = mark_re()
+            .replace(l, format!("[{mark}]").as_str())
+            .to_string();
     }
     lines.join(eol_of(content))
 }
@@ -254,14 +289,23 @@ pub struct TaskEdit {
 /// text.
 pub fn edit(content: &str, line: usize, edit: &TaskEdit) -> String {
     let mut lines = split_lines(content);
-    let Some(m) = lines.get(line).and_then(|l| task_re().captures(l)) else { return content.to_string() };
+    let Some(m) = lines.get(line).and_then(|l| task_re().captures(l)) else {
+        return content.to_string();
+    };
     let (indent, bullet, mark) = (m[1].to_string(), m[2].to_string(), m[3].to_string());
-    let Some(old) = parse_task_line("", line, &lines[line]) else { return content.to_string() };
+    let Some(old) = parse_task_line("", line, &lines[line]) else {
+        return content.to_string();
+    };
     let pick = |f: &Option<Option<String>>, had: &Option<String>| match f {
         None => had.clone(),
         Some(v) => v.clone(),
     };
-    let title = edit.title.clone().unwrap_or_else(|| old.title.clone()).trim().to_string();
+    let title = edit
+        .title
+        .clone()
+        .unwrap_or_else(|| old.title.clone())
+        .trim()
+        .to_string();
     let due = pick(&edit.due, &old.due);
     let at = pick(&edit.at, &old.at);
     let repeat = pick(&edit.repeat, &old.repeat);
@@ -298,13 +342,19 @@ pub fn edit(content: &str, line: usize, edit: &TaskEdit) -> String {
 pub fn add(content: &str, text: &str, section: &str) -> String {
     let mut lines = split_lines(content);
     let entry = format!("- [ ] {}", text.trim());
-    let head = Regex::new(&format!(r"(?i)^#{{1,6}}\s+{}\s*$", regex::escape(section))).expect("an escaped heading is a pattern");
+    let head = Regex::new(&format!(r"(?i)^#{{1,6}}\s+{}\s*$", regex::escape(section)))
+        .expect("an escaped heading is a pattern");
     match lines.iter().position(|l| head.is_match(l)) {
         None => {
             while lines.last().is_some_and(|l| l.trim().is_empty()) {
                 lines.pop();
             }
-            lines.extend(["".to_string(), format!("## {section}"), entry, String::new()]);
+            lines.extend([
+                "".to_string(),
+                format!("## {section}"),
+                entry,
+                String::new(),
+            ]);
         }
         Some(h) => {
             let mut end = h + 1;
@@ -333,7 +383,11 @@ pub struct Groups {
 
 impl Groups {
     pub fn open(&self) -> usize {
-        self.overdue.len() + self.today.len() + self.week.len() + self.later.len() + self.no_date.len()
+        self.overdue.len()
+            + self.today.len()
+            + self.week.len()
+            + self.later.len()
+            + self.no_date.len()
     }
 }
 
@@ -360,7 +414,8 @@ pub fn group(tasks: &[Task], today: Date) -> Groups {
 #[cfg(test)]
 mod tests {
     use super::{
-        Priority, RepeatFrom, TaskEdit, add, edit, group, parse_task_line, parse_tasks, remove, set_mark, toggle,
+        Priority, RepeatFrom, TaskEdit, add, edit, group, parse_task_line, parse_tasks, remove,
+        set_mark, toggle,
     };
     use crate::dates::Date;
 
@@ -368,8 +423,16 @@ mod tests {
 
     #[test]
     fn a_line_is_a_task_and_its_attributes_come_out_of_the_title() {
-        let t = parse_task_line("a.md", 0, "- [ ] Water the plants @due(2026-11-06) @repeat(weekly) !high #home [[Garden]]").unwrap();
-        assert_eq!(t.title, "Water the plants #home [[Garden]]", "tags and links stay in the title");
+        let t = parse_task_line(
+            "a.md",
+            0,
+            "- [ ] Water the plants @due(2026-11-06) @repeat(weekly) !high #home [[Garden]]",
+        )
+        .unwrap();
+        assert_eq!(
+            t.title, "Water the plants #home [[Garden]]",
+            "tags and links stay in the title"
+        );
         assert_eq!(t.due.as_deref(), Some("2026-11-06"));
         assert_eq!(t.repeat.as_deref(), Some("weekly"));
         assert_eq!(t.priority, Some(Priority::High));
@@ -377,7 +440,10 @@ mod tests {
         assert_eq!(t.links, ["Garden"]);
         assert!(!t.done);
         assert_eq!(t.id(), "a.md:0");
-        assert_eq!(t.text, "Water the plants @due(2026-11-06) @repeat(weekly) !high #home [[Garden]]");
+        assert_eq!(
+            t.text,
+            "Water the plants @due(2026-11-06) @repeat(weekly) !high #home [[Garden]]"
+        );
         // Indented and `*`/`+` bullets are tasks too, and a box may be empty.
         assert!(parse_task_line("a.md", 3, "    * [X] Nested").unwrap().done);
         assert_eq!(parse_task_line("a.md", 3, "+ [ ] ").unwrap().title, "");
@@ -395,8 +461,16 @@ mod tests {
             "- [ ] Call @due(2026-11-06) @at(9:05) @status(in review) @repeat(monthly:29) @done(2026-11-05) !med",
         )
         .unwrap();
-        assert_eq!(t.at.as_deref(), Some("09:05"), "a reminder time is zero padded");
-        assert_eq!(t.status.as_deref(), Some("in review"), "a column name may hold a space");
+        assert_eq!(
+            t.at.as_deref(),
+            Some("09:05"),
+            "a reminder time is zero padded"
+        );
+        assert_eq!(
+            t.status.as_deref(),
+            Some("in review"),
+            "a column name may hold a space"
+        );
         assert_eq!(t.repeat.as_deref(), Some("monthly:29"));
         assert_eq!(t.done_on.as_deref(), Some("2026-11-05"));
         assert_eq!(t.priority, Some(Priority::Med));
@@ -407,7 +481,12 @@ mod tests {
 
     #[test]
     fn tags_and_links_are_taken_from_the_text() {
-        let t = parse_task_line("a.md", 0, "- [ ] Ship #prune and #release-2 to [[Notes/Plan|called something else]]").unwrap();
+        let t = parse_task_line(
+            "a.md",
+            0,
+            "- [ ] Ship #prune and #release-2 to [[Notes/Plan|called something else]]",
+        )
+        .unwrap();
         assert_eq!(t.tags, ["prune", "release-2"]);
         assert_eq!(t.links, ["Notes/Plan|called something else"]);
         // A `#` that starts a word is a tag; one inside a word is not.
@@ -421,7 +500,10 @@ mod tests {
         // that changed every line if the task layer rewrites the endings.
         let src = "# t\r\n\r\n- [ ] Ship it\r\n- [ ] Other\r\n";
         let out = toggle(src, 2, Some("2026-12-08"), RepeatFrom::Due);
-        assert_eq!(out, "# t\r\n\r\n- [x] Ship it @done(2026-12-08)\r\n- [ ] Other\r\n");
+        assert_eq!(
+            out,
+            "# t\r\n\r\n- [x] Ship it @done(2026-12-08)\r\n- [ ] Other\r\n"
+        );
         assert_eq!(out.len(), src.len() + " @done(2026-12-08)".len());
         let undone = toggle(&out, 2, None, RepeatFrom::Due);
         assert_eq!(undone, src, "and unchecking gives the file back");
@@ -437,24 +519,39 @@ mod tests {
         assert_eq!(tasks[2].title, "Read the brief");
         let fenced = "```\n- [ ] Not a task\n```\n- [ ] A task\n";
         assert_eq!(parse_tasks("a.md", fenced).len(), 1);
-        assert_eq!(parse_tasks("a.md", "- [>] dropped @due(2026-11-06)\n- [ ] kept\n").len(), 1);
+        assert_eq!(
+            parse_tasks("a.md", "- [>] dropped @due(2026-11-06)\n- [ ] kept\n").len(),
+            1
+        );
     }
 
     #[test]
     fn checking_a_task_writes_one_line_and_stamps_the_day() {
         let before = "# t\n\n- [ ] Ship it\n\n- [ ] Other\n";
         let after = toggle(before, 2, Some("2026-12-08"), RepeatFrom::Due);
-        assert_eq!(after, "# t\n\n- [x] Ship it @done(2026-12-08)\n\n- [ ] Other\n");
+        assert_eq!(
+            after,
+            "# t\n\n- [x] Ship it @done(2026-12-08)\n\n- [ ] Other\n"
+        );
         // Without a date, no stamp — the caller may not know what day it is.
         assert_eq!(toggle("- [ ] a\n", 0, None, RepeatFrom::Due), "- [x] a\n");
         // A last line with no newline keeps that shape.
         assert_eq!(toggle("- [ ] a", 0, None, RepeatFrom::Due), "- [x] a");
         // CRLF notes stay CRLF.
-        assert_eq!(toggle("- [ ] a\r\n- [ ] b\r\n", 0, None, RepeatFrom::Due), "- [x] a\r\n- [ ] b\r\n");
+        assert_eq!(
+            toggle("- [ ] a\r\n- [ ] b\r\n", 0, None, RepeatFrom::Due),
+            "- [x] a\r\n- [ ] b\r\n"
+        );
         // Unchecking takes the stamp away and touches nothing else.
-        assert_eq!(toggle("- [x] a @done(2026-12-01) #tag\n", 0, None, RepeatFrom::Due), "- [ ] a #tag\n");
+        assert_eq!(
+            toggle("- [x] a @done(2026-12-01) #tag\n", 0, None, RepeatFrom::Due),
+            "- [ ] a #tag\n"
+        );
         // Not a task: the note comes back untouched, byte for byte.
-        assert_eq!(toggle("# t\n", 0, Some("2026-12-08"), RepeatFrom::Due), "# t\n");
+        assert_eq!(
+            toggle("# t\n", 0, Some("2026-12-08"), RepeatFrom::Due),
+            "# t\n"
+        );
         assert_eq!(toggle("", 7, Some("2026-12-08"), RepeatFrom::Due), "");
     }
 
@@ -468,16 +565,41 @@ mod tests {
         );
         // Counted from the day it was actually done, the series keeps the new rhythm.
         let done_late = toggle(note, 0, Some("2026-10-29"), RepeatFrom::Completion);
-        assert_eq!(done_late.lines().nth(1).unwrap(), "- [ ] Water plants @due(2026-11-05) @repeat(weekly)");
+        assert_eq!(
+            done_late.lines().nth(1).unwrap(),
+            "- [ ] Water plants @due(2026-11-05) @repeat(weekly)"
+        );
         // A rule nobody knows adds nothing rather than guessing a date.
-        let odd = toggle("- [ ] x @due(2026-10-20) @repeat(whenever)\n", 0, Some("2026-10-20"), RepeatFrom::Due);
-        assert_eq!(odd.split('\n').count(), 2, "one line, plus the empty one after its newline");
+        let odd = toggle(
+            "- [ ] x @due(2026-10-20) @repeat(whenever)\n",
+            0,
+            Some("2026-10-20"),
+            RepeatFrom::Due,
+        );
+        assert_eq!(
+            odd.split('\n').count(),
+            2,
+            "one line, plus the empty one after its newline"
+        );
         // A repeat with no due date has nothing to count from.
-        let nodate = toggle("- [ ] x @repeat(weekly)\n", 0, Some("2026-10-20"), RepeatFrom::Due);
+        let nodate = toggle(
+            "- [ ] x @repeat(weekly)\n",
+            0,
+            Some("2026-10-20"),
+            RepeatFrom::Due,
+        );
         assert_eq!(nodate.split('\n').count(), 2, "{nodate:?}");
         // Indentation carries to the new line, so a nested task stays nested.
-        let nested = toggle("  - [ ] x @due(2026-10-20) @repeat(daily)\n", 0, None, RepeatFrom::Due);
-        assert_eq!(nested.lines().nth(1).unwrap(), "  - [ ] x @due(2026-10-21) @repeat(daily)");
+        let nested = toggle(
+            "  - [ ] x @due(2026-10-20) @repeat(daily)\n",
+            0,
+            None,
+            RepeatFrom::Due,
+        );
+        assert_eq!(
+            nested.lines().nth(1).unwrap(),
+            "  - [ ] x @due(2026-10-21) @repeat(daily)"
+        );
     }
 
     #[test]
@@ -485,8 +607,16 @@ mod tests {
         let note = "- [ ] a\n- [ ] b\n";
         let dropped = set_mark(note, 0, "-");
         assert_eq!(dropped, "- [-] a\n- [ ] b\n");
-        assert_eq!(parse_tasks("a.md", &dropped).len(), 1, "a dropped task is not a task");
-        assert_eq!(set_mark("- [x] a\n", 0, " "), "- [ ] a\n", "a dropped task can be put back");
+        assert_eq!(
+            parse_tasks("a.md", &dropped).len(),
+            1,
+            "a dropped task is not a task"
+        );
+        assert_eq!(
+            set_mark("- [x] a\n", 0, " "),
+            "- [ ] a\n",
+            "a dropped task can be put back"
+        );
         // Removing takes the line and nothing else.
         assert_eq!(remove(note, 0), "- [ ] b\n");
         assert_eq!(remove(note, 9), note);
@@ -495,40 +625,95 @@ mod tests {
     #[test]
     fn editing_rewrites_the_line_in_canonical_order() {
         let note = "- [ ] Urgent !high @status(doing) @due(2026-10-30) #tag [[Link]]\n";
-        let out = edit(note, 0, &TaskEdit { due: Some(Some("2026-11-02".into())), ..Default::default() });
+        let out = edit(
+            note,
+            0,
+            &TaskEdit {
+                due: Some(Some("2026-11-02".into())),
+                ..Default::default()
+            },
+        );
         assert_eq!(
-            out,
-            "- [ ] Urgent #tag [[Link]] @due(2026-11-02) @status(doing) !high\n",
+            out, "- [ ] Urgent #tag [[Link]] @due(2026-11-02) @status(doing) !high\n",
             "canonical order, with tags and links kept where they were"
         );
         // Clearing an attribute leaves the rest; `None` keeps it.
-        let out = edit(note, 0, &TaskEdit { priority: Some(None), status: Some(Some("in review".into())), ..Default::default() });
-        assert_eq!(out, "- [ ] Urgent #tag [[Link]] @due(2026-10-30) @status(in review)\n");
+        let out = edit(
+            note,
+            0,
+            &TaskEdit {
+                priority: Some(None),
+                status: Some(Some("in review".into())),
+                ..Default::default()
+            },
+        );
+        assert_eq!(
+            out,
+            "- [ ] Urgent #tag [[Link]] @due(2026-10-30) @status(in review)\n"
+        );
         // A new title, and `@at` only exists on a task that has a due date.
         let out = edit(
             "- [ ] Old @due(2026-10-30)\n",
             0,
-            &TaskEdit { title: Some("New".into()), at: Some(Some("18:00".into())), ..Default::default() },
+            &TaskEdit {
+                title: Some("New".into()),
+                at: Some(Some("18:00".into())),
+                ..Default::default()
+            },
         );
         assert_eq!(out, "- [ ] New @due(2026-10-30) @at(18:00)\n");
-        let out = edit("- [ ] Old\n", 0, &TaskEdit { at: Some(Some("18:00".into())), ..Default::default() });
+        let out = edit(
+            "- [ ] Old\n",
+            0,
+            &TaskEdit {
+                at: Some(Some("18:00".into())),
+                ..Default::default()
+            },
+        );
         assert_eq!(out, "- [ ] Old\n", "no due date, no reminder time");
         // A done task keeps its stamp through an edit.
-        let out = edit("- [x] Done @done(2026-10-01)\n", 0, &TaskEdit { due: Some(Some("2026-11-01".into())), ..Default::default() });
+        let out = edit(
+            "- [x] Done @done(2026-10-01)\n",
+            0,
+            &TaskEdit {
+                due: Some(Some("2026-11-01".into())),
+                ..Default::default()
+            },
+        );
         assert_eq!(out, "- [x] Done @due(2026-11-01) @done(2026-10-01)\n");
         // A dropped task is not a task, so nothing edits it — it has to be
         // restored before it can be changed.
-        let out = edit("- [-] Dropped\n", 0, &TaskEdit { title: Some("Still dropped".into()), ..Default::default() });
+        let out = edit(
+            "- [-] Dropped\n",
+            0,
+            &TaskEdit {
+                title: Some("Still dropped".into()),
+                ..Default::default()
+            },
+        );
         assert_eq!(out, "- [-] Dropped\n");
         // Not a task line: untouched.
-        assert_eq!(edit("# h\n", 0, &TaskEdit { title: Some("x".into()), ..Default::default() }), "# h\n");
+        assert_eq!(
+            edit(
+                "# h\n",
+                0,
+                &TaskEdit {
+                    title: Some("x".into()),
+                    ..Default::default()
+                }
+            ),
+            "# h\n"
+        );
     }
 
     #[test]
     fn a_new_task_lands_at_the_end_of_the_plan_section() {
         let note = "# Today\n\nsomething\n\n## Plan\n\n- [ ] one\n\n## Notes\n\ntext\n";
         let out = add(note, "two", "Plan");
-        assert_eq!(out, "# Today\n\nsomething\n\n## Plan\n\n- [ ] one\n- [ ] two\n\n## Notes\n\ntext\n");
+        assert_eq!(
+            out,
+            "# Today\n\nsomething\n\n## Plan\n\n- [ ] one\n- [ ] two\n\n## Notes\n\ntext\n"
+        );
         // A note with no Plan section gets one at the end, with no doubled blank lines.
         let out = add("# Today\n\ntext\n\n\n", "first", "Plan");
         assert_eq!(out, "# Today\n\ntext\n\n## Plan\n- [ ] first\n");
@@ -545,17 +730,34 @@ mod tests {
         let g = group(&parse_tasks("a.md", note), Date::new(2026, 11, 6));
         assert_eq!(g.overdue.len(), 1);
         assert_eq!(g.today.len(), 1);
-        assert_eq!(g.week.len(), 1, "the week is today and the following six days");
+        assert_eq!(
+            g.week.len(),
+            1,
+            "the week is today and the following six days"
+        );
         assert_eq!(g.later.len(), 1);
         assert_eq!(g.no_date.len(), 1);
         assert_eq!(g.open(), 5, "done tasks are not listed");
         // Due order inside a bucket; the seventh day out is still this week.
-        let many = "- [ ] b @due(2026-11-04)\n- [ ] a @due(2026-11-02)\n- [ ] last @due(2026-11-07)\n";
+        let many =
+            "- [ ] b @due(2026-11-04)\n- [ ] a @due(2026-11-02)\n- [ ] last @due(2026-11-07)\n";
         let g = group(&parse_tasks("a.md", many), Date::new(2026, 11, 1));
-        assert_eq!(g.week.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["a", "b", "last"]);
+        assert_eq!(
+            g.week.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(),
+            ["a", "b", "last"]
+        );
         // Undated tasks come last, in file order.
-        let g = group(&parse_tasks("a.md", "- [ ] y\n- [ ] x\n"), Date::new(2026, 11, 6));
-        assert_eq!(g.no_date.iter().map(|t| t.title.as_str()).collect::<Vec<_>>(), ["y", "x"]);
+        let g = group(
+            &parse_tasks("a.md", "- [ ] y\n- [ ] x\n"),
+            Date::new(2026, 11, 6),
+        );
+        assert_eq!(
+            g.no_date
+                .iter()
+                .map(|t| t.title.as_str())
+                .collect::<Vec<_>>(),
+            ["y", "x"]
+        );
     }
 
     #[test]
@@ -566,8 +768,14 @@ mod tests {
         let (b, a): (Vec<&str>, Vec<&str>) = (before.lines().collect(), after.lines().collect());
         assert_eq!(a.len(), b.len() + 1, "a repeat adds one line");
         assert_eq!(a[0..2], b[0..2]);
-        assert_eq!(a[2], "- [x] Water the plants @due(2026-11-06) @repeat(weekly) !high #home [[Garden]] @done(2026-12-08)");
-        assert_eq!(a[3], "- [ ] Water the plants @due(2026-11-13) @repeat(weekly) !high #home [[Garden]]");
+        assert_eq!(
+            a[2],
+            "- [x] Water the plants @due(2026-11-06) @repeat(weekly) !high #home [[Garden]] @done(2026-12-08)"
+        );
+        assert_eq!(
+            a[3],
+            "- [ ] Water the plants @due(2026-11-13) @repeat(weekly) !high #home [[Garden]]"
+        );
         assert_eq!(a[4..], b[3..], "everything after the task is untouched");
         // Without a repeat only the one line changes: one character of checkbox,
         // and the stamp.
@@ -575,6 +783,10 @@ mod tests {
         let split = before.rfind("- [ ] Read the brief").unwrap();
         assert!(after.starts_with(&before[..split]));
         assert_eq!(&after[split..], "- [x] Read the brief @done(2026-12-08)\n");
-        assert_eq!(after.len(), before.len() + " @done(2026-12-08)".len(), "the checkbox keeps its width; only the stamp is new");
+        assert_eq!(
+            after.len(),
+            before.len() + " @done(2026-12-08)".len(),
+            "the checkbox keeps its width; only the stamp is new"
+        );
     }
 }

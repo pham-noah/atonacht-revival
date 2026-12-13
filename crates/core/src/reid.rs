@@ -8,14 +8,21 @@ use super::*;
 
 impl Store {
     pub(super) fn carry_id(&mut self, old: &str, new: &str) {
-        fn carry<V>(map: &mut HashMap<String, V>, old: &str, new: &str) { if let Some(v) = map.remove(old) { map.insert(new.to_string(), v); } }
+        fn carry<V>(map: &mut HashMap<String, V>, old: &str, new: &str) {
+            if let Some(v) = map.remove(old) {
+                map.insert(new.to_string(), v);
+            }
+        }
         carry(&mut self.loaded.borrow_mut(), old, new);
         carry(&mut self.written.borrow_mut(), old, new);
         carry(&mut self.copied.borrow_mut(), old, new);
         carry(&mut self.tables_kept.borrow_mut(), old, new);
         carry(&mut self.parsed, old, new);
         carry(&mut self.checked, old, new);
-        if let Some(s) = self.inodes.remove(old) { self.inodes.insert(new.to_string(), s); self.inodes_due.set(true); }
+        if let Some(s) = self.inodes.remove(old) {
+            self.inodes.insert(new.to_string(), s);
+            self.inodes_due.set(true);
+        }
         crate::versions::rename(&self.history_base(), old, new);
     }
 }
@@ -31,7 +38,10 @@ mod tests {
         crate::vfs::create_dir_all(&root).unwrap();
         let mut s = Store::open_top_folder(&root).unwrap();
         let folder = s.create_folder("夹", None).unwrap();
-        let doc = Document { title: crate::model::RichText::plain("页"), ..Default::default() };
+        let doc = Document {
+            title: crate::model::RichText::plain("页"),
+            ..Default::default()
+        };
         let id = s.create_from_in(&doc, Some(&folder)).unwrap();
         s.set_pinned(&id, true).unwrap();
         s.touch(&id);
@@ -46,8 +56,15 @@ mod tests {
         let list = s.list();
         let e = list.iter().find(|e| e.title == "页二").unwrap();
         assert_ne!(e.id, id);
-        assert_eq!(e.meta.parent.as_deref(), Some(folder.as_str()), "still in its folder");
-        assert!(e.meta.pinned && e.meta.opened > 0, "pinned and opened as before");
+        assert_eq!(
+            e.meta.parent.as_deref(),
+            Some(folder.as_str()),
+            "still in its folder"
+        );
+        assert!(
+            e.meta.pinned && e.meta.opened > 0,
+            "pinned and opened as before"
+        );
         assert_eq!(s.versions(&e.id).len(), versions, "the history came along");
         assert!(s.versions(&id).is_empty());
         // Saved again under the new id: no conflict with what it loaded under the old one.

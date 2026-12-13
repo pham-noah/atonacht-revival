@@ -1,0 +1,37 @@
+name: Format
+
+# Formatting check only, over this fork's own crates (quiet_md, fdl_core, quiet_cli).
+# The vendored trees (vendor/xim-ctext, vendor/zed) keep upstream's hand-compacted style and
+# are excluded; ci.yml's clippy already covers them. The nightly CI also runs clippy with
+# -D warnings but never enforces rustfmt, so without this nothing keeps our crates formatted.
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'site/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'push' }}
+
+jobs:
+  fmt:
+    name: rustfmt
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # rust-toolchain.toml pins the channel; add the component the pin does not ask for.
+      - name: Install rustfmt
+        run: rustup component add rustfmt
+
+      - name: Check formatting
+        run: cargo fmt -p quiet_md -p fdl_core -p quiet_cli -- --check

@@ -15,8 +15,12 @@ pub const MIN_INTERVAL: u64 = 300;
 /// Ceiling for every file under `history/` in one library.
 pub const LIBRARY_BUDGET: u64 = 200 << 20;
 
-pub fn default_history_limit() -> u32 { DEFAULT_LIMIT }
-pub fn clamp_limit(n: u32) -> u32 { n.clamp(MIN_LIMIT, MAX_LIMIT) }
+pub fn default_history_limit() -> u32 {
+    DEFAULT_LIMIT
+}
+pub fn clamp_limit(n: u32) -> u32 {
+    n.clamp(MIN_LIMIT, MAX_LIMIT)
+}
 
 /// Keep the 20 snapshots by default; a library restored from an old build has
 /// no `history_limit` and must not silently keep zero.
@@ -35,12 +39,24 @@ pub const MAX_LABEL: usize = 40;
 
 // `quiet_dir` is the library's `.quiet/`; the 回收站's snapshots sit beside, not
 // inside, `trash/`, whose entries are trashed documents.
-fn history_dir(quiet_dir: &Path) -> PathBuf { quiet_dir.join("history") }
-fn trash_dir(quiet_dir: &Path) -> PathBuf { quiet_dir.join("history-trash") }
-fn base(quiet_dir: &Path, trashed: bool) -> PathBuf { if trashed { trash_dir(quiet_dir) } else { history_dir(quiet_dir) } }
+fn history_dir(quiet_dir: &Path) -> PathBuf {
+    quiet_dir.join("history")
+}
+fn trash_dir(quiet_dir: &Path) -> PathBuf {
+    quiet_dir.join("history-trash")
+}
+fn base(quiet_dir: &Path, trashed: bool) -> PathBuf {
+    if trashed {
+        trash_dir(quiet_dir)
+    } else {
+        history_dir(quiet_dir)
+    }
+}
 
 /// A snapshot's label file: `<snapshot>.name`, next to the snapshot.
-fn label_path(dir: &Path, name: &str) -> PathBuf { dir.join(format!("{name}.name")) }
+fn label_path(dir: &Path, name: &str) -> PathBuf {
+    dir.join(format!("{name}.name"))
+}
 
 fn label_of(dir: &Path, name: &str) -> Option<String> {
     let text = crate::vfs::read_to_string(label_path(dir, name)).ok()?;
@@ -50,11 +66,25 @@ fn label_of(dir: &Path, name: &str) -> Option<String> {
 
 /// Set or clear a snapshot's name. An empty name removes the file rather than
 /// leaving a blank one behind.
-pub fn set_label(quiet_dir: &Path, id: &str, name: &str, label: Option<&str>, trashed: bool) -> Result<()> {
+pub fn set_label(
+    quiet_dir: &Path,
+    id: &str,
+    name: &str,
+    label: Option<&str>,
+    trashed: bool,
+) -> Result<()> {
     anyhow::ensure!(safe_name(name), "无效的历史版本文件名");
     let dir = base(quiet_dir, trashed).join(id);
     let path = label_path(&dir, name);
-    let text: String = label.unwrap_or("").lines().next().unwrap_or("").trim().chars().take(MAX_LABEL).collect();
+    let text: String = label
+        .unwrap_or("")
+        .lines()
+        .next()
+        .unwrap_or("")
+        .trim()
+        .chars()
+        .take(MAX_LABEL)
+        .collect();
     if text.is_empty() {
         match crate::vfs::remove_file(&path) {
             Ok(()) => Ok(()),
@@ -68,10 +98,14 @@ pub fn set_label(quiet_dir: &Path, id: &str, name: &str, label: Option<&str>, tr
 }
 
 /// `<13-digit ms>-<8 hex>.xml|md|sqlite`; the fixed-width stamp sorts by time.
-pub fn stamp(name: &str) -> Option<u64> { name.split_once('-')?.0.parse().ok() }
+pub fn stamp(name: &str) -> Option<u64> {
+    name.split_once('-')?.0.parse().ok()
+}
 
 fn safe_name(name: &str) -> bool {
-    !name.contains('/') && !name.contains('\\') && !name.contains("..")
+    !name.contains('/')
+        && !name.contains('\\')
+        && !name.contains("..")
         && stamp(name).is_some()
         && (name.ends_with(".xml") || name.ends_with(".md") || name.ends_with(".sqlite"))
 }
@@ -83,24 +117,36 @@ pub fn path(quiet_dir: &Path, id: &str, name: &str, trashed: bool) -> Result<Pat
 }
 
 pub fn read_bytes(quiet_dir: &Path, id: &str, name: &str, trashed: bool) -> Result<Vec<u8>> {
-    crate::vfs::read(path(quiet_dir, id, name, trashed)?).with_context(|| format!("读取历史版本 {name} 失败"))
+    crate::vfs::read(path(quiet_dir, id, name, trashed)?)
+        .with_context(|| format!("读取历史版本 {name} 失败"))
 }
 
 /// A label file moves and dies with its snapshot.
-fn is_label(name: &str) -> bool { name.ends_with(".name") && safe_name(name.trim_end_matches(".name")) }
+fn is_label(name: &str) -> bool {
+    name.ends_with(".name") && safe_name(name.trim_end_matches(".name"))
+}
 
 /// Newest first. A missing directory is simply an empty history.
 pub fn list(quiet_dir: &Path, id: &str, trashed: bool) -> Vec<Version> {
     let mut out = vec![];
     let dir = base(quiet_dir, trashed).join(id);
-    let Ok(entries) = crate::vfs::read_dir(&dir) else { return out };
+    let Ok(entries) = crate::vfs::read_dir(&dir) else {
+        return out;
+    };
     for e in entries.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
         let Some(ms) = stamp(&name) else { continue };
-        if !safe_name(&name) { continue }
+        if !safe_name(&name) {
+            continue;
+        }
         let size = e.metadata().map_or(0, |m| m.len());
         let label = label_of(&dir, &name);
-        out.push(Version { name, ms, size, label });
+        out.push(Version {
+            name,
+            ms,
+            size,
+            label,
+        });
     }
     out.sort_by(|a, b| b.name.cmp(&a.name));
     out
@@ -126,13 +172,31 @@ pub fn remove(quiet_dir: &Path, id: &str, name: &str, trashed: bool) -> Result<(
 
 /// Save `previous` as one version. The caller treats every error as a
 /// warning: a history failure must never fail the document's own save.
-pub fn snapshot(quiet_dir: &Path, id: &str, ext: &str, previous: &str, ms: u64, limit: u32, force: bool) -> Result<()> {
-    if ext != "xml" && ext != "md" { return Ok(()) }
+pub fn snapshot(
+    quiet_dir: &Path,
+    id: &str,
+    ext: &str,
+    previous: &str,
+    ms: u64,
+    limit: u32,
+    force: bool,
+) -> Result<()> {
+    if ext != "xml" && ext != "md" {
+        return Ok(());
+    }
     snapshot_bytes(quiet_dir, id, ext, previous.as_bytes(), ms, limit, force)
 }
 
 /// `snapshot` for any kept kind (`xml`, `md`, a 数据表's `sqlite`), as bytes.
-pub fn snapshot_bytes(quiet_dir: &Path, id: &str, ext: &str, previous: &[u8], ms: u64, limit: u32, force: bool) -> Result<()> {
+pub fn snapshot_bytes(
+    quiet_dir: &Path,
+    id: &str,
+    ext: &str,
+    previous: &[u8],
+    ms: u64,
+    limit: u32,
+    force: bool,
+) -> Result<()> {
     snapshot_unbudgeted(quiet_dir, id, ext, previous, ms, limit, force)?;
     trim_library(quiet_dir);
     Ok(())
@@ -140,16 +204,30 @@ pub fn snapshot_bytes(quiet_dir: &Path, id: &str, ext: &str, previous: &[u8], ms
 
 /// `snapshot_bytes` leaving the library's budget to the caller (`fit_budget` once
 /// after many, as a move that rewrites the links in hundreds of pages does).
-pub fn snapshot_unbudgeted(quiet_dir: &Path, id: &str, ext: &str, previous: &[u8], mut ms: u64, limit: u32, force: bool) -> Result<()> {
-    if previous.is_empty() || !matches!(ext, "xml" | "md" | "sqlite") { return Ok(()) }
+pub fn snapshot_unbudgeted(
+    quiet_dir: &Path,
+    id: &str,
+    ext: &str,
+    previous: &[u8],
+    mut ms: u64,
+    limit: u32,
+    force: bool,
+) -> Result<()> {
+    if previous.is_empty() || !matches!(ext, "xml" | "md" | "sqlite") {
+        return Ok(());
+    }
     let mut versions = list(quiet_dir, id, false);
     if let Some(last) = versions.first() {
         // The same text never adds a snapshot, forced or not: 保存当前版本
         // twice in a row leaves one row.
-        if read_bytes(quiet_dir, id, &last.name, false).is_ok_and(|s| s == previous) { return Ok(()) }
+        if read_bytes(quiet_dir, id, &last.name, false).is_ok_and(|s| s == previous) {
+            return Ok(());
+        }
         // Autosave fires on a 500ms debounce; the interval keeps a long
         // editing session from filling the list.
-        if !force && ms.saturating_sub(last.ms) < MIN_INTERVAL * 1000 { return Ok(()) }
+        if !force && ms.saturating_sub(last.ms) < MIN_INTERVAL * 1000 {
+            return Ok(());
+        }
         // Two saves within a millisecond (a forced one right after an autosave) still list in order:
         // the names sort by time, and the random suffix would otherwise decide.
         ms = ms.max(last.ms.saturating_add(1));
@@ -158,23 +236,37 @@ pub fn snapshot_unbudgeted(quiet_dir: &Path, id: &str, ext: &str, previous: &[u8
     crate::vfs::create_dir_all(&dir)?;
     let name = format!("{ms:013}-{}.{ext}", &uuid::Uuid::new_v4().to_string()[..8]);
     crate::store::write_atomic(&dir.join(&name), previous)?;
-    versions.insert(0, Version { name, ms, size: previous.len() as u64, label: None });
+    versions.insert(
+        0,
+        Version {
+            name,
+            ms,
+            size: previous.len() as u64,
+            label: None,
+        },
+    );
     trim(quiet_dir, id, &mut versions, limit);
     Ok(())
 }
 
 /// The library's history back under `LIBRARY_BUDGET`, after `snapshot_unbudgeted`.
-pub fn fit_budget(quiet_dir: &Path) { trim_library(quiet_dir) }
+pub fn fit_budget(quiet_dir: &Path) {
+    trim_library(quiet_dir)
+}
 
 fn trim(quiet_dir: &Path, id: &str, versions: &mut Vec<Version>, limit: u32) {
     let keep = clamp_limit(limit) as usize;
-    if versions.len() <= keep { return }
+    if versions.len() <= keep {
+        return;
+    }
     let dir = history_dir(quiet_dir).join(id);
     for v in versions.drain(keep..) {
         let _ = crate::vfs::remove_file(label_path(&dir, &v.name));
         let _ = crate::vfs::remove_file(dir.join(&v.name));
     }
-    if versions.is_empty() { let _ = crate::vfs::remove_dir(&dir); }
+    if versions.is_empty() {
+        let _ = crate::vfs::remove_dir(&dir);
+    }
 }
 
 /// Global ceiling: drop the oldest snapshots across all documents until the
@@ -182,63 +274,96 @@ fn trim(quiet_dir: &Path, id: &str, versions: &mut Vec<Version>, limit: u32) {
 /// long note cannot starve the rest.
 fn trim_library(quiet_dir: &Path) {
     let mut all: Vec<(u64, u64, PathBuf)> = vec![];
-    let Ok(dirs) = crate::vfs::read_dir(history_dir(quiet_dir)) else { return };
+    let Ok(dirs) = crate::vfs::read_dir(history_dir(quiet_dir)) else {
+        return;
+    };
     for d in dirs.flatten() {
-        let Ok(files) = crate::vfs::read_dir(d.path()) else { continue };
+        let Ok(files) = crate::vfs::read_dir(d.path()) else {
+            continue;
+        };
         for f in files.flatten() {
             let name = f.file_name().to_string_lossy().into_owned();
             let Some(ms) = stamp(&name) else { continue };
-            if !safe_name(&name) { continue }
+            if !safe_name(&name) {
+                continue;
+            }
             let size = f.metadata().map_or(0, |m| m.len());
             all.push((ms, size, f.path()));
         }
     }
     let total: u64 = all.iter().map(|(_, n, _)| *n).sum();
     let mut over = total.saturating_sub(LIBRARY_BUDGET);
-    if over == 0 { return }
+    if over == 0 {
+        return;
+    }
     all.sort_by_key(|(ms, _, _)| *ms);
     for (_, size, path) in all {
-        if over == 0 { break }
+        if over == 0 {
+            break;
+        }
         let label = PathBuf::from(format!("{}.name", path.display()));
         let _ = crate::vfs::remove_file(label);
-        if crate::vfs::remove_file(&path).is_ok() { over = over.saturating_sub(size) }
+        if crate::vfs::remove_file(&path).is_ok() {
+            over = over.saturating_sub(size)
+        }
     }
 }
 
 /// Follow the document into the 回收站, then back, then away for good.
 /// Files are moved one by one so a pre-existing directory is never replaced.
 fn move_dir(src: &Path, dst: &Path) {
-    if !src.fs_is_dir() { return }
-    if crate::vfs::create_dir_all(dst).is_err() { return }
-    let Ok(entries) = crate::vfs::read_dir(src) else { return };
+    if !src.fs_is_dir() {
+        return;
+    }
+    if crate::vfs::create_dir_all(dst).is_err() {
+        return;
+    }
+    let Ok(entries) = crate::vfs::read_dir(src) else {
+        return;
+    };
     for e in entries.flatten() {
         let name = e.file_name();
         let name = name.to_string_lossy();
-        if safe_name(&name) || is_label(&name) { let _ = crate::vfs::rename(e.path(), dst.join(name.as_ref())); }
+        if safe_name(&name) || is_label(&name) {
+            let _ = crate::vfs::rename(e.path(), dst.join(name.as_ref()));
+        }
     }
     let _ = crate::vfs::remove_dir(src);
 }
 
 pub fn move_to_trash(quiet_dir: &Path, id: &str) {
-    move_dir(&history_dir(quiet_dir).join(id), &trash_dir(quiet_dir).join(id));
+    move_dir(
+        &history_dir(quiet_dir).join(id),
+        &trash_dir(quiet_dir).join(id),
+    );
 }
 
 pub fn restore_from_trash(quiet_dir: &Path, id: &str) {
-    move_dir(&trash_dir(quiet_dir).join(id), &history_dir(quiet_dir).join(id));
+    move_dir(
+        &trash_dir(quiet_dir).join(id),
+        &history_dir(quiet_dir).join(id),
+    );
 }
 
 /// Document `old`'s history as `new`'s: it took a new id (`Store::rekey`).
 pub fn rename(quiet_dir: &Path, old: &str, new: &str) {
-    move_dir(&history_dir(quiet_dir).join(old), &history_dir(quiet_dir).join(new));
+    move_dir(
+        &history_dir(quiet_dir).join(old),
+        &history_dir(quiet_dir).join(new),
+    );
 }
 
 pub fn purge(quiet_dir: &Path, id: &str) {
     let dir = trash_dir(quiet_dir).join(id);
-    let Ok(entries) = crate::vfs::read_dir(&dir) else { return };
+    let Ok(entries) = crate::vfs::read_dir(&dir) else {
+        return;
+    };
     for e in entries.flatten() {
         let name = e.file_name();
         let name = name.to_string_lossy();
-        if safe_name(&name) || is_label(&name) { let _ = crate::vfs::remove_file(e.path()); }
+        if safe_name(&name) || is_label(&name) {
+            let _ = crate::vfs::remove_file(e.path());
+        }
     }
     let _ = crate::vfs::remove_dir(&dir);
 }
@@ -257,9 +382,14 @@ mod tests {
     fn forced_snapshots_in_one_millisecond_keep_their_order() {
         let quiet_dir = lib();
         let ms = 1_700_000_000_000;
-        for i in 0..5 { snapshot(&quiet_dir, "a", "xml", &format!("body {i}"), ms, 20, true).unwrap(); }
+        for i in 0..5 {
+            snapshot(&quiet_dir, "a", "xml", &format!("body {i}"), ms, 20, true).unwrap();
+        }
         let v = list(&quiet_dir, "a", false);
-        let bodies: Vec<String> = v.iter().map(|x| read(&quiet_dir, "a", &x.name, false).unwrap()).collect();
+        let bodies: Vec<String> = v
+            .iter()
+            .map(|x| read(&quiet_dir, "a", &x.name, false).unwrap())
+            .collect();
         assert_eq!(bodies, ["body 4", "body 3", "body 2", "body 1", "body 0"]);
         crate::vfs::remove_dir_all(&quiet_dir).unwrap();
     }
@@ -270,15 +400,42 @@ mod tests {
         let base = 1_700_000_000_000;
         for i in 0..25 {
             let text = format!("body {i}");
-            snapshot(&quiet_dir, "a", "xml", &text, base + i * MIN_INTERVAL * 1000, 20, true).unwrap();
+            snapshot(
+                &quiet_dir,
+                "a",
+                "xml",
+                &text,
+                base + i * MIN_INTERVAL * 1000,
+                20,
+                true,
+            )
+            .unwrap();
         }
         let v = list(&quiet_dir, "a", false);
         assert_eq!(v.len(), 20);
         assert_eq!(read(&quiet_dir, "a", &v[0].name, false).unwrap(), "body 24");
         assert_eq!(read(&quiet_dir, "a", &v[19].name, false).unwrap(), "body 5");
         // Same text again: no new file, forced or not.
-        snapshot(&quiet_dir, "a", "xml", "body 24", base + 25 * MIN_INTERVAL * 1000, 20, false).unwrap();
-        snapshot(&quiet_dir, "a", "xml", "body 24", base + 26 * MIN_INTERVAL * 1000, 20, true).unwrap();
+        snapshot(
+            &quiet_dir,
+            "a",
+            "xml",
+            "body 24",
+            base + 25 * MIN_INTERVAL * 1000,
+            20,
+            false,
+        )
+        .unwrap();
+        snapshot(
+            &quiet_dir,
+            "a",
+            "xml",
+            "body 24",
+            base + 26 * MIN_INTERVAL * 1000,
+            20,
+            true,
+        )
+        .unwrap();
         assert_eq!(list(&quiet_dir, "a", false).len(), 20);
         crate::vfs::remove_dir_all(&quiet_dir).unwrap();
     }
@@ -306,7 +463,16 @@ mod tests {
         snapshot(&quiet_dir, "a", "xml", "one", ms, 20, false).unwrap();
         snapshot(&quiet_dir, "a", "xml", "two", ms + 1_000, 20, false).unwrap();
         assert_eq!(list(&quiet_dir, "a", false).len(), 1);
-        snapshot(&quiet_dir, "a", "xml", "three", ms + MIN_INTERVAL * 1000, 20, false).unwrap();
+        snapshot(
+            &quiet_dir,
+            "a",
+            "xml",
+            "three",
+            ms + MIN_INTERVAL * 1000,
+            20,
+            false,
+        )
+        .unwrap();
         assert_eq!(list(&quiet_dir, "a", false).len(), 2);
         crate::vfs::remove_dir_all(&quiet_dir).unwrap();
     }
@@ -343,7 +509,10 @@ mod tests {
         let v = list(&quiet_dir, "a", false);
         assert_eq!(v[0].label, None);
         set_label(&quiet_dir, "a", &v[0].name, Some("投稿前"), false).unwrap();
-        assert_eq!(list(&quiet_dir, "a", false)[0].label.as_deref(), Some("投稿前"));
+        assert_eq!(
+            list(&quiet_dir, "a", false)[0].label.as_deref(),
+            Some("投稿前")
+        );
         // The label is not a snapshot of its own.
         assert_eq!(list(&quiet_dir, "a", false).len(), 1);
         // An empty name clears it.
@@ -355,13 +524,22 @@ mod tests {
         snapshot(&quiet_dir, "a", "xml", "three", base + 2_000_000, 2, true).unwrap();
         let v = list(&quiet_dir, "a", false);
         assert_eq!(v.len(), 2);
-        assert!(v.iter().all(|v| v.label.is_none()), "the oldest snapshot took its label along");
+        assert!(
+            v.iter().all(|v| v.label.is_none()),
+            "the oldest snapshot took its label along"
+        );
         // Trash: both the snapshot and its label follow the document.
         set_label(&quiet_dir, "a", &v[0].name, Some("最新"), false).unwrap();
         move_to_trash(&quiet_dir, "a");
-        assert_eq!(list(&quiet_dir, "a", true)[0].label.as_deref(), Some("最新"));
+        assert_eq!(
+            list(&quiet_dir, "a", true)[0].label.as_deref(),
+            Some("最新")
+        );
         restore_from_trash(&quiet_dir, "a");
-        assert_eq!(list(&quiet_dir, "a", false)[0].label.as_deref(), Some("最新"));
+        assert_eq!(
+            list(&quiet_dir, "a", false)[0].label.as_deref(),
+            Some("最新")
+        );
         move_to_trash(&quiet_dir, "a");
         purge(&quiet_dir, "a");
         assert!(list(&quiet_dir, "a", true).is_empty());

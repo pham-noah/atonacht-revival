@@ -32,37 +32,68 @@ struct Inner {
 }
 
 impl FakeRemote {
-    pub fn new() -> Self { Self::default() }
+    pub fn new() -> Self {
+        Self::default()
+    }
 
     /// Every call fails as offline until set back.
-    pub fn set_offline(&self, offline: bool) { self.0.lock().unwrap().offline = offline }
+    pub fn set_offline(&self, offline: bool) {
+        self.0.lock().unwrap().offline = offline
+    }
 
     /// Another device pushes `changes` to `branch` just before the next
     /// `commit`, so that one finds the branch moved.
-    pub fn race(&self, branch: &str, changes: Vec<(String, Option<Vec<u8>>)>) { self.0.lock().unwrap().race.push((branch.to_string(), changes)) }
+    pub fn race(&self, branch: &str, changes: Vec<(String, Option<Vec<u8>>)>) {
+        self.0
+            .lock()
+            .unwrap()
+            .race
+            .push((branch.to_string(), changes))
+    }
 
     /// The next `n` commits are made, the branch moved, and then answered with a server error
     /// (`Error::Offline`, as a 502 is): the answer lost on its way back.
-    pub fn lose_reply(&self, n: usize) { self.0.lock().unwrap().lose = n }
+    pub fn lose_reply(&self, n: usize) {
+        self.0.lock().unwrap().lose = n
+    }
 
     /// Whether `commit` was made here (one whose answer was lost landed).
-    pub fn knows(&self, commit: &str) -> bool { self.0.lock().unwrap().commits.contains_key(commit) }
+    pub fn knows(&self, commit: &str) -> bool {
+        self.0.lock().unwrap().commits.contains_key(commit)
+    }
 
     /// Whether a [`race`](Self::race) is still waiting for a commit.
-    pub fn racing(&self) -> bool { !self.0.lock().unwrap().race.is_empty() }
+    pub fn racing(&self) -> bool {
+        !self.0.lock().unwrap().race.is_empty()
+    }
 
     /// The files at the branch's head.
     pub fn files(&self, branch: &str) -> BTreeMap<String, Vec<u8>> {
         let i = self.0.lock().unwrap();
-        let Some(head) = i.heads.get(branch) else { return BTreeMap::new() };
-        i.commits[head].iter().map(|(p, s)| (p.clone(), i.blobs[s].clone())).collect()
+        let Some(head) = i.heads.get(branch) else {
+            return BTreeMap::new();
+        };
+        i.commits[head]
+            .iter()
+            .map(|(p, s)| (p.clone(), i.blobs[s].clone()))
+            .collect()
     }
 
     /// The commit messages, oldest first.
-    pub fn messages(&self) -> Vec<String> { self.0.lock().unwrap().log.iter().map(|(_, m)| m.clone()).collect() }
+    pub fn messages(&self) -> Vec<String> {
+        self.0
+            .lock()
+            .unwrap()
+            .log
+            .iter()
+            .map(|(_, m)| m.clone())
+            .collect()
+    }
 
     /// How many calls were made.
-    pub fn calls(&self) -> usize { self.0.lock().unwrap().calls }
+    pub fn calls(&self) -> usize {
+        self.0.lock().unwrap().calls
+    }
 
     /// Puts `changes` on `branch` as someone else would (another device).
     pub fn push(&self, branch: &str, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Sha {
@@ -75,14 +106,26 @@ impl FakeRemote {
 impl Inner {
     fn enter(&mut self) -> Result<()> {
         self.calls += 1;
-        if self.offline { Err(Error::Offline("fake remote is offline".into())) } else { Ok(()) }
+        if self.offline {
+            Err(Error::Offline("fake remote is offline".into()))
+        } else {
+            Ok(())
+        }
     }
 
     fn files(&self, commit: &str) -> Result<&BTreeMap<String, Sha>> {
-        self.commits.get(commit).ok_or_else(|| Error::NotFound(format!("commit {commit}")))
+        self.commits
+            .get(commit)
+            .ok_or_else(|| Error::NotFound(format!("commit {commit}")))
     }
 
-    fn apply(&mut self, branch: &str, parent: Option<&str>, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Sha {
+    fn apply(
+        &mut self,
+        branch: &str,
+        parent: Option<&str>,
+        changes: &[(String, Option<Vec<u8>>)],
+        message: &str,
+    ) -> Sha {
         let mut files = parent.map(|p| self.commits[p].clone()).unwrap_or_default();
         for (path, bytes) in changes {
             match bytes {
@@ -91,7 +134,9 @@ impl Inner {
                     self.blobs.insert(sha.clone(), b.clone());
                     files.insert(path.clone(), sha);
                 }
-                None => { files.remove(path); }
+                None => {
+                    files.remove(path);
+                }
             }
         }
         // A commit id: the parent, the files and the message, hashed.
@@ -120,12 +165,27 @@ impl SyncRemote for FakeRemote {
         let mut out = vec![];
         for (path, sha) in b {
             match a.get(path) {
-                None => out.push(Change { path: path.clone(), status: Status::Added, sha: Some(sha.clone()), previous: None }),
-                Some(old) if old != sha => out.push(Change { path: path.clone(), status: Status::Modified, sha: Some(sha.clone()), previous: None }),
+                None => out.push(Change {
+                    path: path.clone(),
+                    status: Status::Added,
+                    sha: Some(sha.clone()),
+                    previous: None,
+                }),
+                Some(old) if old != sha => out.push(Change {
+                    path: path.clone(),
+                    status: Status::Modified,
+                    sha: Some(sha.clone()),
+                    previous: None,
+                }),
                 _ => {}
             }
         }
-        out.extend(a.keys().filter(|p| !b.contains_key(*p)).map(|p| Change { path: p.clone(), status: Status::Removed, sha: None, previous: None }));
+        out.extend(a.keys().filter(|p| !b.contains_key(*p)).map(|p| Change {
+            path: p.clone(),
+            status: Status::Removed,
+            sha: None,
+            previous: None,
+        }));
         Ok(out)
     }
 
@@ -133,22 +193,41 @@ impl SyncRemote for FakeRemote {
         let mut i = self.0.lock().unwrap();
         i.enter()?;
         let files = i.files(commit)?;
-        Ok(files.iter().map(|(p, s)| Entry { path: p.clone(), sha: s.clone(), size: i.blobs[s].len() as u64 }).collect())
+        Ok(files
+            .iter()
+            .map(|(p, s)| Entry {
+                path: p.clone(),
+                sha: s.clone(),
+                size: i.blobs[s].len() as u64,
+            })
+            .collect())
     }
 
     fn blob(&self, sha: &str) -> Result<Vec<u8>> {
         let mut i = self.0.lock().unwrap();
         i.enter()?;
-        i.blobs.get(sha).cloned().ok_or_else(|| Error::NotFound(format!("blob {sha}")))
+        i.blobs
+            .get(sha)
+            .cloned()
+            .ok_or_else(|| Error::NotFound(format!("blob {sha}")))
     }
 
     fn snapshot(&self, commit: &str) -> Result<Vec<(String, Vec<u8>)>> {
         let mut i = self.0.lock().unwrap();
         i.enter()?;
-        Ok(i.files(commit)?.iter().map(|(p, s)| (p.clone(), i.blobs[s].clone())).collect())
+        Ok(i.files(commit)?
+            .iter()
+            .map(|(p, s)| (p.clone(), i.blobs[s].clone()))
+            .collect())
     }
 
-    fn commit(&self, branch: &str, parent: Option<&str>, changes: &[(String, Option<Vec<u8>>)], message: &str) -> Result<Sha> {
+    fn commit(
+        &self,
+        branch: &str,
+        parent: Option<&str>,
+        changes: &[(String, Option<Vec<u8>>)],
+        message: &str,
+    ) -> Result<Sha> {
         let mut i = self.0.lock().unwrap();
         i.tried = None;
         i.enter()?;
@@ -156,22 +235,33 @@ impl SyncRemote for FakeRemote {
             let p = i.heads.get(&b).cloned();
             i.apply(&b, p.as_deref(), &c, "another device");
         }
-        if i.heads.get(branch).map(String::as_str) != parent { return Err(Error::Rejected) }
+        if i.heads.get(branch).map(String::as_str) != parent {
+            return Err(Error::Rejected);
+        }
         let sha = i.apply(branch, parent, changes, message);
         i.tried = Some(sha.clone());
-        if i.lose > 0 { i.lose -= 1; return Err(Error::Offline("502 bad gateway (the commit landed)".into())) }
+        if i.lose > 0 {
+            i.lose -= 1;
+            return Err(Error::Offline("502 bad gateway (the commit landed)".into()));
+        }
         Ok(sha)
     }
 
-    fn tried(&self) -> Option<Sha> { self.0.lock().unwrap().tried.clone() }
+    fn tried(&self) -> Option<Sha> {
+        self.0.lock().unwrap().tried.clone()
+    }
 
     fn descends(&self, head: &str, commit: &str, since: Option<&str>) -> Result<bool> {
         let mut i = self.0.lock().unwrap();
         i.enter()?;
         let mut at = Some(head.to_string());
         while let Some(c) = at {
-            if c == commit { return Ok(true) }
-            if Some(c.as_str()) == since { return Ok(false) }
+            if c == commit {
+                return Ok(true);
+            }
+            if Some(c.as_str()) == since {
+                return Ok(false);
+            }
             at = i.parents.get(&c).cloned().flatten();
         }
         Ok(false)

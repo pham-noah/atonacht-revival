@@ -16,11 +16,13 @@ export ANDROID_HOME=$(cygpath -m "$SDK") ANDROID_NDK_HOME=$(cygpath -m "$NDK")
 nbin=$(cygpath -m "$bin")
 for t in aarch64-linux-android x86_64-linux-android; do
   T=$(echo "$t" | tr 'a-z-' 'A-Z_')
-  # The linker is the NDK's per-target wrapper (.cmd: Rust's Command runs batch files itself, and
-  # the wrapper supplies --target). cc-rs uses plain clang.exe and adds --target itself.
-  linker=$nbin/$t$API-clang
-  if [ -f "$bin/$t$API-clang.cmd" ]; then linker=$linker.cmd; else linker=$linker$exe; fi
+  # The linker is plain clang.exe with --target passed explicitly every time. The NDK's
+  # per-target .cmd wrapper works interactively but fails at the final fat-LTO link with
+  # 0xc0000142 (DLL init) when Rust spawns it — the .exe plus an explicit --target does not.
+  # cc-rs uses plain clang.exe and adds --target itself (the same flags, no wrapper).
+  linker=$nbin/clang$exe
   export CARGO_TARGET_${T}_LINKER=$linker
+  export RUSTFLAGS_${T}="--target=$t$API -Clink-arg=--target=$t$API"
   export CC_${t//-/_}=$nbin/clang$exe CXX_${t//-/_}=$nbin/clang++$exe
   export AR_${t//-/_}=$nbin/llvm-ar$exe RANLIB_${t//-/_}=$nbin/llvm-ranlib$exe
 done
