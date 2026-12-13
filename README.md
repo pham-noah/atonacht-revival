@@ -19,11 +19,13 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
-  &nbsp;
-  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
-  &nbsp;
-  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><b>Download for macOS</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><b>Download for Linux</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-0.1.0-android-arm64.apk"><b>Download for Android</b></a>
 </p>
 
 <p align="center">
@@ -32,10 +34,6 @@
   <a href="#features">Features</a> ·
   <a href="#performance">Performance</a> ·
   <a href="CONTRIBUTING.md">Contributing</a>
-</p>
-
-<p align="center">
-  <img src="docs/images/readme-home.webp" width="100%" alt="Atonacht on a pixel-art meadow: the sidebar lists folders, and the top-level folder's page shows each folder as a stack of note cards with pictures.">
 </p>
 
 > [!NOTE]
@@ -53,17 +51,9 @@
 
 ### Write
 
-<p align="center">
-  <img src="docs/images/readme-write.webp" width="100%" alt="A long note open in Atonacht, with headings, inline math and a table of ion concentrations.">
-</p>
-
 Headings, lists, to-dos, quotes, callouts, columns, tables with merged cells, code with syntax highlighting, LaTeX math, images, files and covers. Markdown shortcuts work as you type, and the `/` menu has everything else. Mention another note to link it; the other note lists its backlinks. Databases keep records with select, date, number, formula, lookup and link fields, in views you filter, sort and group; each cell of a Notes column is a real note. The … menu has Focus Mode and Typewriter Mode, ⌘⇧F turns on Paragraph Focus, and View › Zoom In enlarges the text alone.
 
 ### Draw
-
-<p align="center">
-  <img src="docs/images/readme-board.webp" width="100%" alt="A board in Atonacht: pictures and maps laid out with handwritten labels, boxes and connecting arrows.">
-</p>
 
 Boards are a whiteboard ported from Excalidraw: shapes, arrows that stay attached, freehand, text, sticky notes, frames and pictures. Put one inside a note, or keep it as an `.excalidraw` file that excalidraw.com opens. Zoom with a trackpad pinch; a board with 10,000 shapes stays smooth.
 
@@ -111,11 +101,13 @@ The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) r
 ## Download
 
 <p align="center">
-  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="docs/images/download-macos.svg" height="56" alt="Download for macOS"></a>
-  &nbsp;
-  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="docs/images/download-windows.svg" height="56" alt="Download for Windows"></a>
-  &nbsp;
-  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="docs/images/download-linux.svg" height="56" alt="Download for Linux"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><b>Download for macOS</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><b>Download for Linux</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-0.1.0-android-arm64.apk"><b>Download for Android</b></a>
 </p>
 
 | Platform | Package | Requirements |
@@ -177,13 +169,11 @@ A 120 Hz display gives each frame 8.3 ms. Even at P95 on a million-character doc
 
 Thanks to everyone who has helped build Atonacht. Issues and pull requests are welcome. Building, testing and code conventions are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
-[![Contributors](https://raw.githubusercontent.com/pham-noah/atonacht-revival/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/pham-noah/atonacht-revival/graphs/contributors)
+See the [contributor graph](https://github.com/pham-noah/atonacht-revival/graphs/contributors). (Upstream Quiet's contributor wall was removed with the rest of its artwork.)
 
 ## Community
 
-Release announcements are posted to Discord. WeChat users can scan the code below to join the upstream user group.
-
-<img src="docs/images/wechat-group.webp" alt="WeChat user group" width="200">
+Release announcements are posted to Discord.
 
 ## Recent updates
 
