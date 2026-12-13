@@ -78,7 +78,8 @@ upload() {  # file
 # Font files are content-addressed by hash, so uploading with every release is idempotent.
 # stage.py exits nonzero when nothing needed staging; it still writes the list.
 font_stage="$work/fonts"
-python3 tools/fonts/stage.py --out "$font_stage" --official >"$work/fonts.txt" 2>/dev/null || true
+font_stage_native=$(topath "$font_stage")
+python3 tools/fonts/stage.py --out "$font_stage_native" --official >"$work/fonts.txt" 2>/dev/null || true
 if [ -s "$work/fonts.txt" ]; then
   while IFS=$'\t' read -r f _size; do
     [ -n "$f" ] || continue
