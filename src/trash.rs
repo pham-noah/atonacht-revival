@@ -1187,7 +1187,7 @@ impl Workspace {
                 (
                     crate::localized_format!("添加「{}」？", "Add “{}”?", name),
                     why + crate::settings::tr("Atonacht 只显示其中的 Markdown 文件和 Atonacht 文档，不进入依赖、构建产物和 .gitignore 忽略的文件夹；添加后，文件夹里会多一个隐藏的 .quiet 文件夹。",
-                        "Quiet shows only its Markdown files and Quiet documents, and skips dependencies, build output and what .gitignore leaves out. Adding it puts a hidden .quiet folder inside."),
+                        "Atonacht shows only its Markdown files and Atonacht documents, and skips dependencies, build output and what .gitignore leaves out. Adding it puts a hidden .quiet folder inside."),
                     crate::settings::tr("添加", "Add"),
                     false,
                 )

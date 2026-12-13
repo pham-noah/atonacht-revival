@@ -37,7 +37,7 @@ try {
     & cargo build --profile dist --locked
     if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
     if ($google) {
-        foreach ($exe in 'quiet_md.exe', 'quiet.exe') {
+        foreach ($exe in 'atonacht.exe', 'atonacht-cli.exe') {
             # Every 8-byte piece, not the whole string: an x86_64 build may make it from 8-byte immediates.
             $bytes = [IO.File]::ReadAllBytes((Resolve-Path "target/dist/$exe")); $text = [Text.Encoding]::GetEncoding(28591).GetString($bytes)
             for ($i = 0; $i -lt $google.Length; $i += 8) {
@@ -47,7 +47,7 @@ try {
     }
     $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
     New-Item -ItemType Directory -Force $stage | Out-Null
-    Copy-Item target/dist/quiet_md.exe, target/dist/quiet.exe $stage -Force
+    Copy-Item target/dist/atonacht.exe, target/dist/atonacht-cli.exe $stage -Force
     if (!$env:VCToolsRedistDir) { throw 'Run from a Visual Studio developer shell to locate the C++ runtime' }
     $runtime = Get-ChildItem (Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC*.CRT/vcruntime140.dll') | Select-Object -First 1
     if (!$runtime) { throw 'The redistributable x64 vcruntime140.dll was not found' }
@@ -55,7 +55,7 @@ try {
     $compilerArgs = @("/DAppVersion=$version", "/DAppSource=$stage", "/O$stage")
     if ($signed) {
         $signScript = Join-Path $PSScriptRoot 'sign-windows-file.ps1'
-        foreach ($exe in 'quiet_md.exe', 'quiet.exe') {
+        foreach ($exe in 'atonacht.exe', 'atonacht-cli.exe') {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $signScript -FilePath "$stage/$exe" -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl -SignTool $SignTool
             if ($LASTEXITCODE -ne 0) { throw "Signing $exe failed" }
         }
@@ -64,11 +64,11 @@ try {
         $scriptPath = $signScript.Replace('$', '$$')
         $toolPath = $SignTool.Replace('$', '$$')
         $signCommand = '$q{0}$q -NoProfile -ExecutionPolicy Bypass -File $q{1}$q -CertificateThumbprint {2} -TimestampUrl $q{3}$q -SignTool $q{4}$q -FilePath $f' -f $ps, $scriptPath, $CertificateThumbprint, $TimestampUrl, $toolPath
-        $compilerArgs += @('/DSigned', "/Squietmd=$signCommand")
+        $compilerArgs += @('/DSigned', "/Satonacht=$signCommand")
     }
     & $Iscc @compilerArgs packaging/windows/quiet-md.iss
     if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
-    $name = "quiet-md-$version-windows-x64-setup.exe"
+    $name = "atonacht-$version-windows-x64-setup.exe"
     $installer = Join-Path $stage $name
     if ($signed) {
         & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $signScript -VerifyOnly -FilePath $installer -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl -SignTool $SignTool
@@ -78,6 +78,6 @@ try {
     [System.IO.File]::WriteAllText("$installer.sha256", "$hash  $name`n", [System.Text.Encoding]::ASCII)
     Copy-Item $installer, "$installer.sha256" $output -Force
     # Debug symbols for the logged panic addresses; kept, not published.
-    Copy-Item target/dist/quiet_md.pdb (Join-Path $output "quiet-md-$version-windows-x64.pdb") -Force
+    Copy-Item target/dist/atonacht.pdb (Join-Path $output "atonacht-$version-windows-x64.pdb") -Force
     Write-Output "$mode installer: $(Join-Path $output $name)"
 } finally { Pop-Location }

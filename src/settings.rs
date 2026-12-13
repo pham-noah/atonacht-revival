@@ -240,11 +240,6 @@ pub struct Preferences {
     pub quick_hotkey: bool,
     /// Look for a new version now and then (update.rs).
     pub auto_update: bool,
-    /// 匿名使用统计: the `quiet` command line tool's daily counts of which
-    /// commands ran (crates/cli/src/usage.rs reads it). None until the switch
-    /// is touched: it then follows 自动检查更新, as before there was a switch.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub usage_stats: Option<bool>,
     /// Light or dark look: "light", "dark", or empty to follow the system.
     pub appearance: String,
     /// The last version that opened this library (changelog.rs).
@@ -456,7 +451,6 @@ impl Default for Preferences {
             remote_images: true,
             quick_hotkey: true,
             auto_update: true,
-            usage_stats: None,
             appearance: String::new(),
             seen_version: String::new(),
             motion: String::new(),
@@ -3325,10 +3319,6 @@ impl Workspace {
             );
             return;
         }
-        // 匿名使用统计 off: forget the app's id and waiting days.
-        if old.usage_stats.unwrap_or(old.auto_update) && !p.usage_stats.unwrap_or(p.auto_update) {
-            crate::usage::forget();
-        }
         if p.appearance != old.appearance {
             apply_appearance(&p.appearance);
         }
@@ -4315,8 +4305,6 @@ impl Workspace {
                 // the web is always the latest build
                 (!cfg!(target_family = "wasm")).then(|| row(tr("自动检查更新", "Check for updates automatically"), desc(tr("只读取一份版本信息，不发送任何数据；新版本由你决定何时下载安装。", "Reads a version file and sends nothing about you; you decide when to download and install.")),
                     switch("pref-update", p.auto_update).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.auto_update = !p.auto_update, cx)))).into_any_element()),
-                Some(row(tr("匿名使用统计", "Anonymous usage statistics"), desc(tr("Atonacht 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。", "Quiet and the quiet command line tool send anonymous usage counts once a day, such as how often the app was opened and each command ran. Only counts: no personal information, documents or file names.")),
-                    switch("pref-usage-stats", p.usage_stats.unwrap_or(p.auto_update)).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.usage_stats = Some(!p.usage_stats.unwrap_or(p.auto_update)), cx)))).into_any_element()),
             ].into_iter().flatten().collect()))
             .into_any_element()
     }
@@ -4750,7 +4738,7 @@ const REPO: &str = "https://github.com/pham-noah/atonacht-revival";
 /// verified in the background (update.rs): a small green disc with a white
 /// arrow, the size of the header's icon buttons, and one click restarts into
 /// it. Over the sidebar, beside its buttons; with the sidebar hidden, by the
-/// button that shows it again. While the helper waits for Quiet to quit, the
+/// button that shows it again. While the helper waits for Atonacht to quit, the
 /// arrow turns into a spinner. The download itself stays out of sight.
 pub(crate) fn update_pill(cx: &mut Context<Workspace>) -> Option<AnyElement> {
     use crate::design::{Spinner, color};
@@ -4766,7 +4754,7 @@ pub(crate) fn update_pill(cx: &mut Context<Workspace>) -> Option<AnyElement> {
         }
         State::Installing(m) => crate::localized_format!(
             "Atonacht 退出后安装 {}",
-            "{} installs when Quiet quits",
+            "{} installs when Atonacht quits",
             m.version
         ),
         _ => return None,
@@ -4830,7 +4818,7 @@ fn update_row(cx: &mut Context<Workspace>) -> Div {
             )),
         ),
         State::Checking => (tr("正在检查更新…", "Checking for updates…").into(), None),
-        State::Current => (tr("已是最新版本", "Quiet is up to date").into(), None),
+        State::Current => (tr("已是最新版本", "Atonacht is up to date").into(), None),
         State::Available(m) => (
             crate::localized_format!("新版本 {} 可用", "Version {} is available", m.version).into(),
             None,
@@ -4849,13 +4837,13 @@ fn update_row(cx: &mut Context<Workspace>) -> Div {
             crate::localized_format!("{} 已准备好", "{} is ready to install", m.version).into(),
             desc(tr(
                 "重启后完成更新，打开的文档会先保存。",
-                "Quiet restarts to finish; open documents are saved first.",
+                "Atonacht restarts to finish; open documents are saved first.",
             )),
         ),
         State::Installing(m) => (
             crate::localized_format!(
                 "{} 将在退出后安装",
-                "{} installs when Quiet quits",
+                "{} installs when Atonacht quits",
                 m.version
             )
             .into(),
@@ -5229,7 +5217,7 @@ pub(crate) fn localize(text: &str, english: bool) -> &str {
         "重试" => "Retry",
         "不再提示" => "Do not ask again",
         "放弃修改" => "Discard changes",
-        "Atonacht · 快速笔记" => "Quiet · Quick note",
+        "Atonacht · 快速笔记" => "Atonacht · Quick note",
         "没有匹配结果，换个关键词试试吧" => "No results. Try another search term.",
         "本文被以下文档所引用" => "Referenced by these documents",
         "隐藏引用列表" => "Hide references",

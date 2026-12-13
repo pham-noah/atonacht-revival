@@ -43,7 +43,7 @@ fn library(docs: &[(&str, &str)]) -> PathBuf {
 }
 
 fn quiet(lib: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_quiet"))
+    Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .arg("--library")
         .arg(lib)
@@ -280,7 +280,7 @@ fn set_turns_heading_auto_numbering_on_and_off() {
     assert!(String::from_utf8_lossy(&o.stderr).starts_with("error[bad_args]"));
     let o = quiet(&lib, &["read", "Plan", "--seq-auto"]);
     assert_eq!(o.status.code(), Some(2));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("apply to `quiet set` only"));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("apply to `atonacht-cli set` only"));
     // A Markdown page cannot keep heading numbering: refused, and its file is untouched.
     ok(&lib, &["new", "Note", "--kind", "md", "--md", "## T"]);
     let before = std::fs::read(lib.join("Note.md")).unwrap();
@@ -715,7 +715,6 @@ fn every_command_has_help() {
         "call",
         "mcp",
         "guide",
-        "telemetry",
         "folders",
         "open",
         "duplicate",
@@ -733,7 +732,7 @@ fn every_command_has_help() {
         "git",
     ] {
         let out = ok(&lib, &["help", c]);
-        assert!(out.starts_with(&format!("quiet {c}")), "{c}: {out}");
+        assert!(out.starts_with(&format!("atonacht-cli {c}")), "{c}: {out}");
     }
     assert!(ok(&lib, &["insert", "--help"]).contains("--after"));
 }
@@ -742,7 +741,7 @@ fn every_command_has_help() {
 fn serves_mcp() {
     use std::io::Write;
     let lib = library(&[("Plan", PLAN)]);
-    let mut child = Command::new(env!("CARGO_BIN_EXE_quiet"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .args(["mcp", "--library"])
         .arg(&lib)
@@ -754,9 +753,9 @@ fn serves_mcp() {
         r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}"#,
         r#"{"jsonrpc":"2.0","method":"notifications/initialized"}"#,
         r#"{"jsonrpc":"2.0","id":2,"method":"tools/list"}"#,
-        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"quiet","arguments":{"args":["outline","Plan"]}}}"#,
-        r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"quiet_run","arguments":{"code":"lib.doc('Plan').append('via mcp'); return 1"}}}"#,
-        r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"quiet","arguments":{"args":["read","Nope"]}}}"#,
+        r#"{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"atonacht-cli","arguments":{"args":["outline","Plan"]}}}"#,
+        r#"{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"atonacht_run","arguments":{"code":"lib.doc('Plan').append('via mcp'); return 1"}}}"#,
+        r#"{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"atonacht-cli","arguments":{"args":["read","Nope"]}}}"#,
     ];
     child
         .stdin
@@ -771,7 +770,7 @@ fn serves_mcp() {
         .map(|l| serde_json::from_str(l).unwrap())
         .collect();
     assert_eq!(replies.len(), 5, "the notification gets no reply: {out}");
-    assert_eq!(replies[0]["result"]["serverInfo"]["name"], "quiet");
+    assert_eq!(replies[0]["result"]["serverInfo"]["name"], "atonacht-cli");
     assert_eq!(replies[1]["result"]["tools"].as_array().unwrap().len(), 2);
     assert!(
         replies[2]["result"]["content"][0]["text"]
@@ -1000,7 +999,7 @@ fn titles_may_hold_a_hash() {
 fn the_guide_is_the_skills_reference() {
     let lib = library(&[]);
     let repo = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/quiet-md/references/guide.md"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/atonacht/references/guide.md"),
     )
     .unwrap();
     assert_eq!(
@@ -1012,149 +1011,17 @@ fn the_guide_is_the_skills_reference() {
         "quiet skill is the guide too; nothing installs"
     );
     let skill = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/quiet-md/SKILL.md"),
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/atonacht/SKILL.md"),
     )
     .unwrap()
     .replace("\r\n", "\n");
     assert!(
-        skill.starts_with("---\nname: quiet-md\ndescription: "),
+        skill.starts_with("---\nname: atonacht\ndescription: "),
         "the frontmatter comes first"
     );
 }
 
-/// `quiet` counting into `usage` (a file of the test's own), nothing in the environment turning it off.
-fn counted(lib: &Path, usage: &Path, args: &[&str], url: Option<&str>) -> Output {
-    let mut c = Command::new(env!("CARGO_BIN_EXE_quiet"));
-    c.env_remove("QUIET_NO_TELEMETRY")
-        .env_remove("DO_NOT_TRACK")
-        .env_remove("CI")
-        .env("QUIET_MD_HOME", lib)
-        .env("QUIET_TELEMETRY_FILE", usage);
-    c.env(
-        "QUIET_TELEMETRY_URL",
-        url.unwrap_or("http://127.0.0.1:9/never"),
-    );
-    c.args(args).output().unwrap()
-}
 
-#[test]
-fn usage_is_counted_by_command_name_only() {
-    let lib = library(&[("Secret plan", PLAN)]);
-    let usage = lib.with_extension("usage.json");
-    let first = counted(&lib, &usage, &["read", "Secret plan"], None);
-    assert!(
-        String::from_utf8_lossy(&first.stderr).contains("quiet telemetry off"),
-        "said once that it counts"
-    );
-    let again = counted(
-        &lib,
-        &usage,
-        &["table", "add", "Secret plan", "--set", "x=1"],
-        None,
-    );
-    assert!(!String::from_utf8_lossy(&again.stderr).contains("quiet telemetry off"));
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&usage).unwrap()).unwrap();
-    let today = v["days"]
-        .as_object()
-        .unwrap()
-        .values()
-        .next()
-        .unwrap()
-        .clone();
-    assert_eq!(
-        (today["runs"].as_u64(), today["errors"].as_u64()),
-        (Some(2), Some(1))
-    );
-    assert_eq!(today["commands"]["table add"], 1);
-    let text = std::fs::read_to_string(&usage).unwrap();
-    assert!(
-        !text.contains("Secret") && !text.contains("x=1"),
-        "no names, no arguments: {text}"
-    );
-    // Off: forgotten, and nothing more is counted.
-    counted(&lib, &usage, &["telemetry", "off"], None);
-    counted(&lib, &usage, &["ls"], None);
-    let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&usage).unwrap()).unwrap();
-    assert!(v.get("days").is_none() && v.get("id").is_none(), "{v}");
-    // The app's 自动检查更新 off: nothing is written at all.
-    let other = lib.with_extension("usage2.json");
-    std::fs::write(
-        lib.join(".quiet/preferences.json"),
-        r#"{"auto_update": false}"#,
-    )
-    .unwrap();
-    counted(&lib, &other, &["ls"], None);
-    assert!(!other.exists());
-    // 匿名使用统计, once touched, decides on its own.
-    std::fs::write(
-        lib.join(".quiet/preferences.json"),
-        r#"{"auto_update": false, "usage_stats": true}"#,
-    )
-    .unwrap();
-    counted(&lib, &other, &["ls"], None);
-    assert!(other.exists());
-    let third = lib.with_extension("usage3.json");
-    std::fs::write(
-        lib.join(".quiet/preferences.json"),
-        r#"{"auto_update": true, "usage_stats": false}"#,
-    )
-    .unwrap();
-    counted(&lib, &third, &["ls"], None);
-    assert!(!third.exists());
-}
-
-#[test]
-fn finished_days_are_sent_and_forgotten() {
-    use std::io::{Read, Write};
-    let lib = library(&[]);
-    let usage = lib.with_extension("usage.json");
-    std::fs::write(&usage, r#"{"id":"0b8e8f2e-3c4a-4b7e-9d55-5f6f7a8b9c0d","noticed":true,"days":{"2020-01-01":{"runs":3,"errors":0,"commands":{"read":3}},"2999-01-01":{"runs":1,"errors":0,"commands":{"ls":1}}}}"#).unwrap();
-    let server = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}/v1/cli", server.local_addr().unwrap());
-    let got = std::thread::spawn(move || {
-        let (mut s, _) = server.accept().unwrap();
-        let mut buf = vec![0u8; 65536];
-        let mut req = Vec::new();
-        loop {
-            let n = s.read(&mut buf).unwrap();
-            req.extend_from_slice(&buf[..n]);
-            let text = String::from_utf8_lossy(&req).to_string();
-            if let Some(head) = text.find("\r\n\r\n") {
-                let len: usize = text
-                    .lines()
-                    .find_map(|l| {
-                        l.to_ascii_lowercase()
-                            .strip_prefix("content-length:")
-                            .map(|v| v.trim().parse().unwrap())
-                    })
-                    .unwrap_or(0);
-                if req.len() >= head + 4 + len {
-                    break;
-                }
-            }
-            if n == 0 {
-                break;
-            }
-        }
-        s.write_all(b"HTTP/1.1 204 No Content\r\nConnection: close\r\n\r\n")
-            .unwrap();
-        String::from_utf8_lossy(&req).to_string()
-    });
-    let o = counted(&lib, &usage, &["__send-usage"], Some(&url));
-    assert!(o.status.success());
-    let req = got.join().unwrap();
-    assert!(req.starts_with("POST /v1/cli"), "{req}");
-    let body: serde_json::Value =
-        serde_json::from_str(&req[req.find("\r\n\r\n").unwrap() + 4..]).unwrap();
-    assert_eq!(
-        body["days"].as_array().unwrap().len(),
-        1,
-        "today's (here: a future day) is not finished: {body}"
-    );
-    assert_eq!(body["days"][0]["commands"]["read"], 3);
-    let left: serde_json::Value = serde_json::from_slice(&std::fs::read(&usage).unwrap()).unwrap();
-    assert!(left["days"].get("2020-01-01").is_none() && left["days"].get("2999-01-01").is_some());
-}
 
 /// Two top-level folders, as the app keeps them: folders `Work` and `Personal` and a
 /// `folders.json` of their own (`QUIET_MD_FOLDERS`, so this computer's list is untouched).
@@ -1197,7 +1064,7 @@ fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf) {
 
 /// `quiet` on the top-level folders in `file`, as it runs beside the app (no --library).
 fn folders_run(file: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_quiet"))
+    Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .env_remove("QUIET_MD_HOME")
         .env("QUIET_MD_FOLDERS", file)
@@ -1688,7 +1555,7 @@ fn open_hands_over_a_link() {
     let (_, file) = top_folders(&[("Work", &[("Plan", PLAN)])]);
     let caught = file.with_file_name("links.txt");
     let run = |args: &[&str]| {
-        Command::new(env!("CARGO_BIN_EXE_quiet"))
+        Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
             .env("QUIET_NO_TELEMETRY", "1")
             .env_remove("QUIET_MD_HOME")
             .env("QUIET_MD_FOLDERS", &file)
@@ -1843,19 +1710,19 @@ fn guide_import_makes_a_folder_of_its_own() {
     let lib = library(&[("Plan", PLAN)]);
     let dry = json(&lib, &["guide", "import", "--lang", "en", "--dry-run"]);
     assert_eq!(dry["committed"], false);
-    assert!(!lib.join("Quiet Guide").exists());
+    assert!(!lib.join("Atonacht Guide").exists());
     for (lang, name) in [
-        ("en", "Quiet Guide"),
-        ("zh", "Quiet 指南"),
-        ("en", "Quiet Guide (2)"),
+        ("en", "Atonacht Guide"),
+        ("zh", "Atonacht 指南"),
+        ("en", "Atonacht Guide (2)"),
     ] {
         let v = json(&lib, &["guide", "import", "--lang", lang]);
         assert_eq!(v["changes"][0]["path"], name, "{v}");
         assert!(lib.join(name).is_dir());
     }
     let ls = ok(&lib, &["ls"]);
-    assert!(ls.contains("Plan") && ls.contains("Quiet 指南/"), "{ls}");
-    assert!(ok(&lib, &["ls", "Quiet Guide (2)"]).contains("Welcome to Quiet"));
+    assert!(ls.contains("Plan") && ls.contains("Atonacht 指南/"), "{ls}");
+    assert!(ok(&lib, &["ls", "Atonacht Guide (2)"]).contains("Welcome to Atonacht"));
     let check = json(&lib, &["check"]);
     assert_eq!(check["issues"].as_array().map_or(0, Vec::len), 0, "{check}");
     assert!(
@@ -1864,11 +1731,11 @@ fn guide_import_makes_a_folder_of_its_own() {
             .success()
     );
     assert!(
-        !quiet(&lib, &["guide", "import", "--in", "Quiet Guide"])
+        !quiet(&lib, &["guide", "import", "--in", "Atonacht Guide"])
             .status
             .success()
     );
-    assert!(ok(&lib, &["guide"]).contains("# quiet"));
+    assert!(ok(&lib, &["guide"]).contains("# atonacht"));
     let _ = std::fs::remove_dir_all(&lib);
 }
 
@@ -1877,7 +1744,7 @@ fn an_agents_round_is_a_commit_it_can_revert() {
     let lib = library(&[("Plan", PLAN)]);
     // The library's own settings (QUIET_MD_HOME): never this computer's.
     let run = |args: &[&str], env: &[(&str, &str)]| {
-        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_quiet"));
+        let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_atonacht-cli"));
         c.env("QUIET_NO_TELEMETRY", "1")
             .env("QUIET_MD_HOME", &lib)
             .env_remove("CLAUDECODE")

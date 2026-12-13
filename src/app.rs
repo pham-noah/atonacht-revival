@@ -442,7 +442,6 @@ pub fn quit(cx: &mut App) {
         })
         .fold(true, |ready, saved| ready & saved);
     if ready {
-        crate::usage::quitting();
         cx.quit();
     }
 }
@@ -1041,7 +1040,6 @@ impl Workspace {
                         ed.update(cx, |e, cx| e.files_changed(cx));
                     }
                     crate::update::check_if_stale(cx);
-                    crate::usage::opened();
                     this.history_maybe_ask(cx);
                     cx.notify();
                 } else if !this.store.file_task_busy() {

@@ -44,7 +44,7 @@ pub(crate) fn row_id(s: &str) -> R<RecId> {
         .map_err(|_| {
             fail(
                 "bad_args",
-                format!("row {s:?}: rows are r1, r2… as `quiet table` lists them"),
+                format!("row {s:?}: rows are r1, r2… as `atonacht-cli table` lists them"),
             )
         })
 }
@@ -501,7 +501,7 @@ pub(crate) fn sort_text(t: &Table, s: &SortBy) -> String {
     )
 }
 
-/// What `quiet table` shows: a view (or the whole table) with the
+/// What `atonacht-cli table` shows: a view (or the whole table) with the
 /// conditions, sorts and groups given laid over it. `pre`: a view's own 筛选
 /// that can't be joined with the one given (or with and), applied first.
 pub(crate) struct Query {
@@ -890,7 +890,7 @@ impl Session {
                     "not_found",
                     format!("no table {n:?}; tables: {}", names(base)),
                 )
-                .hint("`quiet table DOC` lists the tables; pick one with --table NAME")
+                .hint("`atonacht-cli table DOC` lists the tables; pick one with --table NAME")
             })?,
             None => base
                 .tables
@@ -1219,7 +1219,7 @@ impl Session {
             )?;
             if self.tab(k, tid).record(id).is_none() {
                 return Err(fail("not_found", format!("no row r{id}"))
-                    .hint("`quiet table DOC` lists the rows"));
+                    .hint("`atonacht-cli table DOC` lists the rows"));
             }
             let cells = self.fields_of(k, tid, r)?;
             let (fids, line): (Vec<FieldId>, Vec<String>) = cells.into_iter().unzip();
@@ -1286,7 +1286,7 @@ impl Session {
             .find(|id| self.tab(k, tid).record(**id).is_none())
         {
             return Err(
-                fail("not_found", format!("no row r{x}")).hint("`quiet table DOC` lists the rows")
+                fail("not_found", format!("no row r{x}")).hint("`atonacht-cli table DOC` lists the rows")
             );
         }
         Ok(ids)

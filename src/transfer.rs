@@ -1873,7 +1873,7 @@ impl Workspace {
         };
         let files =
             crate::guides::import_files(crate::settings::lang() == crate::settings::Lang::Zh);
-        let name = crate::settings::tr("Atonacht 指南", "Quiet Guide");
+        let name = crate::settings::tr("Atonacht 指南", "Atonacht Guide");
         let task = cx.background_executor().spawn(async move {
             let journal = writer.track_file_changes();
             let done = writer.import_guides(&files, name);
