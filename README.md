@@ -35,7 +35,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/readme-home.webp" width="100%" alt="Quiet on a pixel-art meadow: the sidebar lists folders, and the top-level folder's page shows each folder as a stack of note cards with pictures.">
+  <img src="docs/images/readme-home.webp" width="100%" alt="Atonacht on a pixel-art meadow: the sidebar lists folders, and the top-level folder's page shows each folder as a stack of note cards with pictures.">
 </p>
 
 > [!NOTE]
@@ -43,7 +43,7 @@
 
 ## Why Atonacht
 
-**📁 Your notes are just files.** No account, no cloud, and nothing goes over the network by default, apart from the optional update check, anonymous daily usage counts from the app and the `quiet` command line tool (only counts such as how often the app was opened; turn them off in Settings › Network & Privacy › Anonymous usage statistics), and font downloads you cause: the handwriting font for Chinese, Japanese and Korean the first time a whiteboard needs it, and a downloadable document font when you pick one. Every folder in the sidebar is a real folder on your disk, and every note is a file named after its title: `.md` for Markdown, `.xml` for rich documents. Sync them with iCloud, Git or anything you like. If you ever stop using Quiet, your files stay right where they are.
+**📁 Your notes are just files.** No account, no cloud, and nothing goes over the network by default, apart from the optional update check, anonymous daily usage counts from the app and the `quiet` command line tool (only counts such as how often the app was opened; turn them off in Settings › Network & Privacy › Anonymous usage statistics), and font downloads you cause: the handwriting font for Chinese, Japanese and Korean the first time a whiteboard needs it, and a downloadable document font when you pick one. Every folder in the sidebar is a real folder on your disk, and every note is a file named after its title: `.md` for Markdown, `.xml` for rich documents. Sync them with iCloud, Git or anything you like. If you ever stop using Atonacht, your files stay right where they are.
 
 **⚡ Native, and fast.** The whole interface is drawn on the GPU by Rust and [GPUI](https://www.gpui.rs/). No Electron, no WebView. In a one-million-character note, typing takes about 5 ms a frame, and a 120 Hz display allows 8.3.
 
@@ -54,7 +54,7 @@
 ### Write
 
 <p align="center">
-  <img src="docs/images/readme-write.webp" width="100%" alt="A long note open in Quiet, with headings, inline math and a table of ion concentrations.">
+  <img src="docs/images/readme-write.webp" width="100%" alt="A long note open in Atonacht, with headings, inline math and a table of ion concentrations.">
 </p>
 
 Headings, lists, to-dos, quotes, callouts, columns, tables with merged cells, code with syntax highlighting, LaTeX math, images, files and covers. Markdown shortcuts work as you type, and the `/` menu has everything else. Mention another note to link it; the other note lists its backlinks. Databases keep records with select, date, number, formula, lookup and link fields, in views you filter, sort and group; each cell of a Notes column is a real note. The … menu has Focus Mode and Typewriter Mode, ⌘⇧F turns on Paragraph Focus, and View › Zoom In enlarges the text alone.
@@ -62,7 +62,7 @@ Headings, lists, to-dos, quotes, callouts, columns, tables with merged cells, co
 ### Draw
 
 <p align="center">
-  <img src="docs/images/readme-board.webp" width="100%" alt="A board in Quiet: pictures and maps laid out with handwritten labels, boxes and connecting arrows.">
+  <img src="docs/images/readme-board.webp" width="100%" alt="A board in Atonacht: pictures and maps laid out with handwritten labels, boxes and connecting arrows.">
 </p>
 
 Boards are a whiteboard ported from Excalidraw: shapes, arrows that stay attached, freehand, text, sticky notes, frames and pictures. Put one inside a note, or keep it as an `.excalidraw` file that excalidraw.com opens. Zoom with a trackpad pinch; a board with 10,000 shapes stays smooth.
@@ -77,9 +77,9 @@ Import from Another App… (in the File menu) finds your Obsidian, Logseq, iA Wr
 
 ### Work with agents
 
-The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) read, search and edit the same library you write in. It finds blocks by outline, edits through the same engine as the app, rewrites links when notes move, adds rows to databases and draws on boards, and refuses to overwrite what you changed since it read. A note you have open takes in the agent's edit as it lands, every save keeps the previous text as a version, and `quiet run` takes a whole JavaScript script as one change that is written in full or not at all. Settings › Agent gives your agent one line to paste and, on macOS, installs the command. The [Quiet agent skill](#use-with-ai-agents) teaches Claude Code, Codex and other agents to reach for `quiet` whenever you ask about your notes. `quiet` counts which of its commands run each day, under a random id and never with your notes, and sends the counts once a day; `quiet telemetry off`, `DO_NOT_TRACK=1` or turning off Settings › Network & Privacy › Anonymous usage statistics stops it.
+The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) read, search and edit the same library you write in. It finds blocks by outline, edits through the same engine as the app, rewrites links when notes move, adds rows to databases and draws on boards, and refuses to overwrite what you changed since it read. A note you have open takes in the agent's edit as it lands, every save keeps the previous text as a version, and `quiet run` takes a whole JavaScript script as one change that is written in full or not at all. Settings › Agent gives your agent one line to paste and, on macOS, installs the command. The [Atonacht agent skill](#use-with-ai-agents) teaches Claude Code, Codex and other agents to reach for `quiet` whenever you ask about your notes. `quiet` counts which of its commands run each day, under a random id and never with your notes, and sends the counts once a day; `quiet telemetry off`, `DO_NOT_TRACK=1` or turning off Settings › Network & Privacy › Anonymous usage statistics stops it.
 
-`quiet` ships inside the app. On macOS, put it on your PATH with `ln -s /Applications/Quiet.app/Contents/MacOS/quiet /usr/local/bin/quiet`; on Windows it sits beside `quiet_md.exe` in the install folder. See [docs/design/CLI.md](docs/design/CLI.md).
+`quiet` ships inside the app. On macOS, put it on your PATH with `ln -s /Applications/Atonacht.app/Contents/MacOS/quiet /usr/local/bin/quiet`; on Windows it sits beside `atonacht.exe` in the install folder. See [docs/design/CLI.md](docs/design/CLI.md).
 
 ### And more
 
@@ -103,7 +103,7 @@ The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) r
 - [x] A `quiet` CLI and skill for AI agents
 - [ ] Databases (in progress)
 - [ ] Mermaid diagrams (in progress)
-- [ ] Mobile support: iPhone, iPad and Android (in progress)
+- [x] Mobile support: Android (arm64 APK; iPhone/iPad in progress)
 - [ ] Sync across devices (in progress)
 - [ ] Document properties
 - [ ] Web clipper
@@ -120,15 +120,16 @@ The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) r
 
 | Platform | Package | Requirements |
 |---|---|---|
-| **macOS** (Apple Silicon) | [quiet-md-macos-arm64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg) | macOS 13 or later |
-| **Windows** (x64) | [quiet-md-windows-x64-setup.exe](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe) | Windows 10 version 1809 or later |
-| **Linux** (x86_64, experimental) | [quiet-md-x86_64.AppImage](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage) | glibc 2.35 or later (Ubuntu 22.04 and newer) |
+| **macOS** (Apple Silicon) | [atonacht-macos-arm64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg) | macOS 13 or later |
+| **Windows** (x64) | [atonacht-windows-x64-setup.exe](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe) | Windows 10 version 1809 or later |
+| **Linux** (x86_64, experimental) | [atonacht-x86_64.AppImage](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage) | glibc 2.35 or later (Ubuntu 22.04 and newer) |
 | **macOS** (Intel) | [atonacht-macos-x86_64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-x86_64.dmg) | macOS 13 or later |
+| **Android** (arm64) | [atonacht-0.1.0-android-arm64.apk](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-0.1.0-android-arm64.apk) | Android 10 (API 29) or later; sideload |
 
 - **macOS**: open the `.dmg` and drag Atonacht onto the Applications shortcut beside it, then open it from Applications. The `.zip` on the Releases page holds the same app; it is what in-app updates download.
 - **Windows**: run the installer. By default it installs for the current user only, and uninstalling never deletes your notes. If SmartScreen appears on first launch, click **More info → Run anyway**.
 - **Linux** (experimental): `chmod +x atonacht-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
-- **Android**: install the APK directly (sideloading). The app reads and edits the same folders on the device; sync folders with Syncthing or another file sync.
+- **Android**: install the APK directly (sideloading): `atonacht-0.1.0-android-arm64.apk`. The app reads and edits the same folders on the device; sync folders with Syncthing or another file sync.
 
 Every release and its SHA-256 checksums are on [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
@@ -136,7 +137,7 @@ On first launch, Atonacht opens straight into an **Atonacht** folder in your Doc
 
 ## Use with AI agents
 
-> **Requires Atonacht 0.2.0 or later.** The Agent settings page and the `quiet` commands the skill relies on. If `quiet` isn't found, a command is unknown, or Settings has no Agent, update to the latest Atonacht from [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
+> **Requires the latest Atonacht release.** The Agent settings page and the `quiet` commands the skill relies on. If `quiet` isn't found, a command is unknown, or Settings has no Agent, update to the latest Atonacht from [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
 Two pieces: the `quiet` command line tool, which ships inside the Atonacht app, and the agent skill in [`skills/quiet-md`](skills/quiet-md/SKILL.md), which teaches the agent to use it.
 
@@ -180,12 +181,13 @@ Thanks to everyone who has helped build Atonacht. Issues and pull requests are w
 
 ## Community
 
-WeChat users can scan the code below to join our user group. A Discord server is coming soon.
+Release announcements are posted to Discord. WeChat users can scan the code below to join the upstream user group.
 
 <img src="docs/images/wechat-group.webp" alt="WeChat user group" width="200">
 
 ## Recent updates
 
+- **0.1.0** (Dec 13): first public Atonacht release — the Atonacht rename, the Android app, and the Quiet-branding cleanup. Internal version string stays `0.2.3`.
 - **0.2.3** (Dec 5): fixes signing in to sync with Google on the desktop, which failed in 0.2.2.
 - **0.2.2** (Dec 5): Sync across devices (beta), Vim mode, pinyin search, justified text and first-line indent, a sort of its own for each folder, full keyboard control, and Mermaid diagrams are back; almost no CPU at rest; Markdown files and Obsidian vaults kept far more faithfully.
 - **0.2.1** (Dec 1): the app got a new name, large libraries use far less memory and feel smoother, and many fixes for what people reported after 0.2.0.
@@ -207,7 +209,7 @@ WeChat users can scan the code below to join our user group. A Discord server is
 
 Full notes for each version are on [Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
-- **0.2.3+** (Dec 12): this fork's first releases — the Atonacht rename, the Android app, and the Quiet-branding cleanup.
+Upstream Quiet history above; Atonacht 0.1.0 is this fork's first public release.
 
 ## License
 
@@ -216,7 +218,7 @@ The code is licensed under [MIT](LICENSE). Third-party code, fonts and assets ar
 The following are not covered by the MIT license and should be replaced in forks:
 
 - The Nucleo icons in `assets/icons/` (82) and `assets/editor-icons/` (24) are under a commercial Nucleo license. Do not extract or redistribute them on their own.
-- The name "Quiet" and upstream's app icon. This fork ships its own icon (`tools/branding/`).
+- The name "Atonacht" and this app's icon should be replaced in forks. This fork ships its own icon (`tools/branding/`); upstream Quiet's icon is not included.
 
 ## Star History
 
