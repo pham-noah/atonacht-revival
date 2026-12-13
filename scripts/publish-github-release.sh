@@ -122,7 +122,8 @@ for file in "$@"; do
   size=$(stat -c %s "$file" 2>/dev/null || stat -f %z "$file")
   manifest="$work/update-$platform.json"
   manifest_native=$(topath "$manifest")
-  python3 - "$version" "$packages_url/$tag/$name" "$size" "$sig" > "$manifest" <<'PYTHON'
+  sig_native=$(topath "$sig")
+  python3 - "$version" "$packages_url/$tag/$name" "$size" "$sig_native" > "$manifest" <<'PYTHON'
 import json, sys
 version, url, size, sig = sys.argv[1:]
 print(json.dumps({"version": version, "url": url, "size": int(size), "signature": open(sig).read()}, indent=2))
