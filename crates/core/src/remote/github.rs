@@ -74,10 +74,79 @@ impl<H: Http> GitHub<H> {
 
     /// The tree of a commit.
     /// The login this token belongs to, so the page can say who is signed in.
+    /// `who` asks the API root, not `repos/{repo}/user`: the token belongs to an account, and
+    /// `send` already namespaces every path under the repository.
     pub fn who(&self) -> Result<String> {
-        let v = self.call("GET", "/user", None)?;
+        let v = self.api_call("GET", "/user", None)?;
         Ok(v.get("login")
             .and_then(|l| l.as_str())
+            .unwrap_or_default()
+            .to_string())
+    }
+
+    /// One call against the API root (`{api}/user`, `{api}/user/repos`…), with the same
+    /// headers and failure reading as [`send`](GitHub::send). For account-level calls that
+    /// are not about this repository.
+    fn api_call(&self, method: &str, path: &str, body: Option<Value>) -> Result<Value> {
+        let r = self.api_send(method, path, body)?;
+        if !(200..300).contains(&r.status) {
+            return Err(status_error(&r));
+        }
+        serde_json::from_slice(&r.body).map_err(|e| Error::Other(format!("{method} {path}: {e}")))
+    }
+
+    fn api_send(&self, method: &str, path: &str, body: Option<Value>) -> Result<Response> {
+        let mut headers = vec![
+            (
+                "Accept".to_string(),
+                "application/vnd.github+json".to_string(),
+            ),
+            ("X-GitHub-Api-Version".to_string(), "2022-11-28".to_string()),
+            ("User-Agent".to_string(), "Atonacht".to_string()),
+            (
+                "Authorization".to_string(),
+                format!("Bearer {}", self.token),
+            ),
+        ];
+        if body.is_some() {
+            headers.push(("Content-Type".to_string(), "application/json".to_string()))
+        }
+        let url = format!("{}{}", self.api, path);
+        self.http.send(Request {
+            method: method.to_string(),
+            url,
+            headers,
+            body: body.map(|b| b.to_string().into_bytes()),
+        })
+    }
+
+    /// The repositories this sign-in can write to, as `owner/name`, newest first. The picker's
+    /// list: private ones included, forks and samples filtered out by the page.
+    pub fn my_repositories(&self) -> Result<Vec<String>> {
+        let v = self.api_call(
+            "GET",
+            "/user/repos?affiliation=owner&sort=updated&per_page=100",
+            None,
+        )?;
+        let mut out = vec![];
+        for r in v.as_array().into_iter().flatten() {
+            if let Some(full) = r.get("full_name").and_then(|f| f.as_str()) {
+                out.push(full.to_string());
+            }
+        }
+        Ok(out)
+    }
+
+    /// Create a private repository for this account and hand back its `owner/name`. The
+    /// sign-in writes as its owner, so the name is all the page has to ask for.
+    pub fn create_repository(&self, name: &str) -> Result<String> {
+        let v = self.api_call(
+            "POST",
+            "/user/repos",
+            Some(json!({ "name": name, "private": true, "auto_init": false })),
+        )?;
+        Ok(v.get("full_name")
+            .and_then(|f| f.as_str())
             .unwrap_or_default()
             .to_string())
     }
