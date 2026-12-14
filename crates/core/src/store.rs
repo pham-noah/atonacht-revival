@@ -6808,7 +6808,7 @@ impl Store {
                     },
                 );
             }
-            up = parent_rel(&up);
+            up = parent_rel(up);
         }
         derive_tree(&mut self.index);
         if let Err(e) = self

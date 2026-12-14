@@ -2536,10 +2536,10 @@ impl Workspace {
         }
         // 任务: re-read the folders every time the page comes up — a note saved in
         // another app, or a task ticked by the CLI, has to show.
-        if matches!(view, View::Tasks | View::Calendar | View::Board) {
-            if let Some(t) = self.tasks.as_mut() {
-                t.rescan(cx)
-            }
+        if matches!(view, View::Tasks | View::Calendar | View::Board)
+            && let Some(t) = self.tasks.as_mut()
+        {
+            t.rescan(cx)
         }
         self.view = view;
         self.row_menu = None;
