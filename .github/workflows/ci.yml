@@ -192,7 +192,7 @@ jobs:
 
       - name: Upload self-test reports
         if: always() && steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: self-test-macos
           path: |
@@ -203,7 +203,7 @@ jobs:
 
       - name: Upload macOS validation packages
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: macos-validation-packages
           path: |
@@ -275,7 +275,7 @@ jobs:
 
       - name: Upload self-test report
         if: always() && steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: self-test-windows
           path: |
@@ -286,7 +286,7 @@ jobs:
 
       - name: Upload Windows installer
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: windows-x64-package
           path: |
@@ -353,7 +353,7 @@ jobs:
 
       - name: Upload Linux packages
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64-packages
           path: dist/linux/*
@@ -425,7 +425,7 @@ jobs:
 
       - name: Upload APK
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: android-arm64-debug-apk
           path: packaging/android/app/build/outputs/apk/debug/app-debug.apk
