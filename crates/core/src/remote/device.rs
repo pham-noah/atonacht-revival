@@ -11,7 +11,7 @@
 use super::{Http, Request, Result};
 
 /// The GitHub App's public client id (`Iv…`). Registration: docs/design/sync-setup.md.
-pub const CLIENT_ID: &str = "";
+pub const CLIENT_ID: &str = "Iv23liZzwgT1jFqWGwoS";
 
 /// Whether the sign-in button can run at all.
 pub fn available() -> bool {
