@@ -34,7 +34,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
     $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
     New-Item -ItemType Directory -Force $stage | Out-Null
-    Copy-Item target/dist/atonacht.exe, target/dist/quiet.exe $stage -Force
+    Copy-Item target/dist/atonacht.exe, target/dist/atonacht-cli.exe $stage -Force
     if (!$env:VCToolsRedistDir) { throw 'Run from a Visual Studio developer shell to locate the C++ runtime' }
     $runtime = Get-ChildItem (Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC*.CRT/vcruntime140.dll') | Select-Object -First 1
     if (!$runtime) { throw 'The redistributable x64 vcruntime140.dll was not found' }
@@ -42,7 +42,7 @@ try {
     $compilerArgs = @("/DAppVersion=$version", "/DAppSource=$stage", "/O$stage")
     if ($signed) {
         $signScript = Join-Path $PSScriptRoot 'sign-windows-file.ps1'
-        foreach ($exe in 'atonacht.exe', 'quiet.exe') {
+        foreach ($exe in 'atonacht.exe', 'atonacht-cli.exe') {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $signScript -FilePath "$stage/$exe" -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl -SignTool $SignTool
             if ($LASTEXITCODE -ne 0) { throw "Signing $exe failed" }
         }
