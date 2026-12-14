@@ -1843,19 +1843,19 @@ fn guide_import_makes_a_folder_of_its_own() {
     let lib = library(&[("Plan", PLAN)]);
     let dry = json(&lib, &["guide", "import", "--lang", "en", "--dry-run"]);
     assert_eq!(dry["committed"], false);
-    assert!(!lib.join("Quiet Guide").exists());
+    assert!(!lib.join("Atonacht Guide").exists());
     for (lang, name) in [
-        ("en", "Quiet Guide"),
-        ("zh", "Quiet 指南"),
-        ("en", "Quiet Guide (2)"),
+        ("en", "Atonacht Guide"),
+        ("zh", "Atonacht 指南"),
+        ("en", "Atonacht Guide (2)"),
     ] {
         let v = json(&lib, &["guide", "import", "--lang", lang]);
         assert_eq!(v["changes"][0]["path"], name, "{v}");
         assert!(lib.join(name).is_dir());
     }
     let ls = ok(&lib, &["ls"]);
-    assert!(ls.contains("Plan") && ls.contains("Quiet 指南/"), "{ls}");
-    assert!(ok(&lib, &["ls", "Quiet Guide (2)"]).contains("Welcome to Quiet"));
+    assert!(ls.contains("Plan") && ls.contains("Atonacht 指南/"), "{ls}");
+    assert!(ok(&lib, &["ls", "Atonacht Guide (2)"]).contains("Welcome to Atonacht"));
     let check = json(&lib, &["check"]);
     assert_eq!(check["issues"].as_array().map_or(0, Vec::len), 0, "{check}");
     assert!(
@@ -1864,7 +1864,7 @@ fn guide_import_makes_a_folder_of_its_own() {
             .success()
     );
     assert!(
-        !quiet(&lib, &["guide", "import", "--in", "Quiet Guide"])
+        !quiet(&lib, &["guide", "import", "--in", "Atonacht Guide"])
             .status
             .success()
     );
