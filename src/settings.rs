@@ -2589,7 +2589,10 @@ impl Workspace {
     ) -> Option<AnyElement> {
         let m = self.pref_menu.as_ref()?;
         if self.view != View::Settings
-            || !matches!(self.settings_page, Page::General | Page::Editing)
+            || !matches!(
+                self.settings_page,
+                Page::General | Page::Editing | Page::Sync
+            )
         {
             return None;
         }
@@ -3916,6 +3919,16 @@ impl Workspace {
         let p = prefs();
         let signed_in = !crate::sync::stored_token().is_empty();
         let on = crate::sync::folders();
+        // A token from before this page existed: fetch the picker list once, so the
+        // dropdown is there without a fresh sign-in.
+        if signed_in
+            && self.sync_repos.is_empty()
+            && self.sync_account.is_none()
+            && !self.sync_repos_asked.get()
+        {
+            self.sync_repos_asked.set(true);
+            crate::sync::load_repos_once(self, cx);
+        }
         // The folders the app has open, then any that sync but are not open (a folder removed
         // from the sidebar keeps syncing: its switch is here, not there).
         let mut list: Vec<(String, String)> = cx
@@ -3942,6 +3955,7 @@ impl Workspace {
         }
         let runs: Vec<crate::sync::Run> = on.iter().map(|f| self.sync_run(f)).collect();
         let running = runs.iter().any(|r| r.running);
+        let auth_bad = runs.iter().any(|r| r.auth);
         // The line above the card: what the folders together are doing, and how long ago.
         let (dot, words) = if running {
             (Theme::text_caption(), tr("同步中…", "Syncing…").to_string())
@@ -4209,22 +4223,48 @@ impl Workspace {
             .when(!moved_rows.is_empty(), |d| d.child(group("group-sync-moved", Some(tr("上次同步动了什么", "What the last sync moved")), moved_rows)))
             .when(!conflict_rows.is_empty(), |d| d.child(group("group-sync-conflicts", Some(tr("需要看一眼", "Worth a look")), conflict_rows)))
             .child(group("group-sync", None, vec![
-                row(tr("仓库", "Repository"), Some(if repo.is_empty() { tr("作者/名字，比如 pham-noah/atonacht-vault", "Empty: a repository, owner/name").to_string() } else { format!("{} · {}", repo, tr("每个文件夹用自己的分支", "each folder gets its own branch")) }.into()),
-                    field("sync-repo", &self.sync_repo_field)).into_any_element(),
+                row(tr("仓库", "Repository"), Some(if repo.is_empty() { tr("作者/名字，比如 pham-noah/atonacht-vault，粘贴网址也行", "Empty: a repository, owner/name — pasting its web address works too").to_string() } else { format!("{} · {}", repo, tr("每个文件夹用自己的分支", "each folder gets its own branch")) }.into()),
+                    div().flex().items_center().gap(px(8.)).child(field("sync-repo", &self.sync_repo_field))
+                        .when(!self.sync_repos.is_empty(), |d| {
+                            let labels: Vec<String> = self.sync_repos.clone();
+                            let picked = labels.iter().position(|r| r == &repo).unwrap_or(0);
+                            d.child(self.select("sync-repo-picker", labels, picked, move |w, i, cx| {
+                                if let Some(full) = w.sync_repos.get(i).cloned() {
+                                    w.sync_repo_field.update(cx, |f, cx| f.set_text(&full, cx));
+                                    w.set_pref(|p| p.sync_repo = full, cx);
+                                }
+                            }, cx))
+                        })
+                        .when(signed_in, |d| d.child(button("sync-create", tr("新建 atonacht-vault", "New atonacht-vault")).on_click(cx.listener(|w, _, _, cx| w.create_repo(cx)))))).into_any_element(),
                 row(tr("分支", "Branch"), desc(if on.len() > 1 { tr("第一个文件夹用它，其余用文件夹名", "The first folder's branch; the rest use their folder name") } else { tr("留空就是 main", "Empty means main") }),
                     field("sync-branch", &self.sync_branch_field)).into_any_element(),
                 row(tr("GitHub", "GitHub"), Some(match (self.sync_account.as_deref(), signed_in) {
                         (Some(who), _) => crate::localized_format!("以 {} 登录：令牌只在这台电脑上", "Signed in as {}: the token stays on this computer", who),
                         (None, true) => tr("已登录：令牌只在这台电脑上", "Signed in: the token stays on this computer").to_string(),
-                        (None, false) => tr("还没有令牌：GitHub › Settings › Developer settings，只要这个仓库的 Contents 读写", "No token yet: GitHub › Settings › Developer settings, with Contents read and write for this repository").to_string(),
+                        (None, false) => match self.signin_gone.as_deref() {
+                            Some("denied") => tr("刚才在浏览器里点的是拒绝，所以没有登录", "You declined in the browser, so you are not signed in").to_string(),
+                            Some("expired") => tr("那个码过期了，再点一次重新开始", "That code expired — press the button to start again").to_string(),
+                            Some("offline") => tr("连不上 GitHub：检查网络或代理，再试一次", "Cannot reach GitHub: check the network or proxy, then try again").to_string(),
+                            Some(_) => tr("这次没有登录成，再试一次", "That sign-in did not finish — try again").to_string(),
+                            None if crate::sync::signin_available() => tr("点登录，浏览器里输一次码就行，不用自己建令牌", "Press Sign in and type one code in the browser — no token to make").to_string(),
+                            _ => tr("还没有令牌：GitHub › Settings › Developer settings，只要这个仓库的 Contents 读写", "No token yet: GitHub › Settings › Developer settings, with Contents read and write for this repository").to_string(),
+                        },
                     }.into()),
-                    div().flex().items_center().gap(px(8.)).child(field("sync-token", &self.sync_token_field))
+                    div().flex().items_center().gap(px(8.))
+                        .when(crate::sync::signin_available(), |d| {
+                            if let Some(code) = &self.signin_code {
+                                d.child(div().text_size(px(theme::ui_font())).text_color(Theme::text()).child(code.clone()))
+                            } else {
+                                d.child(button("sync-in", tr("登录 GitHub", "Sign in with GitHub")).on_click(cx.listener(|w, _, _, cx| w.sign_in(cx))))
+                            }
+                        })
+                        .child(field("sync-token", &self.sync_token_field))
                         .when(signed_in, |d| d.child(button("sync-out", tr("退出", "Sign out")).on_click(cx.listener(|w, _, _, cx| w.sign_out(cx)))))).into_any_element(),
                 row(tr("自己同步", "Sync by itself"), desc(tr("打字停下来一会儿之后同步；关掉就只有按「立即同步」才上传", "After a pause in typing; off means nothing leaves until Sync now")),
                     switch("pref-sync-auto", p.sync_auto).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.sync_auto = !p.sync_auto, cx)))).into_any_element(),
             ]))
             .child(div().w_full().flex().items_center().gap(px(8.))
-                .child(button("sync-now", if running { tr("同步中…", "Syncing…") } else if on.len() == 1 { tr("立即同步", "Sync now") } else if on.len() > 1 { tr("全部同步", "Sync all") } else { tr("立即同步", "Sync now") }).disabled(running).on_click(cx.listener(|w, _, _, cx| w.sync_all(cx))))
+                .child(button("sync-now", if running { tr("同步中…", "Syncing…") } else if auth_bad { tr("重新登录", "Sign in again") } else if on.len() == 1 { tr("立即同步", "Sync now") } else if on.len() > 1 { tr("全部同步", "Sync all") } else { tr("立即同步", "Sync now") }).disabled(running).on_click(cx.listener(|w, _, _, cx| w.sync_all(cx))))
                 .child(button("sync-add", tr("添加文件夹…", "Add folder…")).on_click(cx.listener(|w, _, window, cx| w.choose_sync_folder(window, cx)))))
             .into_any_element()
     }
