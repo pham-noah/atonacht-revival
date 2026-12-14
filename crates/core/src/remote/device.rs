@@ -42,16 +42,16 @@ pub fn begin<H: Http>(http: &H) -> Result<Step> {
     if !available() {
         return Ok(Step::Gone("not-registered".into()));
     }
-    let body = format!(
-        "client_id={}&scope=repo",
-        url_encode(CLIENT_ID)
-    );
+    let body = format!("client_id={}&scope=repo", url_encode(CLIENT_ID));
     let r = http.send(Request {
         method: "POST".into(),
         url: "https://github.com/login/device/code".into(),
         headers: vec![
             ("Accept".into(), "application/json".into()),
-            ("Content-Type".into(), "application/x-www-form-urlencoded".into()),
+            (
+                "Content-Type".into(),
+                "application/x-www-form-urlencoded".into(),
+            ),
         ],
         body: Some(body.into_bytes()),
     })?;
@@ -73,7 +73,10 @@ pub fn poll<H: Http>(http: &H, device_code: &str) -> Result<Step> {
         url: "https://github.com/login/oauth/access_token".into(),
         headers: vec![
             ("Accept".into(), "application/json".into()),
-            ("Content-Type".into(), "application/x-www-form-urlencoded".into()),
+            (
+                "Content-Type".into(),
+                "application/x-www-form-urlencoded".into(),
+            ),
         ],
         body: Some(body.into_bytes()),
     })?;
@@ -208,10 +211,7 @@ mod tests {
             json!({ "error": "authorization_pending", "interval": 5 }),
         );
         assert_eq!(read(&wait), Step::Wait(5));
-        let slow = answer(
-            200,
-            json!({ "error": "slow_down", "interval": 5 }),
-        );
+        let slow = answer(200, json!({ "error": "slow_down", "interval": 5 }));
         assert_eq!(read(&slow), Step::Wait(10));
         let done = answer(
             200,
