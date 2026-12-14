@@ -5603,7 +5603,7 @@ mod tests {
     #[test]
     fn paragraph_before_goes_above_the_block_and_the_title() {
         let mut c = doc("<title>T</title><p>a</p>");
-        let nid = c.insert_paragraph_before(id(&c, 1));
+        let _ = c.insert_paragraph_before(id(&c, 1));
         let x = xml(&c);
         assert!(x.contains("<p></p>\n<p>a</p>"), "{x}");
         // The caret stays where it was; reaching the new paragraph is the

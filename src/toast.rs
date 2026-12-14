@@ -47,10 +47,10 @@ const WM_BALLOON_CLICK: u32 = 0x0400 + 5;
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
     if m == WM_BALLOON_CLICK {
         // The click is worth nothing without the note, and the thread that owns it is asleep.
-        if let Some(note) = OFFERED.lock().ok().and_then(|mut o| o.take()) {
-            if let Ok(mut q) = CLICKED.lock() {
-                q.push(note)
-            }
+        if let Some(note) = OFFERED.lock().ok().and_then(|mut o| o.take())
+            && let Ok(mut q) = CLICKED.lock()
+        {
+            q.push(note)
         }
         return LRESULT(0);
     }

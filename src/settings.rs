@@ -4224,7 +4224,7 @@ impl Workspace {
                     switch("pref-sync-auto", p.sync_auto).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.sync_auto = !p.sync_auto, cx)))).into_any_element(),
             ]))
             .child(div().w_full().flex().items_center().gap(px(8.))
-                .child(button("sync-now", if running { tr("同步中…", "Syncing…") } else if on.is_empty() { tr("立即同步", "Sync now") } else if on.len() == 1 { tr("立即同步", "Sync now") } else { tr("全部同步", "Sync all") }).disabled(running).on_click(cx.listener(|w, _, _, cx| w.sync_all(cx))))
+                .child(button("sync-now", if running { tr("同步中…", "Syncing…") } else if on.len() == 1 { tr("立即同步", "Sync now") } else if on.len() > 1 { tr("全部同步", "Sync all") } else { tr("立即同步", "Sync now") }).disabled(running).on_click(cx.listener(|w, _, _, cx| w.sync_all(cx))))
                 .child(button("sync-add", tr("添加文件夹…", "Add folder…")).on_click(cx.listener(|w, _, window, cx| w.choose_sync_folder(window, cx)))))
             .into_any_element()
     }

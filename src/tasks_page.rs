@@ -45,10 +45,10 @@ impl Tasks {
         // Escape puts the keyboard back in the page.
         let subs = vec![
             cx.subscribe_in(&adding, window, |w, _, ev: &TextFieldEvent, _, cx| {
-                if matches!(ev, TextFieldEvent::Submit) {
-                    if let Some(t) = w.tasks.as_mut() {
-                        t.add(cx);
-                    }
+                if matches!(ev, TextFieldEvent::Submit)
+                    && let Some(t) = w.tasks.as_mut()
+                {
+                    t.add(cx);
                 }
             }),
         ];
@@ -187,11 +187,10 @@ pub(crate) fn write(
             if out.is_some() {
                 return;
             }
-            if let Ok(id) = s.open_local(&abs) {
-                if let Some(f) = f.take() {
+            if let Ok(id) = s.open_local(&abs)
+                && let Some(f) = f.take() {
                     out = Some(f(s, &id));
                 }
-            }
         });
     }
     out.unwrap_or_else(|| Err(anyhow::anyhow!("{path} is not in an open folder")))
@@ -508,11 +507,10 @@ impl Workspace {
         // What falls on each day of this month, counted once.
         let mut counts: std::collections::HashMap<Date, usize> = std::collections::HashMap::new();
         for task in t.tasks.iter() {
-            if let Some(d) = task.due_date() {
-                if d.y == y && d.m == m {
+            if let Some(d) = task.due_date()
+                && d.y == y && d.m == m {
                     *counts.entry(d).or_default() += 1;
                 }
-            }
         }
         let of_day: Vec<Task> = t
             .tasks
