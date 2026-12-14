@@ -113,7 +113,9 @@ pub fn store_refresh(token: &str) {
 pub fn normalize_repo(input: &str, login: &str) -> String {
     let mut s = input.trim().to_string();
     if let Some(i) = s.find("github.com") {
-        s = s[i + "github.com".len()..].trim_start_matches(['/', ':']).to_string();
+        s = s[i + "github.com".len()..]
+            .trim_start_matches(['/', ':'])
+            .to_string();
     }
     s = s.trim_end_matches('/').to_string();
     if let Some(i) = s.rfind(".git") {
@@ -1230,7 +1232,10 @@ mod tests {
             "pham-noah/notes"
         );
         assert_eq!(normalize_repo("notes", "pham-noah"), "pham-noah/notes");
-        assert_eq!(normalize_repo("  pham-noah/notes/  ", ""), "pham-noah/notes");
+        assert_eq!(
+            normalize_repo("  pham-noah/notes/  ", ""),
+            "pham-noah/notes"
+        );
         assert!(looks_like_repo("pham-noah/notes"));
         assert!(!looks_like_repo("notes"));
         assert!(!looks_like_repo("a b/c"));
