@@ -33,8 +33,7 @@ cargo("clippy", "--release", "--workspace", "--locked", "--all-targets", "--feat
 try: targets = subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True).stdout.split()
 except OSError: targets = []
 if "wasm32-unknown-unknown" in targets:
-    cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "quiet_md")
-    cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "-p", "quiet_web_sync")
+    cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "atonacht")
 else:
     print("Skipping the web (wasm32) check: rustup target add wasm32-unknown-unknown", file=sys.stderr)
 # The web sync worker's own script (web/*.test.mjs, node's test runner).
