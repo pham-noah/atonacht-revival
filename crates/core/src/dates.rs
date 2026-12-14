@@ -59,7 +59,7 @@ impl Date {
                 .flatten()
         };
         let (y, m, d) = (num(&s[0..4])? as i64, num(&s[5..7])?, num(&s[8..10])?);
-        (m >= 1 && m <= 12 && d >= 1 && d <= days_in_month(y, m)).then_some(Self { y, m, d })
+        ((1..=12).contains(&m) && d >= 1 && d <= days_in_month(y, m)).then_some(Self { y, m, d })
     }
 
     /// Local today.

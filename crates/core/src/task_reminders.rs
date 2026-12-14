@@ -176,8 +176,6 @@ mod tests {
     use super::*;
     use crate::tasks::parse_tasks;
 
-    const DAY: i64 = 86_400_000;
-
     fn settings() -> Settings {
         Settings::default()
     }

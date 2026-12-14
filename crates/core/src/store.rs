@@ -1562,7 +1562,7 @@ impl Store {
                 if stale {
                     default
                 } else {
-                    Self::chosen(remembered, || Self::default_dir())
+                    Self::chosen(remembered, Self::default_dir)
                 }
             })
     }
@@ -6827,7 +6827,7 @@ impl Store {
                     },
                 );
             }
-            up = parent_rel(&up);
+            up = parent_rel(up);
         }
         derive_tree(&mut self.index);
         if let Err(e) = self
