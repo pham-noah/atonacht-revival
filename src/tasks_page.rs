@@ -187,10 +187,9 @@ pub(crate) fn write(
             if out.is_some() {
                 return;
             }
-            if let Ok(id) = s.open_local(&abs)
-                && let Some(f) = f.take() {
-                    out = Some(f(s, &id));
-                }
+            if let (Ok(id), Some(f)) = (s.open_local(&abs), f.take()) {
+                out = Some(f(s, &id));
+            }
         });
     }
     out.unwrap_or_else(|| Err(anyhow::anyhow!("{path} is not in an open folder")))
@@ -508,9 +507,11 @@ impl Workspace {
         let mut counts: std::collections::HashMap<Date, usize> = std::collections::HashMap::new();
         for task in t.tasks.iter() {
             if let Some(d) = task.due_date()
-                && d.y == y && d.m == m {
-                    *counts.entry(d).or_default() += 1;
-                }
+                && d.y == y
+                && d.m == m
+            {
+                *counts.entry(d).or_default() += 1;
+            }
         }
         let of_day: Vec<Task> = t
             .tasks
