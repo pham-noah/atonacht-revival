@@ -30,7 +30,7 @@ impl Session {
                 "not_found",
                 format!("no version {spec:?} ({} kept)", list.len()),
             )
-            .hint("`quiet history DOC` lists them; 1 is the newest")
+            .hint("`atonacht-cli history DOC` lists them; 1 is the newest")
         })
     }
 
@@ -140,7 +140,7 @@ impl Session {
             [(k, t)] => Ok((k.clone(), t.clone())),
             [] => Err(
                 fail("not_found", format!("nothing called {spec:?} in the trash"))
-                    .hint("`quiet trash` lists it"),
+                    .hint("`atonacht-cli trash` lists it"),
             ),
             many => Err(fail(
                 "ambiguous",
@@ -202,7 +202,7 @@ impl Session {
                 (k, None) => Some(k),
                 _ => {
                     return Err(fail("usage", "settings belong to a top-level folder"))
-                        .map_err(|f| f.hint("--in one of the folders `quiet ls` lists"));
+                        .map_err(|f| f.hint("--in one of the folders `atonacht-cli ls` lists"));
                 }
             },
             None => None,
@@ -355,7 +355,7 @@ impl Session {
             && let Some(n) = w.iter().find(|n| !unused.iter().any(|(_, x, _)| x == **n))
         {
             return Err(fail("not_found", format!("{n:?} is not an unused asset"))
-                .hint("`quiet check` lists the unused ones"));
+                .hint("`atonacht-cli check` lists the unused ones"));
         }
         let mut out = vec![];
         let mut by_top: Vec<(String, Vec<String>)> = vec![];
@@ -380,7 +380,7 @@ impl Session {
         if self.sandbox {
             return Err(
                 fail("sandbox", "a script cannot read files outside the library")
-                    .hint("run `quiet import FILE` from the shell"),
+                    .hint("run `atonacht-cli import FILE` from the shell"),
             );
         }
         let path =
@@ -418,7 +418,7 @@ impl Session {
     }
 }
 
-/// What `quiet import` brings in at commit: a file, a folder of notes as a folder (its
+/// What `atonacht-cli import` brings in at commit: a file, a folder of notes as a folder (its
 /// sub-folders kept, each file's times kept), or 思源笔记 through `fdl_core::siyuan`.
 /// The new item's id and what to report besides.
 pub(crate) fn import_any(
@@ -632,9 +632,9 @@ fn keep_times(store: &mut Store, id: &str, src: &Path) {
 }
 
 impl Session {
-    /// `quiet guide import`: this build's 开始指南 as a new folder (numbered when the name is
-    /// taken) at the top of the top-level folder `--in` names, else the one Quiet first put
-    /// them in (the default library), else the first; in `--lang zh|en`, else Quiet's language.
+    /// `atonacht-cli guide import`: this build's 开始指南 as a new folder (numbered when the name is
+    /// taken) at the top of the top-level folder `--in` names, else the one Atonacht first put
+    /// them in (the default library), else the first; in `--lang zh|en`, else Atonacht's language.
     pub(crate) fn guide_import(&mut self, a: &Value) -> R<Value> {
         let top = match arg(a, "folder") {
             Some(spec) => match self.landing(Some(spec))? {
@@ -646,7 +646,7 @@ impl Session {
                     ))
                     .map_err(|f| {
                         f.hint(
-                            "pass one of the folders `quiet ls` lists, e.g. --in \"Quiet Notes\"",
+                            "pass one of the folders `atonacht-cli ls` lists, e.g. --in \"Atonacht Notes\"",
                         )
                     });
                 }
@@ -685,7 +685,7 @@ impl Session {
     }
 }
 
-/// Quiet's interface language is 简体中文 (its preferences, as the app reads them):
+/// Atonacht's interface language is 简体中文 (its preferences, as the app reads them):
 /// the guide it would import is the Chinese one.
 fn app_language_is_chinese() -> bool {
     let prefs = [Store::settings_dir(), Store::legacy_dir().join(".quiet")]

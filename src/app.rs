@@ -330,6 +330,8 @@ pub fn bind_keys(cx: &mut App) {
             None,
         ),
         KeyBinding::new("cmd-j", FocusSearch, None),
+        // VS Code's command palette chord, same action.
+        KeyBinding::new("cmd-shift-p", FocusSearch, None),
         KeyBinding::new("cmd-f", FindInDoc, None),
         KeyBinding::new("cmd-shift-h", ReplaceInDoc, None),
         // The dialog takes focus while it is up, so ↩ never reaches the document.
@@ -442,7 +444,6 @@ pub fn quit(cx: &mut App) {
         })
         .fold(true, |ready, saved| ready & saved);
     if ready {
-        crate::usage::quitting();
         cx.quit();
     }
 }
@@ -1041,7 +1042,6 @@ impl Workspace {
                         ed.update(cx, |e, cx| e.files_changed(cx));
                     }
                     crate::update::check_if_stale(cx);
-                    crate::usage::opened();
                     this.history_maybe_ask(cx);
                     cx.notify();
                 } else if !this.store.file_task_busy() {

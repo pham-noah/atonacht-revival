@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "0.2.3"
+  #define AppVersion "0.1.3"
 #endif
 #ifndef AppSource
   #define AppSource "..\..\target\dist"
@@ -35,7 +35,7 @@ SolidCompression=yes
 CloseApplications=yes
 RestartApplications=no
 ChangesAssociations=yes
-; The quiet command on the user's PATH (task addtopath): running programs hear of it.
+; The atonacht-cli command on the user's PATH (task addtopath): running programs hear of it.
 ChangesEnvironment=yes
 SetupLogging=yes
 #ifdef Signed
@@ -54,11 +54,11 @@ FinishedLabel=Atonacht is ready. A quiet place for your notes.
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "addtopath"; Description: "Add the quiet command to PATH (for the terminal and AI agents)"
+Name: "addtopath"; Description: "Add the atonacht-cli command to PATH (for the terminal and AI agents)"
 
 [Files]
 Source: "{#AppSource}\atonacht.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#AppSource}\quiet.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppSource}\atonacht-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppSource}\vcruntime140.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\LICENSE"; DestDir: "{app}"
 Source: "..\..\THIRD_PARTY.md"; DestDir: "{app}"
@@ -81,8 +81,8 @@ Root: HKA; Subkey: "Software\Classes\.md\OpenWithProgids"; ValueType: string; Va
 Root: HKA; Subkey: "Software\Classes\.markdown\OpenWithProgids"; ValueType: string; ValueName: "QuietMd.Markdown"; ValueData: ""; Flags: uninsdeletevalue
 Root: HKA; Subkey: "Software\Classes\Applications\atonacht.exe\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Applications\atonacht.exe\SupportedTypes"; ValueType: string; ValueName: ".markdown"; ValueData: ""
-; Folders: "Open with Quiet" in the Explorer's context menu, listed under 本机文件.
-Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: ""; ValueData: "Open with Quiet"; Flags: uninsdeletekey
+; Folders: "Open with Atonacht" in the Explorer's context menu, listed under 本机文件.
+Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: ""; ValueData: "Open with Atonacht"; Flags: uninsdeletekey
 Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\atonacht.exe,0"
 Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""
 ; quietmd:// links (`quiet open`): they only navigate, see crates/core/src/app_url.rs.
@@ -144,5 +144,5 @@ end;
 
 procedure InitializeWizard;
 begin
-  WizardForm.Caption := 'Quiet';
+  WizardForm.Caption := 'Atonacht';
 end;

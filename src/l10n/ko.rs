@@ -2072,16 +2072,16 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "~/.local/bin에 설치되며 비밀번호가 필요 없습니다",
     ),
     (
-        "安装程序已把 quiet 加入 PATH，新开的终端里就能用。",
+        "安装程序已把 atonacht-cli 加入 PATH，新开的终端里就能用。",
         "설치 프로그램이 quiet를 PATH에 추가했습니다. 새 터미널에서 사용할 수 있습니다.",
     ),
     (
-        "quiet 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
+        "atonacht-cli 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
         "quiet는 패키지의 bin 폴더에 Atonacht와 함께 있습니다.",
     ),
     (
-        "quiet ls\nquiet read 文件夹/文档\nquiet help",
-        "quiet ls\nquiet read 폴더/문서\nquiet help",
+        "atonacht-cli ls\natonacht-cli read 文件夹/文档\natonacht-cli help",
+        "atonacht-cli ls\natonacht-cli read 폴더/문서\natonacht-cli help",
     ),
     ("已复制", "복사했습니다"),
     ("安装 Skill", "Skill 설치"),
@@ -2090,7 +2090,7 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "이 한 줄을 에이전트에게 붙여 넣으면 스스로 설치하고 Atonacht 사용법을 익힙니다.",
     ),
     (
-        "Skill 配套的命令行工具：在终端里用 quiet 命令列出、读写、搜索文档和数据库。",
+        "Skill 配套的命令行工具：在终端里用 atonacht-cli 命令列出、读写、搜索文档和数据库。",
         "Skill과 함께 쓰는 명령줄 도구입니다. 터미널에서 quiet 명령으로 문서와 데이터베이스를 나열하고, 읽고 쓰고, 검색합니다.",
     ),
     (
@@ -2183,11 +2183,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("基本", "기본"),
     ("链接与搜索", "링크와 검색"),
     ("网络与隐私", "네트워크 및 개인정보"),
-    ("匿名使用统计", "익명 사용 통계"),
-    (
-        "Atonacht 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。",
-        "Atonacht와 명령줄 도구 quiet는 앱을 연 횟수, 명령별 실행 횟수 같은 익명 사용 횟수를 하루에 한 번 보냅니다. 횟수만 보내며 개인정보, 문서 내용, 파일 이름은 포함하지 않습니다.",
-    ),
     (
         "包括其中的 {} 篇文档。删除的内容将进入回收站，30 天后自动彻底删除",
         "안에 있는 문서 {}개도 함께 삭제됩니다. 삭제한 항목은 휴지통으로 이동하며 30일 후 자동으로 영구 삭제됩니다",

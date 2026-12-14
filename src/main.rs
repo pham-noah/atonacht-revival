@@ -160,7 +160,6 @@ mod ui;
 mod update;
 #[cfg(target_os = "ios")]
 mod url_session;
-mod usage;
 
 use fdl_core::{docxml, lang, markdown, model, palette, paste, store, time, whiteboard};
 
@@ -304,7 +303,6 @@ fn start(
     }
     app::set_menus(cx);
     update::init(cx);
-    usage::init(cx);
     devtools::before_windows();
     // Started to open Markdown files: they may all be outside the library, each in a window of its own (#523).
     if incoming.only_markdown() {

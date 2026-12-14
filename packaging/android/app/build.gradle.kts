@@ -6,8 +6,11 @@ plugins { id("com.android.application") }
 
 val cargoVersion: String = rootDir.resolve("../../Cargo.toml").readLines()
     .first { it.startsWith("version = ") }.substringAfter('"').substringBefore('"')
-// 0.2.3 -> 2003; a release candidate's suffix ignored.
+// 0.2.3 -> 2003; a release candidate's suffix ignored. The fork's first release shipped
+// versionName 0.2.3 (code 2003) under tag v0.1.0, and the code version then went back to
+// the fork's own 0.1.x — the floor keeps versionCode monotonic so an update installs over it.
 val versionNumber = cargoVersion.substringBefore('-').split('.').map { it.toInt() }.let { (a, b, c) -> a * 1_000_000 + b * 1_000 + c }
+val versionCodeValue = maxOf(versionNumber, 2_003_001)
 
 android {
     namespace = "com.phamnoah.atonacht"
@@ -17,12 +20,12 @@ android {
         applicationId = "com.phamnoah.atonacht"
         minSdk = 29
         targetSdk = 36
-        versionCode = versionNumber
+        versionCode = versionCodeValue
         versionName = cargoVersion
         // Only the ABIs build-rust-win.sh (build-rust.sh on macOS) has produced a library for: an
         // APK carrying an ABI it has no libatonacht.so for crashes on first launch (mergeNativeLibs
         // picks the filter's ABIs, and the installer refuses an APK without the device's).
-        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        ndk { abiFilters += listOf("arm64-v8a") }
     }
     signingConfigs {
         create("release") {

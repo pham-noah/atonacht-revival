@@ -185,7 +185,7 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
     }
     let us = c.units();
     let any = |rng: &mut Rng| rng.pick(&us).id;
-    match rng.below(33) {
+    match rng.below(34) {
         0..=2 => {
             let s = *rng.pick(TEXTS);
             c.insert_text(s);
@@ -409,6 +409,32 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
             };
             c.take_revision(next);
             "take_revision".into()
+        }
+        33 => {
+            // Copy block up / down (`duplicate_blocks`, fresh ids), or insert an empty
+            // paragraph around the caret block (`insert_paragraph_before/after`).
+            match rng.below(4) {
+                0 => {
+                    let ids = c.selected_blocks();
+                    c.duplicate_blocks(&ids, true);
+                    format!("duplicate_blocks({ids:?}, true)")
+                }
+                1 => {
+                    let ids = c.selected_blocks();
+                    c.duplicate_blocks(&ids, false);
+                    format!("duplicate_blocks({ids:?}, false)")
+                }
+                2 => {
+                    let id = rng.pick(&us).id;
+                    let nid = c.insert_paragraph_before(id);
+                    format!("insert_paragraph_before({id:?}) = {nid:?}")
+                }
+                _ => {
+                    let id = rng.pick(&us).id;
+                    let nid = c.insert_paragraph_after(id);
+                    format!("insert_paragraph_after({id:?}) = {nid:?}")
+                }
+            }
         }
         _ => {
             c.trailing_line();

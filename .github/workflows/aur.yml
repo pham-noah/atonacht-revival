@@ -80,7 +80,7 @@ jobs:
           ! grep -q ' E: ' namcap.txt
           tar -tf quiet-md-bin-*.pkg.tar.zst | grep -v '/$'
 
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: aur-quiet-md-bin

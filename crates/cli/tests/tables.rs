@@ -24,7 +24,7 @@ fn library() -> PathBuf {
 }
 
 fn quiet(lib: &Path, args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_quiet"))
+    Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .arg("--library")
         .arg(lib)
@@ -1340,7 +1340,7 @@ fn rows_are_imported_by_column_name() {
             r#"[{"书名":"西游记","状态":"弃读","_id":"r1"}]"#,
         ],
     );
-    let mut child = Command::new(env!("CARGO_BIN_EXE_quiet"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
         .args([
             "--library",
@@ -1524,7 +1524,7 @@ fn a_file_changed_while_a_script_runs_stops_the_commit() {
     let lib = books();
     let lib_s = lib.to_str().unwrap().to_string();
     // the script reads and edits the table, then waits while the file changes under it
-    let child = Command::new(env!("CARGO_BIN_EXE_quiet")).env("QUIET_NO_TELEMETRY", "1")
+    let child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli")).env("QUIET_NO_TELEMETRY", "1")
         .args(["--library", &lib_s, "run", "-e", "const b = lib.doc('书单'); b.addField('备注', 'text'); const t = Date.now(); while (Date.now() - t < 3000) {}"])
         .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(1000));

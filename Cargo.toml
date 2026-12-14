@@ -1,11 +1,11 @@
 [package]
 name = "quiet_md"
-version = "0.2.3"
+version = "0.1.3"
 edition = "2024"
 description = "A fast, local-first rich text notes app for macOS and Windows, drawn with GPUI and compatible with Feishu DocxXML"
 license = "MIT"
 readme = "README.md"
-authors = ["s1dashu"]
+authors = ["pham-noah"]
 keywords = ["notes", "markdown", "editor", "gpui", "local-first"]
 categories = ["text-editors"]
 
@@ -40,7 +40,7 @@ dirs = "7.0.0"
 gpui = { path = "vendor/zed/crates/gpui" }
 quick-xml = "0.37"
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json = "1.0.157"
 unicode-segmentation = "1.13.3"
 uuid = { version = "1.28.0", features = ["v4"] }
 image = { version = "0.25", default-features = false, features = ["png", "tiff"] }
@@ -76,7 +76,7 @@ pele-rs = { path = "vendor/pele-rs", default-features = false, features = ["flow
 # The web build (wasm32, a live demo for the site) runs single-threaded on stable.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # Cloud sync watches synced folders.
-notify = { version = "=8.2.1", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "9.0.0", default-features = false, features = ["macos_fsevent"] }
 
 [target.'cfg(not(any(target_family = "wasm", target_os = "android")))'.dependencies]
 gpui_platform = { path = "vendor/zed/crates/gpui_platform", features = ["font-kit", "wayland", "x11"] }

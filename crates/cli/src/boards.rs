@@ -190,7 +190,7 @@ impl Session {
         };
         let convert = |sk: &Value| {
             convert_to_excalidraw_elements(sk, &TransformOpts { regenerate_ids: false, measure: &ApproxMeasure, hooks: &NO_BINDING_HOOKS })
-            .map_err(|e| fail("bad_args", format!("elements: {e}")).hint("each needs a type (rectangle, ellipse, diamond, text, arrow, line, frame…) and x, y; see `quiet help board`"))
+            .map_err(|e| fail("bad_args", format!("elements: {e}")).hint("each needs a type (rectangle, ellipse, diamond, text, arrow, line, frame…) and x, y; see `atonacht-cli help board`"))
         };
         if flag(a, "replace") {
             bd.elements.clear();
@@ -219,7 +219,7 @@ impl Session {
             let boxed = |id: &Option<String>| -> R<Option<(f64, f64, f64, f64)>> {
                 let Some(id) = id else { return Ok(None) };
                 bd.elements.iter().chain(&made).find(|e| &e.id == id).map(|e| Some((e.x, e.y, e.width, e.height)))
-                    .ok_or_else(|| fail("not_found", format!("an arrow ends at {id:?}, and no element has that id")).hint("give the shape an \"id\" in the same list, or use one `quiet board` lists"))
+                    .ok_or_else(|| fail("not_found", format!("an arrow ends at {id:?}, and no element has that id")).hint("give the shape an \"id\" in the same list, or use one `atonacht-cli board` lists"))
             };
             let (b1, b2) = (boxed(&from)?, boxed(&to)?);
             let o = sk.as_object_mut().unwrap();
@@ -309,7 +309,7 @@ impl Session {
             .find(|x| !bd.elements.iter().any(|e| &e.id == *x))
         {
             return Err(fail("not_found", format!("no element {x:?} on the board"))
-                .hint("`quiet board DOC` lists them"));
+                .hint("`atonacht-cli board DOC` lists them"));
         }
         let n = bd.elements.len();
         bd.elements.retain(|e| {
@@ -345,7 +345,7 @@ impl Session {
         if ids.is_empty() {
             return Err(fail(
                 "bad_args",
-                "ids: the elements to act on (`quiet board DOC` lists them)",
+                "ids: the elements to act on (`atonacht-cli board DOC` lists them)",
             ));
         }
         if let Some(x) = ids
@@ -353,7 +353,7 @@ impl Session {
             .find(|x| !bd.elements.iter().any(|e| &e.id == *x && !e.is_deleted))
         {
             return Err(fail("not_found", format!("no element {x:?} on the board"))
-                .hint("`quiet board DOC` lists them"));
+                .hint("`atonacht-cli board DOC` lists them"));
         }
         Ok(ids.into_iter().collect())
     }
