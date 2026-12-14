@@ -17,7 +17,7 @@ $Installer = (Resolve-Path $Installer).Path
 # script without a BOM in the ANSI code page.
 $cjk = -join ([char]0x81EA, [char]0x68C0, ' ', [char]0x5B89, [char]0x88C5)
 $place = Join-Path ([IO.Path]::GetTempPath()) "quiet-md $cjk $([guid]::NewGuid().ToString('N').Substring(0, 8))"
-$exe = Join-Path $place 'quiet_md.exe'
+$exe = Join-Path $place 'atonacht.exe'
 
 $install = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', "/DIR=`"$place`"", "/LOG=`"$Output\install.log`"")
@@ -28,11 +28,11 @@ Write-Output "installed into $place"
 $onPath = { ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $place }
 $status = 1
 try {
-    $quiet = Join-Path $place 'quiet.exe'
+    $quiet = Join-Path $place 'atonacht-cli.exe'
     if (!(Test-Path -LiteralPath $quiet)) { throw "the installer left no $quiet" }
     $env:QUIET_NO_TELEMETRY = '1'
     $version = & $quiet version
-    if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^quiet \d') { throw "quiet.exe version printed: $version" }
+    if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^atonacht(?:-cli)? \d') { throw "atonacht-cli.exe version printed: $version" }
     if (!(& $onPath)) { throw "the installer did not add $place to the user's PATH" }
     $run = Start-Process -FilePath $exe -Wait -PassThru -NoNewWindow `
         -ArgumentList @('--self-test', "`"$Output\run`"", "`"$Output\report.json`"") `
