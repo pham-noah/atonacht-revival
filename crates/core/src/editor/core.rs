@@ -2931,6 +2931,74 @@ impl Core {
         nid
     }
 
+    /// A new empty paragraph right before `id` (undoable), returning its id.
+    /// For the title there is nothing before it, but the first block: the doc
+    /// still gets its paragraph, above the first block.
+    pub fn insert_paragraph_before(&mut self, id: BlockId) -> BlockId {
+        self.checkpoint(EditKind::Other);
+        let b = Block::text("");
+        let nid = b.id;
+        if id == TITLE {
+            self.doc.blocks.insert(0, b);
+        } else {
+            self.insert_before(id, b);
+        }
+        nid
+    }
+
+    /// The block before `id` in its container, if any.
+    fn prev_sibling(&self, id: BlockId) -> Option<BlockId> {
+        let p = self.path(id)?;
+        let (list, i) = siblings_at(&self.doc.blocks, &p)?;
+        list.get(i.wrapping_sub(1)).map(|b| b.id)
+    }
+
+    /// Deep copies of `ids` on the other side of the range: `above` puts them
+    /// before the first, else after the last. One undo step; the selection is
+    /// left where it was, on the originals.
+    pub fn duplicate_blocks(&mut self, ids: &[BlockId], above: bool) {
+        let (Some(first), Some(last)) = (ids.first().copied(), ids.last().copied()) else {
+            return;
+        };
+        if self.path(first).is_none() || self.path(last).is_none() {
+            return;
+        }
+        let mut copies: Vec<Block> = ids
+            .iter()
+            .filter_map(|id| self.block(*id))
+            .map(Block::fresh_ids)
+            .collect();
+        if copies.is_empty() {
+            return;
+        }
+        self.pasted_comments(&mut copies);
+        self.checkpoint(EditKind::Other);
+        // The copies go in whole, before or after the range, wherever it lives.
+        if above {
+            if first == TITLE {
+                self.doc.blocks.splice(0..0, copies);
+            } else {
+                // Each copy goes right after the block before the range (or,
+                // with none, right before `first`): chaining after the copies
+                // just placed keeps their order.
+                let mut anchor = self.prev_sibling(first);
+                for b in copies {
+                    let next = b.id;
+                    match anchor {
+                        Some(a) => self.insert_after(a, b),
+                        None => self.insert_before(first, b),
+                    }
+                    anchor = Some(next);
+                }
+            }
+        } else if last == TITLE {
+            self.doc.blocks.splice(0..0, copies);
+        } else {
+            self.insert_all_after(last, copies);
+        }
+        self.normalize();
+    }
+
     pub fn delete_block(&mut self, id: BlockId) {
         self.checkpoint(EditKind::Other);
         let us = self.units();
@@ -5503,6 +5571,47 @@ mod tests {
         // The cover is a file of the library's assets as much as a picture is.
         let c = doc("<title cover=\".assets/c.png\">T</title><p>x</p>");
         assert_eq!(c.asset_refs(), [".assets/c.png".to_string()]);
+    }
+
+    #[test]
+    fn duplicate_block_below_copies_and_keeps_the_caret() {
+        let mut c = doc("<title>T</title><p>a</p><p>b</p>");
+        let b = id(&c, 2);
+        c.sel = Selection::caret(Pos::new(b, 1));
+        c.duplicate_blocks(&[b], false);
+        let x = xml(&c);
+        assert!(x.contains("<p>b</p>\n<p>b</p>"), "{x}");
+        // The caret stays on the original, where the user was typing.
+        assert_eq!(c.sel, Selection::caret(Pos::new(b, 1)));
+        // The copy has its own id: undoing removes it whole.
+        assert!(c.undo());
+        assert_eq!(xml(&c).matches("<p>b</p>").count(), 1);
+    }
+
+    #[test]
+    fn duplicate_blocks_above_puts_the_range_before_it() {
+        let mut c = doc("<title>T</title><p>a</p><p>b</p><p>c</p>");
+        let [a, b] = [id(&c, 1), id(&c, 2)];
+        c.duplicate_blocks(&[a, b], true);
+        let x = xml(&c);
+        assert!(
+            x.contains("<p>a</p>\n<p>b</p>\n<p>a</p>\n<p>b</p>\n<p>c</p>"),
+            "{x}"
+        );
+    }
+
+    #[test]
+    fn paragraph_before_goes_above_the_block_and_the_title() {
+        let mut c = doc("<title>T</title><p>a</p>");
+        let nid = c.insert_paragraph_before(id(&c, 1));
+        let x = xml(&c);
+        assert!(x.contains("<p></p>\n<p>a</p>"), "{x}");
+        // The caret stays where it was; reaching the new paragraph is the
+        // caller's (the GUI's) to place, as with `insert_block`.
+        let mut c = doc("<title>T</title><p>a</p>");
+        let nid = c.insert_paragraph_before(TITLE);
+        assert_eq!(c.doc.blocks[0].id, nid);
+        assert!(xml(&c).contains("<p></p>\n<p>a</p>"));
     }
 
     #[test]
