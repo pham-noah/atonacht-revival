@@ -988,7 +988,9 @@ impl Workspace {
                     Ok(SigninStep::Gone(k)) => {
                         let _ = weak.update(cx, |w, cx| {
                             w.signin_code = None;
-                            w.signin_gone = Some(k);
+                            // Unknown keys (and transport errors above) get the precise
+                            // words; only the named ones keep their own.
+                            w.signin_gone = Some(if matches!(k.as_str(), "denied" | "expired" | "offline") { k } else { "failed".into() });
                             cx.notify();
                         });
                         return;
