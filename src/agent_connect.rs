@@ -1,5 +1,5 @@
 //! 设置 › Agent: how to let an AI agent (Claude Code, Codex, …)
-//! read and write the library: the skill and the `quiet` CLI it drives, a
+//! read and write the library: the skill and the `atonacht-cli` CLI it drives, a
 //! pair. First the line that installs the skill (`npx skills add`, pasted to
 //! the agent), then a sentence that has the agent set up both by following
 //! docs/AGENT_INSTALL.md, then the CLI.
@@ -14,7 +14,7 @@ use gpui::{prelude::FluentBuilder, *};
 use {crate::design::ButtonSize, std::path::PathBuf};
 
 /// What the agent follows to install the skill and the CLI (`docs/AGENT_INSTALL.md`).
-const GUIDE: &str = "https://github.com/s1dashu/quiet-md/blob/main/docs/AGENT_INSTALL.md";
+const GUIDE: &str = "https://github.com/pham-noah/atonacht-revival/blob/main/docs/AGENT_INSTALL.md";
 
 /// The sentence to paste to the agent.
 fn prompt() -> String {
@@ -26,16 +26,16 @@ fn prompt() -> String {
 }
 
 /// The skill's install line (Vercel's `skills` CLI, the agents' common installer).
-const SKILL_ADD: &str = "npx skills add s1dashu/quiet-md";
+const SKILL_ADD: &str = "npx skills add pham-noah/atonacht-revival";
 
-/// The `quiet` beside the app's own binary (in the .app on macOS, the install
+/// The `atonacht-cli` beside the app's own binary (in the .app on macOS, the install
 /// folder on Windows, `bin/` on Linux).
 #[cfg(target_os = "macos")]
 fn bundled_cli() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let p = exe
         .parent()?
-        .join(if cfg!(windows) { "quiet.exe" } else { "quiet" });
+        .join(if cfg!(windows) { "atonacht-cli.exe" } else { "atonacht-cli" });
     p.is_file().then_some(p)
 }
 
@@ -43,10 +43,10 @@ fn bundled_cli() -> Option<PathBuf> {
 /// administrator password).
 #[cfg(target_os = "macos")]
 fn link_path() -> Option<PathBuf> {
-    dirs::home_dir().map(|h| h.join(".local/bin/quiet"))
+    dirs::home_dir().map(|h| h.join(".local/bin/atonacht-cli"))
 }
 
-/// Whether `quiet` in the link folder is this app's.
+/// Whether `atonacht-cli` in the link folder is this app's.
 #[cfg(target_os = "macos")]
 fn linked() -> bool {
     match (
@@ -244,16 +244,16 @@ pub(crate) fn page(cx: &mut Context<Workspace>) -> AnyElement {
     #[cfg(target_os = "windows")]
     let platform = Some(
         small(tr(
-            "安装程序已把 quiet 加入 PATH，新开的终端里就能用。",
-            "The installer puts quiet on your PATH; open a new terminal to use it.",
+            "安装程序已把 atonacht-cli 加入 PATH，新开的终端里就能用。",
+            "The installer puts atonacht-cli on your PATH; open a new terminal to use it.",
         ))
         .into_any_element(),
     );
     #[cfg(target_os = "linux")]
     let platform = Some(
         small(tr(
-            "quiet 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
-            "quiet is in the package's bin folder, beside Atonacht.",
+            "atonacht-cli 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
+            "atonacht-cli is in the package's bin folder, beside Atonacht.",
         ))
         .into_any_element(),
     );
@@ -264,8 +264,8 @@ pub(crate) fn page(cx: &mut Context<Workspace>) -> AnyElement {
         .chain([code(
             "copy-cli",
             tr(
-                "quiet ls\nquiet read 文件夹/文档\nquiet help",
-                "quiet ls\nquiet read Folder/Note\nquiet help",
+                "atonacht-cli ls\natonacht-cli read 文件夹/文档\natonacht-cli help",
+                "atonacht-cli ls\natonacht-cli read Folder/Note\natonacht-cli help",
             )
             .into(),
             cx,
@@ -276,8 +276,8 @@ pub(crate) fn page(cx: &mut Context<Workspace>) -> AnyElement {
         "CLI",
         None,
         tr(
-            "Skill 配套的命令行工具：在终端里用 quiet 命令列出、读写、搜索文档和数据库。",
-            "The command the skill uses: list, read, write and search documents and databases with quiet.",
+            "Skill 配套的命令行工具：在终端里用 atonacht-cli 命令列出、读写、搜索文档和数据库。",
+            "The command the skill uses: list, read, write and search documents and databases with atonacht-cli.",
         ),
         cli_body,
     );

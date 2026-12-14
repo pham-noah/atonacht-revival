@@ -115,7 +115,7 @@ impl fdl_core::remote::Http for NsHttp {
             r.setHTTPMethod(&NSString::from_str(&req.method));
             r.setValue_forHTTPHeaderField(
                 Some(&NSString::from_str(concat!(
-                    "Quiet/",
+                    "Atonacht/",
                     env!("CARGO_PKG_VERSION")
                 ))),
                 &NSString::from_str("User-Agent"),

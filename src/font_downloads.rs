@@ -8,7 +8,7 @@
 //! Each file is fetched with `curl`, as updates are (`update::curl_command`:
 //! HTTPS only, the system's proxy settings; on iOS, which can't run curl, the
 //! system's NSURLSession on the same terms: `url_session`), from
-//! `https://download.quiet.md/fonts/<name>`, a name that carries the file's
+//! `https://github.com/pham-noah/atonacht-revival/releases/latest/download/fonts/<name>`, a name that carries the file's
 //! SHA-256, which the catalog (compiled in) holds in full: a file that
 //! differs is thrown away. tools/fonts/stage.py builds the files from their
 //! upstream releases and scripts/publish-downloads.sh uploads them before a
@@ -33,7 +33,7 @@ use std::sync::{LazyLock, Mutex, OnceLock};
 use std::time::Duration;
 use web_time::Instant;
 
-const BASE: &str = "https://download.quiet.md/fonts/";
+const BASE: &str = "https://github.com/pham-noah/atonacht-revival/releases/latest/download/fonts/";
 /// Whether release builds list the fonts marked `trial` (being tried out
 /// before they are offered to everyone).
 pub const TRIAL_FONTS: bool = false;
@@ -130,14 +130,14 @@ pub fn by_family(family: &str) -> Option<&'static Entry> {
 }
 
 /// Whether the trial fonts are listed: `TRIAL_FONTS`, `QUIET_MD_TRIAL_FONTS=1`,
-/// or a preview build (scripts/preview.sh's `Quiet.md Preview….app`).
+/// or a preview build (scripts/preview.sh's `Atonacht Preview….app`).
 pub fn trials_shown() -> bool {
     static T: OnceLock<bool> = OnceLock::new();
     *T.get_or_init(|| {
         TRIAL_FONTS
             || std::env::var("QUIET_MD_TRIAL_FONTS").is_ok_and(|v| v == "1")
             || std::env::current_exe()
-                .is_ok_and(|p| p.to_string_lossy().contains("Quiet.md Preview"))
+                .is_ok_and(|p| p.to_string_lossy().contains("Atonacht Preview"))
     })
 }
 

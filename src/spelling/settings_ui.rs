@@ -25,7 +25,7 @@ fn unavailable() -> &'static str {
     } else if cfg!(target_os = "linux") {
         tr(
             "没有找到系统的拼写检查库。安装 Enchant（enchant-2）或 Hunspell，以及对应语言的 hunspell 词典，然后重新打开 Atonacht。",
-            "No system spell checker was found. Install Enchant (enchant-2) or Hunspell and a hunspell dictionary for your language, then reopen Quiet.",
+            "No system spell checker was found. Install Enchant (enchant-2) or Hunspell and a hunspell dictionary for your language, then reopen Atonacht.",
         )
     } else if cfg!(target_os = "windows") {
         tr(
@@ -35,7 +35,7 @@ fn unavailable() -> &'static str {
     } else if cfg!(target_os = "android") {
         tr(
             "系统的拼写检查已关闭或没有安装。在系统「设置 › 系统 › 语言 › 拼写检查工具」里打开，然后重新打开 Atonacht。",
-            "The system’s spell checker is off or missing. Turn it on in the system’s Settings › System › Languages › Spell checker, then reopen Quiet.",
+            "The system’s spell checker is off or missing. Turn it on in the system’s Settings › System › Languages › Spell checker, then reopen Atonacht.",
         )
     } else {
         tr(

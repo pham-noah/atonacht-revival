@@ -5,13 +5,12 @@ name: CI
 # run on pull requests, every night and on workflow_dispatch (run it before a release).
 on:
   push:
-    branches: [main]
+    branches: [main, m2/task-core]
     # Docs-only pushes skip CI. Pull requests run all required check jobs,
     # but skip expensive compilation and packaging if only docs/site files changed.
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
-      - 'site/**'
   pull_request:
   schedule:
     # 07:00 UTC, 03:00 in UTC-4. The agent loop on the maintainer's machine reads it at 10:00.
@@ -43,10 +42,6 @@ jobs:
           # Type-checks the cfg(windows) code without a Windows runner; it never links.
           - name: Windows cfg clippy
             target: x86_64-pc-windows-gnu
-          # The website's demo builds the app for wasm32 (web/README.md). No -D warnings: code the web build
-          # leaves unused would warn; clippy.toml's panicking std calls are denied in source for wasm32.
-          - name: Web wasm32 clippy
-            target: wasm32-unknown-unknown
           # The Android app (packaging/android): the cfg(target_os = "android") code and vendor/gpui_android.
           - name: Android clippy
             target: aarch64-linux-android
@@ -56,8 +51,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then :
-          elif [ "${{ matrix.target }}" = aarch64-linux-android ]; then sudo apt-get install -y zsh
+          if [ "${{ matrix.target }}" = aarch64-linux-android ]; then sudo apt-get install -y zsh
           elif [ "${{ matrix.target }}" = x86_64-pc-windows-gnu ]; then sudo apt-get install -y gcc-mingw-w64-x86-64
           else sudo apt-get install -y libxkbcommon-dev libxkbcommon-x11-dev libfontconfig1-dev libfreetype6-dev libwayland-dev libx11-xcb-dev libvulkan-dev libssl-dev; fi
           rustup target add ${{ matrix.target }}
@@ -74,7 +68,6 @@ jobs:
           # mingw on 22.04 targets an old Windows by default; sqlite needs Vista+ APIs (GetTickCount64).
           CFLAGS_x86_64_pc_windows_gnu: -D_WIN32_WINNT=0x0A00
         run: |
-          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then cargo clippy --locked --target wasm32-unknown-unknown --bin atonacht; exit; fi
           if [ "${{ matrix.target }}" = aarch64-linux-android ]; then
             zsh -c 'export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME; source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p quiet_md -p fdl_core -- -D warnings'; exit
           fi
@@ -127,9 +120,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             CHANGED=$(gh pr diff ${{ github.event.pull_request.number }} --name-only || true)
-            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/|site/)' && ! echo "$CHANGED" | grep -q '^skills/'; then
+            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/)' && ! echo "$CHANGED" | grep -q '^skills/'; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Only docs/site/markdown changed; skipping build."
+              echo "Only docs/markdown changed; skipping build."
             fi
           fi
 
@@ -199,7 +192,7 @@ jobs:
 
       - name: Upload self-test reports
         if: always() && steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: self-test-macos
           path: |
@@ -210,7 +203,7 @@ jobs:
 
       - name: Upload macOS validation packages
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: macos-validation-packages
           path: |
@@ -236,9 +229,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             CHANGED=$(gh pr diff ${{ github.event.pull_request.number }} --name-only || true)
-            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/|site/)' && ! echo "$CHANGED" | grep -q '^skills/'; then
+            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/)' && ! echo "$CHANGED" | grep -q '^skills/'; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Only docs/site/markdown changed; skipping build."
+              echo "Only docs/markdown changed; skipping build."
             fi
           fi
 
@@ -282,7 +275,7 @@ jobs:
 
       - name: Upload self-test report
         if: always() && steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: self-test-windows
           path: |
@@ -293,7 +286,7 @@ jobs:
 
       - name: Upload Windows installer
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: windows-x64-package
           path: |
@@ -321,9 +314,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             CHANGED=$(gh pr diff ${{ github.event.pull_request.number }} --name-only || true)
-            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/|site/)' && ! echo "$CHANGED" | grep -q '^skills/'; then
+            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/)' && ! echo "$CHANGED" | grep -q '^skills/'; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Only docs/site/markdown changed; skipping build."
+              echo "Only docs/markdown changed; skipping build."
             fi
           fi
 
@@ -344,20 +337,11 @@ jobs:
 
       - name: Install clippy
         if: steps.filter.outputs.skip != 'true'
-        # check.py lints the website's wasm32 build (web/README.md) when the target is installed.
-        run: rustup component add clippy && rustup target add wasm32-unknown-unknown
+        run: rustup component add clippy
 
       - name: Tests, bundled guides and clippy
         if: steps.filter.outputs.skip != 'true'
         run: python3 scripts/check.py
-
-      # The website's demo and the web client (web/README.md) build the app and the sync worker for wasm32; type-check it so it can't break unnoticed.
-      - name: Web (wasm32) check
-        if: steps.filter.outputs.skip != 'true'
-        run: |
-          rustup target add wasm32-unknown-unknown
-          cargo check --locked --target wasm32-unknown-unknown --bin atonacht
-          cargo check --locked --target wasm32-unknown-unknown -p quiet_web_sync
 
       - name: Verify Linux package
         if: steps.filter.outputs.skip != 'true'
@@ -369,7 +353,7 @@ jobs:
 
       - name: Upload Linux packages
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: linux-x86_64-packages
           path: dist/linux/*
@@ -398,9 +382,9 @@ jobs:
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             CHANGED=$(gh pr diff ${{ github.event.pull_request.number }} --name-only || true)
-            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/|site/)'; then
+            if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -q -v -E '^(.*\.md$|docs/)'; then
               echo "skip=true" >> "$GITHUB_OUTPUT"
-              echo "Only docs/site/markdown changed; skipping build."
+              echo "Only docs/markdown changed; skipping build."
             fi
           fi
 
@@ -441,7 +425,7 @@ jobs:
 
       - name: Upload APK
         if: steps.filter.outputs.skip != 'true'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@v7
         with:
           name: android-arm64-debug-apk
           path: packaging/android/app/build/outputs/apk/debug/app-debug.apk

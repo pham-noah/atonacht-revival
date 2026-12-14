@@ -81,10 +81,10 @@ impl Actor {
             return self.name.clone();
         }
         match self.kind {
-            ActorKind::App => "Quiet",
-            ActorKind::Cli => "quiet CLI",
+            ActorKind::App => "Atonacht",
+            ActorKind::Cli => "atonacht-cli",
             ActorKind::Mcp => "MCP",
-            ActorKind::Script => "quiet run",
+            ActorKind::Script => "atonacht-cli run",
             ActorKind::Sync => "Sync",
             ActorKind::External => "another program",
         }

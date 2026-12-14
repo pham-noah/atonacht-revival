@@ -798,7 +798,7 @@ fn info(name: &str) -> Option<(usize, &'static str, &'static str)> {
         "SelectTab7" => (0, "第 7 个标签页", "Tab 7"),
         "SelectTab8" => (0, "第 8 个标签页", "Tab 8"),
         "SelectLastTab" => (0, "最后一个标签页", "Last tab"),
-        "HideApp" => (0, "隐藏 Atonacht", "Hide Quiet"),
+        "HideApp" => (0, "隐藏 Atonacht", "Hide Atonacht"),
         "Minimize" => (0, "最小化窗口", "Minimize window"),
         "ToggleFullScreen" => (0, "进入 / 退出全屏", "Enter / exit full screen"),
         "OpenSettings" => (0, "打开设置", "Open Settings"),
@@ -840,6 +840,11 @@ fn info(name: &str) -> Option<(usize, &'static str, &'static str)> {
         "InsertReminder" => (2, "插入提醒", "Insert reminder"),
         "MoveBlockUp" => (2, "上移当前块", "Move block up"),
         "MoveBlockDown" => (2, "下移当前块", "Move block down"),
+        "DuplicateBlockUp" => (2, "向上复制当前块", "Duplicate block above"),
+        "DuplicateBlockDown" => (2, "向下复制当前块", "Duplicate block below"),
+        "DeleteBlock" => (2, "删除当前块", "Delete block"),
+        "InsertBlockBelow" => (2, "在下方插入块", "Insert block below"),
+        "InsertBlockAbove" => (2, "在上方插入块", "Insert block above"),
         "ToggleTodo" => (2, "切换任务完成状态", "Check / uncheck to-do"),
         "AddComment" => (2, "评论", "Comment"),
         "Bold" => (3, "加粗", "Bold"),
@@ -972,7 +977,7 @@ pub fn rows(cx: &App) -> Vec<(String, String, String)> {
         ),
         (
             TOGGLE_ID.to_string(),
-            tr("显示 / 隐藏 Atonacht", "Show / hide Quiet").to_string(),
+            tr("显示 / 隐藏 Atonacht", "Show / hide Atonacht").to_string(),
             key_of(cx, TOGGLE_ID),
         ),
     ]
@@ -1159,7 +1164,7 @@ fn change(id: &str, key: Option<String>, cx: &mut App) -> anyhow::Result<()> {
                 !overlaps(&parsed, &sequence(toggle)?),
                 tr(
                     "与全局显示 / 隐藏 Atonacht 的快捷键冲突，请先修改那一项",
-                    "Change the shortcut for showing and hiding Quiet first"
+                    "Change the shortcut for showing and hiding Atonacht first"
                 )
             );
         }
@@ -1545,7 +1550,7 @@ impl Workspace {
                 )
                 || matches(
                     "显示 / 隐藏 Atonacht",
-                    "Show / hide Quiet",
+                    "Show / hide Atonacht",
                     &pretty(&toggle),
                 ));
         let empty = empty && !show_global;
@@ -1655,7 +1660,7 @@ impl Workspace {
                 global_row(
                     TOGGLE_ID,
                     3,
-                    tr("显示 / 隐藏 Atonacht", "Show / hide Quiet"),
+                    tr("显示 / 隐藏 Atonacht", "Show / hide Atonacht"),
                     toggle,
                     TOGGLE_DEFAULT,
                     cx,

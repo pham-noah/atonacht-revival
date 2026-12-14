@@ -62,7 +62,7 @@ impl std::fmt::Display for Error {
             Error::Rejected => write!(f, "the branch moved: pull first"),
             Error::RateLimited { reset: Some(t) } => write!(f, "rate limited until {t}"),
             Error::RateLimited { reset: None } => write!(f, "rate limited"),
-            Error::Upgrade => write!(f, "update Quiet to keep syncing"),
+            Error::Upgrade => write!(f, "update Atonacht to keep syncing"),
             Error::Local(m) => write!(f, "this device: {m}"),
             Error::Other(m) => write!(f, "{m}"),
         }

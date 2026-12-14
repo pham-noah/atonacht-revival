@@ -981,7 +981,7 @@ struct Local {
 
 /// The default library's folder, in the user's Documents (`Store::default_in`).
 pub const DEFAULT_NAME: &str = "Atonacht";
-/// What earlier builds named it; a library by either name stays the default.
+/// What earlier builds named it; kept as a fallback when `Atonacht` is absent.
 pub const OLD_DEFAULT_NAME: &str = "Quiet.md";
 /// The interim name between `OLD_DEFAULT_NAME` and `DEFAULT_NAME`.
 pub const MID_DEFAULT_NAME: &str = "Quiet Notes";
@@ -1544,20 +1544,34 @@ impl Store {
         std::env::var_os("QUIET_MD_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
-                Self::chosen(
-                    crate::vfs::read(Self::location_file())
-                        .ok()
-                        .and_then(|b| serde_json::from_slice::<Location>(&b).ok())
-                        .map(|l| crate::paths::rehome(l.path)),
-                    Self::default_dir,
-                )
+                let remembered = crate::vfs::read(Self::location_file())
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Location>(&b).ok())
+                    .map(|l| crate::paths::rehome(l.path));
+                let default = Self::default_dir();
+                // A stale pointer to an old-named Documents folder loses to
+                // `Documents\Atonacht` when that folder exists.
+                let stale = remembered.as_ref().is_some_and(|p| {
+                    p.parent() == Some(Self::documents().as_path())
+                        && matches!(
+                            p.file_name().and_then(|n| n.to_str()),
+                            Some(OLD_DEFAULT_NAME) | Some(MID_DEFAULT_NAME)
+                        )
+                        && default == Self::documents().join(DEFAULT_NAME)
+                });
+                if stale {
+                    default
+                } else {
+                    Self::chosen(remembered, Self::default_dir)
+                }
             })
     }
 
     /// Whether `root` is the place every build finds the library without
-    /// `library.json`: the oldest default folder (`Quiet.md`) in `docs`.
+    /// `library.json`: the default folder (`Atonacht`) or the oldest
+    /// default folder (`Quiet.md`) in `docs`.
     fn needs_no_pointer(root: &Path, docs: &Path) -> bool {
-        root == docs.join(OLD_DEFAULT_NAME)
+        root == docs.join(DEFAULT_NAME) || root == docs.join(OLD_DEFAULT_NAME)
     }
 
     /// The library `library.json` names (`remembered`) when it names one, else the default.
@@ -1583,17 +1597,21 @@ impl Store {
     }
 
     /// The default library in `docs` (the user's Documents): `Atonacht`
-    /// for someone new; an earlier build's folder (`Quiet Notes`, then
-    /// `Quiet.md`) stays the default wherever it is there, even beside an
-    /// `Atonacht`: nobody's library is renamed, moved or doubled.
+    /// whenever that folder is there; otherwise an earlier build's folder
+    /// (`Quiet Notes`, then `Quiet.md`). `Atonacht` stops losing to a
+    /// stale `Quiet Notes`: nothing is renamed or moved.
     pub fn default_in(docs: &Path) -> PathBuf {
-        for name in [OLD_DEFAULT_NAME, MID_DEFAULT_NAME] {
+        let atonacht = docs.join(DEFAULT_NAME);
+        if atonacht.fs_is_dir() {
+            return atonacht;
+        }
+        for name in [MID_DEFAULT_NAME, OLD_DEFAULT_NAME] {
             let old = docs.join(name);
             if old.fs_is_dir() {
                 return old;
             }
         }
-        docs.join(DEFAULT_NAME)
+        atonacht
     }
 
     /// 应用级设置: preferences, shortcuts, themes, emoji and the window's
@@ -2269,8 +2287,9 @@ impl Store {
     }
 
     /// Use `root` for the rest of this run, and from now on unless
-    /// `QUIET_MD_HOME` says otherwise. Only `~/Documents/Quiet.md` needs no pointer: every
-    /// build looks there without one, and every other place is written down, `Quiet Notes`
+    /// `QUIET_MD_HOME` says otherwise. Only `~/Documents/Atonacht` and
+    /// `~/Documents/Quiet.md` need no pointer: every build looks there
+    /// without one, and every other place is written down, `Quiet Notes`
     /// too, so an installed earlier build (which reads only this file) follows a rename
     /// rather than starting an empty library where the old one was.
     pub fn remember_dir(root: PathBuf) -> Result<()> {
@@ -2554,7 +2573,7 @@ impl Store {
             let format = reread::<FormatMarker>(&root.join("format.json")).map_or(0, |m| m.format);
             anyhow::ensure!(
                 format <= FORMAT,
-                "这个文档库由更新版本的 Quiet 创建，请升级后再打开"
+                "这个文档库由更新版本的 Atonacht 创建，请升级后再打开"
             );
             if !root.join("format.json").fs_exists() {
                 write_atomic(
@@ -2575,7 +2594,7 @@ impl Store {
                 .and_then(|b| serde_json::from_slice::<FormatMarker>(&b).ok())
             {
                 Some(m) if m.format > FORMAT => {
-                    anyhow::bail!("这个文档库由更新版本的 Quiet 创建，请升级后再打开")
+                    anyhow::bail!("这个文档库由更新版本的 Atonacht 创建，请升级后再打开")
                 }
                 // Moved to the new layout; what was left of the old one is set aside.
                 Some(m) => {
@@ -4093,17 +4112,17 @@ impl Store {
         // Another copy moved it to the new layout meanwhile: nothing more is written here.
         anyhow::ensure!(
             !self.flat || !self.top_dir.join(INTERNAL).join("format.json").fs_exists(),
-            "文档库已升级到新格式，请重新打开 Quiet"
+            "文档库已升级到新格式，请重新打开 Atonacht"
         );
         let marker: FormatMarker =
             serde_json::from_slice(&crate::vfs::read(self.internal().join("format.json"))?)?;
         anyhow::ensure!(
             marker.format <= FORMAT,
-            "这个文档库由更新版本的 Quiet 创建，请升级后再打开"
+            "这个文档库由更新版本的 Atonacht 创建，请升级后再打开"
         );
         anyhow::ensure!(
             (self.v5 || marker.format < 5) && (self.v6 || marker.format < 6),
-            "文档库已升级到新格式，请重新打开 Quiet"
+            "文档库已升级到新格式，请重新打开 Atonacht"
         );
         // An unreadable index is not judged here (that is `open`'s job): the
         // version in memory is written back unchanged.
@@ -8338,13 +8357,19 @@ mod tests {
         assert_eq!(
             Store::default_in(&docs),
             docs.join("Quiet Notes"),
-            "the interim folder stays the default"
+            "the interim folder stays the default while Atonacht is absent"
         );
         crate::vfs::create_dir_all(docs.join("Quiet.md")).unwrap();
         assert_eq!(
             Store::default_in(&docs),
-            docs.join("Quiet.md"),
-            "both there: the oldest one, nothing doubled"
+            docs.join("Quiet Notes"),
+            "both old folders there (no Atonacht): the interim one, newest first"
+        );
+        crate::vfs::create_dir_all(docs.join("Atonacht")).unwrap();
+        assert_eq!(
+            Store::default_in(&docs),
+            docs.join("Atonacht"),
+            "Atonacht there: it wins over stale Quiet folders"
         );
         let elsewhere = docs.join("Elsewhere");
         assert_eq!(
@@ -8354,11 +8379,12 @@ mod tests {
         );
         assert_eq!(
             Store::chosen(Some("relative".into()), || Store::default_in(&docs)),
-            docs.join("Quiet.md"),
+            docs.join("Atonacht"),
             "a pointer that isn't a place: the default"
         );
         // Earlier builds read only library.json and look in the oldest folder without it: anywhere else is written down.
         assert!(Store::needs_no_pointer(&docs.join("Quiet.md"), &docs));
+        assert!(Store::needs_no_pointer(&docs.join("Atonacht"), &docs));
         assert!(
             !Store::needs_no_pointer(&docs.join("Quiet Notes"), &docs)
                 && !Store::needs_no_pointer(&elsewhere, &docs)

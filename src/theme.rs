@@ -1025,7 +1025,7 @@ pub fn heading_weight(level: u8) -> gpui::FontWeight {
     }
 }
 
-/// Page title: Quiet uses 34 / 55.25 Bold, larger than the 21pt
+/// Page title: Atonacht uses 34 / 55.25 Bold, larger than the 21pt
 /// reference `.pageTitle`, to match preview typography; the larger title is
 /// an intentional deviation, not a measurement.
 pub const TITLE: BlockMetrics = BlockMetrics {

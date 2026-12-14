@@ -470,7 +470,7 @@ pub(super) fn run(root: &Path, warnings: &mut Vec<String>) -> Result<MigrationRe
     let format = reread::<FormatMarker>(&root.join("format.json")).map_or(0, |m| m.format);
     anyhow::ensure!(
         format <= 3,
-        "这个文档库由更新版本的 Quiet 创建，请升级后再打开"
+        "这个文档库由更新版本的 Atonacht 创建，请升级后再打开"
     );
     if let Some(plan) = reread::<Plan>(&internal.join(PLAN)) {
         settle(root, &plan, warnings);

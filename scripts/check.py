@@ -28,18 +28,15 @@ for image in source.rglob("*"):
 cargo("clippy", "--release", "--workspace", "--locked", "--all-targets", "--", "-D", "warnings")
 # The harness build (script driver compiled in) must stay clean too.
 cargo("clippy", "--release", "--workspace", "--locked", "--all-targets", "--features", "devtools", "--", "-D", "warnings")
-# The website's demo builds the app for wasm32 (web/README.md); clippy.toml's panicking std calls are
-# denied there in source. Unused-on-the-web code would warn, so no -D warnings.
+# The web demo is gone (milestone 1 pruned the sync worker); the app still builds for
+# wasm32, and clippy.toml's panicking std calls are denied there in source. Unused-on-the-web
+# code would warn, so no -D warnings.
 try: targets = subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True).stdout.split()
 except OSError: targets = []
 if "wasm32-unknown-unknown" in targets:
     cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "atonacht")
 else:
     print("Skipping the web (wasm32) check: rustup target add wasm32-unknown-unknown", file=sys.stderr)
-# The web sync worker's own script (web/*.test.mjs, node's test runner).
-try: tested = subprocess.run(["node", "--test", *map(str, sorted(Path("web").glob("*.test.mjs")))]).returncode == 0
-except OSError: tested = None; print("Skipping the web script tests: no node", file=sys.stderr)
-if tested is False: failed.append("node --test web/*.test.mjs")
 
 if failed:
     print("\nFailed:\n" + "\n".join(f"  {f}" for f in failed), file=sys.stderr)

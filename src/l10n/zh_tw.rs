@@ -2000,16 +2000,16 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "裝到 ~/.local/bin，不需要管理員密碼",
     ),
     (
-        "安装程序已把 quiet 加入 PATH，新开的终端里就能用。",
-        "安裝程式已把 quiet 加入 PATH，新開的終端機裡就能用。",
+        "安装程序已把 atonacht-cli 加入 PATH，新开的终端里就能用。",
+        "安裝程式已把 atonacht-cli 加入 PATH，新開的終端機裡就能用。",
     ),
     (
-        "quiet 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
-        "quiet 在安裝套件的 bin 資料夾裡，和 Atonacht 放在一起。",
+        "atonacht-cli 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
+        "atonacht-cli 在安裝套件的 bin 資料夾裡，和 Atonacht 放在一起。",
     ),
     (
-        "quiet ls\nquiet read 文件夹/文档\nquiet help",
-        "quiet ls\nquiet read 資料夾/文件\nquiet help",
+        "atonacht-cli ls\natonacht-cli read 文件夹/文档\natonacht-cli help",
+        "atonacht-cli ls\natonacht-cli read 資料夾/文件\natonacht-cli help",
     ),
     ("已复制", "已拷貝"),
     ("安装 Skill", "安裝 Skill"),
@@ -2018,8 +2018,8 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "把這行貼給您的 Agent，它會自己裝好，之後就知道怎麼用 Atonacht。",
     ),
     (
-        "Skill 配套的命令行工具：在终端里用 quiet 命令列出、读写、搜索文档和数据库。",
-        "Skill 配套的命令列工具：在終端機裡用 quiet 指令列出、讀寫、搜尋文件和資料庫。",
+        "Skill 配套的命令行工具：在终端里用 atonacht-cli 命令列出、读写、搜索文档和数据库。",
+        "Skill 配套的命令列工具：在終端機裡用 atonacht-cli 指令列出、讀寫、搜尋文件和資料庫。",
     ),
     (
         "或者把这句话发给你的 Agent。",
@@ -2105,11 +2105,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("基本", "基本"),
     ("链接与搜索", "連結與搜尋"),
     ("网络与隐私", "網路與隱私"),
-    ("匿名使用统计", "匿名使用統計"),
-    (
-        "Atonacht 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。",
-        "Atonacht 和命令列工具 quiet 每天傳送一次匿名的使用次數，例如應用程式開了幾次、各指令執行了幾次。只有計數，不含任何個人資訊、文件內容或檔名。",
-    ),
     (
         "包括其中的 {} 篇文档。删除的内容将进入回收站，30 天后自动彻底删除",
         "包括其中的 {} 份文件。刪除的項目將移至垃圾桶，並在 30 天後永久刪除。",

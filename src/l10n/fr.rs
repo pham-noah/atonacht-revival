@@ -2302,16 +2302,16 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "Va dans ~/.local/bin, sans mot de passe",
     ),
     (
-        "安装程序已把 quiet 加入 PATH，新开的终端里就能用。",
+        "安装程序已把 atonacht-cli 加入 PATH，新开的终端里就能用。",
         "Le programme d’installation ajoute quiet au PATH ; ouvrez un nouveau terminal pour l’utiliser.",
     ),
     (
-        "quiet 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
+        "atonacht-cli 在安装包的 bin 文件夹里，和 Atonacht 放在一起。",
         "quiet se trouve dans le dossier bin du paquet, à côté de Atonacht.",
     ),
     (
-        "quiet ls\nquiet read 文件夹/文档\nquiet help",
-        "quiet lsnquiet read Dossier/Notenquiet help",
+        "atonacht-cli ls\natonacht-cli read 文件夹/文档\natonacht-cli help",
+        "atonacht-cli lsnatonacht-cli read Dossier/Notenatonacht-cli help",
     ),
     ("已复制", "Copié"),
     ("安装 Skill", "Installer le skill"),
@@ -2320,7 +2320,7 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "Collez cette ligne à votre agent : il s’installe et sait ensuite utiliser Atonacht.",
     ),
     (
-        "Skill 配套的命令行工具：在终端里用 quiet 命令列出、读写、搜索文档和数据库。",
+        "Skill 配套的命令行工具：在终端里用 atonacht-cli 命令列出、读写、搜索文档和数据库。",
         "La commande qu’utilise le skill : listez, lisez, écrivez et cherchez documents et bases de données avec quiet.",
     ),
     (
@@ -2440,11 +2440,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ("基本", "Essentiel"),
     ("链接与搜索", "Liens et recherche"),
     ("网络与隐私", "Réseau et confidentialité"),
-    ("匿名使用统计", "Statistiques d’utilisation anonymes"),
-    (
-        "Atonacht 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。",
-        "Atonacht et l’outil en ligne de commande quiet envoient une fois par jour des comptes d’utilisation anonymes, comme le nombre d’ouvertures de l’app et d’exécutions de chaque commande. Seulement des comptes : aucune information personnelle, aucun document ni nom de fichier.",
-    ),
     (
         "包括其中的 {} 篇文档。删除的内容将进入回收站，30 天后自动彻底删除",
         "{|one:Cela inclut le document qu’il contient.|other:Cela inclut les # documents qu’ils contiennent.} Les éléments supprimés vont dans la corbeille et sont supprimés définitivement au bout de 30 jours.",

@@ -1,5 +1,5 @@
 //! A folder's Git history from the command line (docs/design/agent-safety-net.md):
-//! `quiet git on|off|always on|off|status`, `quiet log [DOC]`, `quiet revert COMMIT`.
+//! `atonacht-cli git on|off|always on|off|status`, `atonacht-cli log [DOC]`, `atonacht-cli revert COMMIT`.
 //! The recording itself happens in `Session::commit`.
 
 use fdl_core::git_history::{Change, Choices, Decision, History};
@@ -32,7 +32,7 @@ fn name(path: &std::path::Path) -> String {
         .unwrap_or_default()
 }
 
-/// `quiet git on|off|status [--in FOLDER]`, `quiet git always on|off`.
+/// `atonacht-cli git on|off|status [--in FOLDER]`, `atonacht-cli git always on|off`.
 pub fn git(s: &mut Session, pos: &[String], only: Option<&str>) -> R<Value> {
     let io = |e: anyhow::Error| fail("io", format!("{e:#}"));
     match pos.first().map(String::as_str) {
@@ -40,7 +40,7 @@ pub fn git(s: &mut Session, pos: &[String], only: Option<&str>) -> R<Value> {
             let on = match pos.get(1).map(String::as_str) {
                 Some("on") => true,
                 Some("off") => false,
-                _ => return Err(fail("usage", "quiet git always on|off")),
+                _ => return Err(fail("usage", "atonacht-cli git always on|off")),
             };
             Choices::set_always(on).map_err(io)?;
             Ok(json!({ "always": on }))
@@ -71,7 +71,7 @@ pub fn git(s: &mut Session, pos: &[String], only: Option<&str>) -> R<Value> {
         }
         Some(x) => Err(fail(
             "usage",
-            format!("quiet git {x}: say on, off, always on|off or status"),
+            format!("atonacht-cli git {x}: say on, off, always on|off or status"),
         )),
     }
 }
@@ -103,7 +103,7 @@ pub fn log(s: &mut Session, doc: Option<&str>, limit: usize) -> R<Value> {
     Ok(json!(all))
 }
 
-/// `quiet revert COMMIT`: undo that commit in whichever folder has it.
+/// `atonacht-cli revert COMMIT`: undo that commit in whichever folder has it.
 pub fn revert(s: &mut Session, commit: &str, take: &[String], dry: bool) -> R<Value> {
     let author = fdl_core::git_history::author_of(&fdl_core::provenance::actor());
     for (_, folder, id) in folders(s, None) {
@@ -131,5 +131,5 @@ pub fn revert(s: &mut Session, commit: &str, take: &[String], dry: bool) -> R<Va
         "not_found",
         format!("no commit {commit} in any folder's history"),
     )
-    .hint("`quiet log` lists them"))
+    .hint("`atonacht-cli log` lists them"))
 }

@@ -132,7 +132,7 @@ pub fn text(op: &str, v: &Value) -> String {
                     );
                 }
                 if let Some(n) = r.get("more_hits") {
-                    o += &format!("  … {n} more blocks match (quiet blocks DOC --grep WORD)\n");
+                    o += &format!("  … {n} more blocks match (atonacht-cli blocks DOC --grep WORD)\n");
                 }
             }
         }
@@ -172,7 +172,7 @@ pub fn text(op: &str, v: &Value) -> String {
                 o.push('\n');
             }
             if v.get("truncated").is_some() {
-                o += "…[truncated: read a section with DOC#REF --section (refs from `quiet outline`), or pass --max-chars N (0: all)]\n";
+                o += "…[truncated: read a section with DOC#REF --section (refs from `atonacht-cli outline`), or pass --max-chars N (0: all)]\n";
             }
         }
         "links" => {
@@ -929,7 +929,7 @@ pub fn report(r: &Value, dry: bool) -> String {
     o
 }
 
-/// `quiet git` / `log` / `revert` for people.
+/// `atonacht-cli git` / `log` / `revert` for people.
 pub fn git(cmd: &str, v: &Value) -> String {
     let mut o = String::new();
     match cmd {

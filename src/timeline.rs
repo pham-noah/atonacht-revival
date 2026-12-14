@@ -137,13 +137,13 @@ fn row_title(r: &Row) -> String {
             crate::localized_count!(n, "改了 {} 篇", "Changed {} note", "Changed {} notes", n)
         }
         (Kind::Outside, Some(d)) => {
-            crate::localized_format!("「{}」在 Quiet 之外改过", "“{}” changed outside Quiet", d)
+            crate::localized_format!("「{}」在 Atonacht 之外改过", "“{}” changed outside Atonacht", d)
         }
         (Kind::Outside, None) => crate::localized_count!(
             n,
-            "{} 篇在 Quiet 之外改过",
-            "{} note changed outside Quiet",
-            "{} notes changed outside Quiet",
+            "{} 篇在 Atonacht 之外改过",
+            "{} note changed outside Atonacht",
+            "{} notes changed outside Atonacht",
             n
         ),
         (Kind::Undo, Some(d)) => {

@@ -1,6 +1,6 @@
-//! `quiet mcp`: the CLI as an MCP server (JSON-RPC 2.0, one message per
+//! `atonacht-cli mcp`: the CLI as an MCP server (JSON-RPC 2.0, one message per
 //! line on stdin/stdout) for agents with no shell. Two tools only, so the
-//! schemas cost little context: `quiet` runs a command line, `quiet_run` a
+//! schemas cost little context: `atonacht-cli` runs a command line, `quiet_run` a
 //! script. Each call opens the library afresh, as a command would.
 
 use std::io::{BufRead, Write};
@@ -9,20 +9,20 @@ use serde_json::{Value, json};
 
 use crate::{Input, execute};
 
-const INSTRUCTIONS: &str = "Quiet is a notes library of documents, boards and databases. Read the guide first: call `quiet` with args [\"skill\"]. Use `quiet` for one step (outline, read a section, insert…) and `quiet_run` for anything with a loop or several steps.";
+const INSTRUCTIONS: &str = "Atonacht is a notes library of documents, boards and databases. Read the guide first: call `atonacht-cli` with args [\"skill\"]. Use `atonacht-cli` for one step (outline, read a section, insert…) and `quiet_run` for anything with a loop or several steps.";
 
 fn tools() -> Value {
     json!([
         {
-            "name": "quiet",
-            "description": "Run one `quiet` command on the Quiet library and get its output, e.g. [\"outline\", \"周报\"], [\"find\", \"budget\"], [\"insert\", \"周报\", \"--after\", \"#3~k7f2\", \"--md\", \"- [ ] item\"]. [\"help\"] lists commands; [\"skill\"] prints the full guide. An option value of \"-\" reads `stdin`.",
+            "name": "atonacht-cli",
+            "description": "Run one `atonacht-cli` command on the Atonacht library and get its output, e.g. [\"outline\", \"周报\"], [\"find\", \"budget\"], [\"insert\", \"周报\", \"--after\", \"#3~k7f2\", \"--md\", \"- [ ] item\"]. [\"help\"] lists commands; [\"skill\"] prints the full guide. An option value of \"-\" reads `stdin`.",
             "inputSchema": { "type": "object", "properties": {
-                "args": { "type": "array", "items": { "type": "string" }, "description": "The command line after `quiet`, one argument per item" },
+                "args": { "type": "array", "items": { "type": "string" }, "description": "The command line after `atonacht-cli`, one argument per item" },
                 "stdin": { "type": "string", "description": "Text for an option given as -, e.g. --md -" }
             }, "required": ["args"] }
         },
         {
-            "name": "quiet_run",
+            "name": "atonacht_run",
             "description": "Run a JavaScript script against the library's `lib` API (see the guide's Script API) as one transaction: nothing is written if it throws. Return or print a small result.",
             "inputSchema": { "type": "object", "properties": {
                 "code": { "type": "string" },
@@ -38,7 +38,7 @@ fn call(name: &str, args: &Value, library: &[String]) -> (String, bool) {
     let mut raw: Vec<String> = library.to_vec();
     let mut input = None;
     match name {
-        "quiet" => {
+        "atonacht-cli" => {
             let Some(list) = args.get("args").and_then(Value::as_array) else {
                 return ("args: a list of strings".into(), true);
             };
@@ -54,7 +54,7 @@ fn call(name: &str, args: &Value, library: &[String]) -> (String, bool) {
                 return ("already serving".into(), true);
             }
         }
-        "quiet_run" => {
+        "atonacht_run" => {
             let Some(code) = args.get("code").and_then(Value::as_str) else {
                 return ("code: the script".into(), true);
             };
@@ -68,10 +68,8 @@ fn call(name: &str, args: &Value, library: &[String]) -> (String, bool) {
         }
         _ => return (format!("no tool {name:?}"), true),
     }
-    let name = crate::usage::name(&raw);
     let mut out = String::new();
     let r = execute(raw, Input(Some(input.unwrap_or_default())), &mut out);
-    crate::usage::count(&name, r.is_ok());
     match r {
         Ok(()) => (out, false),
         Err(e) => {
@@ -115,7 +113,7 @@ fn handle(msg: &Value, library: &[String]) -> Option<Value> {
                 .unwrap_or("2025-06-18");
             answer(
                 &id,
-                json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": { "name": "quiet", "version": env!("CARGO_PKG_VERSION") }, "instructions": INSTRUCTIONS }),
+                json!({ "protocolVersion": version, "capabilities": { "tools": {} }, "serverInfo": { "name": "atonacht-cli", "version": env!("CARGO_PKG_VERSION") }, "instructions": INSTRUCTIONS }),
             )
         }
         "ping" => answer(&id, json!({})),
