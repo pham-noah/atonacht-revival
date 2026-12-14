@@ -3482,6 +3482,112 @@ impl Editor {
         }
     }
 
+    fn on_duplicate_block(&mut self, down: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let ids = self.core.selected_blocks();
+        if ids.is_empty() {
+            return;
+        }
+        self.core.duplicate_blocks(&ids, !down);
+        self.changed(window, cx);
+    }
+
+    fn on_duplicate_block_up(
+        &mut self,
+        _: &k::DuplicateBlockUp,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.guard(window, cx) {
+            self.on_duplicate_block(false, window, cx);
+        }
+    }
+
+    fn on_duplicate_block_down(
+        &mut self,
+        _: &k::DuplicateBlockDown,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.guard(window, cx) {
+            self.on_duplicate_block(true, window, cx);
+        }
+    }
+
+    /// VS Code's delete line: whole blocks, caret where the next block starts.
+    fn on_delete_block(&mut self, _: &k::DeleteBlock, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.guard(window, cx) {
+            return;
+        }
+        if self.core.in_block_mode() {
+            self.core.delete_selected_blocks();
+        } else {
+            let ids = self.core.selected_blocks();
+            let Some(first) = ids.first().copied() else {
+                return;
+            };
+            if first == TITLE {
+                return;
+            }
+            // Delete back to front so each id still names its block.
+            for id in ids.into_iter().rev() {
+                let len = self.core.doc.blocks.len();
+                let only = len == 1 && self.core.doc.blocks[0].id == id;
+                if only
+                    && matches!(self.core.doc.blocks[0].kind, BlockKind::Text)
+                    && self.core.doc.blocks[0].children.is_empty()
+                {
+                    let n = self.core.len_of(id);
+                    if n > 0 {
+                        self.core.checkpoint(core::EditKind::Other);
+                        self.core.replace_in_block(id, 0..n, "");
+                        self.core.sel = Selection::caret(Pos::new(id, 0));
+                    }
+                } else {
+                    self.core.delete_block(id);
+                }
+            }
+        }
+        self.changed(window, cx);
+    }
+
+    /// VS Code's insert line below / above: an empty paragraph next to the
+    /// current block, caret in it.
+    fn on_insert_block(&mut self, below: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let id = self.core.sel.head.block;
+        let nid = if below {
+            self.core.insert_paragraph_after(id)
+        } else {
+            self.core.insert_paragraph_before(id)
+        };
+        self.core.clear_block_sel();
+        self.core.cell_sel = None;
+        self.core.sel = Selection::caret(Pos::new(nid, 0));
+        self.core.pending_marks = None;
+        self.changed(window, cx);
+    }
+
+    fn on_insert_block_below(
+        &mut self,
+        _: &k::InsertBlockBelow,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.guard(window, cx) {
+            self.on_insert_block(true, window, cx);
+        }
+    }
+
+    fn on_insert_block_above(
+        &mut self,
+        _: &k::InsertBlockAbove,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.guard(window, cx) {
+            self.on_insert_block(false, window, cx);
+        }
+    }
+
     /// Attach every editor action to the root element.
     pub fn register_actions(&self, d: Div, cx: &mut Context<Self>) -> Div {
         d.on_action(guard(cx, Self::on_move_left))
@@ -3572,6 +3678,11 @@ impl Editor {
             .on_action(guard(cx, Self::on_align_justify))
             .on_action(guard(cx, Self::on_move_block_up))
             .on_action(guard(cx, Self::on_move_block_down))
+            .on_action(guard(cx, Self::on_duplicate_block_up))
+            .on_action(guard(cx, Self::on_duplicate_block_down))
+            .on_action(guard(cx, Self::on_delete_block))
+            .on_action(guard(cx, Self::on_insert_block_below))
+            .on_action(guard(cx, Self::on_insert_block_above))
     }
 
     // ---- mouse

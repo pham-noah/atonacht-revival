@@ -330,6 +330,8 @@ pub fn bind_keys(cx: &mut App) {
             None,
         ),
         KeyBinding::new("cmd-j", FocusSearch, None),
+        // VS Code's command palette chord, same action.
+        KeyBinding::new("cmd-shift-p", FocusSearch, None),
         KeyBinding::new("cmd-f", FindInDoc, None),
         KeyBinding::new("cmd-shift-h", ReplaceInDoc, None),
         // The dialog takes focus while it is up, so ↩ never reaches the document.

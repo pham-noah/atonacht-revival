@@ -78,6 +78,11 @@ actions!(
         AlignJustify,
         MoveBlockUp,
         MoveBlockDown,
+        DuplicateBlockUp,
+        DuplicateBlockDown,
+        DeleteBlock,
+        InsertBlockBelow,
+        InsertBlockAbove,
         VimCtrlR,
         VimCtrlD,
         VimCtrlU,
@@ -186,6 +191,18 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("cmd-shift-r", AlignRight, c),
         KeyBinding::new("ctrl-shift-up", MoveBlockUp, c),
         KeyBinding::new("ctrl-shift-down", MoveBlockDown, c),
+        // VS Code's move-line keys, as aliases of the block moves above: these
+        // are the chords people reach for, and nothing else here takes them.
+        KeyBinding::new("alt-up", MoveBlockUp, c),
+        KeyBinding::new("alt-down", MoveBlockDown, c),
+        // Copy line up / down: the block, with fresh ids, on the other side.
+        KeyBinding::new("alt-shift-up", DuplicateBlockUp, c),
+        KeyBinding::new("alt-shift-down", DuplicateBlockDown, c),
+        // Delete line.
+        KeyBinding::new("cmd-shift-k", DeleteBlock, c),
+        // Insert line below / above, caret in the new block.
+        KeyBinding::new("alt-enter", InsertBlockBelow, c),
+        KeyBinding::new("cmd-shift-enter", InsertBlockAbove, c),
     ]);
     // Vim's Ctrl keys, bound so that the window's own (Ctrl+O 打开 off the Mac, Ctrl+[ 后退) don't
     // take them first; `shortcuts::pc_binding` leaves them as written.
