@@ -565,6 +565,15 @@ pub struct Workspace {
     pub runs: std::collections::HashMap<String, crate::sync::Run>,
     /// Who the token belongs to ("pham-noah"), asked once after a sync that worked.
     pub sync_account: Option<String>,
+    /// The repositories the sign-in can reach, for the picker's menu; empty until asked.
+    pub sync_repos: Vec<String>,
+    /// Whether the picker list was already asked for this session (render is `&self`).
+    pub sync_repos_asked: std::cell::Cell<bool>,
+    /// A device sign-in in flight: the code on screen and what the browser is doing.
+    /// `Some` while waiting for approval; the poll loop fills it in.
+    pub signin_code: Option<String>,
+    /// Why the last sign-in attempt ended without a token (a key for plain words), if any.
+    pub signin_gone: Option<String>,
     /// The conflict whose two sides are on screen: its path, and the folder it lies in.
     pub open_conflict: Option<String>,
     pub shortcut_recording: Option<String>,
@@ -943,8 +952,16 @@ impl Workspace {
             }),
             cx.subscribe(&sync_repo_field, |w, f, ev: &TextFieldEvent, cx| {
                 if matches!(ev, TextFieldEvent::Changed) {
-                    let t = f.read(cx).text.trim().to_string();
-                    w.set_pref(|p| p.sync_repo = t, cx);
+                    let t = f.read(cx).text.clone();
+                    let login = w.sync_account.clone().unwrap_or_default();
+                    let norm = crate::sync::normalize_repo(&t, &login);
+                    // Rewrite the field only once the typed text reads as a complete
+                    // address; rewriting mid-typing would fight the caret (and a URL
+                    // being typed character by character has no owner yet anyway).
+                    if norm != t.trim() && crate::sync::looks_like_repo(&norm) {
+                        f.update(cx, |tf, cx| tf.set_text(&norm, cx));
+                    }
+                    w.set_pref(|p| p.sync_repo = norm, cx);
                 }
             }),
             cx.subscribe(&sync_branch_field, |w, f, ev: &TextFieldEvent, cx| {
@@ -1199,6 +1216,10 @@ impl Workspace {
             quick_name_field,
             runs: std::collections::HashMap::new(),
             sync_account: None,
+            sync_repos: Vec::new(),
+            sync_repos_asked: std::cell::Cell::new(false),
+            signin_code: None,
+            signin_gone: None,
             sync_repo_field,
             sync_branch_field,
             sync_token_field,

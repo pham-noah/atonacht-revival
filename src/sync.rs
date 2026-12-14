@@ -79,6 +79,181 @@ pub fn store_token(token: &str) {
     let _ = std::fs::write(&path, token);
 }
 
+/// Where the sign-in's refresh token lives: beside the token, same rules. A GitHub App's
+/// user token expires in hours; the refresh token is what quietly gets a new one, so the
+/// person signs in once and never thinks about it again.
+pub fn refresh_file() -> PathBuf {
+    token_file().with_file_name("sync-refresh")
+}
+
+/// The refresh token this computer keeps, or empty.
+pub fn stored_refresh() -> String {
+    std::fs::read_to_string(refresh_file())
+        .map(|t| t.trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Remember a refresh token, or forget it when handed an empty one.
+pub fn store_refresh(token: &str) {
+    let path = refresh_file();
+    let token = token.trim();
+    if token.is_empty() {
+        let _ = std::fs::remove_file(&path);
+        return;
+    }
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(&path, token);
+}
+
+/// Turn what a person pastes into `owner/name`: a repository URL, an `ssh` address, a bare
+/// name (filled with the signed-in login when known), or the address itself. Anything else
+/// comes back as written and the page says what shape it wants.
+pub fn normalize_repo(input: &str, login: &str) -> String {
+    let mut s = input.trim().to_string();
+    if let Some(i) = s.find("github.com") {
+        s = s[i + "github.com".len()..].trim_start_matches(['/', ':']).to_string();
+    }
+    s = s.trim_end_matches('/').to_string();
+    if let Some(i) = s.rfind(".git") {
+        s.truncate(i);
+    }
+    let parts: Vec<&str> = s.split('/').filter(|p| !p.is_empty()).collect();
+    match parts.len() {
+        2 => format!("{}/{}", parts[0], parts[1]),
+        1 if !login.is_empty() => format!("{login}/{}", parts[0]),
+        _ => s,
+    }
+}
+
+/// Whether `s` reads as a repository address (`owner/name`).
+pub fn looks_like_repo(s: &str) -> bool {
+    let mut it = s.split('/');
+    matches!((it.next(), it.next(), it.next()), (Some(o), Some(n), None) if !o.is_empty() && !n.is_empty() && !o.contains(char::is_whitespace) && !n.contains(char::is_whitespace))
+}
+
+/// Whether the device sign-in can run at all (its client id is registered).
+pub fn signin_available() -> bool {
+    fdl_core::remote::device::available()
+}
+
+/// Whose token this is: the login GitHub answers with, or None when it cannot be asked (offline,
+/// or the token is gone). One request, only after a sync that worked.
+pub fn account(cfg: &Config) -> Option<String> {
+    let http = UreqHttp::new(if cfg.proxy.is_empty() {
+        None
+    } else {
+        Some(&cfg.proxy)
+    });
+    let gh = GitHub::github_com(http, &cfg.repo, &cfg.token);
+    gh.who().ok().filter(|s| !s.is_empty())
+}
+
+/// The repositories this sign-in can reach, newest first — the sign-in page's picker list.
+pub fn repositories(cfg: &Config) -> std::result::Result<Vec<String>, Error> {
+    let http = UreqHttp::new(if cfg.proxy.is_empty() {
+        None
+    } else {
+        Some(&cfg.proxy)
+    });
+    let gh = GitHub::github_com(http, &cfg.repo, &cfg.token);
+    gh.my_repositories()
+}
+
+/// Fetch the picker list once for a workspace that already has a token (called from
+/// the page's render when nothing has been fetched yet). Render takes `&self`, so the
+/// once-only flag lives in a `Cell` on the workspace; this just runs the fetch.
+pub fn load_repos_once(_w: &Workspace, cx: &mut Context<Workspace>) {
+    let cfg = Config::from_settings();
+    if cfg.token.is_empty() {
+        return;
+    }
+    let weak = cx.entity().downgrade();
+    cx.spawn(async move |_, cx| {
+        let got = cx
+            .background_executor()
+            .spawn(async move { repositories(&cfg) })
+            .await;
+        if let Ok(list) = got {
+            let _ = weak.update(cx, |w, cx| {
+                w.sync_repos = list;
+                cx.notify();
+            });
+        }
+    })
+    .detach();
+}
+
+/// Make a private repository named `name` for this sign-in; its `owner/name` comes back.
+pub fn create_repository(cfg: &Config, name: &str) -> std::result::Result<String, Error> {
+    let http = UreqHttp::new(if cfg.proxy.is_empty() {
+        None
+    } else {
+        Some(&cfg.proxy)
+    });
+    let gh = GitHub::github_com(http, &cfg.repo, &cfg.token);
+    gh.create_repository(name)
+}
+
+/// One step of signing in from the app: ask for a code, or poll whether it was approved.
+pub enum SigninStep {
+    /// A code was issued: show it, open the page, then poll with `device_code`.
+    Code {
+        code: String,
+        url: String,
+        device_code: String,
+        interval: u64,
+    },
+    /// The browser is open on the code; poll again after this many seconds.
+    Waiting { interval: u64 },
+    /// The approval landed: the token (and refresh token) to keep.
+    Done { token: String, refresh: String },
+    /// Nothing came of it: a key for the page's plain words.
+    Gone(String),
+}
+
+fn signin_http() -> UreqHttp {
+    let p = crate::settings::prefs();
+    UreqHttp::new(if p.sync_proxy.trim().is_empty() {
+        None
+    } else {
+        Some(p.sync_proxy.trim())
+    })
+}
+
+/// Step one of the sign-in: get a code to show, and the page to open it on. The caller
+/// keeps the `device_code` and polls with it through [`signin_poll`].
+pub fn signin_begin() -> std::result::Result<SigninStep, Error> {
+    use fdl_core::remote::device::{self, Step};
+    Ok(match device::begin(&signin_http())? {
+        Step::Code {
+            code,
+            url,
+            device_code,
+            interval,
+        } => SigninStep::Code {
+            code,
+            url,
+            device_code,
+            interval,
+        },
+        Step::Gone(k) => SigninStep::Gone(k),
+        _ => SigninStep::Gone("bad-step".into()),
+    })
+}
+
+/// Poll once: still waiting, approved, or gone.
+pub fn signin_poll(device_code: &str) -> std::result::Result<SigninStep, Error> {
+    use fdl_core::remote::device::{self, Step};
+    Ok(match device::poll(&signin_http(), device_code)? {
+        Step::Wait(s) => SigninStep::Waiting { interval: s },
+        Step::Done { token, refresh } => SigninStep::Done { token, refresh },
+        Step::Gone(k) => SigninStep::Gone(k),
+        Step::Code { .. } => SigninStep::Gone("bad-step".into()),
+    })
+}
+
 impl Config {
     /// Filled from the settings, with the branch's default when nothing was chosen. The token
     /// comes off disk rather than out of the library's preferences (see [`token_file`]).
@@ -104,37 +279,48 @@ impl Config {
                 "A repository is needed, owner/name",
             ));
         }
-        if !self.repo.contains('/') {
+        if !looks_like_repo(&self.repo) {
             return Some(crate::settings::tr(
-                "仓库要写成 作者/名字",
-                "The repository reads owner/name",
+                "仓库要写成 作者/名字，粘贴网址也行",
+                "The repository reads owner/name — pasting its web address works too",
             ));
         }
         if self.token.is_empty() {
             return Some(crate::settings::tr(
-                "先填令牌，在 GitHub 的 Settings › Developer settings 里建一个，只要有这个仓库的读写权",
-                "A token is needed: GitHub Settings › Developer settings, with read and write for this repository",
+                "先登录 GitHub，或填一个有这个仓库 Contents 读写权的令牌",
+                "Sign in with GitHub first, or use a token with Contents read and write for this repository",
             ));
         }
         None
     }
 }
 
-/// Whose token this is: the login GitHub answers with, or None when it cannot be asked (offline,
-/// or the token is gone). One request, only after a sync that worked.
-pub fn account(cfg: &Config) -> Option<String> {
-    let http = UreqHttp::new(if cfg.proxy.is_empty() {
-        None
-    } else {
-        Some(&cfg.proxy)
-    });
-    let gh = GitHub::github_com(http, &cfg.repo, &cfg.token);
-    gh.who().ok().filter(|s| !s.is_empty())
-}
-
 /// One sync of `root` with the remote in `cfg`, over the system curl (the same path the app's
 /// downloads take, so the proxy settings apply). `done` gets the outcome; `on_file` progress.
+/// A rejected sign-in (token expired or revoked) gets one quiet retry through the refresh
+/// token when this computer has one: the person signed in once and never has to again.
 pub fn run(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
+    let first = run_once(root, cfg);
+    match (&first, stored_refresh()) {
+        (Err(Error::Auth(_)), r) if !r.is_empty() && !cfg.token.is_empty() => {
+            match fdl_core::remote::device::refresh_token(&signin_http(), &r) {
+                Ok((token, new_refresh)) if !token.is_empty() => {
+                    store_token(&token);
+                    if !new_refresh.is_empty() {
+                        store_refresh(&new_refresh);
+                    }
+                    let mut cfg2 = cfg.clone();
+                    cfg2.token = token;
+                    run_once(root, &cfg2)
+                }
+                _ => first,
+            }
+        }
+        _ => first,
+    }
+}
+
+fn run_once(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
     let http = UreqHttp::new(if cfg.proxy.is_empty() {
         None
     } else {
@@ -465,6 +651,8 @@ pub struct Run {
     pub status: String,
     pub when: Option<std::time::SystemTime>,
     pub bad: bool,
+    /// The failure was the sign-in (expired/revoked): the page offers to sign in again.
+    pub auth: bool,
     pub detail: Vec<String>,
     /// The folder as it looked after the last sync, and at the last tick.
     pub mark: Option<(usize, u64, u64)>,
@@ -642,6 +830,7 @@ impl Workspace {
                 Err(_) => Vec::new(),
             };
             let bad = failed(&r);
+            let auth = matches!(&r, Err(Error::Auth(_)));
             if let Ok(o) = &r {
                 let now = crate::time::now_ms();
                 let found: Vec<Conflict> = o
@@ -664,6 +853,7 @@ impl Workspace {
                     run.status = line;
                     run.detail = detail.clone();
                     run.bad = bad;
+                    run.auth = auth;
                     run.when = Some(std::time::SystemTime::now());
                     run.mark = Some(mark);
                     run.prev = Some(mark);
@@ -687,8 +877,14 @@ impl Workspace {
         let _ = repo;
     }
 
-    /// Every switched-on folder, now (the page's Sync now).
+    /// Every switched-on folder, now (the page's Sync now). With a dead sign-in the page
+    /// has already offered "Sign in again"; pressing this must not silently do nothing,
+    /// so it routes to the sign-in instead.
     pub(crate) fn sync_all(&mut self, cx: &mut Context<Self>) {
+        if self.runs.values().any(|r| r.auth) {
+            self.sign_in(cx);
+            return;
+        }
         for f in folders() {
             self.sync_now_at(f, cx)
         }
@@ -697,7 +893,11 @@ impl Workspace {
     /// Settings › Sync's "Sign out": forget the token on this computer, and who it belonged to.
     pub(crate) fn sign_out(&mut self, cx: &mut Context<Self>) {
         store_token("");
+        store_refresh("");
         self.sync_account = None;
+        self.sync_repos.clear();
+        self.signin_code = None;
+        self.signin_gone = None;
         self.sync_token_field.update(cx, |f, cx| f.set_text("", cx));
         for run in self.runs.values_mut() {
             run.status = crate::settings::tr("已退出", "Signed out").to_string();
@@ -706,6 +906,155 @@ impl Workspace {
             run.mark = None;
         }
         cx.notify();
+    }
+
+    /// Settings › Sync's "Sign in with GitHub": ask for a code, open the browser on it, and
+    /// poll until the person approves. The token lands where a pasted one would; the refresh
+    /// token beside it keeps it alive. A picker of repositories follows on its own.
+    pub(crate) fn sign_in(&mut self, cx: &mut Context<Self>) {
+        if self.signin_code.is_some() || !signin_available() {
+            return;
+        }
+        self.signin_gone = None;
+        cx.notify();
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            let begun = cx
+                .background_executor()
+                .spawn(async move { signin_begin() })
+                .await;
+            let (code, url, device_code, mut interval) = match begun {
+                Ok(SigninStep::Code {
+                    code,
+                    url,
+                    device_code,
+                    interval,
+                }) => (code, url, device_code, interval),
+                Ok(SigninStep::Gone(k)) => {
+                    let _ = weak.update(cx, |w, cx| {
+                        w.signin_gone = Some(k);
+                        cx.notify();
+                    });
+                    return;
+                }
+                Ok(_) => return,
+                Err(e) => {
+                    let _ = weak.update(cx, |w, cx| {
+                        w.signin_gone = Some(match e {
+                            Error::Offline(_) => "offline".into(),
+                            _ => "failed".into(),
+                        });
+                        cx.notify();
+                    });
+                    return;
+                }
+            };
+            let _ = weak.update(cx, |w, cx| {
+                w.signin_code = Some(code);
+                cx.notify();
+            });
+            cx.update(|app| app.open_url(&url));
+            // Poll until approved, denied, expired or the page is left behind. Each poll
+            // is one request; GitHub's interval paces them.
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_secs(interval))
+                    .await;
+                let still = weak
+                    .update(cx, |w, _| w.signin_code.is_some())
+                    .unwrap_or(false);
+                if !still {
+                    return;
+                }
+                let dc = device_code.clone();
+                let step = cx
+                    .background_executor()
+                    .spawn(async move { signin_poll(&dc) })
+                    .await;
+                match step {
+                    Ok(SigninStep::Waiting { interval: s }) => interval = s,
+                    Ok(SigninStep::Done { token, refresh }) => {
+                        store_token(&token);
+                        store_refresh(&refresh);
+                        let _ = weak.update(cx, |w, cx| {
+                            w.signin_code = None;
+                            w.signin_gone = None;
+                            w.load_repos(cx);
+                        });
+                        return;
+                    }
+                    Ok(SigninStep::Gone(k)) => {
+                        let _ = weak.update(cx, |w, cx| {
+                            w.signin_code = None;
+                            w.signin_gone = Some(k);
+                            cx.notify();
+                        });
+                        return;
+                    }
+                    Ok(_) => return,
+                    Err(e) => {
+                        let _ = weak.update(cx, |w, cx| {
+                            w.signin_code = None;
+                            w.signin_gone = Some(match e {
+                                Error::Offline(_) => "offline".into(),
+                                _ => "failed".into(),
+                            });
+                            cx.notify();
+                        });
+                        return;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    /// Fetch the repositories this sign-in can write to, for the picker.
+    pub(crate) fn load_repos(&mut self, cx: &mut Context<Self>) {
+        let cfg = Config::from_settings();
+        if cfg.token.is_empty() {
+            return;
+        }
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            let got = cx
+                .background_executor()
+                .spawn(async move { repositories(&cfg) })
+                .await;
+            if let Ok(list) = got {
+                let _ = weak.update(cx, |w, cx| {
+                    w.sync_repos = list;
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
+    }
+
+    /// "+ New private repository": make `atonacht-vault` for this sign-in and pick it.
+    pub(crate) fn create_repo(&mut self, cx: &mut Context<Self>) {
+        let cfg = Config::from_settings();
+        if cfg.token.is_empty() {
+            return;
+        }
+        let weak = cx.entity().downgrade();
+        cx.spawn(async move |_, cx| {
+            let made = cx
+                .background_executor()
+                .spawn(async move { create_repository(&cfg, "atonacht-vault") })
+                .await;
+            if let Some(full) = made.ok().filter(|f| !f.is_empty()) {
+                let _ = weak.update(cx, |w, cx| {
+                    if !w.sync_repos.contains(&full) {
+                        w.sync_repos.insert(0, full.clone());
+                    }
+                    w.sync_repo_field.update(cx, |f, cx| f.set_text(&full, cx));
+                    w.set_pref(|p| p.sync_repo = full, cx);
+                    cx.notify();
+                });
+            }
+        })
+        .detach();
     }
 
     /// Settings › Sync's "Add folder…": a folder from the system's own panel, switched on.
@@ -868,5 +1217,23 @@ mod tests {
         assert!(cfg.missing().is_none());
         assert_eq!(commit_message(&["a.md".into()]), "Sync from Atonacht: a.md");
         assert!(conflict_copy("Notes/Plan.md").contains("Plan (conflict "));
+    }
+
+    #[test]
+    fn a_pasted_address_becomes_owner_name() {
+        assert_eq!(
+            normalize_repo("https://github.com/pham-noah/atonacht-vault", ""),
+            "pham-noah/atonacht-vault"
+        );
+        assert_eq!(
+            normalize_repo("git@github.com:pham-noah/notes.git", ""),
+            "pham-noah/notes"
+        );
+        assert_eq!(normalize_repo("notes", "pham-noah"), "pham-noah/notes");
+        assert_eq!(normalize_repo("  pham-noah/notes/  ", ""), "pham-noah/notes");
+        assert!(looks_like_repo("pham-noah/notes"));
+        assert!(!looks_like_repo("notes"));
+        assert!(!looks_like_repo("a b/c"));
+        assert!(!looks_like_repo(""));
     }
 }
