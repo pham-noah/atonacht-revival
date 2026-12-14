@@ -76,7 +76,7 @@ pele-rs = { path = "vendor/pele-rs", default-features = false, features = ["flow
 # The web build (wasm32, a live demo for the site) runs single-threaded on stable.
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 # Cloud sync watches synced folders.
-notify = { version = "=8.2.1", default-features = false, features = ["macos_fsevent"] }
+notify = { version = "=9.0.0", default-features = false, features = ["macos_fsevent"] }
 
 [target.'cfg(not(any(target_family = "wasm", target_os = "android")))'.dependencies]
 gpui_platform = { path = "vendor/zed/crates/gpui_platform", features = ["font-kit", "wayland", "x11"] }
