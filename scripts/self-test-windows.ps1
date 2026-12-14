@@ -28,11 +28,11 @@ Write-Output "installed into $place"
 $onPath = { ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $place }
 $status = 1
 try {
-    $quiet = Join-Path $place 'atonacht-cli.exe'
+    $quiet = Join-Path $place 'quiet.exe'
     if (!(Test-Path -LiteralPath $quiet)) { throw "the installer left no $quiet" }
     $env:QUIET_NO_TELEMETRY = '1'
     $version = & $quiet version
-    if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^atonacht(?:-cli)? \d') { throw "atonacht-cli.exe version printed: $version" }
+    if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^quiet \d') { throw "quiet.exe version printed: $version" }
     if (!(& $onPath)) { throw "the installer did not add $place to the user's PATH" }
     $run = Start-Process -FilePath $exe -Wait -PassThru -NoNewWindow `
         -ArgumentList @('--self-test', "`"$Output\run`"", "`"$Output\report.json`"") `
