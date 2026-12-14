@@ -11,6 +11,7 @@
 
 #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 mod curl;
+pub mod device;
 pub mod engine;
 mod fake;
 mod github;
