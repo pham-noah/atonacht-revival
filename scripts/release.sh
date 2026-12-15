@@ -45,6 +45,7 @@ out=$(mktemp -d "$PWD/dist-release.XXXXXX")
 app="$out/Atonacht.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/"
+cp "$cli" "$app/Contents/MacOS/"
 # The `quiet` command line is the app's own binary started by that name (src/main.rs `cli_args`):
 # a relative link, so it survives the bundle being moved, and links made to it (设置 › Agent's
 # ~/.local/bin/quiet, Homebrew's) keep working.
