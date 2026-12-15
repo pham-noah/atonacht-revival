@@ -2112,6 +2112,7 @@ fn desk_grab(window: &Window, margin: f64) -> anyhow::Result<(usize, usize, Vec<
         create_image, kCGWindowImageBestResolution, kCGWindowListOptionIncludingWindow,
         kCGWindowListOptionOnScreenBelowWindow,
     };
+    use objc::{class, msg_send, sel, sel_impl};
     let view = ns_view_of(window).ok_or_else(|| anyhow::anyhow!("not an AppKit window"))?
         as *mut objc::runtime::Object;
     let (number, frame, screen_h): (isize, CGRect, f64) = unsafe {
