@@ -7,7 +7,11 @@ use serde::Serialize;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Status { Added, Removed, Changed }
+pub enum Status {
+    Added,
+    Removed,
+    Changed,
+}
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct FileDiff {
@@ -24,9 +28,15 @@ pub struct FileDiff {
     pub sizes: Option<(u64, u64)>,
 }
 
-fn ext(path: &str) -> String { path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).unwrap_or_default() }
+fn ext(path: &str) -> String {
+    path.rsplit_once('.')
+        .map(|(_, e)| e.to_ascii_lowercase())
+        .unwrap_or_default()
+}
 
-fn markdown(path: &str) -> bool { crate::shown::kind_of_name(path).is_some_and(|(_, md)| md) }
+fn markdown(path: &str) -> bool {
+    crate::shown::kind_of_name(path).is_some_and(|(_, md)| md)
+}
 
 /// `bytes` read as a page, if it is one.
 pub fn page(path: &str, bytes: &[u8]) -> Option<crate::model::Document> {
@@ -40,38 +50,92 @@ pub fn page(path: &str, bytes: &[u8]) -> Option<crate::model::Document> {
     }
 }
 
-fn text_file(path: &str) -> bool { matches!(ext(path).as_str(), "txt" | "json" | "csv" | "yaml" | "yml" | "html" | "css" | "js" | "ts" | "excalidraw" | "gitignore") || ext(path).is_empty() }
+fn text_file(path: &str) -> bool {
+    matches!(
+        ext(path).as_str(),
+        "txt"
+            | "json"
+            | "csv"
+            | "yaml"
+            | "yml"
+            | "html"
+            | "css"
+            | "js"
+            | "ts"
+            | "excalidraw"
+            | "gitignore"
+    ) || ext(path).is_empty()
+}
 
 /// `before` → `after` of `path` (None: absent then).
 pub fn file_diff(path: &str, before: Option<&[u8]>, after: Option<&[u8]>) -> FileDiff {
-    let status = match (before, after) { (None, _) => Status::Added, (_, None) => Status::Removed, _ => Status::Changed };
-    let mut d = FileDiff { path: path.to_string(), status, blocks: vec![], lines: vec![], sizes: None };
+    let status = match (before, after) {
+        (None, _) => Status::Added,
+        (_, None) => Status::Removed,
+        _ => Status::Changed,
+    };
+    let mut d = FileDiff {
+        path: path.to_string(),
+        status,
+        blocks: vec![],
+        lines: vec![],
+        sizes: None,
+    };
     let empty = crate::model::Document::default();
     let (pa, pb) = (before.map(|b| page(path, b)), after.map(|b| page(path, b)));
-    if pa.as_ref().is_none_or(Option::is_some) && pb.as_ref().is_none_or(Option::is_some) && (pa.is_some() || pb.is_some()) {
+    if pa.as_ref().is_none_or(Option::is_some)
+        && pb.as_ref().is_none_or(Option::is_some)
+        && (pa.is_some() || pb.is_some())
+    {
         let (a, b) = (pa.flatten(), pb.flatten());
         d.blocks = block_diff(a.as_ref().unwrap_or(&empty), b.as_ref().unwrap_or(&empty));
-        return d
+        return d;
     }
     let text = |b: Option<&[u8]>| b.map(|b| std::str::from_utf8(b).ok().map(str::to_string));
     match (text(before), text(after)) {
-        (a, b) if text_file(path) && a.as_ref().is_none_or(Option::is_some) && b.as_ref().is_none_or(Option::is_some) => {
-            let (a, b) = (a.flatten().unwrap_or_default(), b.flatten().unwrap_or_default());
-            d.lines = crate::diff::diff(&a, &b, false).into_iter().filter_map(|l| match l.kind {
-                crate::diff::Kind::Same => None,
-                crate::diff::Kind::Added => Some(format!("+{}", l.text)),
-                crate::diff::Kind::Removed => Some(format!("-{}", l.text)),
-            }).collect();
+        (a, b)
+            if text_file(path)
+                && a.as_ref().is_none_or(Option::is_some)
+                && b.as_ref().is_none_or(Option::is_some) =>
+        {
+            let (a, b) = (
+                a.flatten().unwrap_or_default(),
+                b.flatten().unwrap_or_default(),
+            );
+            d.lines = crate::diff::diff(&a, &b, false)
+                .into_iter()
+                .filter_map(|l| match l.kind {
+                    crate::diff::Kind::Same => None,
+                    crate::diff::Kind::Added => Some(format!("+{}", l.text)),
+                    crate::diff::Kind::Removed => Some(format!("-{}", l.text)),
+                })
+                .collect();
         }
-        _ => d.sizes = Some((before.map_or(0, |b| b.len() as u64), after.map_or(0, |b| b.len() as u64))),
+        _ => {
+            d.sizes = Some((
+                before.map_or(0, |b| b.len() as u64),
+                after.map_or(0, |b| b.len() as u64),
+            ))
+        }
     }
     d
 }
 
 /// Paths whose contents differ between two versions' files (path → blob id), sorted.
-pub fn changed_paths(a: &std::collections::BTreeMap<String, String>, b: &std::collections::BTreeMap<String, String>) -> Vec<String> {
-    let mut out: Vec<String> = a.iter().filter(|(p, s)| !p.ends_with('/') && b.get(*p) != Some(s)).map(|(p, _)| p.clone())
-        .chain(b.keys().filter(|p| !p.ends_with('/') && !a.contains_key(*p)).cloned()).collect();
+pub fn changed_paths(
+    a: &std::collections::BTreeMap<String, String>,
+    b: &std::collections::BTreeMap<String, String>,
+) -> Vec<String> {
+    let mut out: Vec<String> = a
+        .iter()
+        .filter(|(p, s)| !p.ends_with('/') && b.get(*p) != Some(s))
+        .map(|(p, _)| p.clone())
+        .chain(
+            b.keys()
+                .filter(|p| !p.ends_with('/') && !a.contains_key(*p))
+                .cloned(),
+        )
+        .collect();
     out.sort();
     out.dedup();
     out
@@ -87,10 +151,20 @@ mod tests {
         let b = b"# Plan\n\nfirst, edited\n\nsecond\n\nthird\n";
         let d = file_diff("a/计划.md", Some(a), Some(b));
         assert_eq!(d.status, Status::Changed);
-        assert_eq!(d.blocks, vec![
-            Hunk::Changed { kind: "text".into(), before: "first".into(), after: "first, edited".into() },
-            Hunk::Added { kind: "text".into(), text: "third".into() },
-        ]);
+        assert_eq!(
+            d.blocks,
+            vec![
+                Hunk::Changed {
+                    kind: "text".into(),
+                    before: "first".into(),
+                    after: "first, edited".into()
+                },
+                Hunk::Added {
+                    kind: "text".into(),
+                    text: "third".into()
+                },
+            ]
+        );
         let gone = file_diff("计划.md", Some(a), None);
         assert_eq!((gone.status, gone.blocks.len()), (Status::Removed, 3));
         let t = file_diff("notes.txt", Some(b"a\nb\n"), Some(b"a\nc\n"));
@@ -101,7 +175,17 @@ mod tests {
 
     #[test]
     fn changed_paths_skip_folders_and_the_same() {
-        let m = |v: &[(&str, &str)]| v.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();
-        assert_eq!(changed_paths(&m(&[("a", "1"), ("b", "2"), ("d/", "")]), &m(&[("a", "1"), ("b", "3"), ("c", "4"), ("e/", "")])), ["b", "c"]);
+        let m = |v: &[(&str, &str)]| {
+            v.iter()
+                .map(|(a, b)| (a.to_string(), b.to_string()))
+                .collect()
+        };
+        assert_eq!(
+            changed_paths(
+                &m(&[("a", "1"), ("b", "2"), ("d/", "")]),
+                &m(&[("a", "1"), ("b", "3"), ("c", "4"), ("e/", "")])
+            ),
+            ["b", "c"]
+        );
     }
 }

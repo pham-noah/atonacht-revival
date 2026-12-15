@@ -314,7 +314,10 @@ fn number(f: &Field, s: &str) -> Option<f64> {
 /// The days a 日期 condition means, `[start, end)`. Weeks run Monday to Sunday.
 fn date_range(c: &Cond, today: i64) -> Option<(i64, i64)> {
     let (d, value) = (c.date, c.value.trim());
-    let days = match c.days() { Some(n) => n.parse::<u16>().ok().map(i64::from), None => Some(7) };
+    let days = match c.days() {
+        Some(n) => n.parse::<u16>().ok().map(i64::from),
+        None => Some(7),
+    };
     let week = today - (today.div_euclid(DAY) + 3).rem_euclid(7) * DAY;
     let month = |k: i64| {
         let (y, m, ..) = field::date_parts(today);
@@ -364,7 +367,10 @@ fn compile<'a>(base: &'a Base, t: &'a Table, c: &Cond, today: i64) -> Option<Che
     let test = match op {
         Empty => Test::Blank(true),
         NotEmpty => Test::Blank(false),
-        _ if date && !by_text => { let (start, end) = date_range(c, today)?; Test::Date { op, start, end } }
+        _ if date && !by_text => {
+            let (start, end) = date_range(c, today)?;
+            Test::Date { op, start, end }
+        }
         _ if value.is_empty() => return None,
         _ if f.ty == FieldType::Checkbox => {
             Test::Check(field::parse(f, value).is_empty() == (op == IsNot))
@@ -736,7 +742,11 @@ pub fn defaults_for(t: &Table, view: &View, group: Option<&Group>) -> Vec<(Field
             let v = match c.op {
                 FilterOp::Is if f.ty.is_date() => match c.date {
                     DateRef::Exact => field::parse(f, &c.value),
-                    DateRef::Today | DateRef::Tomorrow | DateRef::Yesterday => date_range(c, field::today()).map(|(s, _)| Value::Date(s)).unwrap_or_default(),
+                    DateRef::Today | DateRef::Tomorrow | DateRef::Yesterday => {
+                        date_range(c, field::today())
+                            .map(|(s, _)| Value::Date(s))
+                            .unwrap_or_default()
+                    }
                     _ => continue,
                 },
                 FilterOp::Is => field::parse(f, &c.value),
@@ -1472,22 +1482,81 @@ mod tests {
         }
         // any number of days; what isn't one says nothing yet; a day left from 具体日期 leaves the 7
         let n = |date: DateRef, value: &str, d: i64| {
-            let (mut r, c) = (Record::default(), Cond { field: DUE, op: Is, value: value.into(), date });
+            let (mut r, c) = (
+                Record::default(),
+                Cond {
+                    field: DUE,
+                    op: Is,
+                    value: value.into(),
+                    date,
+                },
+            );
             r.set(DUE, Value::Date(d));
-            (cond_active(&b, t, &c, today()), matches(&b, t, &r, &c, today()))
+            (
+                cond_active(&b, t, &c, today()),
+                matches(&b, t, &r, &c, today()),
+            )
         };
-        assert_eq!([ms(2026, 11, 2), ms(2026, 11, 3), ms(2026, 11, 17), ms(2026, 11, 18)].map(|d| n(Past7, "14", d).1), [false, true, true, false]);
-        assert_eq!([ms(2026, 11, 16), ms(2026, 11, 17), ms(2026, 12, 1), ms(2026, 12, 2)].map(|d| n(Next7, " 14 ", d).1), [false, true, true, false]);
-        assert_eq!([ms(2026, 11, 16), ms(2026, 11, 17)].map(|d| n(Past7, "0", d).1), [false, true], "0: today alone");
-        for v in [Cond::NO_DAYS, "a", "-3", "99999"] { assert!(!n(Next7, v, today()).0, "{v}") }
-        assert_eq!([ms(2026, 11, 9), ms(2026, 11, 10)].map(|d| n(Past7, "2026-01-02", d).1), [false, true]);
+        assert_eq!(
+            [
+                ms(2026, 11, 2),
+                ms(2026, 11, 3),
+                ms(2026, 11, 17),
+                ms(2026, 11, 18)
+            ]
+            .map(|d| n(Past7, "14", d).1),
+            [false, true, true, false]
+        );
+        assert_eq!(
+            [
+                ms(2026, 11, 16),
+                ms(2026, 11, 17),
+                ms(2026, 12, 1),
+                ms(2026, 12, 2)
+            ]
+            .map(|d| n(Next7, " 14 ", d).1),
+            [false, true, true, false]
+        );
+        assert_eq!(
+            [ms(2026, 11, 16), ms(2026, 11, 17)].map(|d| n(Past7, "0", d).1),
+            [false, true],
+            "0: today alone"
+        );
+        for v in [Cond::NO_DAYS, "a", "-3", "99999"] {
+            assert!(!n(Next7, v, today()).0, "{v}")
+        }
+        assert_eq!(
+            [ms(2026, 11, 9), ms(2026, 11, 10)].map(|d| n(Past7, "2026-01-02", d).1),
+            [false, true]
+        );
         assert_eq!(n(Past30, "14", ms(2026, 10, 18)), (true, true));
         // the most days taken, and a number only for the two choices that ask for one
         assert_eq!(n(Past7, "65535", ms(1900, 1, 1)), (true, true));
-        for v in ["65536", "1.5", "12.25", "14.0", "14 天", "１４"] { assert!(!n(Past7, v, today()).0, "{v}") }
+        for v in ["65536", "1.5", "12.25", "14.0", "14 天", "１４"] {
+            assert!(!n(Past7, v, today()).0, "{v}")
+        }
         assert_eq!(n(Past7, "007", ms(2026, 11, 10)), (true, true));
-        assert_eq!([Today, Past30, ThisWeek, Exact].map(|date| Cond { field: DUE, op: Is, value: "14".into(), date }.days().is_some()), [false; 4]);
-        assert_eq!(Cond { field: DUE, op: Is, value: "  ".into(), date: Past7 }.days(), None);
+        assert_eq!(
+            [Today, Past30, ThisWeek, Exact].map(|date| Cond {
+                field: DUE,
+                op: Is,
+                value: "14".into(),
+                date
+            }
+            .days()
+            .is_some()),
+            [false; 4]
+        );
+        assert_eq!(
+            Cond {
+                field: DUE,
+                op: Is,
+                value: "  ".into(),
+                date: Past7
+            }
+            .days(),
+            None
+        );
         // months wrap the year
         let jan = ms(2027, 1, 15);
         let at = |date: DateRef, d: i64, today: i64| {

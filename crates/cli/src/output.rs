@@ -132,7 +132,9 @@ pub fn text(op: &str, v: &Value) -> String {
                     );
                 }
                 if let Some(n) = r.get("more_hits") {
-                    o += &format!("  … {n} more blocks match (atonacht-cli blocks DOC --grep WORD)\n");
+                    o += &format!(
+                        "  … {n} more blocks match (atonacht-cli blocks DOC --grep WORD)\n"
+                    );
                 }
             }
         }
@@ -568,12 +570,30 @@ pub fn text(op: &str, v: &Value) -> String {
             }
         }
         "settings" => {
-            for f in list(v, "folders") { o += &format!("{}  trash kept {} days, {} versions kept per document\n", s(f, "folder"), s(f, "trash_days"), s(f, "history_limit")); }
-            if v["quick_note_folder"].is_string() { o += &format!("quick notes go to {}\n", s(v, "quick_note_folder")); }
+            for f in list(v, "folders") {
+                o += &format!(
+                    "{}  trash kept {} days, {} versions kept per document\n",
+                    s(f, "folder"),
+                    s(f, "trash_days"),
+                    s(f, "history_limit")
+                );
+            }
+            if v["quick_note_folder"].is_string() {
+                o += &format!("quick notes go to {}\n", s(v, "quick_note_folder"));
+            }
             for part in ["editing", "privacy"] {
-                let Some(e) = v[part].as_object() else { continue };
+                let Some(e) = v[part].as_object() else {
+                    continue;
+                };
                 o += &format!("{part}\n");
-                for (k, x) in e { o += &format!("  {k:<20} {}\n", x.as_str().map(str::to_string).unwrap_or_else(|| x.to_string())); }
+                for (k, x) in e {
+                    o += &format!(
+                        "  {k:<20} {}\n",
+                        x.as_str()
+                            .map(str::to_string)
+                            .unwrap_or_else(|| x.to_string())
+                    );
+                }
             }
         }
         "assets" | "assets_clean" => {
@@ -738,13 +758,52 @@ pub fn text(op: &str, v: &Value) -> String {
             }
         }
         "props" => {
-            o += &format!("{}\n  icon {}\n  cover {}\n  width {}\n  reading {}\n  references {}\n  outline {}\n  info row {}\n", s(v, "path"),
-                if v["icon"].is_string() { s(v, "icon") } else { "none".into() }, if v["cover"].is_object() { s(&v["cover"], "src") } else { "none".into() },
-                s(v, "width"), onoff(&v["reading"]), onoff(&v["refs"]), onoff(&v["outline"]), if v["info_row"].is_string() { s(v, "info_row") } else { v["info_row"].as_array().map(|l| l.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(",")).unwrap_or_default() });
+            o += &format!(
+                "{}\n  icon {}\n  cover {}\n  width {}\n  reading {}\n  references {}\n  outline {}\n  info row {}\n",
+                s(v, "path"),
+                if v["icon"].is_string() {
+                    s(v, "icon")
+                } else {
+                    "none".into()
+                },
+                if v["cover"].is_object() {
+                    s(&v["cover"], "src")
+                } else {
+                    "none".into()
+                },
+                s(v, "width"),
+                onoff(&v["reading"]),
+                onoff(&v["refs"]),
+                onoff(&v["outline"]),
+                if v["info_row"].is_string() {
+                    s(v, "info_row")
+                } else {
+                    v["info_row"]
+                        .as_array()
+                        .map(|l| {
+                            l.iter()
+                                .filter_map(Value::as_str)
+                                .collect::<Vec<_>>()
+                                .join(",")
+                        })
+                        .unwrap_or_default()
+                }
+            );
             let ps: Vec<&Value> = list(v, "properties").collect();
-            if !ps.is_empty() { o += "  properties\n"; }
+            if !ps.is_empty() {
+                o += "  properties\n";
+            }
             for p in ps {
-                let val = match &p["value"] { Value::Array(l) => l.iter().filter_map(Value::as_str).collect::<Vec<_>>().join(", "), Value::Bool(b) => b.to_string(), Value::String(t) => t.replace('\n', " ⏎ "), x => x.to_string() };
+                let val = match &p["value"] {
+                    Value::Array(l) => l
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    Value::Bool(b) => b.to_string(),
+                    Value::String(t) => t.replace('\n', " ⏎ "),
+                    x => x.to_string(),
+                };
                 o += &format!("    {} ({}): {}\n", s(p, "name"), s(p, "type"), val);
             }
         }

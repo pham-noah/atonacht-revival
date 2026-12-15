@@ -175,8 +175,12 @@ mod tests {
         crate::vfs::create_dir_all(&d).unwrap();
         d
     }
-    fn done(d: crate::vfs::TestDir) { drop(d) }
-    fn nblobs(d: &Path) -> usize { crate::vfs::read_dir(d.join("bases")).map_or(0, |r| r.count()) }
+    fn done(d: crate::vfs::TestDir) {
+        drop(d)
+    }
+    fn nblobs(d: &Path) -> usize {
+        crate::vfs::read_dir(d.join("bases")).map_or(0, |r| r.count())
+    }
 
     #[test]
     fn round_trip_and_reopen() {

@@ -2236,9 +2236,29 @@ mod board {
 
     #[test]
     fn restore_saved_app_state() {
-        let a = restore_app_state(Some(&json!({"gridSize": 7.6, "gridStep": 500, "gridModeEnabled": true, "viewBackgroundColor": "#000", "lockedMultiSelections": {"g1": true, "g2": false}})), None);
-        assert_eq!(a, ExportedAppState { view_background_color: "#000".into(), grid_size: 8., grid_step: 100., grid_mode_enabled: true, locked_multi_selections: ["g1".to_string()].into() });
-        let local = ExportedAppState { view_background_color: "#123".into(), grid_size: 40., grid_step: 2., grid_mode_enabled: true, locked_multi_selections: ["g".to_string()].into() };
+        let a = restore_app_state(
+            Some(
+                &json!({"gridSize": 7.6, "gridStep": 500, "gridModeEnabled": true, "viewBackgroundColor": "#000", "lockedMultiSelections": {"g1": true, "g2": false}}),
+            ),
+            None,
+        );
+        assert_eq!(
+            a,
+            ExportedAppState {
+                view_background_color: "#000".into(),
+                grid_size: 8.,
+                grid_step: 100.,
+                grid_mode_enabled: true,
+                locked_multi_selections: ["g1".to_string()].into()
+            }
+        );
+        let local = ExportedAppState {
+            view_background_color: "#123".into(),
+            grid_size: 40.,
+            grid_step: 2.,
+            grid_mode_enabled: true,
+            locked_multi_selections: ["g".to_string()].into(),
+        };
         // grid size and step don't fall back to the local state
         assert_eq!(
             restore_app_state(None, Some(&local)),
@@ -2387,8 +2407,14 @@ mod board {
         // files only deleted elements use are left out
         let mut deleted = data.elements.clone();
         deleted[7].is_deleted = true;
-        assert!(serialize_scene(&deleted, &data.files, &Default::default()).ends_with("],\"files\":{}}"));
-        assert_eq!(serialize_scene(&[], &data.files, &Default::default()), "{\"elements\":[],\"files\":{}}");
+        assert!(
+            serialize_scene(&deleted, &data.files, &Default::default())
+                .ends_with("],\"files\":{}}")
+        );
+        assert_eq!(
+            serialize_scene(&[], &data.files, &Default::default()),
+            "{\"elements\":[],\"files\":{}}"
+        );
     }
 
     #[test]
@@ -2438,8 +2464,16 @@ mod board {
             e.custom_data = Some(json!({"k": [null, true, 1.5]}))
         });
         let els = scene.into_elements();
-        let opts = RestoreOpts { repair_bindings: true, ..Default::default() };
-        let first = load_scene(&serialize_scene(&els, &Default::default(), &Default::default()), &opts).unwrap().elements;
+        let opts = RestoreOpts {
+            repair_bindings: true,
+            ..Default::default()
+        };
+        let first = load_scene(
+            &serialize_scene(&els, &Default::default(), &Default::default()),
+            &opts,
+        )
+        .unwrap()
+        .elements;
         // restore turns `boundElements: null` into `[]` and sizes lines and
         // arrows by their points; nothing else changes
         let mut want = els.clone();
@@ -2453,6 +2487,9 @@ mod board {
         let s = serialize_scene(&first, &Default::default(), &Default::default());
         let back = load_scene(&s, &opts).unwrap();
         assert_eq!(back.elements, first);
-        assert_eq!(serialize_scene(&back.elements, &Default::default(), &Default::default()), s);
+        assert_eq!(
+            serialize_scene(&back.elements, &Default::default(), &Default::default()),
+            s
+        );
     }
 }

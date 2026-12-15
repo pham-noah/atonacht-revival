@@ -16,6 +16,7 @@ pub mod comments;
 pub mod conflict;
 pub mod daily;
 pub mod data_images;
+pub mod dates;
 pub mod diagram;
 pub mod diff;
 pub mod doc_stats;
@@ -23,20 +24,20 @@ pub mod docxml;
 pub mod drop_later;
 pub mod editor;
 pub mod emoji;
-pub mod file_ids;
 pub mod file_diff;
+pub mod file_ids;
 pub mod find;
+#[cfg(test)]
+mod format_fuzz_tests;
 #[cfg(not(target_family = "wasm"))]
 pub mod git_export;
 #[cfg(not(target_family = "wasm"))]
 pub mod git_history;
 #[cfg(not(target_family = "wasm"))]
-pub mod history_ops;
-#[cfg(not(target_family = "wasm"))]
 pub mod git_push;
-#[cfg(test)]
-mod format_fuzz_tests;
 pub mod guides;
+#[cfg(not(target_family = "wasm"))]
+pub mod history_ops;
 pub mod html_page;
 pub mod lang;
 pub mod markdown;
@@ -45,16 +46,16 @@ pub mod merge_file;
 #[cfg(not(target_family = "wasm"))]
 pub mod mirror;
 pub mod model;
-pub mod objects;
 pub mod natural;
+pub mod objects;
 pub mod palette;
+pub mod paste;
 pub mod paths;
+pub mod picture;
 pub mod pins;
 pub mod proofing;
 pub mod props;
 pub mod provenance;
-pub mod paste;
-pub mod picture;
 pub mod remote;
 pub mod shown;
 pub mod siyuan;
@@ -62,15 +63,14 @@ pub mod spacing;
 pub mod spell;
 pub mod store;
 pub mod sync_base;
-pub mod tasks;
-pub mod dates;
 pub mod table;
+pub mod task_index;
+pub mod task_reminders;
+pub mod tasks;
 pub mod template;
 pub mod time;
 pub mod top_folders;
 pub mod versions;
 pub mod vfs;
-pub mod writers;
 pub mod whiteboard;
-pub mod task_index;
-pub mod task_reminders;
+pub mod writers;

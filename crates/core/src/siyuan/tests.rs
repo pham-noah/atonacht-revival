@@ -598,14 +598,35 @@ fn snapshot(store: &Store, report: &Report) -> String {
         // What the import wrote reads back to the same file.
         assert_eq!(crate::docxml::serialize(&doc), xml, "{}", p.display());
         // The library's own files relative to it, with `/` (docs/FORMAT.md).
-        assert!(!xml.contains(&*lib.to_string_lossy()) && !xml.contains('\\'), "{}", p.display());
-        doc.for_each_block_mut(|b| if let BlockKind::DataTable(t) = &mut b.kind {
-            let id = t.doc_id.as_mut().expect("an imported standalone table has a document id");
-            assert_eq!(store.file_path(id), Some(lib.join(&t.src)), "{}", p.display());
-            *id = "…".into();
+        assert!(
+            !xml.contains(&*lib.to_string_lossy()) && !xml.contains('\\'),
+            "{}",
+            p.display()
+        );
+        doc.for_each_block_mut(|b| {
+            if let BlockKind::DataTable(t) = &mut b.kind {
+                let id = t
+                    .doc_id
+                    .as_mut()
+                    .expect("an imported standalone table has a document id");
+                assert_eq!(
+                    store.file_path(id),
+                    Some(lib.join(&t.src)),
+                    "{}",
+                    p.display()
+                );
+                *id = "…".into();
+            }
         });
         let xml = crate::docxml::serialize(&doc);
-        out.push_str(&format!("==== {}\n{}\n", p.strip_prefix(lib).unwrap().to_string_lossy().replace('\\', "/"), random.replace_all(&xml, ".assets/…/")));
+        out.push_str(&format!(
+            "==== {}\n{}\n",
+            p.strip_prefix(lib)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/"),
+            random.replace_all(&xml, ".assets/…/")
+        ));
     }
     out.push_str(&format!("==== 报告\n笔记本 {}，文档 {}，失败 {:?}\n降级 {:?}\n块引用 {:?}\n失效引用 {:?}\n嵌入 {}，查询 {}\n数据库 {:?}\n数据表 {:?}\n数据表降级 {:?}\n缺失资源 {:?}\n属性 {}\n闪卡 {}\n",
         report.notebooks, report.docs, report.failed, report.degraded, refs(&report.block_refs), refs(&report.broken_refs), report.embeds, report.queries, report.databases,
@@ -899,7 +920,10 @@ fn a_sy_zip_export_imports_like_its_notebook() {
     add(&nb, "读书笔记", &mut entries);
     add(&data.join("assets"), "读书笔记/assets", &mut entries);
     add(&data.join("storage"), "读书笔记/storage", &mut entries);
-    let refs: Vec<(&str, &[u8])> = entries.iter().map(|(n, b)| (n.as_str(), b.as_slice())).collect();
+    let refs: Vec<(&str, &[u8])> = entries
+        .iter()
+        .map(|(n, b)| (n.as_str(), b.as_slice()))
+        .collect();
     let dir = crate::vfs::TestDir::new("qmd-siyuan-zip");
     crate::vfs::create_dir_all(&dir).unwrap();
     let zip_path = dir.join("读书笔记.sy.zip");

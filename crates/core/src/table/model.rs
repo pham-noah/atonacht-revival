@@ -721,7 +721,10 @@ impl Cond {
     /// from 具体日期 is none; `1.5` is a number that isn't whole, not the 5th of January.)
     pub fn days(&self) -> Option<&str> {
         let v = self.value.trim();
-        (matches!(self.date, DateRef::Past7 | DateRef::Next7) && !v.is_empty() && (v.parse::<f64>().is_ok() || crate::table::field::parse_date(v).is_none())).then_some(v)
+        (matches!(self.date, DateRef::Past7 | DateRef::Next7)
+            && !v.is_empty()
+            && (v.parse::<f64>().is_ok() || crate::table::field::parse_date(v).is_none()))
+        .then_some(v)
     }
 }
 

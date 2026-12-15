@@ -944,7 +944,14 @@ pub enum BlockKind {
     /// MDX's `import` / `export` lines), its source shown here and written back as it
     /// is, without a fence (DocxXML `md-raw="true"`).
     /// `lines`: the line-number gutter shows (the default; off is `line-numbers="false"`).
-    Code { lang: String, caption: Option<String>, wrap: bool, show_code: bool, raw: bool, lines: bool },
+    Code {
+        lang: String,
+        caption: Option<String>,
+        wrap: bool,
+        show_code: bool,
+        raw: bool,
+        lines: bool,
+    },
     Quote,
     Callout {
         emoji: String,
@@ -1008,17 +1015,28 @@ pub fn set_code_wrap(on: bool) {
     CODE_WRAP_HERE.with(|c| c.set(on));
 }
 #[cfg(not(test))]
-pub fn code_wrap() -> bool { CODE_WRAP.load(Ordering::Relaxed) }
+pub fn code_wrap() -> bool {
+    CODE_WRAP.load(Ordering::Relaxed)
+}
 // Tests run side by side: each its own.
 #[cfg(test)]
 thread_local! { static CODE_WRAP_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
 #[cfg(test)]
-pub fn code_wrap() -> bool { CODE_WRAP_HERE.with(|c| c.get()) }
+pub fn code_wrap() -> bool {
+    CODE_WRAP_HERE.with(|c| c.get())
+}
 
 impl BlockKind {
     /// A new code block in `lang`, wrapping as 设置 says (`code_wrap`).
     pub fn code(lang: impl Into<String>) -> BlockKind {
-        BlockKind::Code { lang: lang.into(), caption: None, wrap: code_wrap(), show_code: false, raw: false, lines: true }
+        BlockKind::Code {
+            lang: lang.into(),
+            caption: None,
+            wrap: code_wrap(),
+            show_code: false,
+            raw: false,
+            lines: true,
+        }
     }
 
     /// Blocks that own a rich-text line that the caret can enter.
@@ -1171,7 +1189,10 @@ pub struct Block {
 impl Block {
     /// A line of only `[TOC]`, Typora's 目录 (either case): drawn as the page's headings, kept as it is.
     pub fn is_toc(&self) -> bool {
-        self.kind == BlockKind::Text && self.children.is_empty() && self.text.text.trim().eq_ignore_ascii_case("[toc]") && self.text.runs.iter().all(|r| r.marks == Marks::default())
+        self.kind == BlockKind::Text
+            && self.children.is_empty()
+            && self.text.text.trim().eq_ignore_ascii_case("[toc]")
+            && self.text.runs.iter().all(|r| r.marks == Marks::default())
     }
 
     pub fn new(kind: BlockKind, text: RichText) -> Self {
@@ -1300,14 +1321,26 @@ impl Document {
     /// Its tags: its 属性's `tags`, then the `#标签` in its text (code and
     /// links aside), each once (`props::tags`, `props::body_tags`).
     pub fn tags(&self) -> Vec<String> {
-        let mut out = self.props.as_deref().map(crate::props::tags).unwrap_or_default();
+        let mut out = self
+            .props
+            .as_deref()
+            .map(crate::props::tags)
+            .unwrap_or_default();
         fn walk(blocks: &[Block], out: &mut Vec<String>) {
             for b in blocks {
                 if !matches!(b.kind, BlockKind::Code { .. }) && b.text.text.contains('#') {
-                    for (r, m) in b.text.spans() { if !m.code && m.link.is_none() { crate::props::body_tags(&b.text.text[r], out) } }
+                    for (r, m) in b.text.spans() {
+                        if !m.code && m.link.is_none() {
+                            crate::props::body_tags(&b.text.text[r], out)
+                        }
+                    }
                 }
                 walk(&b.children, out);
-                if let BlockKind::Table(t) = &b.kind { for c in t.rows.iter().flatten() { walk(&c.blocks, out) } }
+                if let BlockKind::Table(t) = &b.kind {
+                    for c in t.rows.iter().flatten() {
+                        walk(&c.blocks, out)
+                    }
+                }
             }
         }
         walk(&self.blocks, &mut out);
@@ -1315,7 +1348,12 @@ impl Document {
     }
 
     /// The other names `[[…]]` finds it by (`props::aliases`).
-    pub fn aliases(&self) -> Vec<String> { self.props.as_deref().map(crate::props::aliases).unwrap_or_default() }
+    pub fn aliases(&self) -> Vec<String> {
+        self.props
+            .as_deref()
+            .map(crate::props::aliases)
+            .unwrap_or_default()
+    }
 
     pub fn plain_text(&self) -> String {
         let mut out = String::new();

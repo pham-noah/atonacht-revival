@@ -757,7 +757,9 @@ impl Session {
                     v.name, t.name
                 ),
             )
-            .hint("add another view first, or change this one with `atonacht-cli table view set`"));
+            .hint(
+                "add another view first, or change this one with `atonacht-cli table view set`",
+            ));
         }
         let (vid, name) = (v.id, v.name.clone());
         self.tables[k]

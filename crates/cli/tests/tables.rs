@@ -1,15 +1,14 @@
 //! `quiet table …`: 数据表 read through views and conditions, and their
 //! fields, views and tables changed, against libraries in temporary folders.
 
+use fdl_core::vfs::TestDir;
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
-use fdl_core::vfs::TestDir;
 
 use fdl_core::store::Store;
 use fdl_core::table::{field, sqlite};
 use serde_json::Value;
-
 
 fn library() -> TestDir {
     let dir = TestDir::inside("quiet-tables-test", "lib");

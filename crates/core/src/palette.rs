@@ -79,13 +79,21 @@ pub const CALLOUT_BG_COLORS: [Option<&str>; 16] = [
 ];
 
 pub fn text_color(name: &str) -> Option<Rgba> {
-    FONT_COLORS.iter().find(|(n, _)| *n == Some(name)).map(|(_, v)| hex(*v)).or_else(|| custom(name))
+    FONT_COLORS
+        .iter()
+        .find(|(n, _)| *n == Some(name))
+        .map(|(_, v)| hex(*v))
+        .or_else(|| custom(name))
 }
 
 /// A colour of one's own (#606): `#rrggbb`, lowercase, written where a palette name goes
 /// (`text-color="#3370ff"`). Older builds keep it as they read it and draw the default.
 pub fn custom(name: &str) -> Option<Rgba> {
-    let h = name.strip_prefix('#').filter(|h| h.len() == 6 && h.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)))?;
+    let h = name.strip_prefix('#').filter(|h| {
+        h.len() == 6
+            && h.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+    })?;
     u32::from_str_radix(h, 16).ok().map(hex)
 }
 
@@ -97,7 +105,9 @@ pub fn custom_name(r: u8, g: u8, b: u8) -> String {
 pub fn custom_from_input(s: &str) -> Option<String> {
     let h = s.trim();
     let h = h.strip_prefix('#').unwrap_or(h);
-    if !h.bytes().all(|b| b.is_ascii_hexdigit()) { return None; }
+    if !h.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
     let h = match h.len() {
         3 => h.chars().flat_map(|c| [c, c]).collect(),
         6 => h.to_string(),

@@ -173,11 +173,19 @@ pub fn merge3(base: &Document, ours: &Document, theirs: &Document) -> Merge {
 /// How many of the document's blocks `side` changed from `base` (removed, added, or edited, its
 /// children included; the title, icon and cover count as one).
 pub fn changed(base: &Document, side: &Document) -> usize {
-    let (bk, sk): (Vec<String>, Vec<String>) = (base.blocks.iter().map(key).collect(), side.blocks.iter().map(key).collect());
+    let (bk, sk): (Vec<String>, Vec<String>) = (
+        base.blocks.iter().map(key).collect(),
+        side.blocks.iter().map(key).collect(),
+    );
     let map = align(&base.blocks, &side.blocks, &bk, &sk);
     let kept = map.iter().flatten().count();
-    let edited = map.iter().enumerate().filter(|(i, m)| m.is_some_and(|j| bk[*i] != sk[j])).count();
-    let head = (base.title != side.title || base.icon != side.icon || base.cover != side.cover) as usize;
+    let edited = map
+        .iter()
+        .enumerate()
+        .filter(|(i, m)| m.is_some_and(|j| bk[*i] != sk[j]))
+        .count();
+    let head =
+        (base.title != side.title || base.icon != side.icon || base.cover != side.cover) as usize;
     (base.blocks.len() - kept) + (side.blocks.len() - kept) + edited + head
 }
 

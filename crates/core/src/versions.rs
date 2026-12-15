@@ -315,11 +315,17 @@ fn trim_library(quiet_dir: &Path) {
 pub fn usage(quiet_dir: &Path) -> (usize, u64) {
     let (mut n, mut bytes) = (0, 0);
     for root in [history_dir(quiet_dir), trash_dir(quiet_dir)] {
-        let Ok(dirs) = crate::vfs::read_dir(root) else { continue };
+        let Ok(dirs) = crate::vfs::read_dir(root) else {
+            continue;
+        };
         for d in dirs.flatten() {
-            let Ok(files) = crate::vfs::read_dir(d.path()) else { continue };
+            let Ok(files) = crate::vfs::read_dir(d.path()) else {
+                continue;
+            };
             for f in files.flatten() {
-                if stamp(&f.file_name().to_string_lossy()).is_none() { continue }
+                if stamp(&f.file_name().to_string_lossy()).is_none() {
+                    continue;
+                }
                 n += 1;
                 bytes += f.metadata().map_or(0, |m| m.len());
             }
@@ -332,7 +338,9 @@ pub fn usage(quiet_dir: &Path) -> (usize, u64) {
 pub fn clear(quiet_dir: &Path) -> Result<()> {
     for root in [history_dir(quiet_dir), trash_dir(quiet_dir)] {
         match crate::vfs::remove_dir_all(&root) {
-            Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e).with_context(|| format!("清除 {} 失败", root.display())),
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(e).with_context(|| format!("清除 {} 失败", root.display()));
+            }
             _ => {}
         }
     }

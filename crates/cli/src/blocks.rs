@@ -43,8 +43,21 @@ pub fn parse_kind(s: &str) -> Option<BlockKind> {
         "ordered" => BlockKind::Ordered { seq: None },
         "todo" => BlockKind::Todo { done: false },
         "quote" => BlockKind::Quote,
-        "code" => BlockKind::Code { lang: String::new(), caption: None, wrap: false, show_code: false, raw: false, lines: true },
-        h if h.len() == 2 && h.starts_with('h') => match h[1..].parse::<u8>() { Ok(l @ 1..=9) => BlockKind::Heading { level: l, seq_auto: false }, _ => return None },
+        "code" => BlockKind::Code {
+            lang: String::new(),
+            caption: None,
+            wrap: false,
+            show_code: false,
+            raw: false,
+            lines: true,
+        },
+        h if h.len() == 2 && h.starts_with('h') => match h[1..].parse::<u8>() {
+            Ok(l @ 1..=9) => BlockKind::Heading {
+                level: l,
+                seq_auto: false,
+            },
+            _ => return None,
+        },
         _ => return None,
     })
 }
@@ -238,7 +251,10 @@ pub fn clip(s: &str, n: usize) -> String {
 /// A heading with the blocks after it up to the next heading at its level
 /// or above, among its siblings; any other block alone.
 pub fn section(doc: &Document, id: BlockId) -> Vec<BlockId> {
-    match path_of(doc, id) { Some(path) => section_at(doc, &path).iter().map(|b| b.id).collect(), None => vec![id] }
+    match path_of(doc, id) {
+        Some(path) => section_at(doc, &path).iter().map(|b| b.id).collect(),
+        None => vec![id],
+    }
 }
 
 /// The block at `path` and, when it is a heading, the siblings after it up to the next heading of
@@ -249,8 +265,13 @@ pub fn section_at<'a>(doc: &'a Document, path: &[usize]) -> &'a [Block] {
         list = &list[i].children;
     }
     let i = path[path.len() - 1];
-    let Some(level) = heading_level(&list[i]) else { return &list[i..=i] };
-    let end = list[i + 1..].iter().position(|b| heading_level(b).is_some_and(|l| l <= level)).map_or(list.len(), |n| i + 1 + n);
+    let Some(level) = heading_level(&list[i]) else {
+        return &list[i..=i];
+    };
+    let end = list[i + 1..]
+        .iter()
+        .position(|b| heading_level(b).is_some_and(|l| l <= level))
+        .map_or(list.len(), |n| i + 1 + n);
     &list[i..end]
 }
 
