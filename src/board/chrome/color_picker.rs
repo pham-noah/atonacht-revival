@@ -31,7 +31,6 @@ use super::colors;
 use super::tip::ExTip;
 use super::*;
 use crate::board::action::BoardAction;
-use crate::board::chrome::tip::ExTip as _;
 use crate::board::utils::is_transparent;
 use crate::design::{self, Field, FieldSize, Swatch};
 use crate::input::{TextField, TextFieldEvent};
@@ -1013,46 +1012,47 @@ fn picker(
             t.tab_events = true;
             t
         });
-        let sub = cx.subscribe_in(
-            &f,
-            window,
-            move |me, f, ev: &TextFieldEvent, window, cx| match ev {
-                TextFieldEvent::Changed => {
-                    if let Ok(Some(c)) = hex_value(&f.read(cx).text) {
-                        me.run(action(c), window, cx);
+        let _sub =
+            cx.subscribe_in(
+                &f,
+                window,
+                move |me, f, ev: &TextFieldEvent, window, cx| match ev {
+                    TextFieldEvent::Changed => {
+                        if let Ok(Some(c)) = hex_value(&f.read(cx).text) {
+                            me.run(action(c), window, cx);
+                        }
                     }
-                }
-                TextFieldEvent::Tab | TextFieldEvent::ShiftTab => {
-                    let o = OPEN
-                        .with(|m| m.borrow().get(&cx.entity_id()).cloned())
-                        .filter(|o| o.p == p);
-                    let root =
-                        KEYS.with(|k| k.borrow().get(&cx.entity_id()).map(|k| k.root.clone()));
-                    if let Some(r) = root {
-                        window.focus(&r, cx);
+                    TextFieldEvent::Tab | TextFieldEvent::ShiftTab => {
+                        let o = OPEN
+                            .with(|m| m.borrow().get(&cx.entity_id()).cloned())
+                            .filter(|o| o.p == p);
+                        let root =
+                            KEYS.with(|k| k.borrow().get(&cx.entity_id()).map(|k| k.root.clone()));
+                        if let Some(r) = root {
+                            window.focus(&r, cx);
+                        }
+                        tab(
+                            me,
+                            p,
+                            o.as_ref(),
+                            matches!(ev, TextFieldEvent::ShiftTab),
+                            window,
+                            cx,
+                        );
                     }
-                    tab(
-                        me,
-                        p,
-                        o.as_ref(),
-                        matches!(ev, TextFieldEvent::ShiftTab),
-                        window,
-                        cx,
-                    );
-                }
-                // ↩ and Esc leave the field for the picker (upstream: its eye dropper button); Esc again shuts it
-                TextFieldEvent::Submit | TextFieldEvent::Cancel => {
-                    if let Some(r) =
-                        KEYS.with(|k| k.borrow().get(&cx.entity_id()).map(|k| k.root.clone()))
-                    {
-                        window.focus(&r, cx)
-                    } else {
-                        me.focus(window, cx)
+                    // ↩ and Esc leave the field for the picker (upstream: its eye dropper button); Esc again shuts it
+                    TextFieldEvent::Submit | TextFieldEvent::Cancel => {
+                        if let Some(r) =
+                            KEYS.with(|k| k.borrow().get(&cx.entity_id()).map(|k| k.root.clone()))
+                        {
+                            window.focus(&r, cx)
+                        } else {
+                            me.focus(window, cx)
+                        }
                     }
-                }
-                _ => {}
-            },
-        );
+                    _ => {}
+                },
+            );
         let sub = cx.subscribe_in(
             &f,
             window,

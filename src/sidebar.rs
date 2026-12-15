@@ -114,231 +114,21 @@ pub(crate) fn footer_row(
     .children(crate::devtools::row_probe(label))
 }
 
-impl Workspace {
-    /// The web client's footer row (cloud-sync.md §12), shadcn's NavUser (sidebar-07): the avatar,
-    /// the name over the email and ChevronsUpDown, opening a menu with 设置, 账号 and 退出登录;
-    /// signed out, one 登录 row, which goes to Google.
-    fn account_row(&self, cx: &mut Context<Self>) -> Stateful<Div> {
-        use fdl_core::remote::cloud::status::AccountState;
-        let who = match &crate::cloud::Cloud::status(cx).account {
-            AccountState::SignedIn {
-                email,
-                name,
-                picture,
-            } => Some((name.clone(), email.clone(), picture.clone())),
-            _ => None,
-        };
-        let open = self.account_menu.is_some();
-        let row = div()
-            .id("ft-account")
-            .pl(px(6.))
-            .pr(px(4.))
-            .flex()
-            .items_center()
-            .rounded(px(ROW_R))
-            .cursor_default()
-            .text_size(px(theme::ui_font()))
-            .text_color(Theme::sidebar_text())
-            .hover(|s| s.bg(Theme::sidebar_hover()))
-            .when(open, |d| d.bg(Theme::sidebar_hover()));
-        match who {
-            Some((name, email, picture)) => {
-                let (record, lookup) = (self.more_bounds.clone(), self.more_bounds.clone());
-                row.h(px(ACCOUNT_H))
-                    .relative()
-                    .child(account_who(&name, &email, picture, ACCOUNT_AVATAR))
-                    .child(
-                        icon("chevrons-up-down", 16., Theme::icon())
-                            .flex_none()
-                            .ml(px(8.)),
-                    )
-                    .child(
-                        canvas(
-                            move |b, _, _| {
-                                record.borrow_mut().insert(ACCOUNT_SLOT.into(), b);
-                            },
-                            |_, _, _, _| {},
-                        )
-                        .absolute()
-                        .inset_0(),
-                    )
-                    // The menu's outside-press has closed it on this press already: a press on the row
-                    // closes it rather than reopening it. Where it opens comes from the row (`account_menu`).
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |w, _: &MouseDownEvent, _, cx| {
-                            cx.stop_propagation();
-                            w.account_menu = if open {
-                                None
-                            } else {
-                                lookup.borrow().get(ACCOUNT_SLOT).copied()
-                            };
-                            cx.notify();
-                        }),
-                    )
-            }
-            // One action, as ChatGPT's or Linear's signed-out sidebars: the whole row is 登录, the
-            // person in the avatar's place, so nothing moves when it turns into the account.
-            None => row
-                .h(px(ACCOUNT_H))
-                .gap(px(8.))
-                .line_height(px(18.))
-                .child(
-                    div()
-                        .size(px(ACCOUNT_AVATAR))
-                        .flex_none()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(icon("ft-person", ROW_ICON, Theme::icon())),
-                )
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(crate::settings::tr("登录", "Sign in")),
-                )
-                // In a browser, the ways to sign in (设置 › 同步) rather than Google at once: where
-                // accounts.google.com doesn't load (mainland China), 用邮箱登录 is right there.
-                .on_click(cx.listener(|w, _, _, cx| {
-                    if crate::cloud::web_client() {
-                        w.open_settings(crate::settings::Page::Sync, cx);
-                        cx.notify()
-                    } else {
-                        crate::cloud::Cloud::sign_in(cx)
-                    }
-                })),
-        }
-    }
-
-    /// The account row's menu, hung off the row's measured bounds (side top, align start, sideOffset 4,
-    /// flipped and kept in the window as `hang` does), as wide as the row and no narrower than
-    /// shadcn's min-w-56; its label repeats who is signed in.
-    fn account_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
-        use fdl_core::remote::cloud::status::AccountState;
-        let b = self.account_menu?;
-        let AccountState::SignedIn {
-            email,
-            name,
-            picture,
-        } = crate::cloud::Cloud::status(cx).account.clone()
-        else {
-            return None;
-        };
-        let item = |id: &'static str, label: &'static str| MenuItem::new(id).label(label);
-        let menu_h =
-            2. * crate::design::menu::PAD + ACCOUNT_LABEL_H + 3. * ROW_ITEM + 2. * ROW_DIVIDER;
-        let (pos, corner) = crate::design::hang(b, crate::design::Align::Start, Some(menu_h));
-        let menu = Popover::new("account-menu")
-            .menu()
-            .w(px(f32::from(b.size.width).max(224.)))
-            .on_mouse_down_out(cx.listener(|w, _, _, cx| {
-                w.account_menu = None;
-                cx.notify();
-            }))
-            .child(
-                div()
-                    .h(px(ACCOUNT_LABEL_H))
-                    .px(px(4.))
-                    .flex()
-                    .items_center()
-                    .child(account_who(&name, &email, picture, 32.)),
-            )
-            .child(MenuSeparator::new())
-            .child(
-                item("am-settings", crate::settings::tr("设置", "Settings")).on_click(cx.listener(
-                    |w, _, _, cx| {
-                        w.account_menu = None;
-                        w.show_view(View::Settings, cx);
-                    },
-                )),
-            )
-            .child(
-                item("am-account", crate::settings::tr("账号", "Account")).on_click(cx.listener(
-                    |w, _, _, cx| {
-                        w.account_menu = None;
-                        w.open_settings(crate::settings::Page::Sync, cx);
-                        cx.notify();
-                    },
-                )),
-            )
-            .child(MenuSeparator::new())
-            .child(
-                item("am-sign-out", crate::settings::tr("退出登录", "Sign out")).on_click(
-                    cx.listener(|w, _, _, cx| {
-                        w.account_menu = None;
-                        crate::cloud::Cloud::sign_out(cx);
-                        cx.notify();
-                    }),
-                ),
-            );
-        Some(
-            deferred(
-                anchored()
-                    .anchor(corner)
-                    .position(pos)
-                    .snap_to_window_with_margin(crate::design::menu::margin())
-                    .child(menu),
-            )
-            .with_priority(2)
-            .into_any_element(),
-        )
-    }
-}
+impl Workspace {}
 
 /// The account row's height (NavUser's size lg, h-12, held to the sidebar's scale) and avatar.
+#[allow(dead_code)]
 const ACCOUNT_H: f32 = 44.;
 /// The account row's slot (`footer_slot`): the part of the sidebar's picture kept at the window's bottom.
 #[cfg(target_family = "wasm")]
 const SNAP_FOOT: f32 = 6. + ACCOUNT_H + 10.;
+#[allow(dead_code)]
 const ACCOUNT_AVATAR: f32 = 28.;
 /// The account menu's label: a 32 avatar, py-1.5 round it.
+#[allow(dead_code)]
 const ACCOUNT_LABEL_H: f32 = 44.;
+#[allow(dead_code)]
 const ACCOUNT_SLOT: &str = "account-row";
-
-/// The avatar (the picture, else the initial), and the name over the email (one line when they're
-/// the same, or no name): NavUser's `grid text-sm leading-tight`, the email in text-xs.
-fn account_who(name: &str, email: &str, picture: Option<String>, avatar: f32) -> Div {
-    let shown = if name.is_empty() { email } else { name };
-    div()
-        .flex_1()
-        .min_w_0()
-        .flex()
-        .items_center()
-        .gap(px(8.))
-        .child(
-            crate::design::Avatar::new(shown)
-                .sized(avatar)
-                .picture(picture),
-        )
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .flex()
-                .flex_col()
-                .line_height(px(18.))
-                .child(
-                    div()
-                        .truncate()
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(Theme::text())
-                        .child(shown.to_string()),
-                )
-                .when(!name.is_empty() && name != email, |d| {
-                    d.child(
-                        div()
-                            .truncate()
-                            .text_size(px(12.))
-                            .line_height(px(16.))
-                            .text_color(Theme::text_caption())
-                            .child(email.to_string()),
-                    )
-                }),
-        )
-}
 
 /// The footer's divider and padding around `row`.
 pub(crate) fn footer_slot(row: impl IntoElement) -> Div {
@@ -1508,11 +1298,11 @@ impl Workspace {
             let open = self.expanded.contains(&e.id);
             // cloud sync: the name says where the folder's sync stands; a mark after the chevron only when it wants a look
             let top = crate::shared_store::top_of_row(&e.id).map(str::to_string);
-            let sync_tip = top
+            let _sync_tip = top
                 .as_deref()
                 .and_then(|k| crate::cloud::Cloud::folder(k, cx))
                 .and_then(crate::cloud::ui::sidebar::tip);
-            let mark = top.as_deref().and_then(|k| self.cloud_mark(k, cx));
+            let _mark = top.as_deref().and_then(|k| self.cloud_mark(k, cx));
             // on its first download: the name shimmers as the page's skeleton cards do, until it is here
             let coming = top
                 .as_deref()
@@ -1891,7 +1681,7 @@ impl Workspace {
         let doc = self.note_or(&m.id);
         // iOS offers no 新建子文档: child pages are kept low-key, for Feishu's documents (#357)
         let child = !m.batch && !cfg!(mobile) && self.takes_children(&m.id);
-        let Some((pinned, kind, markdown, html)) = self
+        let Some((pinned, _kind, _markdown, _html)) = self
             .entries
             .iter()
             .find(|e| e.id == doc)
@@ -1900,7 +1690,6 @@ impl Workspace {
             return vec![];
         };
         // 转换为 Markdown / 转换为 Quiet 文档: documents only, not a 画板, a 数据表, a folder's 正文 or an HTML page.
-        let convertible = !m.batch && kind.is_doc() && !html && doc == m.id;
         let item = |id: &'static str, ic: &'static str, label: &'static str| {
             MenuItem::new(id)
                 .icon(ic)

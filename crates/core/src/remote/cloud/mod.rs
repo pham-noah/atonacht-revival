@@ -5,6 +5,7 @@
 
 pub mod api;
 pub mod conflict;
+pub mod local;
 pub mod object;
 pub mod status;
 pub use object::Kind;

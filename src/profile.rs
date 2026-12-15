@@ -11,17 +11,6 @@ use std::sync::Mutex;
 /// The cloud account's name and picture (a file here), while signed in.
 static ACCOUNT: Mutex<Option<(String, Option<String>)>> = Mutex::new(None);
 
-/// The account's name and picture as the cloud status has them (None: signed out).
-pub fn set_account(a: Option<(String, Option<String>)>) {
-    let mut cur = ACCOUNT.lock().unwrap();
-    if *cur == a {
-        return;
-    }
-    *cur = a;
-    drop(cur);
-    sync_person();
-}
-
 fn account() -> Option<(String, Option<String>)> {
     ACCOUNT.lock().unwrap().clone()
 }
@@ -68,11 +57,6 @@ pub fn picture() -> Option<String> {
 /// `author`'s picture, when it is this computer's writer.
 pub fn picture_of(author: &str) -> Option<String> {
     (author.trim() == name()).then(picture).flatten()
-}
-
-/// The version history's commits from here name the person (`writers::PERSON`) when one is chosen.
-pub fn sync_person() {
-    fdl_core::writers::set_person(chosen_name())
 }
 
 fn dir() -> PathBuf {

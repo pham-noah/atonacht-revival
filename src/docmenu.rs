@@ -163,9 +163,9 @@ fn sub_items(page: Page) -> SubItems {
         Page::BoardFile | Page::Table => vec![],
     };
     let copy: &[Item] = if matches!(page, Page::Doc | Page::Board) {
-        &[CopyMd, CopyPath, CopyRel]
+        &[Download, CopyMd, CopyPath, CopyRel]
     } else {
-        &[CopyPath, CopyRel]
+        &[Download, CopyPath, CopyRel]
     };
     // nor a path another program can open on the web or a phone (copy_path; a phone's are inside the app)
     let copy = copy
@@ -846,20 +846,6 @@ impl Workspace {
                     }
                 }))
                 .into_any_element(),
-                Item::Copy => {
-                    menu_item(
-                        "dm-copy",
-                        "copy",
-                        crate::settings::text("创建副本"),
-                        false,
-                        false,
-                    )
-                    .on_hover(hover_sub(None))
-                    .on_click(cx.listener(move |w, _, window, cx| {
-                        w.duplicate_doc(&dup_id.clone(), window, cx)
-                    }))
-                    .into_any_element()
-                }
                 Item::Download => menu_item(
                     "dm-download",
                     "export",
@@ -870,22 +856,6 @@ impl Workspace {
                 .child(record_row("dm-download"))
                 .opens(open_sub(DocSub::Download))
                 .on_hover(hover_sub(Some(DocSub::Download)))
-                .into_any_element(),
-                Item::CopyMd => menu_item(
-                    "dm-copy-md",
-                    "doc-md",
-                    crate::settings::text("复制为 Markdown"),
-                    false,
-                    false,
-                )
-                .on_hover(hover_sub(None))
-                .on_click(cx.listener(|w, _, _, cx| {
-                    w.close_doc_menu(cx);
-                    if let Some(ed) = w.editor.clone() {
-                        ed.update(cx, |e, cx| e.copy_markdown(cx));
-                        w.show_toast(crate::settings::text("已复制为 Markdown"), cx);
-                    }
-                }))
                 .into_any_element(),
                 // 复制路径 / 复制相对路径 (#549), as the sidebar row's: the file, for an AI tool to open
                 Item::CopyPath | Item::CopyRel => {
@@ -1336,7 +1306,6 @@ impl Workspace {
             .on_click(cx.listener(move |w, _, _, cx| w.save_as_template(&tpl_id, cx)))
             .into_any_element(),
         );
-        let dup_id2 = dup_id.clone();
         if !board_file {
             make.push(
                 row("ds-copy-md", "doc-md", t("复制为 Markdown").into(), false)

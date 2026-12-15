@@ -621,9 +621,6 @@ mod tests {
 
     /// Every entry is well formed: ids and families unique, names carry the
     /// first 12 hex digits of their hash, Xiaolai is the assets file.
-
-    /// Every entry is well formed: ids and families unique, names carry the
-    /// first 12 hex digits of their hash, Xiaolai is the assets file.
     #[core::prelude::v1::test]
     fn the_catalog_parses_and_names_its_files_by_hash() {
         let c = catalog();

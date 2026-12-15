@@ -6,7 +6,6 @@
 //! notification (`app::notify_system`): Notification Center on macOS, a toast on Windows, the
 //! desktop's notifications on Linux.
 use crate::app::Workspace;
-use crate::shared_store::SharedStore;
 use fdl_core::task_index::TaskIndex;
 use fdl_core::task_reminders as core;
 use gpui::{App, AsyncApp, Entity};
@@ -19,6 +18,7 @@ impl gpui::Global for Started {}
 /// The task side of the loop: an index per open folder (stamp-cached, so a scan costs a stat per
 /// note rather than a parse), and the plan that index produced, remade at most once a minute.
 #[derive(Default)]
+#[allow(dead_code)]
 struct Plans {
     indexes: Vec<(PathBuf, TaskIndex)>,
     refreshed: i64,
@@ -39,6 +39,7 @@ pub struct Fired {
 }
 
 /// How many fired reminders are kept: enough to cover a day away from the screen.
+#[allow(dead_code)]
 const KEPT: usize = 50;
 
 fn fired_file() -> PathBuf {
@@ -66,30 +67,6 @@ pub fn fired_recent(n: usize) -> Vec<Fired> {
 pub fn clock(at: i64) -> String {
     let (_, _, _, h, m) = crate::time::civil((at / 1000) as u64);
     format!("{h:02}:{m:02}")
-}
-
-/// Write `f` down as fired. The log is a convenience, so a disk that refuses is not an error
-/// anyone hears about.
-fn record(f: Fired) {
-    let mut all = fired();
-    if all
-        .iter()
-        .any(|x| x.at == f.at && x.title == f.title && x.body == f.body)
-    {
-        return;
-    }
-    all.insert(0, f);
-    all.truncate(KEPT);
-    let file = fired_file();
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    if let Ok(json) = serde_json::to_vec_pretty(&all) {
-        let tmp = file.with_extension("json.tmp");
-        if std::fs::write(&tmp, json).is_ok() {
-            let _ = std::fs::rename(&tmp, &file);
-        }
-    }
 }
 
 /// Once a launch, with the first window.
@@ -181,51 +158,6 @@ pub fn forget(cx: &mut App) {
     if cx.has_global::<Plans>() {
         cx.global_mut::<Plans>().refreshed = 0
     }
-}
-
-/// The task reminders of the next two weeks, over every open folder. Nothing when the switch is
-/// off; otherwise the same plan is handed back for a minute, because scanning the vault is a
-/// stat per note and the loop asks at least every minute anyway.
-fn task_plan(cx: &mut App, now: i64) -> Vec<core::Reminder> {
-    if !cx.has_global::<Plans>() {
-        cx.set_global(Plans::default())
-    }
-    let settings = crate::settings::reminder_settings();
-    if !settings.enabled {
-        return Vec::new();
-    }
-    if now - cx.global::<Plans>().refreshed < 60_000 {
-        return cx.global::<Plans>().reminders.clone();
-    }
-    let roots: Vec<PathBuf> = cx
-        .global::<SharedStore>()
-        .shown_tops()
-        .into_iter()
-        .map(|t| t.2)
-        .collect();
-    let reminders = {
-        let plans = cx.global_mut::<Plans>();
-        // A folder closed since the last plan takes its index with it.
-        plans
-            .indexes
-            .retain(|(root, _)| roots.iter().any(|r| r == root));
-        for root in &roots {
-            if !plans.indexes.iter().any(|(r, _)| r == root) {
-                plans
-                    .indexes
-                    .push((root.clone(), TaskIndex::new(root.clone())));
-            }
-        }
-        let mut tasks = Vec::new();
-        for (_, index) in plans.indexes.iter_mut() {
-            tasks.extend(index.scan());
-        }
-        core::plan(&tasks, now, &settings, 14, 60)
-    };
-    let plans = cx.global_mut::<Plans>();
-    plans.reminders = reminders.clone();
-    plans.refreshed = now;
-    reminders
 }
 
 /// A reminder that fell due on a page: its id, title, time and notification.
