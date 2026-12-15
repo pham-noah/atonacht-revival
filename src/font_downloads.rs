@@ -477,9 +477,9 @@ pub fn cache_dir() -> PathBuf {
     if let Some(d) = std::env::var_os("QUIET_MD_FONT_DIR") {
         return PathBuf::from(d);
     }
-    dirs::data_local_dir()
+    fdl_core::app_dirs::data_local()
         .unwrap_or_else(fdl_core::vfs::temp_dir)
-        .join("Atonacht")
+        .join("quiet.md")
         .join("fonts")
 }
 
@@ -621,7 +621,10 @@ mod tests {
 
     /// Every entry is well formed: ids and families unique, names carry the
     /// first 12 hex digits of their hash, Xiaolai is the assets file.
-    #[test]
+
+    /// Every entry is well formed: ids and families unique, names carry the
+    /// first 12 hex digits of their hash, Xiaolai is the assets file.
+    #[core::prelude::v1::test]
     fn the_catalog_parses_and_names_its_files_by_hash() {
         let c = catalog();
         assert!(c.len() >= 3);
@@ -670,7 +673,7 @@ mod tests {
         assert!(parse(r#"{"fonts":[{"id":"a"}]}"#).is_err());
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn altered_or_cut_files_fail_verification() {
         let f = xiaolai();
         let mut bad = xiaolai_file().to_vec();
@@ -683,9 +686,9 @@ mod tests {
         assert!(!verified(f, &longer));
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn the_cache_is_used_while_it_verifies() {
-        let dir = std::env::temp_dir().join(format!("quiet-md-font-test-{}", std::process::id()));
+        let dir = fdl_core::vfs::TestDir::new("quiet-md-font-test");
         std::fs::create_dir_all(&dir).unwrap();
         let (f, path) = (xiaolai(), dir.join(&xiaolai().name));
         std::fs::write(&path, xiaolai_file()).unwrap();
@@ -700,7 +703,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn failures_back_off() {
         let t0 = Instant::now();
         let mut g = Gate::default();
@@ -717,11 +720,11 @@ mod tests {
 
     /// A served file is fetched, verified and kept; a wrong one is refused
     /// and leaves nothing behind; no server fails quietly.
-    #[test]
+    #[core::prelude::v1::test]
     #[cfg(unix)]
     fn downloads_verify_before_they_are_kept() {
         use std::io::{Read, Write};
-        let dir = std::env::temp_dir().join(format!("quiet-md-font-dl-{}", std::process::id()));
+        let dir = fdl_core::vfs::TestDir::new("quiet-md-font-dl");
         std::fs::create_dir_all(&dir).unwrap();
         let serve = |body: Vec<u8>| {
             let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

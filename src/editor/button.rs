@@ -204,7 +204,7 @@ pub fn metrics(size: f32, weight: FontWeight) -> (f32, f32, FontWeight, bool) {
 // ---- UI: hover popover, 按钮设置 panel, clicks
 
 use super::core::{EQUATION, Pos, Selection};
-use super::link::{is_link_input, normalize};
+use super::link::is_link_input;
 use super::overlays::{Probe, at};
 use super::view::{Editor, EditorEvent, Menu};
 use crate::design::Pointer;
@@ -390,7 +390,7 @@ impl Editor {
             ButtonAction::OpenLink => {
                 let src = b.src.trim();
                 if is_link_input(src) {
-                    if !crate::editor::link::open(cx, &normalize(src)) {
+                    if !crate::editor::link::follow(cx, src) {
                         self.toast_kind(ToastKind::Info, crate::editor::link::not_opened(), cx);
                     }
                 } else {
@@ -587,7 +587,9 @@ impl Editor {
         let text = self.btn.text.read(cx).text.clone();
         let link = self.btn.url.read(cx).text.trim().to_string();
         p.text_err = text_error(&text);
-        p.link_err = p.preview.action == ButtonAction::OpenLink && !is_link_input(&link);
+        p.link_err = p.preview.action == ButtonAction::OpenLink
+            && !is_link_input(&link)
+            && crate::external_link::link_input(&link).is_none();
         p.drop = false;
         if p.text_err.is_some() || p.link_err {
             return cx.notify();
@@ -595,7 +597,7 @@ impl Editor {
         let mut b = p.preview.clone();
         b.text = text;
         b.src = if b.action == ButtonAction::OpenLink {
-            normalize(&link)
+            crate::editor::link::stored(&link)
         } else {
             String::new()
         };

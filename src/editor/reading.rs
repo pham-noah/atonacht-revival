@@ -28,7 +28,16 @@ impl Editor {
     /// A change asked for while the page is read-only: 阅读模式 offers 编辑 (as the "E" key does); a
     /// 版本历史 snapshot has no editing to switch to, only 返回当前.
     pub(super) fn read_only_toast(&mut self, cx: &mut Context<Self>) {
-        let t = if self.preview {
+        let t = if let Some(path) = self.html_file.clone() {
+            crate::design::Toast::new(
+                ToastKind::Info,
+                crate::settings::tr("HTML 文件只能阅读", "HTML files are read-only"),
+            )
+            .action(
+                crate::settings::tr("在浏览器中打开", "Open in Browser"),
+                move |_, cx| cx.open_with_system(&path),
+            )
+        } else if self.preview {
             crate::design::Toast::new(
                 ToastKind::Info,
                 crate::settings::tr("正在查看历史版本", "Viewing an earlier version"),
@@ -151,9 +160,10 @@ impl Editor {
     }
 
     pub(super) fn show_info(&mut self, cx: &mut Context<Self>) {
+        // nothing picked (`quiet props --info-row off`): back with the default, 修改时间
         let info = InfoRow {
             hidden: false,
-            created: self.info.created || !self.info.modified,
+            modified: self.info.modified || !self.info.created,
             ..self.info
         };
         self.set_info(info, cx);
@@ -180,8 +190,10 @@ impl Editor {
         .collect()
     }
 
-    /// The 文档信息 row under the title: low-key caption text; a click opens 选择要展示的文档信息
-    /// (not in 阅读模式, which has no menus but the right-click one).
+    /// The 文档信息 row under the title, as Feishu's (measured 2026-12-10, `.doc-info-wrapper`):
+    /// 12px under the title and 8px over the header's own 22px, items 14px on a 22px line with 2px
+    /// above and below, their texts 20px apart (4px padding and 12px between); a click opens
+    /// 选择要展示的文档信息 (not in 阅读模式, which has no menus but the right-click one).
     pub(super) fn info_row_el(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let parts = self.info_parts();
         if parts.is_empty() {
@@ -191,7 +203,8 @@ impl Editor {
         let ro = self.read_only;
         Some(
             div()
-                .pt(px(6.))
+                .pt(px(12.))
+                .pb(px(8.))
                 .flex()
                 .child(
                     div()
@@ -199,9 +212,10 @@ impl Editor {
                         .relative()
                         .flex()
                         .items_center()
-                        .gap(px(12.))
-                        .text_size(px(12.))
-                        .line_height(px(20.))
+                        .gap(px(20.))
+                        .py(px(2.))
+                        .text_size(px(14.))
+                        .line_height(px(22.))
                         .text_color(Theme::text_caption())
                         .children(parts)
                         .child(
@@ -223,6 +237,35 @@ impl Editor {
                                 }),
                             )
                         }),
+                )
+                .into_any_element(),
+        )
+    }
+
+    /// An `.html` page's line under its title: it is read here as a page (no styles, no scripts,
+    /// nothing from the web), and 在浏览器中打开 shows it as it is.
+    pub(super) fn html_bar_el(&self, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        let path = self.html_file.clone()?;
+        Some(
+            div()
+                .pt(px(12.))
+                .pb(px(8.))
+                .flex()
+                .items_center()
+                .gap(px(12.))
+                .text_size(px(14.))
+                .line_height(px(22.))
+                .text_color(Theme::text_caption())
+                .child(crate::settings::tr(
+                    "HTML 页面，只能阅读：样式和脚本不显示",
+                    "HTML page, read-only: styles and scripts aren't shown",
+                ))
+                .child(
+                    crate::design::Button::outline("html-open-browser")
+                        .sized(crate::design::ButtonSize::Sm)
+                        .icon("globe")
+                        .label(crate::settings::tr("在浏览器中打开", "Open in Browser"))
+                        .on_click(move |_, _, cx| cx.open_with_system(&path)),
                 )
                 .into_any_element(),
         )

@@ -172,12 +172,18 @@ impl RenderOnce for Grid {
                                 }),
                                 |window| {
                                     let mut y = px(0.);
+                                    let box_bounds = Bounds::new(o + clip.origin, clip.size);
                                     for l in lines.iter() {
+                                        let rtl = crate::editor::bidi::rtl_line(&l.text);
                                         let _ = l.paint(
                                             o + *at + point(px(0.), y),
                                             *lh,
-                                            TextAlign::Left,
-                                            None,
+                                            if rtl {
+                                                TextAlign::Right
+                                            } else {
+                                                TextAlign::Left
+                                            },
+                                            rtl.then_some(box_bounds),
                                             window,
                                             cx,
                                         );
@@ -704,15 +710,32 @@ impl Pen<'_> {
                         }
                     }
                     None => {
-                        self.text(
-                            &s,
-                            x,
-                            y_mid,
-                            w,
-                            text_sm(),
-                            FontWeight::NORMAL,
-                            Theme::text(),
-                        );
+                        let rtl = crate::editor::bidi::rtl_line(s.split('\n').next().unwrap_or(""));
+                        if rtl {
+                            let tw = self
+                                .shape(&s, text_sm(), FontWeight::NORMAL, Theme::text())
+                                .width
+                                .min(w);
+                            self.text(
+                                &s,
+                                x + w - tw,
+                                y_mid,
+                                w,
+                                text_sm(),
+                                FontWeight::NORMAL,
+                                Theme::text(),
+                            );
+                        } else {
+                            self.text(
+                                &s,
+                                x,
+                                y_mid,
+                                w,
+                                text_sm(),
+                                FontWeight::NORMAL,
+                                Theme::text(),
+                            );
+                        }
                     }
                 }
             }

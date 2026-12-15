@@ -76,6 +76,7 @@ pub(crate) enum PageView {
     Grid,
     List,
     Masonry,
+    Table,
 }
 impl PageView {
     fn key(self) -> &'static str {
@@ -83,6 +84,7 @@ impl PageView {
             Self::Grid => "grid",
             Self::List => "list",
             Self::Masonry => "masonry",
+            Self::Table => "table",
         }
     }
     fn of(key: &str) -> Option<Self> {
@@ -90,6 +92,7 @@ impl PageView {
             "grid" => Some(Self::Grid),
             "list" => Some(Self::List),
             "masonry" => Some(Self::Masonry),
+            "table" => Some(Self::Table),
             _ => None,
         }
     }
@@ -98,6 +101,7 @@ impl PageView {
             Self::Grid => "view-grid",
             Self::List => "view-list",
             Self::Masonry => "view-masonry",
+            Self::Table => "doc-table",
         }
     }
 }
@@ -113,6 +117,9 @@ struct Look {
     gap: Option<f32>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     deep: bool,
+    /// 表格 (文件夹表): its views, as `folder::views_json` writes them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    table: Option<String>,
 }
 impl Look {
     fn size(&self) -> f32 {
@@ -290,6 +297,13 @@ impl Masonry {
     fn look(&self, folder: &str) -> Look {
         self.with_looks(|l| l.get(folder).cloned().unwrap_or_default())
     }
+    /// Folder page `folder`'s 表格 views, as kept.
+    pub(crate) fn table_views(&self, folder: &str) -> Option<String> {
+        self.look(folder).table
+    }
+    pub(crate) fn set_table_views(&self, folder: &str, json: &str) {
+        self.set_look(folder, true, |l| l.table = Some(json.to_string()))
+    }
     fn set_look(&self, folder: &str, save: bool, f: impl FnOnce(&mut Look)) {
         self.with_looks(|l| {
             f(l.entry(folder.to_string()).or_default());
@@ -415,13 +429,32 @@ impl Workspace {
         )
     }
 
+    /// A phone's page as a list: the open folder's one view (the wide layout's too) as near as a
+    /// phone shows it, 表格 as 列表 and 瀑布流 as 宫格; unset, the 宫格 or 列表 picked last anywhere.
+    /// Picking on a phone sets that folder's view to what it shows (`set_page_view`).
+    pub(crate) fn phone_list(&self) -> bool {
+        let folder = self.folder_current.as_deref().unwrap_or_default();
+        match self
+            .folder_page
+            .masonry
+            .look(folder)
+            .view
+            .as_deref()
+            .and_then(PageView::of)
+        {
+            Some(v) => matches!(v, PageView::List | PageView::Table),
+            None => !self.folder_page.grid,
+        }
+    }
+
     /// The view picked in 显示 for folder page `folder`; 宫格 and 列表 are also what folders
     /// never set open in.
     pub(crate) fn set_page_view(&mut self, folder: &str, v: PageView) {
         self.folder_page
             .masonry
             .set_look(folder, true, |l| l.view = Some(v.key().into()));
-        if v != PageView::Masonry {
+        // 宫格 and 列表 are also what folders never set open in; 瀑布流 and 表格 are a folder's own
+        if matches!(v, PageView::Grid | PageView::List) {
             self.folder_page.grid = v == PageView::Grid;
             self.save_page_view();
         }
@@ -498,6 +531,7 @@ impl Workspace {
         window: &Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
+        use std::hash::{Hash, Hasher};
         let mz = &self.folder_page.masonry;
         let look = mz.look(folder);
         let dir = self.picture_dir(folder);
@@ -539,7 +573,6 @@ impl Workspace {
         }
         // ---- layout, and the springs that carry each card to its place
         let stamp = {
-            use std::hash::{Hash, Hasher};
             let mut h = rustc_hash::FxHasher::default();
             (
                 Rc::as_ptr(&cards) as usize,

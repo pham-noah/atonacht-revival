@@ -312,6 +312,7 @@ fn start(
         Ok(done) => {
             let entries = finish(store, done);
             cx.global_mut::<Load>().done = Some(Instant::now());
+            crate::devtools::mark("listed");
             Some(entries)
         }
         Err(task) => {
@@ -332,6 +333,7 @@ fn start(
                         let entries = entries.clone();
                         let _ = handle.update(cx, |ws, window, cx| ws.loaded(entries, window, cx));
                     }
+                    crate::devtools::mark("listed");
                     crate::logging::write(&format!(
                         "library: listed {} entries in {:.2} s; taken over in {} ms, windows {} ms",
                         entries.len(),
@@ -628,6 +630,7 @@ static GRAIN: std::sync::LazyLock<std::sync::Arc<RenderImage>> = std::sync::Lazy
 
 #[cfg(test)]
 mod tests {
+    use crate::settings::Lang;
     // Not `super::*`: gpui's `test` attribute would stand in for the standard one.
     use super::{FADE_OUT, Phase, SHOW_AFTER, Store, TEXTS, grouped, progress_line};
     use std::time::Duration;
@@ -637,7 +640,7 @@ mod tests {
         Duration::from_millis(n)
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_quick_listing_never_shows() {
         let s = Instant::now();
         assert_eq!(Phase::at(s, None, None, s + ms(100)), Phase::Waiting);
@@ -658,7 +661,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_slow_listing_fades_in_then_out() {
         let s = Instant::now();
         let p = Phase::at(s, None, None, s + SHOW_AFTER + ms(10));
@@ -693,7 +696,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn counts_read_with_thousands_marks() {
         assert_eq!(grouped(15000), "15,000");
         assert_eq!(grouped(999), "999");
@@ -706,9 +709,9 @@ mod tests {
     /// While the first listing runs, a write (a file opened from the Finder)
     /// is listed without reading every document, and the hand-back then
     /// knows to list once more; without one the writer's rows stand.
-    #[test]
+    #[core::prelude::v1::test]
     fn listing_meanwhile_reads_nothing_and_is_noticed() {
-        let dir = fdl_core::vfs::temp_dir().join(format!("qmd-loading-{}", uuid::Uuid::new_v4()));
+        let dir = fdl_core::vfs::TestDir::new("qmd-loading");
         std::fs::create_dir_all(&dir).unwrap();
         for i in 0..5 {
             std::fs::write(dir.join(format!("n{i}.md")), format!("# 第 {i} 篇\n\n正文")).unwrap();
@@ -720,7 +723,7 @@ mod tests {
         let active = Store::active_dir();
         let entry = fdl_core::top_folders::TopFolderEntry {
             key: "k".into(),
-            path: dir.clone(),
+            path: dir.to_path_buf(),
             bookmark: None,
             added: 0,
         };
@@ -760,9 +763,8 @@ mod tests {
     }
 
     /// Every language says it in its own words, the counts carried over.
-    #[test]
+    #[core::prelude::v1::test]
     fn every_language_has_the_loading_words() {
-        use crate::settings::Lang;
         for l in Lang::ALL
             .into_iter()
             .filter(|l| !matches!(l, Lang::Zh | Lang::En))

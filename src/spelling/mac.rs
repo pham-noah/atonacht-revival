@@ -230,7 +230,7 @@ mod tests {
             .collect()
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn the_system_checker_flags_misspellings_and_offers_guesses() {
         let Some(b) = Mac::new() else { return };
         // from a background thread, as the editor calls it

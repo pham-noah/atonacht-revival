@@ -170,12 +170,33 @@ pub fn ranges_for(
     out
 }
 
+/// Width to keep from the reading edge when clipping an overflowing bidi line
+/// to `room` for an ellipsis, stopping on a whole cluster boundary.
+pub fn ellipsis_keep(layout: &LineLayout, text: &str, room: Pixels, rtl: bool) -> Pixels {
+    if room <= Pixels::ZERO {
+        return Pixels::ZERO;
+    }
+    let cs = clusters(layout, text, &(Pixels::ZERO..layout.width));
+    if rtl {
+        cs.iter()
+            .filter(|c| layout.width - c.x0 <= room)
+            .map(|c| layout.width - c.x0)
+            .fold(Pixels::ZERO, Pixels::max)
+    } else {
+        cs.iter()
+            .filter(|c| c.x1 <= room)
+            .map(|c| c.x1)
+            .fold(Pixels::ZERO, Pixels::max)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use gpui::{FontId, GlyphId, ShapedGlyph, ShapedRun, point, px};
 
     /// A layout with one 10pt glyph per (byte index, x), in the given order.
+
     fn layout(glyphs: &[(usize, f32)], width: f32, len: usize) -> LineLayout {
         let glyphs = glyphs
             .iter()
@@ -199,7 +220,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn arabic_caret_runs_right_to_left() {
         // "ابت": three 2-byte letters, drawn right to left.
         let text = "ابت";
@@ -216,7 +237,7 @@ mod tests {
         assert_eq!(ranges_for(&l, text, all, 2..6), [(px(0.), px(20.))]);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn latin_inside_arabic() {
         // "اب ab": the Latin word sits at the left end of a right-to-left line.
         let text = "اب ab";
@@ -239,7 +260,73 @@ mod tests {
         );
     }
 
-    #[test]
+    /// A right-to-left title keeps its word order as one line (the sidebar, tabs, the path
+    /// above a page: #597, where Windows drew the second word first). One run, and a run
+    /// per word (each set a hair larger, as a run after another is); Arabic, Hebrew, and
+    /// Chinese before Arabic. Windows has the same check in `gpui_windows`.
+    #[cfg(target_os = "macos")]
+    #[core::prelude::v1::test]
+    fn rtl_titles_keep_their_word_order() {
+        use gpui::{FontRun, PlatformTextSystem};
+        let fonts = gpui_apple::AppleTextSystem::new();
+        let mut bad = vec![];
+        for family in [".SystemUIFont", "PingFang SC", "Menlo"] {
+            let font_id = fonts.font_id(&gpui::font(family)).unwrap();
+            // (text, two of its words from left to right on screen)
+            for (text, words) in [
+                ("الاولى الثانية", ["الثانية", "الاولى"]),
+                ("שלום עולם", ["עולם", "שלום"]),
+                ("笔记 الاولى الثانية", ["笔记", "الثانية"]),
+                ("笔记 الاولى الثانية", ["الثانية", "الاولى"]),
+                ("الاولى 笔记", ["笔记", "الاولى"]),
+            ] {
+                let spaces: Vec<usize> = text
+                    .char_indices()
+                    .filter(|(_, c)| *c == ' ')
+                    .flat_map(|(i, _)| [i, i + 1])
+                    .collect();
+                for cuts in [vec![], spaces] {
+                    let mut at = 0;
+                    let runs: Vec<FontRun> = cuts
+                        .iter()
+                        .copied()
+                        .chain([text.len()])
+                        .map(|e| {
+                            let r = FontRun {
+                                font_id,
+                                len: e - at,
+                            };
+                            at = e;
+                            r
+                        })
+                        .collect();
+                    let l = fonts.layout_line(text, px(14.), &runs);
+                    let x: Vec<f32> = words
+                        .iter()
+                        .map(|w| {
+                            let start = text.find(w).unwrap();
+                            let xs: Vec<f32> = l
+                                .runs
+                                .iter()
+                                .flat_map(|r| r.glyphs.iter())
+                                .filter(|g| (start..start + w.len()).contains(&g.index))
+                                .map(|g| f32::from(g.position.x))
+                                .collect();
+                            xs.iter().sum::<f32>() / xs.len().max(1) as f32
+                        })
+                        .collect();
+                    if x[0] >= x[1] {
+                        bad.push(format!(
+                            "{family} {text:?} cuts {cuts:?}: {words:?} at {x:?}"
+                        ));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+    }
+
+    #[core::prelude::v1::test]
     fn row_span_limits_the_clusters() {
         // Two rows of a wrapped right-to-left line, laid end to end.
         let text = "ابتث";
@@ -247,5 +334,23 @@ mod tests {
         assert_eq!(x_for_index(&l, text, px(0.)..px(20.), 0), Some(px(20.)));
         assert_eq!(x_for_index(&l, text, px(0.)..px(20.), 4), Some(px(0.)));
         assert_eq!(x_for_index(&l, text, px(20.)..px(40.), 4), Some(px(40.)));
+    }
+
+    #[core::prelude::v1::test]
+    fn ellipsis_keep_stops_at_whole_clusters() {
+        // "ابتث": four 10pt Arabic letters, drawn right to left.
+        let text = "ابتث";
+        let l = layout(&[(6, 0.), (4, 10.), (2, 20.), (0, 30.)], 40., text.len());
+        assert_eq!(ellipsis_keep(&l, text, px(25.), true), px(20.));
+        assert_eq!(ellipsis_keep(&l, text, px(9.), true), px(0.));
+        // Mixed LTR-first line "ab ابت": Latin on left, Arabic on right.
+        let mixed = "ab ابت";
+        let lm = layout(
+            &[(0, 0.), (1, 10.), (2, 20.), (7, 30.), (5, 40.), (3, 50.)],
+            60.,
+            mixed.len(),
+        );
+        assert_eq!(ellipsis_keep(&lm, mixed, px(35.), false), px(30.));
+        assert_eq!(ellipsis_keep(&lm, mixed, px(45.), false), px(40.));
     }
 }

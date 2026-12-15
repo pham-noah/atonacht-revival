@@ -18,7 +18,6 @@ use crate::ui::ui_text;
 fn label(s: &str) -> String {
     crate::settings::label(s)
 }
-
 /// A document of the table's library, as a 笔记 cell needs it.
 #[derive(Clone)]
 pub(crate) struct NoteInfo {
@@ -1210,6 +1209,28 @@ pub(crate) fn remove_records(
     if ids.is_empty() {
         return;
     }
+    // a 文件夹表's rows are its pages: they go to the 回收站, asked first
+    if v.state.read(cx).folder.is_some() {
+        let (tid, n) = (v.table, ids.len());
+        let body = crate::localized_format!(
+            "{} 篇文档会移进回收站，可以在回收站里恢复。",
+            "{} documents go to the Trash; they can be restored from there.",
+            n
+        );
+        if v.expanded.is_some_and(|r| ids.contains(&r)) {
+            v.expanded = None;
+        }
+        v.rows_sel.clear();
+        v.sel = None;
+        return v.ask_then(
+            crate::settings::tr("删除文档", "Delete documents"),
+            body,
+            cx,
+            move |d| {
+                d.remove_records(tid, &ids);
+            },
+        );
+    }
     refresh(v, cx);
     let notes = owned(v, &ids, &[], cx);
     if notes.is_empty() {
@@ -1563,6 +1584,9 @@ mod tests {
     fn set(ids: &[&str]) -> HashSet<String> {
         ids.iter().map(|s| s.to_string()).collect()
     }
+
+    /// A note this view made, then renamed in the sidebar: the cell still says the old path, and
+    /// the note is known by its id all the same, so the undo of something else leaves it alone.
 
     /// A note this view made, then renamed in the sidebar: the cell still says the old path, and
     /// the note is known by its id all the same, so the undo of something else leaves it alone.

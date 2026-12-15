@@ -19,6 +19,8 @@ use web_time::Instant;
 const GAP: f32 = 20.;
 /// Narrower containers stack their columns.
 const HORIZONTAL_MIN: f32 = 578.;
+/// Between the pictures of a row on a touch screen, where no column handle sits in the gap.
+const TOUCH_PICTURE_GAP: f32 = 8.;
 const ANIMATION: Duration = Duration::from_millis(250);
 
 /// A column resize in progress.
@@ -127,6 +129,20 @@ impl Editor {
         self.changed(window, cx);
     }
 
+    /// Every column the same width (two at 50%, three at 33%, four at 25%), sliding there as a
+    /// column added does; one undo step. The first click's drag, still at the start, is dropped.
+    fn even_columns(&mut self, grid: BlockId, window: &mut Window, cx: &mut Context<Self>) {
+        self.col_drag = None;
+        let from = self.core.column_ratios(grid);
+        let even = vec![from.iter().sum::<f32>() / from.len().max(1) as f32; from.len()];
+        if from.len() < 2 || from.iter().zip(&even).all(|(a, b)| (a - b).abs() < 1e-4) {
+            return cx.notify();
+        }
+        self.core.set_column_ratios(grid, &even);
+        self.col_anim.insert(grid, (from, Instant::now()));
+        self.changed_preserving_viewport(window, cx);
+    }
+
     fn start_col_drag(&mut self, grid: BlockId, gap: usize, x: Pixels) {
         let width = self
             .block_bounds
@@ -209,7 +225,15 @@ impl R<'_> {
         let n = b.children.len().max(1);
         let ratios = ed.grid_ratios(b);
         let sum = ratios.iter().sum::<f32>().max(1e-6);
-        let horizontal = env.width >= HORIZONTAL_MIN;
+        // A row of pictures stays a row however narrow the page (a phone's included), its
+        // pictures filling their columns; text columns stack below `HORIZONTAL_MIN`.
+        let pictures = fdl_core::picture::picture_row(b);
+        let horizontal = pictures || env.width >= HORIZONTAL_MIN;
+        let gap = if pictures && crate::design::touch() {
+            TOUCH_PICTURE_GAP
+        } else {
+            GAP
+        };
         {
             let mut across = ed.grids_across.borrow_mut();
             if horizontal {
@@ -227,7 +251,7 @@ impl R<'_> {
         let group = SharedString::from(format!("grid-{}", b.id.0));
         // A top-level grid's column boxes overhang the text column by 2px.
         let span = env.width + if env.root { 4. } else { 0. };
-        let free = span - GAP * (n - 1) as f32;
+        let free = span - gap * (n - 1) as f32;
         let mut grid = div()
             .relative()
             .group(group.clone())
@@ -240,6 +264,7 @@ impl R<'_> {
             let col_env = Env {
                 root: false,
                 column: true,
+                row: pictures,
                 width,
                 ..env
             };
@@ -249,7 +274,8 @@ impl R<'_> {
                 .first()
                 .map(|f| margins(f, col_env).0)
                 .unwrap_or(0.);
-            // The column's hover frame: crisp, like in-page containers.
+            // The column's frame while the caret is in the grid (or a column is dragged): crisp, like
+            // in-page containers. Hovering draws none, as no other block does (#658).
             let area = div()
                 .absolute()
                 .top(px(-4.))
@@ -265,10 +291,8 @@ impl R<'_> {
                 .px(px(2.))
                 .child(if focused {
                     area.bg(Theme::block_bg_area())
-                } else if ed.read_only {
-                    area
                 } else {
-                    area.group_hover(group.clone(), |s| s.bg(Theme::block_bg_area()))
+                    area
                 })
                 .child(self.blocks(&c.children, col_env, cx))
                 .child(record_bounds(cid, self.bounds.clone()))
@@ -311,7 +335,7 @@ impl R<'_> {
             }
             grid = grid.child(col);
             if horizontal {
-                grid = grid.child(self.gap(b, i, n, cx));
+                grid = grid.child(self.gap(b, i, n, gap, cx));
             }
         }
         grid.into_any_element()
@@ -319,7 +343,14 @@ impl R<'_> {
 
     /// The gap after column `i`: a 12px strip with the resize handle and,
     /// above it, the 新增分栏 circle. The gap after the last column only adds.
-    fn gap(&self, b: &Block, i: usize, n: usize, cx: &mut Context<Editor>) -> Stateful<Div> {
+    fn gap(
+        &self,
+        b: &Block,
+        i: usize,
+        n: usize,
+        width: f32,
+        cx: &mut Context<Editor>,
+    ) -> Stateful<Div> {
         let ed = self.ed;
         let gid = b.id;
         let last = i + 1 == n;
@@ -378,8 +409,12 @@ impl R<'_> {
             .when(!last, |d| {
                 d.cursor(CursorStyle::ResizeLeftRight).on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |e, ev: &MouseDownEvent, _, cx| {
+                    cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
                         cx.stop_propagation();
+                        // A double click on the divider shares the width out evenly (from the user group).
+                        if ev.click_count == 2 {
+                            return e.even_columns(gid, window, cx);
+                        }
                         e.start_col_drag(gid, i, ev.position.x);
                         cx.notify();
                     }),
@@ -399,8 +434,12 @@ impl R<'_> {
                 .on_hover(cx.listener(set_hover(true)))
                 .on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |e, _, window, cx| {
+                    cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
                         cx.stop_propagation();
+                        // A double click adds one column, not two (nor evens them out, as on the divider).
+                        if ev.click_count > 1 {
+                            return;
+                        }
                         e.add_column(gid, i + 1, window, cx);
                     }),
                 )
@@ -452,7 +491,7 @@ impl R<'_> {
             .children(circle);
         let gap = div()
             .id(("gap", key))
-            .w(px(GAP))
+            .w(px(width))
             .flex_none()
             .relative()
             .child(strip);

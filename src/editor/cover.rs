@@ -172,6 +172,7 @@ impl Editor {
 
     /// 添加图标: a random emoji at once, then its picker opens on it.
     fn add_doc_icon(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        emoji::detect(window);
         self.set_doc_icon(Some(emoji::random_pick().char.to_string()), cx);
         self.cover_ui.task = Some(cx.spawn_in(window, async move |this, cx| {
             cx.background_executor()
@@ -362,8 +363,10 @@ impl Editor {
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let doc = &self.core.doc;
-        let nothing_to_add = (self.markdown || (doc.icon.is_some() && doc.cover.is_some()))
-            && self.has_props_panel();
+        let props = crate::settings::doc_props();
+        // 文档属性 on: 添加属性 or 移除属性 is always there
+        let nothing_to_add =
+            (self.markdown || (doc.icon.is_some() && doc.cover.is_some())) && !props;
         let info_hidden = self.info.hidden && crate::settings::doc_info();
         if self.read_only || (nothing_to_add && !info_hidden) {
             return None;
@@ -409,6 +412,46 @@ impl Editor {
                     d.child(
                         meta_entry("add-doc-props", "list", crate::settings::text("添加属性"))
                             .on_click(cx.listener(|e, _, window, cx| e.add_prop(window, cx))),
+                    )
+                })
+                .when(info_hidden, |d| {
+                    d.child(
+                        meta_entry(
+                            "show-doc-info",
+                            "doc-info",
+                            crate::settings::text("展示文档信息"),
+                        )
+                        .on_click(cx.listener(|e, _, _, cx| e.show_info(cx))),
+                    )
+                })
+                .when(doc.cover.is_none() && !self.markdown, |d| {
+                    d.child(
+                        meta_entry("add-doc-cover", "image", crate::settings::text("添加封面"))
+                            .relative()
+                            .child({
+                                let bounds = self.cover_ui.edit_bounds.clone();
+                                canvas(move |b, _, _| bounds.set(Some(b)), |_, _, _, _| {})
+                                    .absolute()
+                                    .inset_0()
+                            })
+                            .on_click(cx.listener(|e, _, _, cx| e.add_cover(cx))),
+                    )
+                })
+                .when(props && !self.has_props_panel(), |d| {
+                    d.child(
+                        meta_entry("add-doc-props", "list", crate::settings::text("添加属性"))
+                            .on_click(cx.listener(|e, _, window, cx| e.add_prop(window, cx))),
+                    )
+                })
+                // in the same place once it has some: takes them all away (one undo step)
+                .when(props && self.has_props_panel() && !self.read_only, |d| {
+                    d.child(
+                        meta_entry(
+                            "remove-doc-props",
+                            "list",
+                            crate::settings::tr("移除属性", "Remove properties"),
+                        )
+                        .on_click(cx.listener(|e, _, window, cx| e.remove_props(window, cx))),
                     )
                 })
                 .when(info_hidden, |d| {
@@ -846,7 +889,7 @@ impl Editor {
 mod tests {
     use super::{SERIES, geometry, preset_bytes, ratio};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn centred_and_shifted() {
         // 2000×400 in 1000×216: wider than the box, scaled to its height.
         let g = geometry(2000., 400., 1000., 216., 0., 0.);
@@ -867,7 +910,7 @@ mod tests {
         assert_eq!(g.mt, -(1000. - 216.));
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn gallery_files_exist() {
         for (_, prefix, n) in SERIES {
             for i in 1..=n {

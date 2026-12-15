@@ -49,7 +49,7 @@ fn equation(
     eqno: u32,
     window: &Window,
 ) -> Rc<Equation> {
-    let scale = super::bs::SCALE;
+    let scale = super::bs::scale();
     let pad = 2. * scale;
     let display = math::is_block(source);
     if let Some(mut m) = math::layout(source, display, math::FONT_PX * scale, color, eqno, window) {
@@ -232,7 +232,7 @@ impl Element for PreviewText {
                     AvailableSpace::Definite(w) => Some(w),
                     _ => None,
                 })
-                .unwrap_or(px(690. * super::bs::SCALE))
+                .unwrap_or(px(690. * super::bs::scale()))
                 .max(px(1.));
             let mut eqno = eq_counter;
             let eqs: Vec<_> = sources
@@ -371,7 +371,10 @@ impl Element for PreviewText {
                         math.paint(origin, window, cx);
                         if let Some(tag) = &math.tag {
                             tag.paint(
-                                point(origin.x + px(math.width + 8. * super::bs::SCALE), origin.y),
+                                point(
+                                    origin.x + px(math.width + 8. * super::bs::scale()),
+                                    origin.y,
+                                ),
                                 window,
                                 cx,
                             );

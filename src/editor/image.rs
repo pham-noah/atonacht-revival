@@ -7,17 +7,17 @@ use super::core::{DropPlace, EditKind, Pos, Selection, TITLE};
 use super::overlays::{Probe, at};
 use super::render::{Env, R};
 use super::view::{Editor, EditorEvent};
-use crate::design::Pointer;
-use crate::design::toolbar::{TOOLBAR_GAP, TOOLBAR_H, toolbar_layout, w as tw};
-use crate::design::{Button, ButtonGroupSeparator, ButtonSize, Toggle, Toolbar};
+use crate::design::toolbar::{TOOLBAR_H, toolbar_layout, w as tw};
+use crate::design::{Button, ButtonGroupSeparator, ButtonSize, Pointer, Toggle, Toolbar};
 use crate::editor_theme::{self as theme, Theme, craft};
 use crate::editor_ui::{ROW_RADIUS, TipExt, ToastKind, icon};
 use crate::model::*;
 use crate::store::Store;
 use crate::store::image_path;
+use base64::Engine as _;
 use fdl_core::vfs::PathExt as _;
 use gpui::{prelude::FluentBuilder, *};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
@@ -32,6 +32,104 @@ pub(super) const MIN: f32 = 32.;
 /// Size of an image whose pixels can't be measured.
 const FALLBACK: (f32, f32) = (480., 270.);
 const FORMATS: [&str; 6] = ["jpeg", "jpg", "png", "gif", "webp", "bmp"];
+
+/// What a picture block can be made of: `FORMATS`, and SVG, kept as a PNG drawn from it (#648).
+fn takes(ext: &str) -> bool {
+    FORMATS.contains(&ext) || is_svg_ext(ext)
+}
+
+/// The extensions 插入图片's picker offers: `FORMATS` and SVG.
+pub(super) const PICKABLE: [&str; 7] = ["jpeg", "jpg", "png", "gif", "webp", "bmp", "svg"];
+
+fn is_svg_ext(ext: &str) -> bool {
+    matches!(ext, "svg" | "svg+xml")
+}
+
+/// A file a picture block can be made of, by its extension.
+fn is_image_name(p: &Path) -> bool {
+    p.extension()
+        .and_then(|s| s.to_str())
+        .is_some_and(|e| takes(&e.to_ascii_lowercase()))
+}
+
+/// Text that is one SVG document and nothing else (ChatGPT's 复制 on an SVG code block).
+pub(super) fn is_svg_text(t: &str) -> bool {
+    let t = t.trim();
+    let body = t
+        .strip_prefix("<?xml")
+        .and_then(|r| r.split_once("?>"))
+        .map_or(t, |(_, r)| r.trim_start());
+    body.starts_with("<svg") && t.ends_with("</svg>") && svg_size(t.as_bytes()).is_some()
+}
+
+/// The fonts an SVG's text is drawn in: the system's, read once, on the first SVG.
+fn svg_fonts() -> std::sync::Arc<resvg::usvg::fontdb::Database> {
+    static DB: std::sync::OnceLock<std::sync::Arc<resvg::usvg::fontdb::Database>> =
+        std::sync::OnceLock::new();
+    DB.get_or_init(|| {
+        let mut db = resvg::usvg::fontdb::Database::new();
+        db.load_system_fonts();
+        std::sync::Arc::new(db)
+    })
+    .clone()
+}
+
+fn svg_tree(bytes: &[u8]) -> Option<resvg::usvg::Tree> {
+    let opt = resvg::usvg::Options {
+        fontdb: svg_fonts(),
+        ..Default::default()
+    };
+    resvg::usvg::Tree::from_data(bytes, &opt).ok()
+}
+
+/// An SVG's own size, in points.
+fn svg_size(bytes: &[u8]) -> Option<(f32, f32)> {
+    let opt = resvg::usvg::Options::default();
+    let s = resvg::usvg::Tree::from_data(bytes, &opt).ok()?.size();
+    (s.width() >= 1. && s.height() >= 1.).then(|| (s.width(), s.height()))
+}
+
+/// An SVG drawn as a PNG (#648): twice its size, at least 512 and at most 4096 pixels on its longer
+/// side, so it stays sharp shown at its own size on a Retina screen.
+fn svg_to_png(bytes: &[u8]) -> Result<Vec<u8>, &'static str> {
+    let tree = svg_tree(bytes).ok_or(BAD_DIMS)?;
+    // Nothing drawn (a lazy page's placeholder): no picture.
+    if !tree.root().has_children() {
+        return Err(BAD_DIMS);
+    }
+    let size = tree.size();
+    let long = size.width().max(size.height());
+    if long < 1. {
+        return Err(BAD_DIMS);
+    }
+    let scale = (2. * long).clamp(512., 4096.) / long;
+    let (w, h) = (
+        ((size.width() * scale).round() as u32).max(1),
+        ((size.height() * scale).round() as u32).max(1),
+    );
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(w, h).ok_or(BAD_DIMS)?;
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale, scale),
+        &mut pixmap.as_mut(),
+    );
+    // tiny-skia keeps premultiplied alpha; a PNG wants it straight.
+    let mut rgba = pixmap.take();
+    for px in rgba.as_chunks_mut::<4>().0 {
+        let a = px[3] as u32;
+        if a > 0 && a < 255 {
+            for c in &mut px[..3] {
+                *c = ((*c as u32 * 255 + a / 2) / a).min(255) as u8
+            }
+        }
+    }
+    let mut png = std::io::Cursor::new(Vec::new());
+    image::RgbaImage::from_raw(w, h, rgba)
+        .ok_or(BAD_DIMS)?
+        .write_to(&mut png, image::ImageFormat::Png)
+        .map_err(|_| BAD_DIMS)?;
+    Ok(png.into_inner())
+}
 const MAX_BYTES: u64 = 20 * 1024 * 1024;
 pub(super) const BAD_FORMAT: &str = "图片格式仅支持 jpeg、jpg、png、gif、webp、bmp";
 const BAD_DIMS: &str = "识别图片宽高失败";
@@ -161,6 +259,9 @@ struct Lightbox {
     pull_side: bool,
     /// The note had the keyboard's focus when the viewer opened, and takes it back.
     refocus: bool,
+    /// A Mermaid block's diagram shown instead of the images (`ids` is that block
+    /// alone): no turning, no other pictures, 下载 saves the SVG.
+    diagram: Option<crate::mermaid::Diagram>,
 }
 
 pub struct ImageUi {
@@ -169,12 +270,16 @@ pub struct ImageUi {
     pub(super) boxes: Rc<RefCell<HashMap<BlockId, Bounds<Pixels>>>>,
     /// Width of the column each image was last laid out in.
     containers: RefCell<HashMap<BlockId, f32>>,
+    /// The viewer closed without giving the note its keys back (`quiet_blur`).
+    quiet: Cell<bool>,
     pub(super) hover: Option<BlockId>,
     /// The image whose description is being typed.
     pub(super) caption_focus: Option<BlockId>,
     resize: Option<Resize>,
     crop: Option<CropEdit>,
     lightbox: Option<Lightbox>,
+    /// The selected picture pressed: its viewer opens on release unless the press drags it.
+    press_open: Option<BlockId>,
     lb_focus: FocusHandle,
     chrome_task: Option<Task<()>>,
     /// The window its toasts go to (`design::toast`).
@@ -185,7 +290,8 @@ pub struct ImageUi {
     pub(super) generation: u64,
     retried: HashMap<String, Instant>,
     /// Where dragged-in files would land, and the drop line.
-    pub(super) file_drop: Option<(BlockId, DropPlace, Bounds<Pixels>)>,
+    /// Where dragged files would land, its line, and the side of a picture they'd go beside.
+    pub(super) file_drop: Option<(BlockId, DropPlace, Bounds<Pixels>, Option<bool>)>,
 }
 
 type Decoded = Result<Arc<RenderImage>, ImageCacheError>;
@@ -543,6 +649,9 @@ pub fn picture_ready(path: &Path, long: f32, cx: &App) -> Option<Instant> {
 /// Decodes `path` with its long edge at most `cap` pixels (0: as is), keeping a few pixels of
 /// it for `tiny`.
 fn decode_kept(path: &Path, cap: u32) -> Decoded {
+    if let Some(moving) = animated_webp(path, cap) {
+        return Ok(moving);
+    }
     let (im, w, _) = shrunk(path, cap)?;
     if cap > 0 {
         let mut t = im.thumbnail(TINY_SIDE, TINY_SIDE).into_rgba8();
@@ -567,6 +676,54 @@ fn decode_kept(path: &Path, cap: u32) -> Decoded {
             .insert(Arc::from(path), (small, mean, Instant::now(), false));
     }
     finish(im, w)
+}
+
+/// An animated WebP with its frames (#674: only its first showed), each with its long edge at most `cap`,
+/// as a still one is. None for any other file, told by its first bytes, and for one whose frames don't
+/// all read: its first is shown then, as a still.
+fn animated_webp(path: &Path, cap: u32) -> Option<Arc<RenderImage>> {
+    use image::{AnimationDecoder as _, ImageDecoder as _};
+    let mut head = [0u8; 21];
+    std::io::Read::read_exact(&mut fdl_core::vfs::File::open(path).ok()?, &mut head).ok()?;
+    // The extended header's flags: 0x02 is the animation's.
+    if !(head.starts_with(b"RIFF") && &head[8..16] == b"WEBPVP8X" && head[20] & 0x02 != 0) {
+        return None;
+    }
+    let bytes = fdl_core::vfs::read(path).ok()?;
+    let mut d = image::codecs::webp::WebPDecoder::new(std::io::Cursor::new(&bytes)).ok()?;
+    if !d.has_animation() {
+        return None;
+    }
+    let _ = d.set_background_color(image::Rgba([0, 0, 0, 0]));
+    let (w, h) = d.dimensions();
+    let k = if cap > 0 {
+        (cap as f64 / w.max(h).max(1) as f64).min(1.)
+    } else {
+        1.
+    };
+    let (sw, sh) = (
+        ((w as f64 * k).round() as u32).max(1),
+        ((h as f64 * k).round() as u32).max(1),
+    );
+    let mut frames = vec![];
+    for f in d.into_frames() {
+        let f = f.ok()?;
+        let delay = f.delay();
+        let mut im = f.into_buffer();
+        if k < 1. {
+            im = image::imageops::thumbnail(&im, sw, sh);
+        }
+        for px in im.as_chunks_mut::<4>().0 {
+            px.swap(0, 2);
+        }
+        frames.push(image::Frame::from_parts(im, 0, 0, delay));
+    }
+    if frames.is_empty() {
+        return None;
+    }
+    Some(Arc::new(
+        RenderImage::new(frames).with_scale_factor(sw as f32 / w.max(1) as f32),
+    ))
 }
 
 /// The shrunken image keeps the file's size for layout through its scale factor.
@@ -672,6 +829,11 @@ fn shrunk(path: &Path, cap: u32) -> Result<(image::DynamicImage, u32, u32), Imag
         Some(p) => p,
         None => {
             let bytes = fdl_core::vfs::read(path)?;
+            // a board's SVG picture (from excalidraw.com): drawn at its own size, or shrunk to `cap`
+            if is_svg(&bytes) {
+                return svg_pixels(&bytes, cap)
+                    .ok_or(ImageCacheError::Other(Arc::new(anyhow::anyhow!("svg"))));
+            }
             let format = image::guess_format(&bytes)?;
             let jpeg = if format == image::ImageFormat::Jpeg && cap > 0 {
                 std::panic::catch_unwind(|| decode_jpeg(&bytes, cap))
@@ -707,6 +869,68 @@ fn shrunk(path: &Path, cap: u32) -> Result<(image::DynamicImage, u32, u32), Imag
         im
     };
     Ok((im, w, h))
+}
+
+/// SVG source (a board picture's `image/svg+xml`): it opens with `<svg` or
+/// an XML prolog / comment / doctype before one.
+pub(crate) fn is_svg(bytes: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]);
+    let t = head.trim_start_matches('\u{feff}').trim_start();
+    t.starts_with("<svg")
+        || ((t.starts_with("<?xml") || t.starts_with("<!--") || t.starts_with("<!DOCTYPE"))
+            && head.contains("<svg"))
+}
+
+/// An SVG drawn into pixels: at its own size, the long edge at most `cap`
+/// (0: as is, but never past 4096); with its own size, as `shrunk` returns.
+/// Text in it uses the system fonts (loaded once).
+pub(crate) fn svg_pixels(bytes: &[u8], cap: u32) -> Option<(image::DynamicImage, u32, u32)> {
+    use resvg::{tiny_skia, usvg};
+    static FONTS: std::sync::OnceLock<Arc<usvg::fontdb::Database>> = std::sync::OnceLock::new();
+    let mut o = usvg::Options {
+        fontdb: FONTS
+            .get_or_init(|| {
+                let mut db = usvg::fontdb::Database::new();
+                db.load_system_fonts();
+                Arc::new(db)
+            })
+            .clone(),
+        ..Default::default()
+    };
+    o.resources_dir = None;
+    let tree = usvg::Tree::from_data(bytes, &o).ok()?;
+    let size = tree.size();
+    let (w, h) = (
+        size.width().ceil().max(1.) as u32,
+        size.height().ceil().max(1.) as u32,
+    );
+    let limit = if cap > 0 { cap } else { 4096 };
+    let k = (limit as f32 / w.max(h) as f32).min(1.);
+    let mut pm = tiny_skia::Pixmap::new(
+        ((w as f32 * k).round() as u32).max(1),
+        ((h as f32 * k).round() as u32).max(1),
+    )?;
+    resvg::render(
+        &tree,
+        tiny_skia::Transform::from_scale(
+            pm.width() as f32 / size.width(),
+            pm.height() as f32 / size.height(),
+        ),
+        &mut pm.as_mut(),
+    );
+    let px: Vec<u8> = pm
+        .pixels()
+        .iter()
+        .flat_map(|p| {
+            let c = p.demultiply();
+            [c.red(), c.green(), c.blue(), c.alpha()]
+        })
+        .collect();
+    Some((
+        image::DynamicImage::ImageRgba8(image::RgbaImage::from_raw(pm.width(), pm.height(), px)?),
+        w,
+        h,
+    ))
 }
 
 /// A PNG shrunk row by row as it decodes (box filter, alpha-weighted), so only
@@ -1052,7 +1276,7 @@ impl ImageCache for DocImages {
                 },
             );
             let generation = Arc::downgrade(&generation);
-            // Animated GIFs keep all their frames at full size (gpui's loader).
+            // Animated GIFs keep all their frames at full size (gpui's loader); WebPs theirs in `animated_webp`.
             let gif = key
                 .as_ref()
                 .is_some_and(|(p, _)| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("gif")));
@@ -1124,11 +1348,13 @@ impl ImageUi {
             dims: RefCell::default(),
             boxes: Rc::default(),
             containers: RefCell::default(),
+            quiet: Cell::new(false),
             hover: None,
             caption_focus: None,
             resize: None,
             crop: None,
             lightbox: None,
+            press_open: None,
             lb_focus: cx.focus_handle(),
             chrome_task: None,
             window,
@@ -1210,17 +1436,6 @@ impl ImageUi {
     }
 }
 
-/// `p` from the top-level folder `root` holding it (as the system writes it),
-/// else the whole path: what the image toolbar shows (#544).
-fn shown_path(p: &Path, root: &Path) -> String {
-    crate::copy_path::shown(
-        p.strip_prefix(root)
-            .ok()
-            .filter(|r| !r.as_os_str().is_empty())
-            .unwrap_or(p),
-    )
-}
-
 /// `s` with its middle cut to "…" so `keep` characters remain, half from
 /// either end (the folder it starts in and the file name both stay).
 fn cut_middle(s: &str, keep: usize) -> String {
@@ -1264,12 +1479,15 @@ fn valid_crop(c: Option<[f32; 4]>) -> Option<[f32; 4]> {
     })
 }
 
-/// `width`/`height` are the shown size of the visible part; without them the
-/// image shows at its pixel size. Capped to the column (min 32 wide).
+/// `width`/`height` are the shown size of the visible part; without them the image shows at its
+/// pixel size. How wide it shows is `fdl_core::picture`'s rule (a row's column, a share of the
+/// column, the width set or its own), capped to the column (min 32 wide).
 fn geometry(
     width: Option<f32>,
     height: Option<f32>,
     crop: Option<[f32; 4]>,
+    share: Option<f32>,
+    in_row: bool,
     natural: Option<(f32, f32)>,
     container: f32,
 ) -> Geo {
@@ -1281,7 +1499,7 @@ fn geometry(
         (_, _, Some((nw, nh))) if nw > 0. && nh > 0. => (nw * frw, nh * frh),
         _ => FALLBACK,
     };
-    let dw = clampf(w, MIN, container.max(MIN));
+    let dw = fdl_core::picture::shown_width(Some(w), share, None, container, in_row).unwrap_or(w);
     let dh = h * dw / w;
     Geo {
         w: dw,
@@ -1290,6 +1508,22 @@ fn geometry(
         fh: dh / frh,
         crop: c,
     }
+}
+
+/// The viewer's first zoom of a `w`×`h` picture in a `vw`×`vh` window (viewer `_` ~3809): a tall
+/// strip at a column's width from its top, anything else whole, small ones enlarged up to a cap.
+fn fit_scale(w: f32, h: f32, vw: f32, vh: f32) -> f32 {
+    if h / w > 2.4 && h >= vh && w > 400. {
+        return (520f32).min(0.95 * vw) / w;
+    }
+    let cap: f32 = if w < 400. || h < 400. {
+        2.55
+    } else if w < 800. || h < 800. {
+        2.
+    } else {
+        1.
+    };
+    cap.min(0.95 * vw / w).min(0.9 * vh / h)
 }
 
 /// The whole image while cropping: same zoom, capped to the column.
@@ -1428,6 +1662,7 @@ impl R<'_> {
             height,
             caption,
             crop,
+            share,
             ..
         } = &b.kind
         else {
@@ -1447,9 +1682,11 @@ impl R<'_> {
         let source = ui.resolve(src);
         let natural = match &source {
             Src::Local(p) => ui.dims(p),
+            // the web client's picture not here yet, at the size it will have (`vfs::lazy_size`)
+            Src::Pending => image_path(src).and_then(|p| fdl_core::vfs::lazy_size(&p)),
             _ => None,
         };
-        let g = geometry(*width, *height, *crop, natural, container);
+        let g = geometry(*width, *height, *crop, *share, env.row, natural, container);
         let cropping = !self.ghost && ui.crop.as_ref().is_some_and(|c| c.id == id);
         let (bw, bh) = if cropping {
             crop_display(&g, container)
@@ -1527,66 +1764,70 @@ impl R<'_> {
                 d.border_1().border_color(ring)
             }
         });
-        // Resize handles: white dots with a soft drop, the accent rim once selected.
-        let handles = (ok && !self.ghost && !cropping && !ed.read_only && (active || hovered))
-            .then(|| {
-                [(true, true), (false, true), (true, false), (false, false)].map(|(left, top)| {
-                    let cursor = if left == top {
-                        CursorStyle::ResizeUpLeftDownRight
-                    } else {
-                        CursorStyle::ResizeUpRightDownLeft
-                    };
-                    div()
-                        .id(("img-handle", id.0 * 4 + left as u64 * 2 + top as u64))
-                        .absolute()
-                        .size(px(20.))
-                        .map(|d| {
-                            if left {
-                                d.left(px(-9.))
+        // Resize handles: white dots with a soft drop, the accent rim once selected. None in a row
+        // of pictures: each fills its column, the columns' gaps size them.
+        let handles =
+            (ok && !self.ghost && !cropping && !ed.read_only && !env.row && (active || hovered))
+                .then(|| {
+                    [(true, true), (false, true), (true, false), (false, false)].map(
+                        |(left, top)| {
+                            let cursor = if left == top {
+                                CursorStyle::ResizeUpLeftDownRight
                             } else {
-                                d.right(px(-9.))
-                            }
-                        })
-                        .map(|d| {
-                            if top {
-                                d.top(px(-9.))
-                            } else {
-                                d.bottom(px(-9.))
-                            }
-                        })
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .cursor(cursor)
-                        .child(
+                                CursorStyle::ResizeUpRightDownLeft
+                            };
                             div()
-                                .size(px(10.))
-                                .rounded_full()
-                                .bg(gpui::white())
-                                .border_1()
-                                .border_color(if active {
-                                    Theme::primary()
-                                } else {
-                                    theme::ca(craft::N1000, 0.24)
+                                .id(("img-handle", id.0 * 4 + left as u64 * 2 + top as u64))
+                                .absolute()
+                                .size(px(20.))
+                                .map(|d| {
+                                    if left {
+                                        d.left(px(-9.))
+                                    } else {
+                                        d.right(px(-9.))
+                                    }
                                 })
-                                .shadow(vec![BoxShadow {
-                                    color: Theme::shadow(),
-                                    offset: point(px(0.), px(1.)),
-                                    blur_radius: px(2.),
-                                    spread_radius: px(0.),
-                                    inset: false,
-                                }]),
-                        )
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
-                                cx.stop_propagation();
-                                window.prevent_default();
-                                e.start_resize(id, left, cursor, ev.position.x, window, cx);
-                            }),
-                        )
-                })
-            });
+                                .map(|d| {
+                                    if top {
+                                        d.top(px(-9.))
+                                    } else {
+                                        d.bottom(px(-9.))
+                                    }
+                                })
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .cursor(cursor)
+                                .child(
+                                    div()
+                                        .size(px(10.))
+                                        .rounded_full()
+                                        .bg(gpui::white())
+                                        .border_1()
+                                        .border_color(if active {
+                                            Theme::primary()
+                                        } else {
+                                            theme::ca(craft::N1000, 0.24)
+                                        })
+                                        .shadow(vec![BoxShadow {
+                                            color: Theme::shadow(),
+                                            offset: point(px(0.), px(1.)),
+                                            blur_radius: px(2.),
+                                            spread_radius: px(0.),
+                                            inset: false,
+                                        }]),
+                                )
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
+                                        cx.stop_propagation();
+                                        window.prevent_default();
+                                        e.start_resize(id, left, cursor, ev.position.x, window, cx);
+                                    }),
+                                )
+                        },
+                    )
+                });
         let overlay = cropping
             .then(|| ui.crop.as_ref().map(|c| self.crop_overlay(c, bw, bh, cx)))
             .flatten();
@@ -1616,18 +1857,48 @@ impl R<'_> {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
-                    // A click on the selected image opens the viewer, and so does the second click of
-                    // a double click (the first selected it; as in Feishu). Touch: the first tap does,
-                    // as in Photos (a long press selects the image, for its toolbar).
-                    if matches!(ev.click_count, 1 | 2)
-                        && e.img.lightbox.is_none()
-                        && !ev.modifiers.shift
-                        && e.img.crop.is_none()
-                        && (crate::design::touch()
-                            || e.image_active(id, e.focus.is_focused(window)))
+                    // A click on the selected image opens the viewer (on release, so that a press can
+                    // drag it), and so does the second click of a double click (the first selected it;
+                    // as in Feishu). Touch: the first tap does, as in Photos (a long press selects the
+                    // image, for its toolbar).
+                    e.img.press_open = None;
+                    let can_open =
+                        e.img.lightbox.is_none() && !ev.modifiers.shift && e.img.crop.is_none();
+                    let touch = crate::design::touch();
+                    let active = e.image_active(id, e.focus.is_focused(window));
+                    let draggable = !ev.modifiers.platform && !e.read_only && !touch;
+                    if can_open
+                        && (touch && ev.click_count == 1
+                            || ev.click_count == 2 && (active || touch))
                     {
                         cx.stop_propagation();
                         window.prevent_default();
+                        e.open_lightbox(id, window, cx);
+                    } else if can_open && ev.click_count == 1 && active {
+                        cx.stop_propagation();
+                        window.prevent_default();
+                        e.img.press_open = Some(id);
+                        if draggable {
+                            e.press_handle(id, ev.position);
+                        }
+                        cx.notify();
+                    } else if ev.click_count == 1
+                        && !ev.modifiers.shift
+                        && e.img.crop.is_none()
+                        && draggable
+                    {
+                        // Pressed on the picture itself, it can be dragged as its handle is: beside
+                        // another picture for a row, or anywhere in the page. The click still selects it.
+                        e.press_handle(id, ev.position);
+                    }
+                }),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(move |e, _: &MouseUpEvent, window, cx| {
+                    // Released without dragging it: the viewer.
+                    let dragged = e.block_drag.as_ref().is_some_and(|d| d.started);
+                    if e.img.press_open.take() == Some(id) && !dragged && e.img.lightbox.is_none() {
                         e.open_lightbox(id, window, cx);
                     }
                 }),
@@ -1882,6 +2153,7 @@ impl Editor {
             width,
             height,
             crop,
+            share,
             ..
         } = self.core.kind_of(id)?
         else {
@@ -1896,7 +2168,15 @@ impl Editor {
             .unwrap_or(self.content_width());
         let natural = self.img.local(src).and_then(|p| self.img.dims(&p));
         Some((
-            geometry(*width, *height, *crop, natural, container),
+            geometry(
+                *width,
+                *height,
+                *crop,
+                *share,
+                self.core.in_picture_row(id),
+                natural,
+                container,
+            ),
             container,
         ))
     }
@@ -2014,13 +2294,53 @@ impl Editor {
         if let Some(r) = &mut self.img.resize {
             r.changed = true;
         }
-        if let Some(BlockKind::Image { width, height, .. }) =
-            self.core.block_mut(id).map(|b| &mut b.kind)
+        // Dragged to a width: that width, no longer a share of the page.
+        if let Some(BlockKind::Image {
+            width,
+            height,
+            share,
+            ..
+        }) = self.core.block_mut(id).map(|b| &mut b.kind)
         {
             *width = Some(w);
             *height = Some(h);
+            *share = None;
         }
         cx.notify();
+    }
+
+    /// #639: the picture `frac` of the room it has (the page, or its column), keeping its shape; one undo step.
+    pub(super) fn set_image_fraction(
+        &mut self,
+        id: BlockId,
+        frac: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((g, container)) = self.image_geo(id) else {
+            return;
+        };
+        let w = clampf((container * frac).round(), MIN, container.max(MIN));
+        let kept = matches!(self.core.kind_of(id), Some(BlockKind::Image { share: Some(s), .. }) if (s - frac).abs() < 1e-4);
+        if kept || g.w <= 0. {
+            return;
+        }
+        let h = w * g.h / g.w;
+        self.core.checkpoint(EditKind::Other);
+        // Kept as the share (it follows the window, and shows so on a phone), with the size it
+        // has here for what reads only pixels.
+        if let Some(BlockKind::Image {
+            width,
+            height,
+            share,
+            ..
+        }) = self.core.block_mut(id).map(|b| &mut b.kind)
+        {
+            *width = Some(w);
+            *height = Some(h);
+            *share = Some(frac);
+        }
+        self.changed_preserving_viewport(window, cx);
     }
 
     pub(super) fn end_resize(&mut self, cx: &mut Context<Self>) {
@@ -2382,25 +2702,29 @@ impl Editor {
             bar = bar.child(sep());
             widths.push(tw::SEPARATOR);
         }
-        bar = bar
-            .child(
-                btn("itb-caption", "caption")
-                    .tip_above(
-                        if has_caption {
-                            crate::settings::text("编辑描述")
-                        } else {
-                            crate::settings::text("添加描述")
-                        },
-                        None,
-                    )
-                    .on_mouse_down(
-                        MouseButton::Left,
-                        act(|e, id, window, cx| e.edit_caption(id, window, cx)),
-                    ),
-            )
-            .child(sep());
-        widths.extend([tw::BUTTON, tw::SEPARATOR]);
-        for (key, ic, tip, a) in [
+        bar = bar.child(
+            btn("itb-caption", "caption")
+                .tip_above(
+                    if has_caption {
+                        crate::settings::text("编辑描述")
+                    } else {
+                        crate::settings::text("添加描述")
+                    },
+                    None,
+                )
+                .on_mouse_down(
+                    MouseButton::Left,
+                    act(|e, id, window, cx| e.edit_caption(id, window, cx)),
+                ),
+        );
+        widths.push(tw::BUTTON);
+        // In a row of pictures each fills its column: neither its side nor its share of it has a say.
+        let row = self.core.in_picture_row(id);
+        if !row {
+            bar = bar.child(sep());
+            widths.push(tw::SEPARATOR);
+        }
+        let sides = [
             (
                 "itb-left",
                 "align-left",
@@ -2419,7 +2743,31 @@ impl Editor {
                 crate::settings::text("右对齐"),
                 Align::Right,
             ),
-        ] {
+        ];
+        // A phone held upright has no room for all three beside the sizes: one button showing the side
+        // it is on, each press the next (左 → 中 → 右); the sizes leave out 25%, and 在文件中显示 goes.
+        let tight = !row && !cropping && f32::from(viewport.size.width) < 480.;
+        if tight {
+            let at = sides.iter().position(|s| s.3 == align).unwrap_or(1);
+            let (_, ic, tip, _) = sides[at];
+            let next = sides[(at + 1) % 3].3;
+            bar = bar.child(
+                Toggle::new("itb-side")
+                    .editor_icon(ic)
+                    .tip_above(tip, None)
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |e, _, window, cx| {
+                            cx.stop_propagation();
+                            window.prevent_default();
+                            e.core.set_align(&[id], next);
+                            e.changed_preserving_viewport(window, cx);
+                        }),
+                    ),
+            );
+            widths.push(tw::TOGGLE);
+        }
+        for (key, ic, tip, a) in sides.into_iter().filter(|_| !row && !tight) {
             let on = align == a;
             bar = bar.child(
                 Toggle::new(key)
@@ -2437,6 +2785,62 @@ impl Editor {
                     ),
             );
             widths.push(tw::TOGGLE);
+        }
+        if !cropping && ok && !row {
+            // #639: 25 / 50 / 75 / 100% of the room the picture has (the page, or its column), one undo step each.
+            let now = self.image_geo(id).map(|(g, c)| g.w / c.max(1.));
+            let g = crate::design::geo();
+            let mut style = window.text_style();
+            style.font_family = crate::theme::ui_family().into();
+            bar = bar.child(sep());
+            widths.push(tw::SEPARATOR);
+            // (upright on a phone, 25% — under a hundred points there — makes room for the rest of the bar)
+            for (key, pct) in [
+                ("itb-w25", 25u8),
+                ("itb-w50", 50),
+                ("itb-w75", 75),
+                ("itb-w100", 100),
+            ]
+            .into_iter()
+            .filter(|p| !tight || p.1 != 25)
+            {
+                let text = format!("{pct}%");
+                let lw = f32::from(
+                    window
+                        .text_system()
+                        .shape_line(
+                            text.clone().into(),
+                            px(g.text),
+                            &[style.to_run(text.len())],
+                            None,
+                        )
+                        .width,
+                );
+                let on = now.is_some_and(|f| (f * 100. - pct as f32).abs() < 0.5);
+                bar = bar.child(
+                    Toggle::new(key)
+                        .label(text)
+                        .pressed(on)
+                        .tip_above(
+                            match pct {
+                                25 => crate::settings::tr("页宽的 25%", "25% of the page"),
+                                50 => crate::settings::tr("页宽的 50%", "50% of the page"),
+                                75 => crate::settings::tr("页宽的 75%", "75% of the page"),
+                                _ => crate::settings::tr("页宽的 100%", "100% of the page"),
+                            },
+                            None,
+                        )
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |e, _, window, cx| {
+                                cx.stop_propagation();
+                                window.prevent_default();
+                                e.set_image_fraction(id, pct as f32 / 100., window, cx);
+                            }),
+                        ),
+                );
+                widths.push((lw + 20.).max(32.));
+            }
         }
         if !cropping {
             bar = bar.child(sep()).child(
@@ -2457,16 +2861,33 @@ impl Editor {
             );
             widths.extend([tw::SEPARATOR, tw::BUTTON]);
         }
-        // #544: where the file is, from its top-level folder (the whole path on
-        // hover; a press copies what it shows), and 在访达中显示 — for a missing
-        // image, where it was looked for and the nearest folder that is there.
-        if let Some((path, there)) = self.img.on_disk(src).filter(|_| !cropping) {
-            let root = Store::active_dir();
-            let rel = path
-                .strip_prefix(&root)
-                .is_ok_and(|r| !r.as_os_str().is_empty());
-            let full = shown_path(&path, &root);
-            let g = crate::design::geo();
+        // #544: where the file is — 复制图片路径 (the whole path in its tip, a press copies it) and
+        // 在访达中显示, two icons (晚茶与夏: the path written out was the widest thing on the bar for
+        // an action seldom used); for a missing image, where it was looked for and the nearest
+        // folder that is there. A web picture: 复制链接 only.
+        let copy_btn = |id: &'static str, text: String, tip: String, done: &'static str| {
+            btn(id, "link")
+                .tip_label(tip, crate::ui::TipSide::Above)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |e, _, window, cx| {
+                        cx.stop_propagation();
+                        window.prevent_default();
+                        match crate::clipboard::FAKE_CLIPBOARD.lock().unwrap().as_mut() {
+                            Some(f) => {
+                                *f = crate::clipboard::FakeClipboard {
+                                    text: text.clone(),
+                                    ..Default::default()
+                                }
+                            }
+                            None => cx.write_to_clipboard(ClipboardItem::new_string(text.clone())),
+                        }
+                        e.toast_kind(ToastKind::Success, done, cx);
+                    }),
+                )
+        };
+        // (a tip at most 480 wide and inside the window: a long path or address loses its middle)
+        let fit = |full: &str| {
             let mut style = window.text_style();
             style.font_family = crate::theme::ui_family().into();
             let line_w = |t: &str| {
@@ -2475,84 +2896,65 @@ impl Editor {
                         .text_system()
                         .shape_line(
                             t.to_string().into(),
-                            px(g.text),
+                            px(12.),
                             &[style.to_run(t.len())],
                             None,
                         )
                         .width,
                 )
             };
-            let rest = toolbar_layout(&widths).1
-                + 2. * (tw::SEPARATOR + TOOLBAR_GAP)
-                + tw::BUTTON
-                + TOOLBAR_GAP;
-            let room =
-                (240_f32).min(f32::from(viewport.size.width) - 16. - rest) - 2. * g.button_px;
-            let mut label = full.clone();
-            let mut keep = full.chars().count();
-            let mut lw = line_w(&label);
+            let room = (480_f32).min(f32::from(viewport.size.width) - 32.)
+                - 2. * crate::design::geo().tip_px;
+            let (mut shown, mut keep) = (full.to_string(), full.chars().count());
+            let mut lw = line_w(&shown);
             while lw > room && keep > 8 {
                 keep = (keep as f32 * room / lw).floor().min(keep as f32 - 1.) as usize;
-                label = cut_middle(&full, keep);
-                lw = line_w(&label);
+                shown = cut_middle(full, keep);
+                lw = line_w(&shown);
             }
+            shown
+        };
+        if (src.starts_with("http://") || src.starts_with("https://")) && !cropping {
+            bar = bar.child(sep()).child(copy_btn(
+                "itb-link",
+                src.to_string(),
+                format!(
+                    "{}\n{}",
+                    fit(src),
+                    crate::settings::tr("复制链接", "Copy Link")
+                ),
+                crate::settings::tr("已复制链接", "Link copied"),
+            ));
+            widths.extend([tw::SEPARATOR, tw::BUTTON]);
+        } else if let Some((path, there)) = self.img.on_disk(src).filter(|_| !cropping) {
             let target = if there {
                 Some(path.clone())
             } else {
                 nearest_dir(&path)
             };
-            let shows = lw <= room;
+            // (a phone has no path to give: its pictures are the app's own)
+            let shows = !crate::design::touch();
+            // (upright on a phone the bar has no room for it either)
+            let target = target.filter(|_| crate::local_folders::can_reveal() && !tight);
             if shows || target.is_some() {
                 bar = bar.child(sep());
                 widths.push(tw::SEPARATOR);
             }
             if shows {
                 let abs = crate::copy_path::shown(&path);
-                let copy_tip = if rel {
-                    crate::settings::tr("复制相对路径", "Copy Relative Path")
-                } else {
-                    crate::settings::tr("复制路径", "Copy Path")
-                };
-                let copied = full.clone();
-                bar = bar.child(
-                    Button::ghost("itb-path")
-                        .sized(ButtonSize::Sm)
-                        .label(label)
-                        .tip_label(format!("{abs}\n{copy_tip}"), crate::ui::TipSide::Above)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |e, _, window, cx| {
-                                cx.stop_propagation();
-                                window.prevent_default();
-                                match crate::clipboard::FAKE_CLIPBOARD.lock().unwrap().as_mut() {
-                                    Some(f) => {
-                                        *f = crate::clipboard::FakeClipboard {
-                                            text: copied.clone(),
-                                            ..Default::default()
-                                        }
-                                    }
-                                    None => cx.write_to_clipboard(ClipboardItem::new_string(
-                                        copied.clone(),
-                                    )),
-                                }
-                                e.toast_kind(
-                                    ToastKind::Success,
-                                    if rel {
-                                        crate::settings::tr(
-                                            "已复制相对路径",
-                                            "Relative path copied",
-                                        )
-                                    } else {
-                                        crate::settings::tr("已复制路径", "Path copied")
-                                    },
-                                    cx,
-                                );
-                            }),
-                        ),
-                );
-                widths.push(lw + 2. * g.button_px);
+                bar = bar.child(copy_btn(
+                    "itb-path",
+                    abs.clone(),
+                    format!(
+                        "{}\n{}",
+                        fit(&abs),
+                        crate::settings::tr("复制图片路径", "Copy Image Path")
+                    ),
+                    crate::settings::tr("已复制", "Copied"),
+                ));
+                widths.push(tw::BUTTON);
             }
-            if let Some(target) = target.filter(|_| crate::local_folders::can_reveal()) {
+            if let Some(target) = target {
                 bar = bar.child(
                     Button::ghost("itb-reveal")
                         .sized(ButtonSize::Sm)
@@ -2578,11 +2980,23 @@ impl Editor {
             f32::from(viewport.left()) + 8.,
             f32::from(viewport.right()) - w - 8.,
         );
+        // Above the picture, else below it; a picture taller than the view keeps it in sight at the
+        // view's top (and clear of the keyboard's bar), as the system's own menus stay on screen.
         let above = f32::from(rect.top()) - 8. - TOOLBAR_H;
+        let bottom = self
+            .key_bar_top(window)
+            .map_or(f32::from(viewport.bottom()), f32::from)
+            - 8.
+            - TOOLBAR_H;
         let y = if above >= f32::from(viewport.top()) {
             above
         } else {
             f32::from(rect.bottom()) + 8.
+        };
+        let y = if y > bottom {
+            (f32::from(viewport.top()) + 8.).min(bottom)
+        } else {
+            y
         };
         Some(at(self.rel(point(px(x), px(y))), Anchor::TopLeft, bar))
     }
@@ -2643,6 +3057,28 @@ impl Editor {
             }
         });
         let ix = ids.iter().position(|i| *i == id).unwrap_or(0);
+        self.open_viewer(ids, ix, None, window, cx);
+    }
+
+    /// A Mermaid block's diagram in the viewer, to zoom and pan (#614).
+    pub(super) fn open_diagram(
+        &mut self,
+        id: BlockId,
+        d: crate::mermaid::Diagram,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.open_viewer(vec![id], 0, Some(d), window, cx);
+    }
+
+    fn open_viewer(
+        &mut self,
+        ids: Vec<BlockId>,
+        ix: usize,
+        diagram: Option<crate::mermaid::Diagram>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let now = Instant::now();
         let vp = window.viewport_size();
         self.img.lightbox = Some(Lightbox {
@@ -2667,11 +3103,26 @@ impl Editor {
             fit: 0.,
             pull: (0., 0.),
             pull_side: false,
-            // Touch: a picture tapped while reading leaves the keyboard down afterwards.
-            refocus: !crate::design::touch() || self.focus.is_focused(window),
+            // Touch: back to the note as it was, the keyboard up only if it was (focusing the note
+            // brings the keyboard up: a picture tapped while reading, or with the keyboard put
+            // away, left it popping up on the way back).
+            refocus: !crate::design::touch()
+                || self.focus.is_focused(window) && window.insets().ime.bottom > px(0.),
+            diagram,
         });
+        // (a picture has nothing to type into: the keyboard goes while it shows, back after if it was up)
+        if crate::design::touch() {
+            window.dismiss_virtual_keyboard();
+        }
         window.focus(&self.img.lb_focus, cx);
         cx.notify();
+    }
+
+    /// The note's keys were let go on purpose (the viewer closed over a note that had no keyboard
+    /// up): the window's own keys take them, not the note, which would bring the keyboard up as it
+    /// took them back (the window gives keys let go to what held them before). Once.
+    pub fn quiet_blur(&self) -> bool {
+        self.img.quiet.replace(false)
     }
 
     fn close_lightbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -2683,6 +3134,7 @@ impl Editor {
             if lb.refocus {
                 window.focus(&self.focus, cx);
             } else {
+                self.img.quiet.set(true);
                 window.blur(cx);
             }
             cx.notify();
@@ -2706,6 +3158,9 @@ impl Editor {
     /// Rotated pixel size of the current image.
     fn lb_size(&self) -> Option<(f32, f32)> {
         let lb = self.img.lightbox.as_ref()?;
+        if let Some(d) = &lb.diagram {
+            return Some(d.size);
+        }
         let (_, _, w, h) = self.lb_source(*lb.ids.get(lb.ix)?)?;
         Some(if lb.rot % 2 == 1 { (h, w) } else { (w, h) })
     }
@@ -2717,21 +3172,18 @@ impl Editor {
             return;
         };
         let (vw, vh) = lb.vp;
-        if h / w > 2.4 && h >= vh && w > 400. {
-            lb.scale = (520f32).min(0.95 * vw) / w;
-            lb.tx = 0.;
-            lb.ty = (h * lb.scale - vh) / 2.;
+        if lb.diagram.is_some() {
+            // Drawn at twice its size: sharp up to 200%.
+            lb.scale = 2f32.min(0.95 * vw / w).min(0.9 * vh / h);
+            (lb.tx, lb.ty) = (0., 0.);
         } else {
-            let cap: f32 = if w < 400. || h < 400. {
-                2.55
-            } else if w < 800. || h < 800. {
-                2.
-            } else {
-                1.
-            };
-            lb.scale = cap.min(0.95 * vw / w).min(0.9 * vh / h);
+            lb.scale = fit_scale(w, h, vw, vh);
             lb.tx = 0.;
-            lb.ty = 0.;
+            lb.ty = if h / w > 2.4 && h >= vh && w > 400. {
+                (h * lb.scale - vh) / 2.
+            } else {
+                0.
+            };
         }
         lb.need_fit = false;
     }
@@ -2765,6 +3217,31 @@ impl Editor {
         lb.orig = false;
         self.lb_clamp();
         cx.notify();
+    }
+
+    /// `lb_zoom` keeping the picture's point under `at` (window coordinates; the viewer fills the
+    /// window) where it is.
+    fn lb_zoom_at(
+        &mut self,
+        factor: f32,
+        at: Point<Pixels>,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(lb) = &self.img.lightbox else { return };
+        let (old, (tx, ty)) = (lb.scale, (lb.tx, lb.ty));
+        let vp = window.viewport_size();
+        let (px_, py_) = (
+            f32::from(at.x) - f32::from(vp.width) / 2.,
+            f32::from(at.y) - f32::from(vp.height) / 2.,
+        );
+        self.lb_zoom(factor, cx);
+        let Some(lb) = &mut self.img.lightbox else {
+            return;
+        };
+        let k = lb.scale / old;
+        (lb.tx, lb.ty) = (px_ - (px_ - tx) * k, py_ - (py_ - ty) * k);
+        self.lb_clamp();
     }
 
     /// Touch: a finger panning in the viewer. Zoomed in, it moves the picture; a picture
@@ -2863,6 +3340,9 @@ impl Editor {
         let Some(lb) = &mut self.img.lightbox else {
             return;
         };
+        if lb.diagram.is_some() {
+            return;
+        }
         lb.rot = (lb.rot + 1) % 4;
         lb.tx = 0.;
         lb.ty = 0.;
@@ -2898,6 +3378,20 @@ impl Editor {
     /// 下载: saves the shown (cropped) image.
     fn lb_download(&mut self, cx: &mut Context<Self>) {
         let Some(lb) = &self.img.lightbox else { return };
+        if let Some(d) = &lb.diagram {
+            let bytes = d.image.bytes.clone();
+            let dir = dirs::download_dir()
+                .or_else(dirs::home_dir)
+                .unwrap_or_default();
+            let rx = cx.prompt_for_new_path(&dir, Some("diagram.svg"));
+            cx.spawn(async move |_, _| {
+                if let Ok(Ok(Some(dest))) = rx.await {
+                    let _ = fdl_core::vfs::write(&dest, &bytes);
+                }
+            })
+            .detach();
+            return;
+        }
         let Some((path, crop, _, _)) = lb.ids.get(lb.ix).and_then(|id| self.lb_source(*id)) else {
             return;
         };
@@ -3019,7 +3513,15 @@ impl Editor {
             || lb.closing.is_some()
             || lb.chrome_t.elapsed().as_secs_f32() < FADE;
         let cur = lb.ids.get(lb.ix).copied();
-        if cur.is_none_or(|id| self.lb_source(id).is_none()) {
+        let diagram = lb.diagram.is_some();
+        let gone = |id: BlockId| {
+            if diagram {
+                !matches!(self.core.kind_of(id), Some(BlockKind::Code { lang, .. }) if lang == crate::mermaid::LANG)
+            } else {
+                self.lb_source(id).is_none()
+            }
+        };
+        if cur.is_none_or(gone) {
             // The image went away (undo, another edit).
             if let Some(lb) = &mut self.img.lightbox
                 && lb.closing.is_none()
@@ -3049,7 +3551,11 @@ impl Editor {
     ) -> Option<AnyElement> {
         let lb = self.img.lightbox.as_ref()?;
         let id = *lb.ids.get(lb.ix)?;
-        let (path, crop, _, _) = self.lb_source(id)?;
+        let source = if lb.diagram.is_some() {
+            None
+        } else {
+            Some(self.lb_source(id)?)
+        };
         let (w, h) = self.lb_size()?;
         let (vw, vh) = lb.vp;
         let fade = match lb.closing {
@@ -3076,7 +3582,19 @@ impl Editor {
         };
         let chrome = if touch { 1. } else { chrome };
         let can_drag = sw > vw + 0.5 || sh > vh + 0.5;
-        let pic = if lb.rot == 0 {
+        let pic = if let Some(d) = &lb.diagram {
+            // On the page it was coloured for.
+            div()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(sw))
+                .h(px(sh))
+                .rounded(px(8.))
+                .bg(crate::theme::Theme::code_bg())
+                .child(img(d.source()).size_full().object_fit(ObjectFit::Fill))
+        } else if let Some((path, crop, _, _)) = source.as_ref().filter(|_| lb.rot == 0) {
+            let (path, crop) = (path, *crop);
             let (frw, frh) = (crop[2] - crop[0], crop[3] - crop[1]);
             let (fw, fh) = (sw / frw, sh / frh);
             div()
@@ -3088,7 +3606,7 @@ impl Editor {
                 .overflow_hidden()
                 .bg(gpui::white())
                 .child(
-                    picture(&path, fw.max(fh))
+                    picture(path, fw.max(fh))
                         .absolute()
                         .left(px(-crop[0] * fw))
                         .top(px(-crop[1] * fh))
@@ -3130,10 +3648,36 @@ impl Editor {
                 )),
             }
         };
+        // The pictures either side, decoded at the size they will open at while this one shows
+        // (out of sight): a swipe to them shows them at once, not a spinner first.
+        let near = if lb.diagram.is_some() {
+            vec![]
+        } else {
+            [lb.ix.checked_sub(1), Some(lb.ix + 1)]
+                .into_iter()
+                .flatten()
+                .filter_map(|i| lb.ids.get(i))
+                .filter_map(|&n| {
+                    let (path, crop, w, h) = self.lb_source(n)?;
+                    let s = fit_scale(w, h, vw, vh);
+                    let long = (w * s / (crop[2] - crop[0])).max(h * s / (crop[3] - crop[1]));
+                    Some(
+                        picture_eager(&path, long)
+                            .absolute()
+                            .left(px(-64.))
+                            .top(px(-64.))
+                            .size(px(8.))
+                            .id(("lb-near", n.0))
+                            .into_any_element(),
+                    )
+                })
+                .collect()
+        };
         let pic = div()
             .id("lb-pic")
             .absolute()
             .inset_0()
+            .children(near)
             .child(pic.id("lb-pic-box").when(can_drag, |d| {
                 d.cursor(if lb.press.is_some() {
                     CursorStyle::ClosedHand
@@ -3243,22 +3787,25 @@ impl Editor {
             .font_family(theme::ui_family())
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .on_mouse_up(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(tool(
-                "lb-prev",
-                "chevron-left",
-                crate::settings::text("上一张"),
-                lb.ix > 0,
-                |e, _, cx| e.lb_go(-1, cx),
-            ))
-            .child(label(format!("{}/{}", lb.ix + 1, n), 0.))
-            .child(tool(
-                "lb-next",
-                "chevron-right",
-                crate::settings::text("下一张"),
-                lb.ix + 1 < n,
-                |e, _, cx| e.lb_go(1, cx),
-            ))
-            .child(sep())
+            // A diagram is one picture, not turned.
+            .when(lb.diagram.is_none(), |d| {
+                d.child(tool(
+                    "lb-prev",
+                    "chevron-left",
+                    crate::settings::text("上一张"),
+                    lb.ix > 0,
+                    |e, _, cx| e.lb_go(-1, cx),
+                ))
+                .child(label(format!("{}/{}", lb.ix + 1, n), 0.))
+                .child(tool(
+                    "lb-next",
+                    "chevron-right",
+                    crate::settings::text("下一张"),
+                    lb.ix + 1 < n,
+                    |e, _, cx| e.lb_go(1, cx),
+                ))
+                .child(sep())
+            })
             .child(tool(
                 "lb-out",
                 "zoom-out",
@@ -3292,13 +3839,15 @@ impl Editor {
                 )
             })
             .child(sep())
-            .child(tool(
-                "lb-rotate",
-                "rotate-ccw-square",
-                crate::settings::text("旋转"),
-                true,
-                |e, _, cx| e.lb_rotate(cx),
-            ))
+            .when(lb.diagram.is_none(), |d| {
+                d.child(tool(
+                    "lb-rotate",
+                    "rotate-ccw-square",
+                    crate::settings::text("旋转"),
+                    true,
+                    |e, _, cx| e.lb_rotate(cx),
+                ))
+            })
             .child(tool(
                 "lb-download",
                 "download",
@@ -3414,6 +3963,11 @@ impl Editor {
                     ScrollDelta::Pixels(p) => (f32::from(p.x), f32::from(p.y), false),
                     ScrollDelta::Lines(l) => (l.x, l.y, true),
                 };
+                // A mouse wheel (it turns in lines) zooms, about the pointer, as Feishu's and the
+                // system's photo viewers do; a trackpad's two fingers still move a zoomed picture.
+                if lines && !ev.modifiers.shift && dy != 0. {
+                    return e.lb_zoom_at(1.15f32.powf(dy.clamp(-4., 4.)), ev.position, window, cx);
+                }
                 let (dx, dy) = if lines {
                     (dx * 150., dy * 150.)
                 } else {
@@ -3471,10 +4025,25 @@ impl Editor {
         cx: &mut Context<Self>,
     ) {
         let p = ev.event.position;
-        let d = if ev.bounds.contains(&p) {
-            self.file_drop_at(p)
-        } else {
-            None
+        let paths = ev.drag(cx).paths().to_vec();
+        self.file_drag_over(p, &paths, ev.bounds.contains(&p), cx);
+    }
+
+    /// `file_drag_move` at `p`, `inside` the page.
+    pub fn file_drag_over(
+        &mut self,
+        p: Point<Pixels>,
+        paths: &[PathBuf],
+        inside: bool,
+        cx: &mut Context<Self>,
+    ) {
+        // Pictures only: beside a picture, to make a row with it.
+        let pics = !paths.is_empty() && paths.iter().all(|f| is_image_name(f));
+        let side = (pics && inside).then(|| self.picture_side_at(p)).flatten();
+        let d = match side {
+            Some((t, before, line)) => Some((t, DropPlace::After, line, Some(before))),
+            None if inside => self.file_drop_at(p).map(|(t, pl, l)| (t, pl, l, None)),
+            None => None,
         };
         if d != self.img.file_drop {
             self.img.file_drop = d;
@@ -3483,16 +4052,21 @@ impl Editor {
     }
 
     pub(super) fn file_drop_line(&self) -> Option<AnyElement> {
-        let (_, _, l) = self.img.file_drop?;
+        let (_, _, l, side) = self.img.file_drop?;
         let o = self.content_origin.get();
-        // The drop indicator: a 2pt accent line, its ends rounded.
+        // The drop indicator: a 2pt accent line, its ends rounded; upright beside a picture.
+        let h = if side.is_some() {
+            l.size.height
+        } else {
+            px(2.)
+        };
         Some(
             div()
                 .absolute()
                 .left(l.left() - o.x)
                 .top(l.top() - o.y)
                 .w(l.size.width)
-                .h(px(2.))
+                .h(h)
                 .rounded(px(1.))
                 .bg(Theme::primary())
                 .into_any_element(),
@@ -3505,13 +4079,95 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let target = self
-            .img
-            .file_drop
-            .take()
-            .map(|(t, p, _)| (t, p))
+        self.drop_file_paths(paths.paths(), window, cx)
+    }
+
+    /// `drop_files` of these paths, where the last `file_drag_over` put the drop.
+    pub fn drop_file_paths(
+        &mut self,
+        paths: &[PathBuf],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let drop = self.img.file_drop.take();
+        let side = drop.and_then(|d| d.3);
+        let target = drop
+            .map(|(t, p, _, _)| (t, p))
             .or_else(|| self.caret_drop());
-        self.insert_files(paths.paths(), target, window, cx);
+        self.insert_files(paths, target, side, window, cx);
+    }
+
+    /// A new picture (dropped, pasted or picked) takes 设置 › 编辑 › 插入图片的默认宽度: its own
+    /// size (no wider than the page), or 25 / 50 / 75 / 100% of the page's width; and 插入图片的对齐方式.
+    pub(super) fn size_new_image(&self, b: &mut Block) {
+        if !matches!(b.kind, BlockKind::Image { .. }) {
+            return;
+        }
+        // 插入图片的对齐方式 (#606): centred unless set to the left.
+        if crate::settings::prefs().image_align == "left" {
+            b.align = Align::Left
+        }
+        let BlockKind::Image { width, share, .. } = &mut b.kind else {
+            return;
+        };
+        let page = self.content_width();
+        let part = match crate::settings::prefs().image_width.as_str() {
+            "25" => 0.25,
+            "half" | "50" => 0.5,
+            "75" => 0.75,
+            "fit" | "100" => 1.,
+            _ => return,
+        };
+        // a share of the page (as 25 / 50 / 75 / 100% on its bar), so it shows so on every device
+        *width = Some((page * part).round());
+        *share = Some(part);
+    }
+
+    /// Pictures inserted together (#603) — picked, dropped or pasted at once — as a small gallery:
+    /// rows of three side by side, each opening in the viewer, whose ← → go through them all.
+    /// Not inside a column (no grid goes there) nor in a Markdown file (it keeps no columns).
+    pub(super) fn gallery(&self, blocks: Vec<Block>, at: Option<BlockId>) -> Vec<Block> {
+        let pictures = blocks
+            .iter()
+            .filter(|b| matches!(b.kind, BlockKind::Image { .. }))
+            .count();
+        if pictures < 2
+            || pictures != blocks.len()
+            || self.markdown
+            || at.is_some_and(|t| self.core.in_columns(t))
+        {
+            return blocks;
+        }
+        fdl_core::editor::core::picture_rows(blocks, 3)
+    }
+
+    /// The picture whose left or right edge `p` is at, the side (true: left) and the upright line:
+    /// pictures dropped there make a row with it.
+    fn picture_side_at(&self, p: Point<Pixels>) -> Option<(BlockId, bool, Bounds<Pixels>)> {
+        if !self.list.viewport_bounds().contains(&p) {
+            return None;
+        }
+        self.img.boxes.borrow().iter().find_map(|(&target, b)| {
+            if !self.core.takes_images_beside(target) {
+                return None;
+            }
+            let edge = b.size.width * 0.25;
+            let mid = p.y > b.top() + b.size.height * 0.2 && p.y < b.bottom() - b.size.height * 0.2;
+            let left = p.x >= b.left() - px(24.) && p.x <= b.left() + edge;
+            let right = p.x >= b.right() - edge && p.x <= b.right() + px(24.);
+            (mid && (left || right)).then(|| {
+                let x = if left {
+                    b.left() - px(4.)
+                } else {
+                    b.right() + px(2.)
+                };
+                (
+                    target,
+                    left,
+                    Bounds::from_corners(point(x, b.top()), point(x + px(2.), b.bottom())),
+                )
+            })
+        })
     }
 
     /// Where files go without a drop line: after the caret's block (before the first, from the title).
@@ -3530,10 +4186,12 @@ impl Editor {
     }
 
     /// Files dropped or pasted, at `target`: pictures become image blocks, anything else an attachment after them.
+    /// `side`: beside the target picture (true: on its left), the pictures in a row with it.
     pub(super) fn insert_files(
         &mut self,
         paths: &[PathBuf],
         target: Option<(BlockId, DropPlace)>,
+        side: Option<bool>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -3543,7 +4201,7 @@ impl Editor {
                 .and_then(|s| s.to_str())
                 .unwrap_or_default()
                 .to_ascii_lowercase();
-            FORMATS.contains(&ext.as_str())
+            takes(&ext)
         });
         let mut blocks = vec![];
         let mut err = None;
@@ -3560,10 +4218,22 @@ impl Editor {
             let after = blocks.last().map(|b| (b.id, DropPlace::After)).or(target);
             self.import_files(others.into_iter().cloned().collect(), after, window, cx);
         }
+        for b in &mut blocks {
+            self.size_new_image(b)
+        }
         let Some(last) = blocks.last().map(|b| b.id) else {
             return cx.notify();
         };
+        let beside = match (target, side) {
+            (Some((t, _)), Some(before)) if self.core.takes_images_beside(t) => Some((t, before)),
+            _ => None,
+        };
+        if beside.is_none() {
+            blocks = self.gallery(blocks, target.map(|(t, _)| t))
+        }
         match target {
+            _ if let Some((t, before)) = beside
+                && self.core.insert_images_beside(blocks.clone(), t, before) => {}
             Some((t, place)) => self.core.insert_blocks_at(blocks, t, place),
             None => {
                 self.core.checkpoint(EditKind::Other);
@@ -3581,6 +4251,15 @@ impl Editor {
 
     /// Fetches queued remote images into the cache (`curl`, off the main thread).
     pub(super) fn start_downloads(&mut self, cx: &mut Context<Self>) {
+        // A few at a time (#607): a long article pasted at once asked one image host for dozens of
+        // pictures together, and those past what it allows failed. The rest start as these land.
+        let busy = self
+            .img
+            .remote
+            .borrow()
+            .values()
+            .filter(|s| **s == Remote::Pending)
+            .count();
         let queued: Vec<String> = self
             .img
             .remote
@@ -3588,6 +4267,7 @@ impl Editor {
             .iter()
             .filter(|(_, s)| **s == Remote::Queued)
             .map(|(u, _)| u.clone())
+            .take(MAX_DOWNLOADS.saturating_sub(busy))
             .collect();
         for url in queued {
             self.img
@@ -3596,9 +4276,10 @@ impl Editor {
                 .insert(url.clone(), Remote::Pending);
             let dest = self.img.remote_path(&url);
             let u = url.clone();
+            let refs = referers(&u);
             let task = cx
                 .background_executor()
-                .spawn(async move { download(&u, &dest) });
+                .spawn(async move { fetch(&u, &dest, &refs, FETCH_FOR) });
             cx.spawn(async move |this, cx| {
                 let ok = task.await;
                 let _ = this.update(cx, |e, cx| {
@@ -3623,6 +4304,46 @@ impl Editor {
 /// document may be closed before the download lands, and is relinked the
 /// next time an editor opens it.
 static PASTED: std::sync::Mutex<Vec<(String, Option<PathBuf>)>> = std::sync::Mutex::new(Vec::new());
+
+/// The page each pasted web picture was copied from (`clipboard::clipboard_source_url`), for its Referer.
+static PAGES: std::sync::Mutex<Vec<(String, String)>> = std::sync::Mutex::new(Vec::new());
+
+/// Remembers `page` as where these pasted pictures came from.
+pub(super) fn note_pasted_page(urls: &[String], page: Option<String>) {
+    let Some(page) = page else { return };
+    let mut pages = PAGES.lock().unwrap_or_else(|e| e.into_inner());
+    for u in urls {
+        pages.retain(|(x, _)| x != u);
+        pages.push((u.clone(), page.clone()));
+    }
+}
+
+/// The Referers a picture is fetched with, in turn (#626): the page it was copied from, else its own
+/// site (`https://host/`: WordPress and 公众号-style hotlink guards take their own site), then none
+/// (hosts that take only an empty one).
+fn referers(url: &str) -> Vec<Option<String>> {
+    let page = PAGES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .find(|(u, _)| u == url)
+        .map(|(_, p)| p.clone());
+    let site = url.split_once("://").and_then(|(scheme, rest)| {
+        let host = rest
+            .split(['/', '?', '#'])
+            .next()
+            .filter(|h| !h.is_empty())?;
+        Some(format!("{scheme}://{host}/"))
+    });
+    let mut out: Vec<Option<String>> = vec![];
+    for r in [page, site].into_iter().flatten() {
+        if !out.contains(&Some(r.clone())) {
+            out.push(Some(r))
+        }
+    }
+    out.push(None);
+    out
+}
 
 impl Editor {
     /// Queues pasted web images for download now (not only once scrolled
@@ -3724,9 +4445,19 @@ fn remote_srcs(blocks: &[Block], out: &mut Vec<String>) {
     }
 }
 
+/// Bytes that begin as an SVG document does (after any XML declaration, doctype or comment).
+fn looks_svg(bytes: &[u8]) -> bool {
+    let head = String::from_utf8_lossy(&bytes[..bytes.len().min(1024)]);
+    let head = head.trim_start_matches('\u{feff}').trim_start();
+    head.starts_with("<svg") || (head.starts_with('<') && head.contains("<svg"))
+}
+
 /// A downloaded remote image (no extension in the cache) as a new asset.
 fn adopt_file(cached: &Path) -> Option<PathBuf> {
     let bytes = fdl_core::vfs::read(cached).ok()?;
+    if looks_svg(&bytes) {
+        return store_image(&bytes, "svg").ok();
+    }
     let ext = match image::guess_format(&bytes).ok()? {
         image::ImageFormat::Png => "png",
         image::ImageFormat::Jpeg => "jpg",
@@ -3741,9 +4472,41 @@ fn adopt_file(cached: &Path) -> Option<PathBuf> {
 /// Some image hosts refuse requests that don't look like a browser — 知乎's
 /// zhimg.com answers `curl/8.x` with 403 before it even looks at the path — so
 /// the fetch goes out with a browser's User-Agent.
+/// Remote pictures fetched at once; the others wait their turn.
+const MAX_DOWNLOADS: usize = 4;
+
 const BROWSER_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36";
 
-fn download(url: &str, dest: &Path) -> bool {
+/// The longest one picture takes, every Referer and retry together (#683): each try had a minute of its own, and
+/// curl waits as long as a busy host's Retry-After says, so a few pictures spun on and the rest waited behind them.
+/// Past it a picture is 加载失败, with its 重试.
+const FETCH_FOR: std::time::Duration = std::time::Duration::from_secs(90);
+
+/// `url` into `dest`, with each of `refs` in turn until one works or `within` is over.
+fn fetch(url: &str, dest: &Path, refs: &[Option<String>], within: std::time::Duration) -> bool {
+    let until = Instant::now() + within;
+    refs.iter()
+        .any(|r| Instant::now() < until && download(url, dest, r.as_deref(), until))
+}
+
+/// Waits for `child`, ended once `until` is past; whether it did its work.
+fn finished(mut child: std::process::Child, until: Instant) -> bool {
+    loop {
+        match child.try_wait() {
+            Ok(Some(s)) => return s.success(),
+            Ok(None) if Instant::now() < until => {
+                std::thread::sleep(std::time::Duration::from_millis(40))
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return false;
+            }
+        }
+    }
+}
+
+fn download(url: &str, dest: &Path, referer: Option<&str>, until: Instant) -> bool {
     let Some(dir) = dest.parent() else {
         return false;
     };
@@ -3772,12 +4535,23 @@ fn download(url: &str, dest: &Path) -> bool {
         "=http,https",
         "--proto-redir",
         "=http,https",
+        "--connect-timeout",
+        "15",
         "--max-time",
         "60",
+        "--speed-time",
+        "20",
+        "--speed-limit",
+        "1",
+        "--retry",
+        "2",
+        "--retry-delay",
+        "1",
         "-A",
         BROWSER_UA,
-        "--",
     ])
+    .args(referer.map(|r| ["-e", r]).into_iter().flatten())
+    .arg("--")
     .arg(url)
     .stdin(std::process::Stdio::null())
     .stdout(file)
@@ -3788,14 +4562,15 @@ fn download(url: &str, dest: &Path) -> bool {
         use std::os::windows::process::CommandExt;
         curl.creation_flags(0x0800_0000);
     }
-    let fetched = curl.status().is_ok_and(|s| s.success());
+    let fetched = curl.spawn().is_ok_and(|c| finished(c, until));
     drop(curl);
     let ok = fetched
-        && image::ImageReader::open(&tmp)
+        && (image::ImageReader::open(&tmp)
             .ok()
             .and_then(|r| r.with_guessed_format().ok())
             .and_then(|r| r.into_dimensions().ok())
             .is_some()
+            || fdl_core::vfs::read(&tmp).is_ok_and(|b| looks_svg(&b) && svg_size(&b).is_some()))
         && fdl_core::vfs::rename(&tmp, dest).is_ok();
     if !ok {
         let _ = fdl_core::vfs::remove_file(&tmp);
@@ -3851,7 +4626,8 @@ pub(crate) fn clipboard_image_data(
         ImageFormat::Gif => "gif",
         ImageFormat::Webp => "webp",
         ImageFormat::Bmp => "bmp",
-        ImageFormat::Svg | ImageFormat::Ico | ImageFormat::Pnm => return Err(BAD_FORMAT),
+        ImageFormat::Svg => "svg",
+        ImageFormat::Ico | ImageFormat::Pnm => return Err(BAD_FORMAT),
         ImageFormat::Tiff => {
             let im = image::ImageReader::with_format(
                 std::io::Cursor::new(&img.bytes),
@@ -3877,14 +4653,21 @@ fn image_block_named(
     name: Option<&str>,
 ) -> Result<Block, &'static str> {
     let path = store_image_in(assets, bytes, ext, name)?;
+    // An SVG's PNG is drawn at twice its size or more: shown at the SVG's own width.
+    let width = if is_svg_ext(&ext.to_ascii_lowercase()) {
+        svg_size(bytes).map(|(w, _)| w.round())
+    } else {
+        None
+    };
     let mut b = Block::new(
         BlockKind::Image {
             src_kind: "src".into(),
             src: path.to_string_lossy().to_string(),
-            width: None,
+            width,
             height: None,
             caption: None,
             crop: None,
+            share: None,
         },
         RichText::default(),
     );
@@ -3915,13 +4698,21 @@ fn store_image_in(
     ext: &str,
     name: Option<&str>,
 ) -> Result<PathBuf, &'static str> {
-    let ext = ext.to_ascii_lowercase();
-    if !FORMATS.contains(&ext.as_str()) {
+    let mut ext = ext.to_ascii_lowercase();
+    if !takes(&ext) {
         return Err(BAD_FORMAT);
     }
     if bytes.len() as u64 > MAX_BYTES {
         return Err(TOO_BIG);
     }
+    let drawn;
+    let bytes = if is_svg_ext(&ext) {
+        drawn = svg_to_png(bytes)?;
+        ext = "png".into();
+        &drawn[..]
+    } else {
+        bytes
+    };
     image::ImageReader::new(std::io::Cursor::new(bytes))
         .with_guessed_format()
         .ok()
@@ -3964,7 +4755,7 @@ pub(crate) fn image_block_from_file_in(assets: &Path, p: &Path) -> Result<Block,
         .and_then(|s| s.to_str())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    if !p.fs_is_file() || !FORMATS.contains(&ext.as_str()) {
+    if !p.fs_is_file() || !takes(&ext) {
         return Err(BAD_FORMAT);
     }
     if fdl_core::vfs::metadata(p).map(|m| m.len()).unwrap_or(0) > MAX_BYTES {
@@ -4008,7 +4799,7 @@ pub(crate) fn is_local_image_file(p: &Path) -> bool {
         .and_then(|x| x.to_str())
         .unwrap_or_default()
         .to_ascii_lowercase();
-    p.fs_is_absolute() && FORMATS.contains(&ext.as_str()) && p.fs_is_file()
+    p.fs_is_absolute() && takes(&ext) && p.fs_is_file()
 }
 
 /// File name of a remote image's download in `assets/remote`.
@@ -4054,8 +4845,15 @@ pub(crate) fn localize_images_in(assets: &Path, blocks: &mut Vec<Block>) {
                 .next()
                 .unwrap_or_default()
                 .replace("jpeg", "jpg");
-            let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(payload.trim()) else {
-                return false;
+            let bytes = if head.contains(";base64") || !is_svg_ext(&ext) {
+                let Ok(bytes) = base64::engine::general_purpose::STANDARD.decode(payload.trim())
+                else {
+                    return false;
+                };
+                bytes
+            } else {
+                // `data:image/svg+xml,%3Csvg…` / `;utf8,<svg…`: the SVG written out.
+                fdl_core::paste::percent_decode_str(payload).into_bytes()
             };
             image_block_named(assets, &bytes, &ext, None)
         } else if let Some(file) = local_file(src) {
@@ -4096,30 +4894,236 @@ pub(crate) fn localize_images_in(assets: &Path, blocks: &mut Vec<Block>) {
 #[cfg(test)]
 mod tests {
     use super::{
-        BAD_DIMS, cap, clipboard_image_data, decode_kept, decode_png, local_file, local_image_path,
-        pasted_remote,
+        BAD_DIMS, cap, clipboard_image_data, decode_kept, decode_png, image_block_from_file_in,
+        image_block_named, is_image_name, is_local_image_file, is_svg_text, local_file,
+        local_image_path, localize_images_in, looks_svg, pasted_remote,
     };
     use crate::model::{Block, BlockKind, RichText};
+    use base64::Engine as _;
     use gpui::ImageFormat;
 
-    /// #544: the toolbar's path keeps its two ends, is from the top-level folder when it is in it.
-    #[test]
-    fn image_path_shown_from_its_folder_and_cut_in_the_middle() {
-        use std::path::Path;
+    /// #683: a host that never answers, or says to come back in ten minutes, fails in time; nothing is left behind.
+
+    #[core::prelude::v1::test]
+    fn a_picture_that_never_comes_fails_in_time() {
+        use std::io::{Read, Write};
+        for reply in [
+            "",
+            "HTTP/1.1 503 Busy\r\nRetry-After: 600\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        ] {
+            let host = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            let url = format!("http://{}/a.png", host.local_addr().unwrap());
+            std::thread::spawn(move || {
+                let mut held = vec![];
+                for c in host.incoming().flatten() {
+                    let mut c = c;
+                    let _ = c.read(&mut [0; 1024]);
+                    let _ = c.write_all(reply.as_bytes());
+                    if reply.is_empty() {
+                        held.push(c)
+                    }
+                }
+            });
+            let dir = fdl_core::vfs::TestDir::new("quiet-fetch");
+            let cache = dir.join("cache");
+            let start = std::time::Instant::now();
+            assert!(!super::fetch(
+                &url,
+                &cache.join("a.png"),
+                &[Some("http://a.b/".into()), None],
+                std::time::Duration::from_secs(2)
+            ));
+            assert!(
+                start.elapsed() < std::time::Duration::from_secs(10),
+                "{:?}",
+                start.elapsed()
+            );
+            assert_eq!(
+                std::fs::read_dir(&cache).unwrap().count(),
+                0,
+                "no part left"
+            );
+        }
+    }
+
+    /// #674: an animated WebP keeps its frames and their times, shrunk like a still; a still one is one frame.
+    #[core::prelude::v1::test]
+    fn animated_webps_keep_their_frames() {
+        let still = |c: [u8; 4]| {
+            let mut out = vec![];
+            image::codecs::webp::WebPEncoder::new_lossless(&mut out)
+                .encode(&c.repeat(40 * 20), 40, 20, image::ExtendedColorType::Rgba8)
+                .unwrap();
+            out
+        };
+        let (red, blue) = (still([255, 0, 0, 255]), still([0, 0, 255, 255]));
+        let chunk = |name: &[u8; 4], data: &[u8]| {
+            let mut c = name.to_vec();
+            c.extend((data.len() as u32).to_le_bytes());
+            c.extend(data);
+            if data.len() % 2 == 1 {
+                c.push(0)
+            }
+            c
+        };
+        let u24 = |n: u32| n.to_le_bytes()[..3].to_vec();
+        // The still files' own image chunk (after RIFF, size, WEBP), framed.
+        let frame = |f: &[u8], ms: u32| {
+            chunk(
+                b"ANMF",
+                &[
+                    u24(0),
+                    u24(0),
+                    u24(39),
+                    u24(19),
+                    u24(ms),
+                    vec![0],
+                    f[12..].to_vec(),
+                ]
+                .concat(),
+            )
+        };
+        let body = [
+            b"WEBP".to_vec(),
+            chunk(b"VP8X", &[vec![0x12, 0, 0, 0], u24(39), u24(19)].concat()),
+            chunk(b"ANIM", &[0; 6]),
+            frame(&red, 80),
+            frame(&blue, 200),
+        ]
+        .concat();
+        let dir = fdl_core::vfs::TestDir::new("quiet-webp");
+        let (moving, one) = (dir.join("a.webp"), dir.join("b.webp"));
+        std::fs::write(&moving, chunk(b"RIFF", &body)).unwrap();
+        std::fs::write(&one, &red).unwrap();
+        for (cap, w) in [(0, 40), (10, 10)] {
+            let im = decode_kept(&moving, cap).unwrap();
+            assert_eq!((im.frame_count(), im.size(0).width.0), (2, w), "cap {cap}");
+            assert_eq!(
+                [0, 1].map(|i| im.delay(i).numer_denom_ms().0 / im.delay(i).numer_denom_ms().1),
+                [80, 200]
+            );
+            // BGRA (the decoder's blending may round a channel down by one)
+            for (i, want) in [[0u8, 0, 255, 255], [255, 0, 0, 255]].iter().enumerate() {
+                assert!(
+                    im.as_bytes(i).unwrap()[..4]
+                        .iter()
+                        .zip(want)
+                        .all(|(a, b)| a.abs_diff(*b) <= 1),
+                    "frame {i}"
+                );
+            }
+        }
+        assert_eq!(decode_kept(&one, 0).unwrap().frame_count(), 1);
+    }
+
+    /// #648: an SVG file, a `data:` SVG written out or in base64, and SVG code become a PNG drawn
+    /// sharp from it, shown at the SVG's own width; an empty one is refused.
+    #[core::prelude::v1::test]
+    fn svg_pictures_come_in_as_sharp_pngs() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60"><rect width="120" height="60" fill="#3b82f6"/><circle cx="30" cy="30" r="20" fill="#fff"/></svg>"##;
+        let dir = fdl_core::vfs::TestDir::new("quiet-svg");
+        let assets = dir.join(".assets");
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("logo.svg");
+        std::fs::write(&file, svg).unwrap();
+        assert!(is_local_image_file(&file) && is_image_name(&file));
+        let check = |b: &Block| {
+            let BlockKind::Image { src, width, .. } = &b.kind else {
+                panic!("not a picture")
+            };
+            assert!(src.ends_with(".png"), "{src}");
+            assert_eq!(*width, Some(120.));
+            let (w, h) = image::image_dimensions(src).unwrap();
+            assert_eq!(
+                (w, h),
+                (512, 256),
+                "twice its size, at least 512 on the long side"
+            );
+            let px = image::open(src).unwrap().to_rgba8();
+            assert_eq!(px.get_pixel(2, 2).0, [0x3b, 0x82, 0xf6, 255]);
+            assert_eq!(px.get_pixel(128, 128).0, [255, 255, 255, 255]);
+        };
+        check(&image_block_from_file_in(&assets, &file).unwrap());
+        let percent = svg
+            .replace('<', "%3C")
+            .replace('>', "%3E")
+            .replace('#', "%23")
+            .replace('"', "'");
+        let b64 = base64::engine::general_purpose::STANDARD.encode(svg);
+        for src in [
+            format!("data:image/svg+xml,{percent}"),
+            format!("data:image/svg+xml;utf8,{svg}").replace('#', "%23"),
+            format!("data:image/svg+xml;base64,{b64}"),
+        ] {
+            let mut blocks = vec![Block::new(
+                BlockKind::Image {
+                    src_kind: "src".into(),
+                    src,
+                    width: None,
+                    height: None,
+                    caption: None,
+                    crop: None,
+                    share: None,
+                },
+                RichText::default(),
+            )];
+            localize_images_in(&assets, &mut blocks);
+            assert_eq!(blocks.len(), 1);
+            check(&blocks[0]);
+        }
+        assert!(is_svg_text(&format!("<?xml version=\"1.0\"?>\n{svg}\n")));
+        assert!(!is_svg_text("<svg> is how a picture starts"));
+        check(&image_block_named(&assets, svg.as_bytes(), "svg", None).unwrap());
+        assert!(
+            looks_svg(format!("<?xml version=\"1.0\"?><!-- x -->{svg}").as_bytes())
+                && !looks_svg(b"\x89PNG")
+        );
+        assert!(
+            image_block_named(
+                &assets,
+                br#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>"#,
+                "svg",
+                None
+            )
+            .is_err()
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// #626: a pasted picture is fetched with the page it came from as the Referer, then its own site,
+    /// then none; one the browser named no page for, its site then none.
+    #[core::prelude::v1::test]
+    fn pasted_pictures_fetch_with_their_page_then_their_site() {
+        let u = "https://www.gndown.com/wp-content/uploads/2025/06/df12507bdd3bb35.png".to_string();
+        assert_eq!(
+            super::referers(&u),
+            [Some("https://www.gndown.com/".to_string()), None]
+        );
+        super::note_pasted_page(
+            std::slice::from_ref(&u),
+            Some("https://www.gndown.com/14712.html".into()),
+        );
+        assert_eq!(
+            super::referers(&u),
+            [
+                Some("https://www.gndown.com/14712.html".to_string()),
+                Some("https://www.gndown.com/".to_string()),
+                None
+            ]
+        );
+        assert_eq!(
+            super::referers("http://a.b:8080?x=1"),
+            [Some("http://a.b:8080/".to_string()), None]
+        );
+    }
+
+    /// A missing picture's long path keeps its two ends; 在访达中显示 finds the nearest folder there (#544).
+    #[core::prelude::v1::test]
+    fn image_path_cut_in_the_middle() {
         assert_eq!(super::cut_middle("abcdef", 6), "abcdef");
         assert_eq!(super::cut_middle("media/0123456789.png", 9), "media….png");
         assert_eq!(super::cut_middle("日本語のファイル名", 4), "日本…ル名");
-        let root = Path::new("/notes/vault");
-        let sep = if cfg!(windows) { "\\" } else { "/" };
-        assert_eq!(
-            super::shown_path(&root.join(".assets").join("a.png"), root),
-            format!(".assets{sep}a.png")
-        );
-        assert_eq!(
-            super::shown_path(Path::new("/elsewhere/a.png"), root),
-            crate::copy_path::shown(Path::new("/elsewhere/a.png"))
-        );
-        let dir = std::env::temp_dir().join(format!("img-nearest-{}", std::process::id()));
+        let dir = fdl_core::vfs::TestDir::new("img-nearest");
         std::fs::create_dir_all(dir.join("media")).unwrap();
         assert_eq!(
             super::nearest_dir(&dir.join("media").join("gone").join("x.png")),
@@ -4130,9 +5134,8 @@ mod tests {
 
     /// #515: an 8×4 JPEG whose EXIF says turn 90° clockwise (a phone's portrait shot) shows 4×8, as
     /// its size for layout says too; its left half (blue) ends up on top.
-    #[test]
+    #[core::prelude::v1::test]
     fn exif_orientation_turns_a_photo() {
-        use base64::Engine;
         let jpeg = base64::engine::general_purpose::STANDARD.decode("/9j/4AAQSkZJRgABAQAAAQABAAD/4QAiRXhpZgAATU0AKgAAAAgAAQESAAMAAAABAAYAAAAAAAD/2wBDAAIBAQEBAQIBAQECAgICAgQDAgICAgUEBAMEBgUGBgYFBgYGBwkIBgcJBwYGCAsICQoKCgoKBggLDAsKDAkKCgr/2wBDAQICAgICAgUDAwUKBwYHCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgr/wAARCAAEAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAAAgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXGx8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREAAgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPExcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwD4D+Bf/MU/7Yf+1KKKKn6SX/J6c1/7gf8AqNRP7x8AP+TR5b/3G/8AUiqf/9k=").unwrap();
         assert_eq!(
             super::orientation_of(&jpeg),
@@ -4142,7 +5145,7 @@ mod tests {
             super::orientation_of(b"\x89PNG\r\n\x1a\n"),
             image::metadata::Orientation::NoTransforms
         );
-        let dir = std::env::temp_dir().join(format!("exif-turn-{}", std::process::id()));
+        let dir = fdl_core::vfs::TestDir::new("exif-turn");
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("portrait.jpg");
         std::fs::write(&path, &jpeg).unwrap();
@@ -4176,13 +5179,14 @@ mod tests {
                 height: None,
                 caption: None,
                 crop: None,
+                share: None,
             },
             RichText::default(),
         )
     }
 
     /// #220: pasted web images to fetch, nested ones too, each once; local and inline ones stay out.
-    #[test]
+    #[core::prelude::v1::test]
     fn finds_pasted_remote_images() {
         let mut quote = Block::text("q");
         quote.children = vec![img("https://f.cn/a?code=1"), img("/tmp/x.png")];
@@ -4212,12 +5216,10 @@ mod tests {
     /// Hosts that refuse non-browser agents (zhimg.com answers `curl/8.x`
     /// with 403) must see a browser's User-Agent on the fetch; a served
     /// picture comes back and lands in the cache.
-    #[test]
+    #[core::prelude::v1::test]
     #[cfg(unix)]
     fn downloads_go_out_with_a_browser_user_agent() {
-        use fdl_core::vfs::PathExt as _;
-        use std::io::{Read, Write};
-        let dir = std::env::temp_dir().join(format!("qmd-img-dl-{}", fdl_core::vfs::process_id()));
+        let dir = fdl_core::vfs::TestDir::new("qmd-img-dl");
         std::fs::create_dir_all(&dir).unwrap();
         let body = std::fs::read(photo(&dir, 8, 8)).unwrap();
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
@@ -4245,7 +5247,9 @@ mod tests {
         let dest = dir.join("out");
         assert!(super::download(
             &format!("http://127.0.0.1:{port}/x"),
-            &dest
+            &dest,
+            None,
+            std::time::Instant::now() + super::FETCH_FOR
         ));
         let ua = rx.recv().unwrap();
         assert!(ua.starts_with("user-agent: mozilla/5.0"), "got: {ua:?}");
@@ -4253,7 +5257,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn caps_round_up_in_steps() {
         assert_eq!(
             (
@@ -4270,10 +5274,9 @@ mod tests {
 
     /// Shrunk at decode (the JPEG at most 15% under the cap), never above it;
     /// the hollow copy keeps id and size.
-    #[test]
+    #[core::prelude::v1::test]
     fn pictures_decode_at_their_shown_size() {
-        let dir =
-            fdl_core::vfs::temp_dir().join(format!("qmd-pic-{}", fdl_core::vfs::process_id()));
+        let dir = fdl_core::vfs::TestDir::new("qmd-pic");
         fdl_core::vfs::create_dir_all(&dir).unwrap();
         let p = photo(&dir, 4032, 3024);
         for (c, long) in [(2048, 2016), (512, 504), (384, 384)] {
@@ -4295,10 +5298,9 @@ mod tests {
     /// PNGs shrink row by row to the same size as `thumbnail_exact`, and close
     /// to its pixels, whatever the color type; small or interlaced ones are
     /// left to `image`.
-    #[test]
+    #[core::prelude::v1::test]
     fn pngs_shrink_while_streaming() {
-        let dir =
-            fdl_core::vfs::temp_dir().join(format!("qmd-png-{}", fdl_core::vfs::process_id()));
+        let dir = fdl_core::vfs::TestDir::new("qmd-png");
         fdl_core::vfs::create_dir_all(&dir).unwrap();
         let px = |x: u32, y: u32| {
             image::Rgba([
@@ -4341,9 +5343,9 @@ mod tests {
         let _ = fdl_core::vfs::remove_dir_all(&dir);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn local_image_path_takes_only_existing_image_files() {
-        let dir = std::env::temp_dir().join(format!("fdl-imgpath-{}", uuid::Uuid::new_v4()));
+        let dir = fdl_core::vfs::TestDir::new("fdl-imgpath");
         std::fs::create_dir_all(&dir).unwrap();
         let png = dir.join("shot.png");
         std::fs::write(&png, b"not decoded, only named").unwrap();
@@ -4367,7 +5369,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn clipboard_tiff_preserves_pixels_as_png() {
         let pixels =
             image::RgbaImage::from_raw(2, 1, vec![255, 0, 0, 255, 0, 80, 255, 128]).unwrap();
@@ -4386,13 +5388,13 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn clipboard_invalid_tiff_is_rejected() {
         let img = gpui::Image::from_bytes(ImageFormat::Tiff, b"broken tiff".to_vec());
         assert_eq!(clipboard_image_data(&img).unwrap_err(), BAD_DIMS);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn clipboard_gif_keeps_original_bytes() {
         let img = gpui::Image::from_bytes(ImageFormat::Gif, b"GIF89a".to_vec());
         let (bytes, ext) = clipboard_image_data(&img).unwrap();
@@ -4403,7 +5405,7 @@ mod tests {
 
     /// An absolute path is a local file on every platform's own terms (Windows'
     /// `C:\…` and `C:/…` too), so an import copies it in; URLs and relative paths are not.
-    #[test]
+    #[core::prelude::v1::test]
     fn local_file_takes_every_absolute_path() {
         let here = std::env::temp_dir().join("pic.png");
         assert_eq!(local_file(&here.to_string_lossy()), Some(here.clone()));
@@ -4422,7 +5424,7 @@ mod tests {
             Some(std::path::PathBuf::from("/tmp/a b.png"))
         );
         // Obsidian's `?lastModify=…`: off when only the name without it is a file.
-        let dir = std::env::temp_dir().join(format!("quiet-query-{}", uuid::Uuid::new_v4()));
+        let dir = fdl_core::vfs::TestDir::new("quiet-query");
         std::fs::create_dir_all(&dir).unwrap();
         let pic = dir.join("fig 1.png");
         std::fs::write(&pic, b"png").unwrap();

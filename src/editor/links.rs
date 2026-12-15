@@ -27,6 +27,12 @@ pub struct DocRef {
     pub glyph: Option<&'static str>,
     pub modified: u64,
     pub opened: u64,
+    /// Its 属性 aliases: @ finds it by them too.
+    pub aliases: Vec<String>,
+    /// The folders it is in, as one line ("工作 › 招商", `entries::path_line`); empty for a top-level folder.
+    pub path: String,
+    /// A top-level folder: @ lists it after the rest, seldom what is mentioned.
+    pub top: bool,
 }
 
 /// A document linking here, with the paragraphs that do.
@@ -141,32 +147,23 @@ fn glyph_tile(glyph: &str, size: f32) -> Div {
         .child(crate::ui::icon(glyph, size * 0.625, Theme::bg_body()))
 }
 
-/// A document's glyph in the @ panels: its emoji, the folder tile, or the blue page.
+/// A document's glyph in the @ panels, as the sidebar draws it: its emoji, else the grey
+/// outline glyph of a folder, a page or a file titled by its name (画板, 数据表, Markdown).
 pub(super) fn doc_avatar(d: &DocRef, size: f32) -> AnyElement {
-    if d.folder {
-        return folder_avatar(size).into_any_element();
+    let slot = div()
+        .flex_none()
+        .size(px(size))
+        .flex()
+        .items_center()
+        .justify_center();
+    let grey = crate::design::color::muted_foreground();
+    match (&d.icon, d.glyph) {
+        _ if d.folder => slot.child(crate::ui::icon("folder", size, grey)),
+        (_, Some(g)) => slot.child(crate::ui::icon(g, size, grey)),
+        (Some(e), None) => slot.text_size(px(size * 0.875)).child(e.clone()),
+        (None, None) => slot.child(crate::ui::icon("doc", size, grey)),
     }
-    if let Some(g) = d.glyph {
-        return glyph_tile(g, size).into_any_element();
-    }
-    match &d.icon {
-        Some(e) => div()
-            .size(px(size))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .text_size(px(size * 0.75))
-            .child(e.clone())
-            .into_any_element(),
-        None => div()
-            .relative()
-            .flex_none()
-            .size(px(size))
-            .child(icon("doc-blue", size, Theme::primary_500()).absolute())
-            .child(icon("doc-blue-lines", size, Theme::bg_body()).absolute())
-            .into_any_element(),
-    }
+    .into_any_element()
 }
 
 impl Links {
@@ -334,13 +331,20 @@ impl Editor {
             .cloned()
             .collect();
         if q.is_empty() {
-            out.sort_by(|a, b| b.opened.cmp(&a.opened).then(b.modified.cmp(&a.modified)));
+            out.sort_by(|a, b| {
+                a.top
+                    .cmp(&b.top)
+                    .then(b.opened.cmp(&a.opened))
+                    .then(b.modified.cmp(&a.modified))
+            });
         } else {
             out.retain(|d| {
                 let t = display_title(&d.title);
-                t.to_lowercase().contains(&q) || fdl_core::spell::matches(&t, &q)
+                t.to_lowercase().contains(&q)
+                    || fdl_core::spell::matches(&t, &q)
+                    || d.aliases.iter().any(|a| a.to_lowercase().contains(&q))
             });
-            out.sort_by_key(|e| std::cmp::Reverse(e.modified));
+            out.sort_by_key(|e| (e.top, std::cmp::Reverse(e.modified)));
         }
         out.truncate(20);
         out
@@ -406,8 +410,8 @@ impl Editor {
         self.changed(window, cx);
     }
 
-    /// 280 wide, the documents as 48px options, in the editor's list
-    /// popover (grey row highlight).
+    /// 320 wide, one compact row per document (feishu's and Notion's @ menus): the grey glyph,
+    /// the title and, faint at the right, the folders it is in.
     pub(super) fn mention_panel(
         &self,
         window: &Window,
@@ -475,11 +479,11 @@ impl Editor {
                     strikethrough: None,
                 })
                 .collect();
-            let avatar = doc_avatar(&d, 32.);
+            let avatar = doc_avatar(&d, 16.);
+            let path = d.path.clone();
             let pick = d.clone();
             list = list.child(
                 MenuItem::new(("mention", k))
-                    .h(px(48.))
                     .selected(k == m.selected)
                     .leading(avatar)
                     .on_mouse_move(cx.listener(move |e, _: &MouseMoveEvent, _, cx| {
@@ -502,9 +506,13 @@ impl Editor {
                             .flex_1()
                             .min_w_0()
                             .flex()
-                            .flex_col()
+                            .items_center()
+                            .gap(px(8.))
                             .child(
                                 div()
+                                    .min_w_0()
+                                    .flex_shrink_0()
+                                    .max_w(px(200.))
                                     .text_size(px(13.))
                                     .line_height(px(20.))
                                     .text_color(Theme::text())
@@ -513,21 +521,20 @@ impl Editor {
                             )
                             .child(
                                 div()
-                                    .text_size(px(11.))
-                                    .line_height(px(16.))
-                                    .text_color(Theme::text_placeholder())
-                                    .truncate()
-                                    .child(ui_text(crate::localized_format!(
-                                        "最近修改：{}",
-                                        "Last modified: {}",
-                                        crate::editor_ui::format_ago(d.modified)
-                                    ))),
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .justify_end()
+                                    .text_size(px(12.))
+                                    .line_height(px(20.))
+                                    .text_color(crate::design::color::muted_foreground())
+                                    .child(div().min_w_0().truncate().child(ui_text(path))),
                             ),
                     ),
             );
         }
         let el = Popover::new("mention-box")
-            .w(px(280.) + crate::design::scroll::room("mention-list", pad))
+            .w(px(320.) + crate::design::scroll::room("mention-list", pad))
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(list);
         let vh = f32::from(window.viewport_size().height);
@@ -950,7 +957,8 @@ mod tests {
 
     /// 子文档 comes first and is chosen when the page has children; without
     /// them it is not there and the old choice (反向引用 unless only 本文引用) holds.
-    #[test]
+
+    #[core::prelude::v1::test]
     fn children_tab_leads_when_there_are_children() {
         assert_eq!(Tab::shown(None, 3, 2, 1), Some(Tab::Children));
         assert_eq!(Tab::shown(None, 1, 0, 0), Some(Tab::Children));

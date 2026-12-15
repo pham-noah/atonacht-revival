@@ -84,10 +84,13 @@ impl Workspace {
                         title: String::new(),
                         icon: None,
                         body: Default::default(),
+                        props: None,
                         reminders: vec![],
                         links: vec![],
                         note: None,
                         top: String::new(),
+                        tags: vec![],
+                        aliases: vec![],
                     });
                     e.title = state.title.clone();
                     e.meta.folder = state.folder.then(|| state.title.clone());
@@ -431,11 +434,12 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let doc_keys = self.view == View::Doc
+        let doc_keys = (self.view == View::Doc
             && self
                 .editor
                 .as_ref()
-                .is_some_and(|e| e.read(cx).holds_focus(window, cx));
+                .is_some_and(|e| e.read(cx).holds_focus(window, cx)))
+            || self.folder_table_focused(window, cx);
         if !files_take_undo(
             self.rename.is_some() || self.search_open || self.move_dlg.is_some(),
             doc_keys,
@@ -786,6 +790,7 @@ mod tests {
     /// The report (2026-11-27): 创建副本 of a 数据库 on a folder's page, the copy opened and a cell edited,
     /// ⌘Z undid the 创建副本. Whatever the folders did last, the document's keys keep its ⌘Z, its own
     /// history spent or not; back in the sidebar or a folder's page, ⌘Z is the folders' again.
+
     #[core::prelude::v1::test]
     fn the_folders_undo_only_without_the_document() {
         let mut h = FileHistory::default();

@@ -38,6 +38,10 @@ A Quiet database file. Each of its tables is a SQL table of the same name; its c
 - Every other column can be edited directly, and rows, columns and tables added or removed: Quiet takes it all in the next time it reads the file, adding option names it has not seen.
 - Option colours, number and date formats, formulas and whether a field is a unique key (`unique`: a mark, duplicates are not refused) are in `_fields.options`; views (filter, sort, group, widths…) in `_views.config`; the order of tables in `_tables`.";
 
+/// Whether table files can be read and written here: always, where there is SQLite (the web
+/// build's `sqlite_remote.rs` answers for itself).
+pub const fn available() -> bool { true }
+
 /// Make the file (an error if it is there already) and write `base` to it.
 pub fn create(path: &Path, base: &Base) -> Result<()> {
     if path.exists() {
@@ -55,11 +59,12 @@ pub fn create(path: &Path, base: &Base) -> Result<()> {
         write(&tx, base, None)?;
         Ok(tx.commit()?)
     })();
-    if done.is_err() {
-        let _ = std::fs::remove_file(path);
-    }
+    if done.is_err() { let _ = std::fs::remove_file(path); } else { wrote(path) }
     done
 }
+
+/// SQLite writes the file itself, past `vfs`: told to `writers` here, so an agent's table edit is noted like its pages.
+fn wrote(path: &Path) { crate::writers::saw(crate::writers::Op::Write(path.to_path_buf())) }
 
 /// Write what `dirty` says changed, in one transaction. Nothing changed:
 /// the file is not touched. (A file that went missing is written whole.)
@@ -73,7 +78,9 @@ pub fn save(path: &Path, base: &Base, dirty: &Dirty) -> Result<()> {
     )?;
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     write(&tx, base, Some(dirty))?;
-    Ok(tx.commit()?)
+    tx.commit()?;
+    wrote(path);
+    Ok(())
 }
 
 /// Something that changes whenever the file does, to notice another
@@ -655,6 +662,7 @@ pub fn rewrite_notes(path: &Path, f: impl Fn(&str) -> Option<String>) -> Result<
         }
     }
     tx.commit()?;
+    wrote(path);
     Ok(changes.len())
 }
 
@@ -676,9 +684,7 @@ pub fn replace_text(path: &Path, from: &str, to: &str) -> Result<usize> {
     }
     tx.commit()?;
     // the old text gone from the file too, not left in its free pages
-    if n > 0 {
-        conn.execute_batch("VACUUM")?;
-    }
+    if n > 0 { conn.execute_batch("VACUUM")?; wrote(path); }
     Ok(n)
 }
 
@@ -2117,6 +2123,25 @@ mod tests {
             vec![(1, title, Value::Text("又一个名字".into()))]
         ));
         sync(&mut doc, &path);
+    }
+
+    /// 过去 / 未来 N 天内 (#610): the number is kept in the file beside the choice an older version knows.
+    #[test]
+    fn a_span_of_days_is_kept_in_the_file() {
+        let dir = Tmp::new("days");
+        let path = dir.file("a.sqlite");
+        let mut base = library();
+        let f = base.tables[0].fields.iter().find(|f| f.ty == FieldType::Date).unwrap().id;
+        let cond = |date: DateRef, value: &str| Cond { field: f, op: FilterOp::Is, value: value.into(), date };
+        base.tables[0].views[0].opts.filter.conds = vec![cond(DateRef::Past7, "14"), cond(DateRef::Next7, ""), cond(DateRef::Next7, Cond::NO_DAYS)];
+        create(&path, &base).unwrap();
+        let got = load(&path).unwrap();
+        let conds = &got.tables[0].views[0].opts.filter.conds;
+        assert_eq!(*conds, base.tables[0].views[0].opts.filter.conds);
+        assert_eq!(conds.iter().map(Cond::days).collect::<Vec<_>>(), [Some("14"), None, Some("-")]);
+        let conn = Connection::open(&path).unwrap();
+        let config = text(&grid(&conn, &format!("SELECT config FROM _views WHERE id = {}", base.tables[0].views[0].id))[0][0]);
+        assert!(config.contains("past7") && !config.contains("past14"), "{config}");
     }
 
     #[test]

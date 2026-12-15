@@ -84,10 +84,7 @@ fn copy_tree(from: &Path, to: &Path) -> Result<()> {
     } else {
         crate::vfs::copy(from, to)?;
         // Opened for writing: Windows flushes no file through a read-only handle.
-        crate::vfs::OpenOptions::new()
-            .write(true)
-            .open(to)
-            .and_then(|f| f.sync_all())?;
+        crate::vfs::OpenOptions::new().write(true).open(to).and_then(|f| crate::vfs::sync_all(&f))?;
     }
     Ok(())
 }
@@ -486,11 +483,7 @@ impl Store {
         }
         let _ = die_at(2);
         let _ = crate::vfs::remove_dir(to.moving_dir().join(&token));
-        if let Some(dir) = dest.parent()
-            && let Ok(f) = crate::vfs::File::open(dir)
-        {
-            let _ = f.sync_all();
-        }
+        if let Some(dir) = dest.parent() && let Ok(f) = crate::vfs::File::open(dir) { let _ = crate::vfs::sync_all(&f); }
         for (k, out) in &written {
             if let Err(e) = write_atomic(&to.path(k), out.as_bytes()) {
                 to.warnings
@@ -499,16 +492,8 @@ impl Store {
         }
         // 数据表's 笔记 cells, paths from the table's file: those of a moved table that leave
         // the moved folder, and those of a table left behind that point into it.
-        #[cfg(not(target_family = "wasm"))]
-        for (k, now) in new_rel.iter().filter(|(k, _)| {
-            to.index
-                .get(*k)
-                .is_some_and(|c| c.folder.is_none() && c.kind == DocKind::Table)
-        }) {
-            let (was, now_dir) = (
-                parent_rel(&self.index[k].rel).to_string(),
-                parent_rel(now).to_string(),
-            );
+        for (k, now) in new_rel.iter().filter(|(k, _)| crate::table::sqlite::available() && to.index.get(*k).is_some_and(|c| c.folder.is_none() && c.kind == DocKind::Table)) {
+            let (was, now_dir) = (parent_rel(&self.index[k].rel).to_string(), parent_rel(now).to_string());
             let r = crate::table::sqlite::rewrite_notes(&to.abs(now), |href| {
                 let target = layout::resolve(&was, href)?;
                 let new = match moved(&target) {
@@ -597,14 +582,8 @@ impl Store {
                 )),
             }
         }
-        #[cfg(not(target_family = "wasm"))]
-        {
-            let tables: Vec<String> = self
-                .index
-                .values()
-                .filter(|c| c.folder.is_none() && !c.local() && c.kind == DocKind::Table)
-                .map(|c| c.rel.clone())
-                .collect();
+        if crate::table::sqlite::available() {
+            let tables: Vec<String> = self.index.values().filter(|c| c.folder.is_none() && !c.local() && c.kind == DocKind::Table).map(|c| c.rel.clone()).collect();
             for now in tables {
                 let dir = parent_rel(&now).to_string();
                 let r = crate::table::sqlite::rewrite_notes(&self.abs(&now), |href| {
@@ -722,17 +701,14 @@ mod tests {
     use crate::model::{Block, BlockKind, InlineDocLink, InlineKind, Marks, RichText};
 
     /// A library in a fresh temporary folder, removed on drop.
-    struct Lib(PathBuf);
+    struct Lib(crate::vfs::TestDir);
+    fn entry(s: &mut Store, id: &str) -> Option<Entry> { s.list().into_iter().find(|e| e.id == id) }
+    fn moving_left(l: &Lib) -> usize { crate::vfs::read_dir(l.0.join(".quiet/moving")).map(|d| d.count()).unwrap_or(0) }
+
     impl Lib {
-        fn new(name: &str) -> Self {
-            Lib(crate::vfs::temp_dir().join(format!("fdl-across-{name}-{}", uuid::Uuid::new_v4())))
-        }
-        fn open(&self) -> Store {
-            Store::open_at(self.0.clone()).unwrap()
-        }
-        fn read(&self, rel: &str) -> String {
-            crate::vfs::read_to_string(self.0.join(rel)).unwrap()
-        }
+        fn new(name: &str) -> Self { Lib(crate::vfs::TestDir::new(&format!("fdl-across-{name}"))) }
+        fn open(&self) -> Store { Store::open_at(self.0.to_path_buf()).unwrap() }
+        fn read(&self, rel: &str) -> String { crate::vfs::read_to_string(self.0.join(rel)).unwrap() }
     }
     impl Drop for Lib {
         fn drop(&mut self) {
@@ -764,25 +740,7 @@ mod tests {
         d.blocks.push(b);
     }
     fn picture(d: &mut Document, src: &Path) {
-        d.blocks.push(Block::new(
-            BlockKind::Image {
-                src_kind: "src".into(),
-                src: src.to_string_lossy().into_owned(),
-                width: None,
-                height: None,
-                caption: None,
-                crop: None,
-            },
-            Default::default(),
-        ));
-    }
-    fn entry(s: &mut Store, id: &str) -> Option<Entry> {
-        s.list().into_iter().find(|e| e.id == id)
-    }
-    fn moving_left(l: &Lib) -> usize {
-        crate::vfs::read_dir(l.0.join(".quiet/moving"))
-            .map(|d| d.count())
-            .unwrap_or(0)
+        d.blocks.push(Block::new(BlockKind::Image { src_kind: "src".into(), src: src.to_string_lossy().into_owned(), width: None, height: None, caption: None, crop: None, share: None }, Default::default()));
     }
 
     /// The folder a page moved out of to another top-level folder, left empty, still shows.
@@ -851,15 +809,9 @@ mod tests {
                 && entry(&mut a, &p2).is_none()
         );
         let e1 = entry(&mut b, &p1).unwrap();
-        assert!(
-            e1.meta.pinned && e1.meta.created == created,
-            "the index's fields come along"
-        );
-        assert!(entry(&mut b, &p2).unwrap().meta.width == PageWidth::Wide);
-        assert_eq!(
-            entry(&mut b, &p2).unwrap().meta.parent.as_deref(),
-            Some(g.as_str())
-        );
+        assert!(e1.meta.pinned && e1.meta.created == created, "the index's fields come along");
+        assert!(entry(&mut b, &p2).unwrap().meta.width == Some(PageWidth::Wide));
+        assert_eq!(entry(&mut b, &p2).unwrap().meta.parent.as_deref(), Some(g.as_str()));
         // The picture is the target's own now; the source keeps its copy (other pages may use it).
         assert!(lb.read("项目/甲.xml").contains("src=\".assets/pic.png\""));
         assert!(lb.0.join(".assets/pic.png").fs_is_file() && pic.fs_is_file());

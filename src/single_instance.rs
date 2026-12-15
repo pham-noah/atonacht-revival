@@ -6,6 +6,13 @@
 //! and quits. Started with nothing, a copy opens as before: builds tested side by
 //! side may share a library (`main`).
 
+/// Sent by a copy started with nothing: the running one brings its window forward (`Incoming::deliver`).
+#[cfg(any(windows, target_os = "linux"))]
+pub const SHOW: &str = "quiet:show";
+/// Sent by a copy the system started at login (autostart) while one runs: nothing to do, only to find it there.
+#[cfg(any(windows, target_os = "linux"))]
+pub const HERE: &str = "quiet:here";
+
 /// What came from copies started later, for `Incoming::deliver`.
 #[cfg(any(windows, target_os = "linux"))]
 static RECEIVED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
@@ -232,7 +239,9 @@ fn serve() {
 
 #[cfg(test)]
 mod tests {
-    #[test]
+
+    use super::*;
+    #[core::prelude::v1::test]
     fn handoff_round_trips() {
         let args: Vec<String> = [
             r"C:\Users\韩梅梅\笔记\会议 记录.md",
@@ -250,7 +259,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn one_name_per_user_program_and_library() {
         let k = super::key("u", "/opt/Quiet.AppImage", "");
         assert_eq!(k, super::key("u", "/opt/Quiet.AppImage", ""));

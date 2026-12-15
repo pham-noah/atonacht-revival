@@ -134,7 +134,11 @@ pub(super) fn flattens(b: &Block) -> bool {
 /// leave an off-screen row's cached height stale until it scrolls into view.
 /// Hashing the text itself costs ~3ms per keystroke on a 1M-character page
 /// (73k blocks), measured with harness/perf/b1m.txt.
-fn hash_block(b: &Block, orders: &rustc_hash::FxHashMap<BlockId, String>, h: &mut FxHasher) {
+pub(super) fn hash_block(
+    b: &Block,
+    orders: &rustc_hash::FxHashMap<BlockId, String>,
+    h: &mut impl Hasher,
+) {
     b.id.hash(h);
     std::mem::discriminant(&b.kind).hash(h);
     b.text.text.len().hash(h);
@@ -143,8 +147,11 @@ fn hash_block(b: &Block, orders: &rustc_hash::FxHashMap<BlockId, String>, h: &mu
     match &b.kind {
         BlockKind::Heading { level, .. } => (level, orders.get(&b.id)).hash(h),
         BlockKind::Code {
-            wrap, show_code, ..
-        } => (wrap, show_code).hash(h),
+            wrap,
+            show_code,
+            lines,
+            ..
+        } => (wrap, show_code, lines).hash(h),
         BlockKind::Image {
             src,
             width,
@@ -204,6 +211,8 @@ pub(super) struct Env {
     pub root: bool,
     /// Inside a grid column (no bottom margins).
     pub column: bool,
+    /// In a row of pictures (`fdl_core::picture::picture_row`): a picture fills its column.
+    pub row: bool,
     /// Inside a quote (marks dimmed, see `TextSpec::dim_marks`).
     pub quote: bool,
     /// Width of the text column this subtree lays out in (0 in table cells).
@@ -381,6 +390,12 @@ impl R<'_> {
             scroll: None,
             fit_content: false,
             inert: false,
+            glide: (caret_here
+                && self.focused
+                && !self.ghost
+                && !self.ed.read_only
+                && crate::settings::smooth_caret())
+            .then(|| self.ed.caret_glide.clone()),
         }
     }
 
@@ -555,13 +570,16 @@ impl R<'_> {
                     theme::style().num("quote.indent"),
                     theme::style().num("quote.bar"),
                 );
+                let rtl = block_rtl(b);
                 div()
                     .relative()
-                    .pl(px(indent))
+                    .when(!rtl, |d| d.pl(px(indent)))
+                    .when(rtl, |d| d.pr(px(indent)))
                     .child(
                         div()
                             .absolute()
-                            .left_0()
+                            .when(!rtl, |d| d.left_0())
+                            .when(rtl, |d| d.right_0())
                             .top_0()
                             .bottom_0()
                             .w(px(bar))
@@ -599,6 +617,7 @@ impl R<'_> {
                     .and_then(|c| theme::text_color(&c.0))
                     .or(env.color);
                 let id = b.id;
+                let rtl = block_rtl(b);
                 // `.docx-callout-block.hovered` (handle menu open): `--B200` ring;
                 // `.selected`: `--text-link-hover` border. Both drop the fill
                 // so the block tint shows.
@@ -610,6 +629,7 @@ impl R<'_> {
                 div()
                     .relative()
                     .flex()
+                    .when(rtl, |d| d.flex_row_reverse())
                     .px(px(st.num("callout.pad-x")))
                     .py(px(st.num("callout.pad-y")))
                     .rounded(px(st.num("callout.radius")))
@@ -658,16 +678,23 @@ impl R<'_> {
                                 }),
                             ),
                     )
-                    .child(div().flex_1().min_w_0().ml(px(10.)).child(self.blocks(
-                        &b.children,
-                        Env {
-                            color: tc,
-                            in_callout: true,
-                            width: env.width - 64.,
-                            ..env
-                        },
-                        cx,
-                    )))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .when(!rtl, |d| d.ml(px(10.)))
+                            .when(rtl, |d| d.mr(px(10.)))
+                            .child(self.blocks(
+                                &b.children,
+                                Env {
+                                    color: tc,
+                                    in_callout: true,
+                                    width: env.width - 64.,
+                                    ..env
+                                },
+                                cx,
+                            )),
+                    )
                     .into_any_element()
             }
             // The default separator ('light'): a dotted rule, 1.5pt dots
@@ -758,6 +785,7 @@ impl R<'_> {
             .children(bg)
             .child(content)
             .child(record_bounds(b.id, self.bounds.clone()))
+            .children(block_probe(b, self.ghost))
             .children(handle)
             .children(self.fold_button(b, env, cx))
             .when(!self.ghost && self.ed.is_dragged(b.id), |d| d.opacity(0.))
@@ -809,11 +837,12 @@ impl R<'_> {
         }
         let top = (self.spec_for(b, env).line_height - 16.) / 2.;
         // Grid columns drop the padding; a quote's own children sit left of its bar.
-        let (left, pad) = match self.ed.core.parent_of(b.id).map(|p| &p.kind) {
+        let (edge, pad) = match self.ed.core.parent_of(b.id).map(|p| &p.kind) {
             Some(BlockKind::Column { .. }) => (-20., 0.),
             Some(BlockKind::Quote) => (-34., 2.),
             _ => (-20., 2.),
         };
+        let rtl = block_rtl(b);
         let k = match self.ed.fold_anim {
             Some((id, t0)) if id == b.id => (t0.elapsed().as_secs_f32() / 0.2).min(1.),
             _ => 1.,
@@ -827,26 +856,22 @@ impl R<'_> {
                 .id((if b.folded { "unfold" } else { "fold" }, id.0))
                 .group("fold-handler")
                 .absolute()
-                .left(px(left))
+                .when(!rtl, |d| d.left(px(edge)).pl(px(pad)))
+                .when(rtl, |d| d.right(px(edge)).pr(px(pad)))
                 .top(px(top))
                 .w(px(16. + pad))
                 .h(px(16.))
-                .pl(px(pad))
                 .cursor_control()
                 .child(
                     icon("triangle-down", 16., Theme::icon())
                         .group_hover("fold-handler", |s| s.text_color(Theme::text()))
                         .with_transformation(Transformation::rotate(radians(
-                            -std::f32::consts::FRAC_PI_2 * turn,
+                            if rtl {
+                                std::f32::consts::FRAC_PI_2
+                            } else {
+                                -std::f32::consts::FRAC_PI_2
+                            } * turn,
                         ))),
-                )
-                .tip_above(
-                    if b.folded {
-                        crate::settings::text("展开")
-                    } else {
-                        crate::settings::text("收起")
-                    },
-                    None,
                 )
                 .on_mouse_down(
                     MouseButton::Left,
@@ -875,6 +900,9 @@ impl R<'_> {
         }
 
         let spec = self.spec_for(b, env);
+        if !env.cell && self.ed.toc_shown(b, self.focused) {
+            return self.toc(b, spec.size, spec.line_height, cx);
+        }
         let placeholder = match b.kind {
             // Table cells never show the hint (only the caret does).
             BlockKind::Text
@@ -912,15 +940,18 @@ impl R<'_> {
                 .into_any_element();
         };
         // `.heading-order`: a flex row of number + text, on one baseline.
+        let rtl = block_rtl(b);
         let line = match self.ed.heading_orders.get(&b.id) {
             Some(order) => div()
                 .flex()
+                .when(rtl, |d| d.flex_row_reverse())
                 .child(
                     div()
                         .flex_none()
                         .h(px(lh))
                         .px(px(2.))
-                        .mr(px(6.))
+                        .when(!rtl, |d| d.mr(px(6.)))
+                        .when(rtl, |d| d.ml(px(6.)))
                         .rounded(px(2.))
                         .flex()
                         .items_center()
@@ -946,21 +977,25 @@ impl R<'_> {
             return self.children_of_feishu(b, env, cx);
         }
 
+        let rtl = block_rtl(b);
         if b.children.is_empty() || b.folded || self.flat == Some(b.id) {
             // The first child about to be dropped in.
             if b.children.is_empty()
                 && !self.ghost
                 && self.ed.drag_slot_at(Flow::In(b.id)) == Some(0)
             {
+                let indent = theme::style().num("list.indent");
                 return div()
-                    .pl(px(theme::style().num("list.indent")))
+                    .when(!rtl, |d| d.pl(px(indent)))
+                    .when(rtl, |d| d.pr(px(indent)))
                     .child(self.ed.slot_el());
             }
             return div();
         }
         let indent = theme::style().num("list.indent");
         div()
-            .pl(px(indent))
+            .when(!rtl, |d| d.pl(px(indent)))
+            .when(rtl, |d| d.pr(px(indent)))
             .mt(px(theme::block_gap()))
             .child(self.blocks(
                 &b.children,
@@ -1081,8 +1116,7 @@ impl R<'_> {
                         cx.listener(move |e, _, window, cx| {
                             cx.stop_propagation();
                             window.focus(&e.focus, cx);
-                            e.core
-                                .toggle_todo(id, Some(&crate::tasks_page::today_str()));
+                            e.core.toggle_todo(id);
                             e.changed_preserving_viewport(window, cx);
                         }),
                     )
@@ -1090,26 +1124,13 @@ impl R<'_> {
             }
         };
         let el = self.text_el(b.id, &b.text, spec, b.align, None);
-        // To-do rows get a faint 4px-rounded fill while hovered or holding the caret.
-        let todo = matches!(b.kind, BlockKind::Todo { .. });
-        let core = &self.ed.core;
-        let caret_here = self.focused
-            && core.sel.is_collapsed()
-            && core.sel.head.block == id
-            && !core.in_block_mode();
+        // A to-do row has no fill of its own, hovered or holding the caret, as no other block does (#658).
         div()
             .child(
                 div()
                     .id(("row", id.0))
                     .flex()
                     .when(rtl, |d| d.flex_row_reverse())
-                    .when(todo, |d| {
-                        d.mx(px(-3.))
-                            .px(px(3.))
-                            .rounded(px(6.))
-                            .when(caret_here, |d| d.bg(Theme::block_bg_area()))
-                            .hover(|s| s.bg(Theme::block_bg_area()))
-                    })
                     .child(
                         div()
                             .flex_none()
@@ -1143,7 +1164,12 @@ impl R<'_> {
             theme::doc_len(st.num("pre.line")),
             st.num("pre.radius"),
         );
-        let gutter_w = if st.flag("pre.numbers") { GUTTER_W } else { 0. };
+        // 显示行号 off on this block: no gutter, the code at the plain padding.
+        let gutter_w = if st.flag("pre.numbers") && code_lines(b) {
+            GUTTER_W
+        } else {
+            0.
+        };
         // SF Mono 13 on a 20pt line.
         let spec = TextSpec {
             size: code_size,
@@ -1285,7 +1311,9 @@ impl R<'_> {
                 .id(("code-caption", id.0))
                 .flex_1()
                 .min_w(px(50.))
-                .ml(px(if gutter_w > 0. { gutter_w + 10. } else { 16. }))
+                // Without line numbers the fold button (its 16px mark at 10–26) sits
+                // where the gutter would: the caption starts past it, 8px on.
+                .ml(px(if gutter_w > 0. { gutter_w + 10. } else { 34. }))
                 .mr(px(16.))
                 .h(px(28.))
                 .flex()
@@ -1494,7 +1522,10 @@ impl R<'_> {
                                     .border_color(Theme::code_gutter_line()),
                             )
                         })
-                        .when(gutter_w == 0., |d| d.pl(px(16.)))
+                        // Numbers turned off on this block: the code lines up with the caption.
+                        .when(gutter_w == 0., |d| {
+                            d.pl(px(if code_lines(b) { 16. } else { 34. }))
+                        })
                         .when(gutter_w > 0., |d| {
                             d.child(
                                 // Numbers right-aligned in the gutter, code 10pt past its hairline.
@@ -1527,6 +1558,11 @@ impl R<'_> {
 
 /// Code blocks: SF Mono 13 / 20, a 36pt line-number gutter.
 const GUTTER_W: f32 = 36.;
+
+/// A code block's 显示行号 (on unless turned off in its menu).
+fn code_lines(b: &Block) -> bool {
+    !matches!(b.kind, BlockKind::Code { lines: false, .. })
+}
 
 impl R<'_> {
     /// A Mermaid block's diagram (mermaid.rs) with its state: below the code
@@ -1571,6 +1607,37 @@ impl R<'_> {
             }
         };
         let below = below || code_too;
+        // 放大查看 (#614): the viewer the images open in, to zoom and pan; in the
+        // diagram's top right on hover, as a picture's toolbar shows.
+        let g = SharedString::from(format!("code-{}", id.0));
+        let expand = shown.clone().map(|d| {
+            div()
+                .id(("diagram-expand", id.0))
+                .absolute()
+                .top(px(if below { 12. } else { top }))
+                .right(px(side))
+                .size(px(28.))
+                .rounded(px(6.))
+                .bg(Theme::bg_body())
+                .border_1()
+                .border_color(Theme::line_border())
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .opacity(0.)
+                .group_hover(g, |s| s.opacity(1.))
+                .hover(|s| s.bg(Theme::fill_hover()))
+                .tip_above(crate::settings::tr("放大查看", "View larger"), None)
+                .child(icon("maximize", 16., Theme::icon()))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |e, _, window, cx| {
+                        cx.stop_propagation();
+                        e.open_diagram(id, d.clone(), window, cx);
+                    }),
+                )
+        });
         let pic = shown.map(|d| {
             let k = (avail / d.size.0).min(1.);
             div()
@@ -1582,6 +1649,7 @@ impl R<'_> {
         Some((
             div()
                 .id(("code-diagram", id.0))
+                .relative()
                 .when(below, |d| {
                     d.mt(px(-4.))
                         .pt(px(12.))
@@ -1596,6 +1664,7 @@ impl R<'_> {
                 .items_center()
                 .gap(px(8.))
                 .children(pic)
+                .children(expand)
                 .children(note.map(|n| {
                     div()
                         .w_full()
@@ -1653,6 +1722,7 @@ pub(super) const TOP: Env = Env {
     in_callout: false,
     root: true,
     column: false,
+    row: false,
     quote: false,
     width: 0.,
     nowrap: false,
@@ -1675,6 +1745,7 @@ impl Editor {
             &self.sub_pages,
             self.links.generation,
             crate::mermaid::generation(),
+            crate::editor::math::generation(),
         );
         seed.hash(&mut h);
         let seed = h.finish();
@@ -1699,9 +1770,10 @@ impl Editor {
             self.image_nonces(focused)
                 .into_iter()
                 .chain(self.button_nonce())
-                .chain(self.diagram_nonce(focused)),
+                .chain(self.diagram_nonce(focused))
+                .chain(self.toc_nonces(focused)),
         );
-        // The conflict bars ride on the rows they sit over (the title's on the header).
+        // Cloud sync's conflict bars ride on the rows they sit over (the title's on the header).
         let bars = self.place_conflict_bars();
         if bars != 0 {
             nonces.extend(self.conflict_place.at.keys().map(|id| (*id, bars)));
@@ -1836,6 +1908,7 @@ impl Editor {
         let Some(item) = self.items.get(ix).cloned() else {
             return div().into_any_element();
         };
+        self.tables.row_at(ix);
         if let Item::Block { path, .. } = &item {
             let mut list = self.core.doc.blocks.as_slice();
             let mut b = None;
@@ -1934,6 +2007,7 @@ impl Editor {
                                 ))),
                         )
                         .children(self.info_row_el(cx))
+                        .children(self.html_bar_el(cx))
                         .children(self.props_el(cx))
                         .into_any_element()
                 }
@@ -1952,10 +2026,17 @@ impl Editor {
                 let mut glide = None;
                 // Ancestors whose background spans this row.
                 let mut bgs = vec![];
+                let mut indents = vec![(0usize, 0usize)];
                 for (d, &i) in outer.iter().enumerate() {
                     let Some(b) = list.get(i) else {
                         return div().into_any_element();
                     };
+                    let (l, rt) = *indents.last().unwrap();
+                    indents.push(if block_rtl(b) {
+                        (l, rt + 1)
+                    } else {
+                        (l + 1, rt)
+                    });
                     if sel_depth.is_none() && r.selected.contains(&b.id) {
                         sel_depth = Some(d);
                     }
@@ -1976,6 +2057,7 @@ impl Editor {
                     return div().into_any_element();
                 };
                 let depth = outer.len();
+                let (ltr_d, rtl_d) = indents[depth];
                 // 版本历史 显示改动: this block is new or was rewritten here.
                 if let Some(fill) = self.mark_fill(b.id) {
                     bgs.push((depth, fill))
@@ -1987,15 +2069,17 @@ impl Editor {
                 let row = div()
                     .relative()
                     .pt(px(gap))
-                    .pl(px(25. * depth as f32))
+                    .pl(px(25. * ltr_d as f32))
+                    .when(rtl_d > 0, |d| d.pr(px(25. * rtl_d as f32)))
                     .when(dimmed, |d| d.opacity(0.))
                     .children(bgs.into_iter().map(|(d, fill)| {
+                        let (bl, br) = indents[d];
                         div()
                             .absolute()
                             .top_0()
                             .bottom_0()
-                            .left(px(25. * d as f32 - 2.))
-                            .right(px(-2.))
+                            .left(px(25. * bl as f32 - 2.))
+                            .right(px(25. * br as f32 - 2.))
                             .when(ends(d), |e| e.rounded_b(px(3.)))
                             .bg(fill)
                     }))
@@ -2012,13 +2096,14 @@ impl Editor {
                         cx,
                     ))
                     .when_some(sel_depth, |d, sd| {
+                        let (sl, sr) = indents[sd];
                         d.child(
                             div()
                                 .absolute()
                                 .top_0()
                                 .bottom_0()
-                                .left(px(25. * sd as f32 - 2.))
-                                .right(px(-2.))
+                                .left(px(25. * sl as f32 - 2.))
+                                .right(px(25. * sr as f32 - 2.))
                                 .when(last, |d| d.rounded_b(px(self.block_tint().1)))
                                 .bg(self.block_tint().0),
                         )
@@ -2056,11 +2141,23 @@ impl Editor {
         // the paragraphs this row asked to have checked
         self.spell_kick(cx);
         let a = self.item_opacity(ix);
+        let top = self.tables.row_top.clone();
         let padded = div()
             .w_full()
             .pl(px(self.layout.ml))
             .pr(px(self.layout.mr))
             .when(a < 1., |d| d.opacity(a))
+            .when(
+                matches!(self.items.get(ix), Some(Item::Block { .. })),
+                |d| {
+                    d.child(
+                        canvas(move |b, _, _| top.set(Some(b.top())), |_, _, _, _| {})
+                            .absolute()
+                            .top_0()
+                            .left_0(),
+                    )
+                },
+            )
             .child(content);
         match cover {
             // The cover spans the whole pane, above the padded header.
@@ -2345,6 +2442,30 @@ impl Editor {
         }
     }
 
+    /// The block being scrolled to: drawn even where a long table leaves its row out.
+    pub(super) fn reveal_block(&self) -> Option<BlockId> {
+        match self.reveal?.0 {
+            Reveal::Caret | Reveal::At(_) => Some(
+                self.core
+                    .block_sel
+                    .map_or(self.core.sel.head.block, |b| b.head),
+            ),
+            Reveal::Find(p) => Some(p.block),
+            Reveal::Block(id) | Reveal::Keep(id, ..) => Some(id),
+        }
+    }
+
+    /// What a block's height depends on besides itself and its width (`sync_items`).
+    pub(super) fn height_seed(&self) -> impl Hash {
+        (
+            self.img.generation,
+            crate::themes::generation(),
+            self.links.generation,
+            crate::mermaid::generation(),
+            crate::editor::math::generation(),
+        )
+    }
+
     /// Applies the pending scroll request against this frame's layout. A
     /// target outside the rendered items is first brought on screen by its
     /// item and refined on the next frame.
@@ -2512,6 +2633,7 @@ impl Editor {
         let probes = std::mem::take(&mut *self.probes.borrow_mut());
         let origin0 = self.content_origin.get();
         let zoom_badge = self.zoom_badge_el(window);
+        let place = self.place_el(cx);
         // 框选's box: the blocks' selected fill, edged.
         let marquee = self.marquee_box().map(|b| {
             let o = self.rel(b.origin);
@@ -2528,6 +2650,7 @@ impl Editor {
         });
         let find_box = self.find_box(window, cx);
         self.tick_zoom(window);
+        self.caret_glide.frame();
         if std::mem::take(&mut self.autoscroll) && self.reveal.is_none() {
             self.reveal = Some((Reveal::Caret, 0));
         }
@@ -2551,7 +2674,7 @@ impl Editor {
             .is_some_and(|b| {
                 // under the floating outline: the handle would be drawn over the panel
                 let reach = Bounds::from_corners(
-                    point(b.left() - px(60.), b.top()),
+                    point(b.left() - px(62.), b.top()),
                     point(b.left(), b.top() + px(26.)),
                 );
                 b.top() < viewport.top()
@@ -2578,6 +2701,12 @@ impl Editor {
         self.block_bounds.borrow_mut().clear();
         self.rendered_top.set(None);
         self.tables.geo.borrow_mut().clear();
+        self.tables.page = (
+            self.list.logical_scroll_top(),
+            f32::from(self.list.viewport_bounds().size.height)
+                .max(f32::from(window.viewport_size().height)),
+        );
+        self.tables.row_top.set(None);
         self.tables.stuck.borrow_mut().clear();
         self.img.boxes.borrow_mut().clear();
 
@@ -2962,6 +3091,7 @@ impl Editor {
                 vim_corner
             })
             .children(zoom_badge)
+            .children(place)
             .children(marquee)
             .children(find_box)
             .children(lightbox)
@@ -2979,17 +3109,51 @@ fn code_rows(cache: &HashMap<BlockId, super::text::TextLayout>) -> HashMap<Block
         .collect()
 }
 
+/// Scripts find a block by its first words (`bounds block <words>`; devtools builds only).
+fn block_probe(b: &Block, ghost: bool) -> Option<AnyElement> {
+    if ghost || crate::devtools::anchor_probe("").is_none() {
+        return None;
+    }
+    crate::devtools::anchor_probe(format!(
+        "block {}",
+        b.text.text.chars().take(12).collect::<String>()
+    ))
+}
+
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t0 = web_time::Instant::now();
         // A board open over the whole window covers the note: only the board
         // renders (the note would otherwise be laid out again on every frame
         // the board draws, and its keys and pointer handlers sit under it).
+        // Focus given to the editor (its tab or window coming back, its row clicked again, a dialog
+        // closed) goes on to the board: the editor isn't drawn, so the keys went nowhere and the
+        // tool letters waited for a click on the canvas.
         if self.board_open() {
+            if self.focus.is_focused(window)
+                && let Some(b) = self.board_view()
+            {
+                b.update(cx, |b, cx| b.focus(window, cx));
+            }
             return div()
                 .size_full()
                 .children(self.board_el())
                 .into_any_element();
+        }
+        // The 自定义 picker goes with the colour panel it opened in.
+        if self.custom_pick.is_some()
+            && !matches!(
+                self.menu,
+                Some(
+                    Menu::Color
+                        | Menu::Block {
+                            sub: Some(super::view::BlockSub::Color),
+                            ..
+                        }
+                )
+            )
+        {
+            self.custom_pick = None;
         }
         if self.table_open() {
             return div()
@@ -3184,13 +3348,16 @@ impl R<'_> {
             BlockKind::Quote => {
                 let st = theme::style();
                 let (indent, bar) = (st.num("quote.indent"), st.num("quote.bar"));
+                let rtl = block_rtl(b);
                 div()
                     .relative()
-                    .pl(px(indent))
+                    .when(!rtl, |d| d.pl(px(indent)))
+                    .when(rtl, |d| d.pr(px(indent)))
                     .child(
                         div()
                             .absolute()
-                            .left_0()
+                            .when(!rtl, |d| d.left_0())
+                            .when(rtl, |d| d.right_0())
                             .top_0()
                             .bottom_0()
                             .w(px(bar))
@@ -3232,6 +3399,7 @@ impl R<'_> {
                     .and_then(|c| theme::text_color(&c.0))
                     .or(env.color);
                 let id = b.id;
+                let rtl = block_rtl(b);
                 // `.docx-callout-block.hovered` (handle menu open): `--B200` ring;
                 // `.selected`: `--text-link-hover` border. Both drop the fill
                 // so the block tint shows.
@@ -3241,6 +3409,7 @@ impl R<'_> {
                 div()
                     .relative()
                     .flex()
+                    .when(rtl, |d| d.flex_row_reverse())
                     .px(px(st.num("callout.pad-x")))
                     .py(px(st.num("callout.pad-y")))
                     .rounded(px(st.num("callout.radius")))
@@ -3289,19 +3458,26 @@ impl R<'_> {
                                 }),
                             ),
                     )
-                    .child(div().flex_1().min_w_0().ml(px(8.)).child(self.blocks(
-                        &b.children,
-                        Env {
-                            color: tc,
-                            in_callout: true,
-                            width: env.width
-                                - (2. * st.num("callout.pad-x")
-                                    + 32.
-                                    + 2. * st.num("callout.border").round().clamp(0., 2.)),
-                            ..env
-                        },
-                        cx,
-                    )))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .when(!rtl, |d| d.ml(px(8.)))
+                            .when(rtl, |d| d.mr(px(8.)))
+                            .child(self.blocks(
+                                &b.children,
+                                Env {
+                                    color: tc,
+                                    in_callout: true,
+                                    width: env.width
+                                        - (2. * st.num("callout.pad-x")
+                                            + 32.
+                                            + 2. * st.num("callout.border").round().clamp(0., 2.)),
+                                    ..env
+                                },
+                                cx,
+                            )),
+                    )
                     .into_any_element()
             }
             BlockKind::Divider => divider(
@@ -3393,6 +3569,7 @@ impl R<'_> {
             .children(bg)
             .child(content)
             .child(record_bounds(b.id, self.bounds.clone()))
+            .children(block_probe(b, self.ghost))
             .children(handle)
             .children(self.fold_button(b, env, cx))
             .when(!self.ghost && self.ed.is_dragged(b.id), |d| d.opacity(0.))
@@ -3436,6 +3613,9 @@ impl R<'_> {
 impl R<'_> {
     fn text_block_feishu(&self, b: &Block, env: Env, cx: &mut Context<Editor>) -> AnyElement {
         let spec = self.spec_for(b, env);
+        if !env.cell && self.ed.toc_shown(b, self.focused) {
+            return self.toc(b, spec.size, spec.line_height, cx);
+        }
         let placeholder = match b.kind {
             // Table cells never show the hint (only the caret does).
             BlockKind::Text
@@ -3473,15 +3653,18 @@ impl R<'_> {
                 .into_any_element();
         };
         // `.heading-order`: a flex row of number + text, on one baseline.
+        let rtl = block_rtl(b);
         let line = match self.ed.heading_orders.get(&b.id) {
             Some(order) => div()
                 .flex()
+                .when(rtl, |d| d.flex_row_reverse())
                 .child(
                     div()
                         .flex_none()
                         .h(px(lh))
                         .px(px(2.))
-                        .mr(px(6.))
+                        .when(!rtl, |d| d.mr(px(6.)))
+                        .when(rtl, |d| d.ml(px(6.)))
                         .rounded(px(2.))
                         .flex()
                         .items_center()
@@ -3599,8 +3782,7 @@ impl R<'_> {
                         cx.listener(move |e, _, window, cx| {
                             cx.stop_propagation();
                             window.focus(&e.focus, cx);
-                            e.core
-                                .toggle_todo(id, Some(&crate::tasks_page::today_str()));
+                            e.core.toggle_todo(id);
                             e.changed_preserving_viewport(window, cx);
                         }),
                     )
@@ -3608,26 +3790,13 @@ impl R<'_> {
             }
         };
         let el = self.text_el(b.id, &b.text, spec, b.align, None);
-        // To-do rows get a faint 4px-rounded fill while hovered or holding the caret.
-        let todo = matches!(b.kind, BlockKind::Todo { .. });
-        let core = &self.ed.core;
-        let caret_here = self.focused
-            && core.sel.is_collapsed()
-            && core.sel.head.block == id
-            && !core.in_block_mode();
+        // A to-do row has no fill of its own, hovered or holding the caret, as no other block does (#658).
         div()
             .child(
                 div()
                     .id(("row", id.0))
                     .flex()
                     .when(rtl, |d| d.flex_row_reverse())
-                    .when(todo, |d| {
-                        d.mx(px(-2.))
-                            .px(px(2.))
-                            .rounded(px(4.))
-                            .when(caret_here, |d| d.bg(Theme::block_bg_area()))
-                            .hover(|s| s.bg(Theme::block_bg_area()))
-                    })
                     .child(
                         div()
                             .flex_none()
@@ -3971,9 +4140,12 @@ impl R<'_> {
                         .pb(px(26.))
                         .pr(px(20.))
                         .flex()
-                        // Without line numbers the text keeps the right edge's 20px inset.
-                        .when(!st.flag("pre.numbers"), |d| d.pl(px(20.)))
-                        .when(st.flag("pre.numbers"), |d| {
+                        // Without line numbers the text keeps the right edge's 20px inset; turned
+                        // off on this block, it lines up with the caption (ml 28) instead.
+                        .when(!(st.flag("pre.numbers") && code_lines(b)), |d| {
+                            d.pl(px(if code_lines(b) { 20. } else { 28. }))
+                        })
+                        .when(st.flag("pre.numbers") && code_lines(b), |d| {
                             d.child(
                                 // Number box spans x 0..36 of the outer block, text starts at 60.
                                 div()
@@ -4005,20 +4177,24 @@ impl R<'_> {
 
 impl R<'_> {
     fn children_of_feishu(&self, b: &Block, env: Env, cx: &mut Context<Editor>) -> Div {
+        let rtl = block_rtl(b);
         if b.children.is_empty() || b.folded || self.flat == Some(b.id) {
             if b.children.is_empty()
                 && !self.ghost
                 && self.ed.drag_slot_at(Flow::In(b.id)) == Some(0)
             {
+                let indent = theme::style().num("list.indent");
                 return div()
-                    .pl(px(theme::style().num("list.indent")))
+                    .when(!rtl, |d| d.pl(px(indent)))
+                    .when(rtl, |d| d.pr(px(indent)))
                     .child(self.ed.slot_el());
             }
             return div();
         }
         let indent = theme::style().num("list.indent");
         div()
-            .pl(px(indent))
+            .when(!rtl, |d| d.pl(px(indent)))
+            .when(rtl, |d| d.pr(px(indent)))
             .mt(px(theme::block_gap()))
             .child(self.blocks(
                 &b.children,
@@ -4029,5 +4205,49 @@ impl R<'_> {
                 },
                 cx,
             ))
+    }
+}
+
+/// Whether a block's decorations (quote bar, callout icon, heading number,
+/// fold chevron, child indentation) belong on the right edge.
+fn block_rtl(b: &Block) -> bool {
+    match &b.kind {
+        BlockKind::Quote | BlockKind::Callout { .. } => b.children.first().is_some_and(block_rtl),
+        _ => {
+            b.align == Align::Left
+                && super::bidi::rtl_line(b.text.text.split('\n').next().unwrap_or(""))
+        }
+    }
+}
+
+#[cfg(test)]
+mod rtl_tests {
+    use super::block_rtl;
+    use crate::model::{Align, Block, BlockKind, RichText};
+
+    #[test]
+    fn block_rtl_detects_rtl_text_and_containers() {
+        let ar = Block::new(BlockKind::Text, RichText::plain("مرحبا بالعالم"));
+        let en = Block::new(BlockKind::Text, RichText::plain("Hello world"));
+        assert!(block_rtl(&ar));
+        assert!(!block_rtl(&en));
+        let mut centered = ar.clone();
+        centered.align = Align::Center;
+        assert!(!block_rtl(&centered));
+        let mut quote = Block::new(BlockKind::Quote, RichText::default());
+        quote.children.push(ar.clone());
+        assert!(block_rtl(&quote));
+        let mut callout = Block::new(
+            BlockKind::Callout {
+                emoji: "💡".into(),
+                bg: None,
+                border: None,
+                text_color: None,
+                md: None,
+            },
+            RichText::default(),
+        );
+        callout.children.push(en);
+        assert!(!block_rtl(&callout));
     }
 }

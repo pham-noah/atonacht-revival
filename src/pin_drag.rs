@@ -333,7 +333,7 @@ impl Workspace {
 mod tests {
     use super::{PITCH, aside, slot};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_held_pin_lands_where_its_middle_is() {
         let mids = [15., 45., 75., 105.];
         // picked up second, held over the fourth's middle and past it

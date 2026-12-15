@@ -383,7 +383,7 @@ impl Backend for Hunspell {
 mod tests {
     use super::words;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn words_are_split_at_unicode_boundaries() {
         let w: Vec<(usize, &str)> = words("  don't 'quoted' half-way x2 ").collect();
         assert_eq!(

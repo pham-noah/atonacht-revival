@@ -39,6 +39,8 @@ b</code></pre></td></tr></tbody></table>
 <sub-page-list/>
 <datatable src=".assets/3f2a.sqlite" table="任务" view="表格" height="420"/>
 <okr id="1"><p>未知</p></okr>
+<p>{ "z": [</p>
+<p>1, 2] }</p>
 <p></p>
 "#;
 
@@ -139,6 +141,8 @@ fn random_kind(rng: &mut Rng) -> BlockKind {
             caption: None,
             wrap: true,
             show_code: false,
+            raw: false,
+            lines: true,
         },
         0 => BlockKind::Text,
         1 => BlockKind::Heading {
@@ -154,6 +158,8 @@ fn random_kind(rng: &mut Rng) -> BlockKind {
             caption: None,
             wrap: false,
             show_code: false,
+            raw: false,
+            lines: true,
         },
     }
 }
@@ -185,7 +191,7 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
     }
     let us = c.units();
     let any = |rng: &mut Rng| rng.pick(&us).id;
-    match rng.below(34) {
+    match rng.below(35) {
         0..=2 => {
             let s = *rng.pick(TEXTS);
             c.insert_text(s);
@@ -244,6 +250,15 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
                 c.delete_selected_blocks();
                 return "select_all+delete_selected_blocks".into();
             }
+            if c.in_block_mode() && rng.chance(50) {
+                // a paste over the selected blocks (#632)
+                let s = *rng.pick(MARKDOWN);
+                c.begin_group();
+                c.paste_over_block_sel();
+                c.paste_markdown(s);
+                c.end_group();
+                return format!("select_all+paste_over_block_sel({s:?})");
+            }
             "select_all".into()
         }
         13 => {
@@ -292,6 +307,29 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
             }
             format!("toggle_fold({id:?})")
         }
+        19 if rng.chance(15) => {
+            // A heading's section dragged in the outline.
+            let (a, b) = (any(rng), any(rng));
+            let place = *rng.pick(&[
+                SectionPlace::Before,
+                SectionPlace::After,
+                SectionPlace::Inside,
+            ]);
+            c.move_section(a, b, place);
+            format!("move_section({a:?}, {b:?}, {place:?})")
+        }
+        19 if rng.chance(25) => {
+            // Blocks dragged beside one (a new row, or another column in one).
+            let (a, b, target) = (any(rng), any(rng), any(rng));
+            let ids: Vec<BlockId> = if rng.chance(50) || a == b {
+                vec![a]
+            } else {
+                vec![a, b]
+            };
+            let before = rng.chance(30);
+            c.move_beside(&ids, target, before);
+            format!("move_beside({ids:?}, {target:?}, {before})")
+        }
         19 => {
             let (a, b) = (any(rng), any(rng));
             let place = *rng.pick(&[DropPlace::Before, DropPlace::After, DropPlace::FirstChild]);
@@ -301,6 +339,20 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
         20 if rng.chance(20) => board_step(c, rng),
         20 => table_step(c, rng),
         21 => object_step(c, rng),
+        26 if rng.chance(30) => {
+            // Dropped pictures beside one (a new row, or more columns in one).
+            let target = any(rng);
+            let before = rng.chance(50);
+            let n = 1 + rng.below(3);
+            let pics = parse(&format!(
+                "<title></title>{}",
+                "<img src=\"dropped.png\"/>".repeat(n)
+            ))
+            .unwrap()
+            .blocks;
+            c.insert_images_beside(pics, target, before);
+            format!("insert_images_beside({n}, {target:?}, {before})")
+        }
         26 => {
             let (image, target) = (any(rng), any(rng));
             let before = rng.chance(50);
@@ -464,6 +516,7 @@ fn random_color(rng: &mut Rng) -> Option<ColorName> {
         Some("light-blue"),
         Some("medium-gray"),
         Some("deep-red"),
+        Some("#3370ff"),
     ])
     .map(|s| ColorName(s.into()))
 }
@@ -851,7 +904,7 @@ fn more_step(c: &mut Core, rng: &mut Rng, base: &mut Core) -> String {
             let Some(&id) = ts.get(rng.below(ts.len().max(1))) else {
                 return "toggle_todo(none)".into();
             };
-            c.toggle_todo(id, Some("2026-12-09"));
+            c.toggle_todo(id);
             format!("toggle_todo({id:?})")
         }
         15 => {
@@ -1060,12 +1113,14 @@ fn more_step(c: &mut Core, rng: &mut Rng, base: &mut Core) -> String {
                 return "code props(none)".into();
             };
             c.checkpoint(EditKind::Other);
-            let which = rng.below(4);
+            let which = rng.below(6);
             if let Some(BlockKind::Code {
                 lang,
                 caption,
                 wrap,
                 show_code,
+                raw,
+                lines,
             }) = c.block_mut(id).map(|b| &mut b.kind)
             {
                 match which {
@@ -1076,7 +1131,10 @@ fn more_step(c: &mut Core, rng: &mut Rng, base: &mut Core) -> String {
                     }
                     1 => *caption = Some("名 & <x>".into()),
                     2 => *wrap = !*wrap,
-                    _ => *show_code = !*show_code,
+                    3 => *show_code = !*show_code,
+                    4 => *lines = !*lines,
+                    // A Markdown file's HTML block, written back as it is.
+                    _ => *raw = !*raw,
                 }
             }
             format!("code props({id:?}, {which})")
@@ -1408,7 +1466,55 @@ fn board_step(c: &mut Core, rng: &mut Rng) -> String {
         return "set_board(none)".into();
     }
     let (id, mut bd) = boards.swap_remove(rng.below(boards.len()));
-    match rng.below(4) {
+    match rng.below(6) {
+        // W (`actionToggleWrap`) or Tab (`convertElementTypes`) on a random selection, as the open board does them
+        k @ (4 | 5) if !bd.elements.is_empty() => {
+            use crate::board::actions::*;
+            let mut a = crate::board::app_state::AppState::default();
+            a.selected_element_ids = bd
+                .elements
+                .iter()
+                .filter(|e| !e.is_bound_to_container() && rng.chance(50))
+                .map(|e| e.id.clone())
+                .collect();
+            let (m, hooks) = (
+                &crate::whiteboard::ApproxMeasure,
+                &crate::board::binding::NO_BINDING_HOOKS,
+            );
+            let r = if k == 4 {
+                let mut mem = WrapMemory::default();
+                let r = action_toggle_wrap(&bd.elements, &a, &mut mem, m, hooks);
+                // again, with the selection it left: an unwrap comes back
+                match (&r.elements, &r.app_state) {
+                    (Some(els), Some(a2)) if rng.chance(50) => {
+                        action_toggle_wrap(els, a2, &mut mem, m, hooks)
+                    }
+                    _ => r,
+                }
+            } else {
+                let sel: Vec<&crate::board::types::Element> = bd
+                    .elements
+                    .iter()
+                    .filter(|e| a.selected_element_ids.contains(&e.id))
+                    .collect();
+                let t = get_conversion_type_from_elements(&sel);
+                convert_element_types(
+                    &bd.elements,
+                    &a,
+                    t,
+                    None,
+                    rng.chance(50),
+                    &ConversionCache::default(),
+                    m,
+                    hooks,
+                )
+            };
+            if let Some(next) = r.elements {
+                bd.elements = next.into_iter().filter(|e| !e.is_deleted).collect();
+            }
+            // as saving then loading would leave it (a label's `boundElements: null` reads back as [], as upstream's restore has it)
+            bd = crate::whiteboard::Board::from_scene(&bd.scene_json(), bd.height).unwrap();
+        }
         0 if !bd.elements.is_empty() => {
             let i = rng.below(bd.elements.len());
             let e = &mut bd.elements[i];
@@ -1489,7 +1595,15 @@ fn comment_step(c: &mut Core, rng: &mut Rng) -> String {
         }
         5 => {
             let id = rng.pick(&ids).clone();
+            let kept = c.comment_snapshot(&id);
             c.delete_comment(&id);
+            // 撤销 now and then: the thread back where it was
+            if rng.below(2) == 0
+                && let Some(k) = kept
+            {
+                c.restore_comment(k);
+                return format!("delete_comment({id}) + restore_comment");
+            }
             format!("delete_comment({id})")
         }
         6 => {
@@ -1650,7 +1764,83 @@ fn table_step(c: &mut Core, rng: &mut Rng) -> String {
         }
     }
     c.select_cells(s);
-    let what = match rng.below(16) {
+    let what = match rng.below(19) {
+        16 => {
+            // an inline equation in a cell, by each of the page's ways: `$…$` typed, inserted, the cell's words turned
+            c.caret_in_cell(table, rng.below(nr), rng.below(nc));
+            match rng.below(3) {
+                0 => {
+                    for ch in ["$", "a", "^", "2", "$"] {
+                        c.insert_text(ch);
+                        c.markdown_inline_shortcut();
+                    }
+                    "cell_equation_typed"
+                }
+                1 => {
+                    c.insert_equation(rng.pick(&["x^2", "\\frac{1}{2}", ""]));
+                    "cell_equation_inserted"
+                }
+                _ => {
+                    let h = c.sel.head;
+                    let n = c.text_of(h.block).map_or(0, |t| t.text.len());
+                    if n == 0 {
+                        c.insert_text("a+b");
+                    }
+                    let n = c.text_of(h.block).map_or(0, |t| t.text.len());
+                    c.sel = Selection {
+                        anchor: Pos::new(h.block, 0),
+                        head: Pos::new(h.block, n),
+                    };
+                    c.selection_to_equation();
+                    "cell_equation_turned"
+                }
+            }
+        }
+        17 => {
+            // A row or column picked up by its grip (it and the lines selected with it) and dropped at a boundary.
+            let cols = rng.chance(50);
+            let (i, j) = (
+                rng.below(if cols { nc } else { nr }),
+                rng.below(if cols { nc } else { nr }),
+            );
+            let (anchor, head) = if cols {
+                ((0, i), (0, j))
+            } else {
+                ((i, 0), (j, 0))
+            };
+            c.select_cells(CellSel {
+                table,
+                anchor,
+                head,
+                kind: if cols {
+                    CellSelKind::Cols
+                } else {
+                    CellSelKind::Rows
+                },
+            });
+            c.table_move_selected(rng.below(if cols { nc } else { nr } + 1));
+            "grip_move"
+        }
+        18 => {
+            // 填充柄: a range dragged by its corner to another slot, as a series or copied
+            let (a, b) = (
+                (rng.below(nr), rng.below(nc)),
+                (rng.below(nr), rng.below(nc)),
+            );
+            c.select_cells(CellSel {
+                table,
+                anchor: a,
+                head: b,
+                kind: CellSelKind::Range,
+            });
+            let mode = if rng.chance(50) {
+                crate::table::fill::Fill::Series
+            } else {
+                crate::table::fill::Fill::Copy
+            };
+            c.table_fill((rng.below(nr + 1), rng.below(nc + 1)), mode);
+            "fill"
+        }
         15 => {
             // 自动换行 for some columns
             let (a, b) = (rng.below(nc), rng.below(nc + 2));
