@@ -29,7 +29,7 @@ esac
 # The commit a crash report names (src/crash.rs), so its stack can be read against this source.
 export QUIET_COMMIT=$(git rev-parse HEAD)
 # The dist profile (Cargo.toml): LTO, no symbols, line tables in a dSYM.
-binary="${CARGO_TARGET_DIR:-target}/dist/atonacht"
+binary="${CARGO_TARGET_DIR:-target}/dist/quiet_md"
 if [ -n "${MACOS_TARGET:-}" ]; then
   cargo build --profile dist --locked --target "$target" -p quiet_md
   binary="${CARGO_TARGET_DIR:-target}/$target/dist/quiet_md"
@@ -79,7 +79,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleName</key><string>Atonacht</string>
 <key>CFBundleDisplayName</key><string>Atonacht</string>
 <key>CFBundleIdentifier</key><string>com.s1dashu.quietmd</string>
-<key>CFBundleExecutable</key><string>atonacht</string>
+<key>CFBundleExecutable</key><string>quiet_md</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>

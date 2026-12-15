@@ -1602,6 +1602,7 @@ impl Editor {
 mod player {
     use objc::runtime::{BOOL, Object, YES};
     use objc::{class, msg_send, sel, sel_impl};
+    use std::path::Path;
 
     #[link(name = "AVFoundation", kind = "framework")]
     unsafe extern "C" {}
@@ -1684,6 +1685,7 @@ mod player {
 
 #[cfg(not(target_os = "macos"))]
 mod player {
+    use std::path::Path;
 
     pub struct Player;
 
