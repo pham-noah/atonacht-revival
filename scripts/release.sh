@@ -31,10 +31,10 @@ export QUIET_COMMIT=$(git rev-parse HEAD)
 # The dist profile (Cargo.toml): LTO, no symbols, line tables in a dSYM.
 binary="${CARGO_TARGET_DIR:-target}/dist/quiet_md"
 if [ -n "${MACOS_TARGET:-}" ]; then
-  cargo build --profile dist --locked --target "$target" -p quiet_md
+  cargo build --profile dist --locked --target "$target" -p quiet_md -p quiet_cli
   binary="${CARGO_TARGET_DIR:-target}/$target/dist/quiet_md"
 else
-  cargo build --profile dist --locked -p quiet_md
+  cargo build --profile dist --locked -p quiet_md -p quiet_cli
 fi
 # The `atonacht-cli` command line tool (crates/cli), shipped inside the app.
 cli="$(dirname "$binary")/atonacht-cli"

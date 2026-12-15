@@ -55,7 +55,7 @@ deb="$out/quiet-md_${version}_amd64.deb"
 dpkg-deb --root-owner-group --build -Zxz "$root" "$deb" >/dev/null
 # Install it as a user would and run what it put on the PATH.
 sudo apt-get install -y "$deb" >/dev/null
-QUIET_NO_TELEMETRY=1 quiet version | grep -q '^quiet '
+QUIET_NO_TELEMETRY=1 atonacht-cli version | grep -q '^atonacht-cli '
 test -x /usr/bin/quiet_md
 sudo apt-get remove -y quiet-md >/dev/null
 (cd "$out" && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256")
