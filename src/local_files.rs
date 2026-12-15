@@ -608,19 +608,19 @@ impl Incoming {
                             }
                         });
                     });
-                    // Still waiting (no window yet, or its folders still being listed): look again
-                    // shortly. Otherwise sleep until something arrives (#497: no timer at rest).
-                    let waiting = {
-                        let q = self.0.borrow();
-                        !q.0.is_empty() || !q.1.is_empty()
-                    };
-                    if waiting {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(250))
-                            .await;
-                    } else {
-                        next_arrival().await;
-                    }
+                }
+                // Still waiting (no window yet, or its folders still being listed): look again
+                // shortly. Otherwise sleep until something arrives (#497: no timer at rest).
+                let waiting = {
+                    let q = self.0.borrow();
+                    !q.0.is_empty() || !q.1.is_empty()
+                };
+                if waiting {
+                    cx.background_executor()
+                        .timer(std::time::Duration::from_millis(250))
+                        .await;
+                } else {
+                    next_arrival().await;
                 }
             }
         })

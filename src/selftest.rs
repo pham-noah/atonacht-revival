@@ -854,24 +854,24 @@ const UPDATE_VERSION: &str = "99.0.0";
 const UPDATE_PACKAGE: &[u8] = b"quiet.md self-test package\n";
 /// A throwaway minisign key (not the release key) and its signatures of
 /// `UPDATE_PACKAGE` under each platform's package name for `UPDATE_VERSION`.
-const UPDATE_KEY: &str = "RWSAXatwncDz4nQwcTTXRM1RbeEkn/+LQLg5kPbhNrWytmawPGQTB7ha";
-const UPDATE_SIG: &str = "RUSAXatwncDz4j6nKamMtjGoHaCy11n2Iv+Ny4fuFOFJDVqup2A7n8yKuJ6ZWJKR3hU/sTtSUyC9G3PqntbEdU3nIpsmkajAsQc=";
+const UPDATE_KEY: &str = "RWS2YkykY3JyEF9HstS+Jng5y2jN4d44mbgUzvRQOMGwx13GHptZhstf";
+const UPDATE_SIG: &str = "RUS2YkykY3JyEH5o8DnTr6gidFHZxi82fF+bD6/2CfF7AZNlMoC4Ds+Z9KyTm9HVyQB40b1qkliAIRjKlu5c7KHWXAtedP+qygU=";
 const UPDATE_GLOBAL: &[(&str, &str)] = &[
     (
-        "quiet-md-99.0.0-macos-arm64.zip",
-        "RTMt7kbuSwZqUNc9Aqh3hasvD8vHz6kLEzykSVnF4UVRAStTBZB8weX87n+yzsLCNLOtPJTwgwXyBdYDJZ4KAw==",
+        "atonacht-99.0.0-macos-arm64.zip",
+        "0iH3E1kDPqkDVVmaY+RlRoJn0E9fTmVeFjlLDo1UA6h58EY8H3QykswfaZczLG9RKdq/zMKdgZou/tGDxQiWDQ==",
     ),
     (
-        "quiet-md-99.0.0-macos-x86_64.zip",
-        "GjUIl9SPa5CJmv6cvRiXilWjKyTGcuAnZYAXWa8MfH9bqWxESYu4/wa2f1qOSWZsKNNtrtsQ2r9VjL8PNk/LDg==",
+        "atonacht-99.0.0-macos-x86_64.zip",
+        "q6LwgVaR6llQeda+kzam4lxYBnxNDSPZh0vze4cNiAgy0gtUq3psC05ws+fucu016Ye8ErgRWfdD4CWHPchhBQ==",
     ),
     (
-        "quiet-md-99.0.0-windows-x64-setup.exe",
-        "eufYxDk9CukTSPEeaoeMcgVauDpJis4/2ef0MLOBi87Xm3sRvwu7GcaXTxR5p3yosrrcmwKSb/frX7ew37EPDg==",
+        "atonacht-99.0.0-windows-x64-setup.exe",
+        "CLyaV+3u3mAzbTuu1JGcGgI6Yn97mC5+vXgqkMM8THJrEtp8coUTr/Tf/llpARzQy5AMTcDM+HX94e8niIs4BQ==",
     ),
     (
-        "quiet-md-99.0.0-x86_64.AppImage",
-        "bR7dVffRIGbO0y0RBIpHtFqnhlADJcZF8fBkpYc0atxmO3ZIkbTXxITZJhHa+im0vx9rq7z9IcEftZXzGAe+Bg==",
+        "atonacht-99.0.0-x86_64.AppImage",
+        "od5fF3SdRle//lz7ffPiJimYDL83TKyjxM7CmDaWtuXfrVYo/ydJuVoZRLyK8f3+/Szu5pZ89vjoAC8sJTziCA==",
     ),
 ];
 
