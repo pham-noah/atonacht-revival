@@ -19,9 +19,17 @@ curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
   https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage -o "$tool"
 echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  $tool" | sha256sum -c -
 chmod +x "$tool"
-appdir="$stage/Atonacht.AppDir"
-mkdir -p "$appdir/usr/share/doc/atonacht"
-cp LICENSE THIRD_PARTY.md "$appdir/usr/share/doc/atonacht/"
+appdir="$stage/Quiet.AppDir"
+mkdir -p "$appdir/usr/share/doc/quiet-md"
+# The web build for Quiet in an agent's side panel, where `quiet mcp --app` looks (../share/quiet/web beside usr/bin/quiet):
+# QUIET_WEB_BUILD, else web/build.sh (wasm-bindgen-cli, wasm-opt, zsh); WEB_PANEL=0 leaves it out (fetched on first use).
+if [ "${WEB_PANEL:-1}" != 0 ]; then
+  web="${QUIET_WEB_BUILD:-$stage/web}"
+  [ -n "${QUIET_WEB_BUILD:-}" ] || zsh web/build.sh "$web" >/dev/null
+  mkdir -p "$appdir/usr/share/quiet" && cp -R "$web" "$appdir/usr/share/quiet/web"
+  rm -rf "$appdir/usr/share/quiet/web/libraries" "$appdir/usr/share/quiet/web/index.html"
+fi
+cp LICENSE THIRD_PARTY.md "$appdir/usr/share/doc/quiet-md/"
 mkdir -p "$appdir/usr/share/X11"
 cp -a /usr/share/X11/locale "$appdir/usr/share/X11/"
 # License notices for bundled shared libraries and their Compose data.

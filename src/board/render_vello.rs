@@ -131,6 +131,11 @@ impl Vello {
         self.ctx.fill_rect(&Rect::new(0., 0., w as f64, h as f64));
     }
 
+    /// The frame being drawn (the grid draws into it, `render_grid.rs`).
+    pub fn ctx(&mut self) -> &mut RenderContext {
+        &mut self.ctx
+    }
+
     /// Draws one element. `clip`: its frame clip (scene polygon); `fade`:
     /// the dim factor; `src` finds image pixels.
     #[allow(clippy::too_many_arguments)]
@@ -350,6 +355,18 @@ impl Vello {
         }
     }
 
+    /// Renders the frame and gives its first pixel, RGBA (the eye dropper's
+    /// one-pixel probe: `Painter::sample`).
+    pub fn pixel(&mut self) -> [u8; 4] {
+        self.ctx.flush();
+        let (w, h) = self.size;
+        let mut buf = vec![0u8; w as usize * h as usize * 4];
+        if let Some(target) = vello_cpu::PixmapMut::new(w, h, &mut buf) {
+            self.ctx.render(target, &mut self.res);
+        }
+        [buf[0], buf[1], buf[2], buf[3]]
+    }
+
     /// Paints the last rendered frame at `bounds` (the canvas).
     pub fn show(&mut self, bounds: Bounds<Pixels>, window: &mut Window) {
         for old in self.stale.drain(..) {
@@ -419,6 +436,7 @@ fn shape(t: &dl::TextRun, zoom: f32, window: &Window) -> VText {
         );
         let w = f32::from(lay.width) as f64 * k;
         let x = match t.align {
+            TextAlign::Left if t.rtl => l.x - w,
             TextAlign::Left => l.x,
             TextAlign::Center => l.x - w / 2.,
             TextAlign::Right => l.x - w,

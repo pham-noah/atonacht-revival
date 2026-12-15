@@ -9,11 +9,12 @@ pub fn style() -> &'static crate::themes::Style {
 pub fn body_size() -> f32 {
     doc_len(style().num("page.size"))
 }
+/// 外观 › 行高 / 段间距 (#591) on top of the theme's (`themes::body_line_for`, `block_gap_for`).
 pub fn body_line() -> f32 {
-    doc_len(style().num("page.line"))
+    crate::themes::body_line_for(body_size(), doc_len(style().num("page.line")))
 }
 pub fn block_gap() -> f32 {
-    style().num("p.gap")
+    crate::themes::block_gap_for(style().num("p.gap"), body_size())
 }
 fn h(level: u8) -> u8 {
     level.clamp(1, 9)

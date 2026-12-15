@@ -4,14 +4,19 @@
 //! editor; two columns), each row a label and its keys with "or" between.
 //! Looks: a `design::Dialog` (closable, 960 wide, its body scrolling) over the
 //! board's `scrim()`, each group a `Card` of rows parted by `Separator`s, the
-//! keys `design::Kbd`s; the confirmation `Dialog::alert` with outline Cancel
-//! and destructive Confirm.
+//! keys `design::Kbd`s in an `Item`; the confirmation `Dialog::alert` with
+//! outline Cancel and destructive Confirm. Both hold the keyboard while open
+//! (`Dialog::keys`: Tab stays inside, Esc closes); the confirmation's focus
+//! starts on Cancel, so ↩ cancels (Radix's AlertDialog, as the app's other
+//! destructive confirmations).
 //! Differs: no header links (docs, blog, GitHub, YouTube); only the
-//! shortcuts the board has, plus 退出画板 (Esc).
+//! shortcuts the board has, plus 退出画板 (Esc). Like upstream it leaves out
+//! ⇧3 (zoom to fit the selection), ⌥H / ⌥V (distribute) and X (the pen),
+//! which work all the same.
 
 use super::*;
 use crate::board::action::{BoardAction, Tool};
-use crate::design::{Button, Card, Dialog, Kbd, Separator};
+use crate::design::{Button, Card, Dialog, DialogFocus, Item, Kbd, Separator};
 use crate::settings::tr;
 
 /// A row: the label and its alternatives, each a `+`-joined key list
@@ -39,6 +44,8 @@ fn tools() -> Vec<Row> {
         (Tool::Image, "9", None),
         (Tool::Eraser, "E", Some("0")),
         (Tool::Frame, "F", None),
+        (Tool::Laser, "K", None),
+        (Tool::BucketFill, "B", None),
     ]
     .into_iter()
     .map(|(t, k, n)| {
@@ -51,7 +58,13 @@ fn tools() -> Vec<Row> {
         )
     })
     .collect();
+    // draw to shape (upstream's dialog doesn't list its ⇧X)
+    v.push(r(tool_label(Tool::Autoshape), &["Shift+X"]));
     v.extend([
+        r(
+            tr("从画布上取色", "Pick color from canvas"),
+            &["I", "Shift+S", "Shift+G"],
+        ),
         r(
             tr("编辑线条或箭头的点", "Edit line/arrow points"),
             &["CtrlOrCmd+Enter"],
@@ -92,6 +105,10 @@ fn tools() -> Vec<Row> {
             &["Q"],
         ),
         r(tr("禁用箭头吸附", "Prevent arrow binding"), &["CtrlOrCmd"]),
+        r(
+            tr("切换形状种类", "Toggle shape type"),
+            &["Tab", "Shift+Tab"],
+        ),
     ]);
     v
 }
@@ -106,8 +123,33 @@ fn view() -> Vec<Row> {
             &["Shift+1"],
         ),
         r(tr("缩放到选区", "Zoom to selection"), &["Shift+2"]),
+        Row(
+            tr("上下移动页面", "Move page up/down"),
+            vec!["PgUp/PgDn".into()],
+            false,
+        ),
+        Row(
+            tr("左右移动页面", "Move page left/right"),
+            vec![shortcut("Shift+PgUp/PgDn")],
+            false,
+        ),
+        r(tr("禅模式", "Zen mode"), &["Alt+Z"]),
         r(tr("吸附至对象", "Snap to objects"), &["Alt+S"]),
         r(tr("切换网格显示", "Toggle grid"), &["CtrlOrCmd+'"]),
+        r(tr("查看模式", "View mode"), &["Alt+R"]),
+        r(
+            tr("切换浅色/深色主题", "Toggle light/dark theme"),
+            &["Alt+Shift+D"],
+        ),
+        r(
+            tr("画布与形状属性", "Canvas & Shape properties"),
+            &["Alt+/"],
+        ),
+        r(tr("在画布上查找", "Find on canvas"), &["CtrlOrCmd+F"]),
+        r(
+            tr("命令面板", "Command palette"),
+            &["CtrlOrCmd+/", "CtrlOrCmd+Shift+P"],
+        ),
         r(tr("退出画板", "Exit board"), &["Esc"]),
     ]
 }
@@ -163,6 +205,12 @@ fn editor() -> Vec<Row> {
             vec![with("CtrlOrCmd", drag)],
             false,
         ),
+        r(
+            tr("复制为 PNG 到剪贴板", "Copy to clipboard as PNG"),
+            &["Shift+Alt+C"],
+        ),
+        r(tr("导出图片", "Export image"), &["CtrlOrCmd+Shift+E"]),
+        r(tr("另存为", "Save to..."), &["CtrlOrCmd+Shift+S"]),
         r(tr("拷贝样式", "Copy styles"), &["CtrlOrCmd+Alt+C"]),
         r(tr("粘贴样式", "Paste styles"), &["CtrlOrCmd+Alt+V"]),
         r(
@@ -207,8 +255,18 @@ fn editor() -> Vec<Row> {
         ),
         r(tr("编组", "Group selection"), &["CtrlOrCmd+G"]),
         r(tr("解除编组", "Ungroup selection"), &["CtrlOrCmd+Shift+G"]),
+        r(
+            tr("包裹或解除包裹选中内容", "Wrap or unwrap selection"),
+            &["W"],
+        ),
         r(tr("水平翻转", "Flip horizontal"), &["Shift+H"]),
         r(tr("垂直翻转", "Flip vertical"), &["Shift+V"]),
+        r(tr("显示描边颜色选择器", "Show stroke color picker"), &["S"]),
+        r(
+            tr("显示背景颜色选择器", "Show background color picker"),
+            &["G"],
+        ),
+        r(tr("显示字体选择器", "Show font picker"), &["Shift+F"]),
         r(
             tr("缩小字体大小", "Decrease font size"),
             &["CtrlOrCmd+Shift+<"],
@@ -289,7 +347,7 @@ fn island_rows(caption: &'static str, rows: Vec<Row>) -> Div {
 
 /// The scrim over the board and the dialog in it; a press outside closes a dialog but not an
 /// alert (`outside`: Radix's AlertDialog closes by its buttons and Esc only).
-fn modal(
+pub(super) fn modal(
     id: &'static str,
     dialog: Dialog,
     outside: bool,
@@ -322,7 +380,11 @@ fn modal(
     .with_priority(5)
 }
 
-pub(crate) fn render(window: &mut Window, cx: &mut Context<BoardView>) -> impl IntoElement {
+pub(crate) fn render(
+    focus: &DialogFocus,
+    window: &mut Window,
+    cx: &mut Context<BoardView>,
+) -> impl IntoElement {
     let wide = window.viewport_size().width >= px(1024.);
     let islands = if wide {
         div()
@@ -368,9 +430,17 @@ pub(crate) fn render(window: &mut Window, cx: &mut Context<BoardView>) -> impl I
         "board-help",
         0.,
     );
+    let board = cx.entity().downgrade();
     let dialog = Dialog::new("board-help-dialog")
         .title(tr("帮助", "Help"))
         .description(tr("快捷键列表", "Keyboard shortcuts"))
+        .keys(
+            focus,
+            move |_, cx| {
+                let _ = board.update(cx, |me, cx| me.set_help_open(false, cx));
+            },
+            None::<fn(&mut Window, &mut App)>,
+        )
         .closable(cx.listener(|me, _, _, cx| me.set_help_open(false, cx)))
         .w(px(960.))
         .max_w_full()
@@ -387,7 +457,11 @@ pub(crate) fn render(window: &mut Window, cx: &mut Context<BoardView>) -> impl I
 
 /// `ConfirmDialog` for `actionClearCanvas`: the question, then Cancel and
 /// Confirm (destructive).
-pub(crate) fn clear_canvas(_window: &mut Window, cx: &mut Context<BoardView>) -> impl IntoElement {
+pub(crate) fn clear_canvas(
+    focus: &DialogFocus,
+    _window: &mut Window,
+    cx: &mut Context<BoardView>,
+) -> impl IntoElement {
     let footer = div()
         .flex()
         .justify_end()
@@ -395,6 +469,7 @@ pub(crate) fn clear_canvas(_window: &mut Window, cx: &mut Context<BoardView>) ->
         .child(
             Button::outline("board-clear-cancel")
                 .label(tr("取消", "Cancel"))
+                .autofocus()
                 .on_click(cx.listener(|_, _, _, cx| set_pop(None, cx))),
         )
         .child(
@@ -411,7 +486,8 @@ pub(crate) fn clear_canvas(_window: &mut Window, cx: &mut Context<BoardView>) ->
             "这将会清除整个画布。您是否要继续?",
             "This will clear the whole canvas. Are you sure?",
         ))
-        .footer(footer);
+        .footer(footer)
+        .keys(focus, close_pop(cx), None::<fn(&mut Window, &mut App)>);
     modal(
         "board-clear-dialog",
         dialog,

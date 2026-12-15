@@ -280,6 +280,20 @@ fn turn_items() -> impl Iterator<Item = (usize, &'static TurnItem)> {
 }
 
 impl Editor {
+    /// 删除评论, on commented words: the thread under the right-click gone (撤销 in its toast).
+    fn ctx_comment_row(&self, cx: &Context<Self>) -> Option<MenuItem> {
+        let id = self.cm.ctx_thread.clone()?;
+        Some(danger_act(
+            cx,
+            "ctx-del-comment",
+            "trash-2",
+            crate::settings::tr("删除评论", "Delete comment"),
+            move |e, window, cx| {
+                e.delete_thread(&id, None, window, cx);
+            },
+        ))
+    }
+
     /// The right-click menu at `pos` (page coordinates).
     pub(super) fn ctx_menu(
         &self,
@@ -368,12 +382,15 @@ impl Editor {
                         "comment",
                         crate::settings::text("评论"),
                         k::AddComment,
-                    ))
-                    .push(
-                        danger_row("ctx-delete", "trash-2", crate::settings::text("删除"))
-                            .on_mouse_move(hover(None, cx))
-                            .on_mouse_down(MouseButton::Left, fire(cx, k::Delete)),
-                    );
+                    ));
+                if let Some(r) = self.ctx_comment_row(cx) {
+                    p = p.push(r)
+                }
+                p = p.push(
+                    danger_row("ctx-delete", "trash-2", crate::settings::text("删除"))
+                        .on_mouse_move(hover(None, cx))
+                        .on_mouse_down(MouseButton::Left, fire(cx, k::Delete)),
+                );
             }
             CtxKind::ReadOnly { sel } => {
                 if sel {
@@ -408,6 +425,9 @@ impl Editor {
                     crate::settings::text("全选"),
                     k::SelectAll,
                 ));
+                if let Some(r) = self.ctx_comment_row(cx) {
+                    p = p.rule().push(r)
+                }
             }
             CtxKind::Caret | CtxKind::Title => {
                 p = p
@@ -478,6 +498,9 @@ impl Editor {
                             crate::settings::text("下移块"),
                             k::MoveBlockDown,
                         ));
+                    if let Some(r) = self.ctx_comment_row(cx) {
+                        p = p.rule().push(r)
+                    }
                 }
             }
             CtxKind::Cell { block, row, col } => {
@@ -761,7 +784,7 @@ impl Editor {
 mod tests {
     use super::{BlockKind, turn_items};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn turn_into_leaves_deep_headings_and_callouts_to_the_handle_menu() {
         let kinds: Vec<BlockKind> = turn_items().map(|(_, t)| (t.kind)()).collect();
         assert!(

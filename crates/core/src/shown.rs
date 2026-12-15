@@ -11,11 +11,18 @@ use crate::store::DocKind;
 use std::path::Path;
 
 /// The files a folder lists, by extension in any case: their kind, and whether Markdown.
-pub const LIBRARY_FILES: [(&str, DocKind, bool); 6] = [
+pub const LIBRARY_FILES: [(&str, DocKind, bool); 10] = [
     ("xml", DocKind::Doc, false),
     ("md", DocKind::Doc, true),
     ("markdown", DocKind::Doc, true),
     ("mdown", DocKind::Doc, true),
+    // MDX (Mintlify, Docusaurus, Nextra docs): Markdown whose JSX and `import` lines are kept as they are.
+    ("mdx", DocKind::Doc, true),
+    // An HTML page, read and never written (`html_page`, #438).
+    ("html", DocKind::Doc, false),
+    ("htm", DocKind::Doc, false),
+    // An Obsidian Base: a folder's pages as a table, its views read and never written (`table::obsidian_base`, #498).
+    ("base", DocKind::Doc, false),
     ("excalidraw", DocKind::Board, false),
     ("sqlite", DocKind::Table, false),
 ];
@@ -387,6 +394,13 @@ pub fn ours(path: &Path, kind: DocKind, markdown: bool) -> bool {
     if markdown || kind == DocKind::Board || crate::vfs::is_dataless(path) {
         return true;
     }
+    if kind == DocKind::Doc
+        && path
+            .file_name()
+            .is_some_and(|n| crate::store::read_only_name(&n.to_string_lossy()))
+    {
+        return true;
+    }
     match kind {
         DocKind::Doc => {
             use std::io::Read;
@@ -403,7 +417,6 @@ pub fn ours(path: &Path, kind: DocKind, markdown: bool) -> bool {
             }
             docxml_head(&head[..n])
         }
-        #[cfg(not(target_family = "wasm"))]
         DocKind::Table => crate::table::sqlite::is_table_file(path),
         _ => true,
     }
@@ -663,7 +676,7 @@ mod tests {
 
     #[test]
     fn a_folder_is_looked_at_before_it_is_added() {
-        let d = crate::vfs::temp_dir().join(format!("fdl-survey-{}", uuid::Uuid::new_v4()));
+        let d = crate::vfs::TestDir::new("fdl-survey");
         let w = |rel: &str| {
             let p = d.join(rel);
             crate::vfs::create_dir_all(p.parent().unwrap()).unwrap();

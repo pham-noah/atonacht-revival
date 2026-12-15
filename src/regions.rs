@@ -168,7 +168,7 @@ impl Workspace {
 mod tests {
     use super::{Part::*, next_part};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn f6_goes_round_the_parts_shown() {
         let all = [Sidebar, Header, Page];
         assert_eq!(next_part(&all, Some(Page), true), Some(Sidebar));

@@ -1123,14 +1123,17 @@ pub fn bump_element_versions(
 // appState and files
 // ---------------------------------------------------------------------------
 
-/// The app state that travels with a file (`cleanAppStateForExport`, minus
-/// `lockedMultiSelections`, which needs selection state we don't keep).
+/// The app state that travels with a file (`cleanAppStateForExport`: the
+/// `export: true` fields of `APP_STATE_STORAGE_CONF`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ExportedAppState {
     pub view_background_color: String,
     pub grid_size: f64,
     pub grid_step: f64,
     pub grid_mode_enabled: bool,
+    /// `lockedMultiSelections`: the groups a lock of several elements made
+    /// (`actions::lock`), so they unlock as one.
+    pub locked_multi_selections: std::collections::BTreeSet<String>,
 }
 
 impl Default for ExportedAppState {
@@ -1140,6 +1143,7 @@ impl Default for ExportedAppState {
             grid_size: DEFAULT_GRID_SIZE,
             grid_step: DEFAULT_GRID_STEP as f64,
             grid_mode_enabled: false,
+            locked_multi_selections: Default::default(),
         }
     }
 }
@@ -1172,6 +1176,17 @@ pub fn restore_app_state(
         grid_step: get_normalized_grid(
             finite(field("gridStep")).unwrap_or(DEFAULT_GRID_STEP as f64),
         ),
+        // `{ [groupId]: true }`; the local state's when the file has none
+        locked_multi_selections: match field("lockedMultiSelections").and_then(Value::as_object) {
+            Some(o) => o
+                .iter()
+                .filter(|(_, v)| v.as_bool() == Some(true))
+                .map(|(k, _)| k.clone())
+                .collect(),
+            None => local
+                .map(|l| l.locked_multi_selections.clone())
+                .unwrap_or_default(),
+        },
     }
 }
 
@@ -1248,7 +1263,8 @@ pub fn load_file(s: &str, opts: &RestoreOpts) -> Result<SceneData, String> {
     })
 }
 
-/// Loads the scene form documents embed: `{"elements":[…],"files":{…}}`.
+/// Loads the scene form documents embed: `{"elements":[…],"files":{…}}`,
+/// and `"appState":{…}` after them when the canvas isn't as a new one's.
 pub fn load_scene(s: &str, opts: &RestoreOpts) -> Result<SceneData, String> {
     let v: Value = serde_json::from_str(s).map_err(|e| e.to_string())?;
     if !v.is_object() {
@@ -1256,7 +1272,7 @@ pub fn load_scene(s: &str, opts: &RestoreOpts) -> Result<SceneData, String> {
     }
     Ok(SceneData {
         elements: restore_elements(v.get("elements"), None, opts),
-        app_state: ExportedAppState::default(),
+        app_state: restore_app_state(v.get("appState"), None),
         files: restore_files(v.get("files")),
     })
 }

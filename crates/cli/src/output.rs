@@ -132,7 +132,9 @@ pub fn text(op: &str, v: &Value) -> String {
                     );
                 }
                 if let Some(n) = r.get("more_hits") {
-                    o += &format!("  … {n} more blocks match (atonacht-cli blocks DOC --grep WORD)\n");
+                    o += &format!(
+                        "  … {n} more blocks match (atonacht-cli blocks DOC --grep WORD)\n"
+                    );
                 }
             }
         }
@@ -579,6 +581,20 @@ pub fn text(op: &str, v: &Value) -> String {
             if v["quick_note_folder"].is_string() {
                 o += &format!("quick notes go to {}\n", s(v, "quick_note_folder"));
             }
+            for part in ["editing", "privacy"] {
+                let Some(e) = v[part].as_object() else {
+                    continue;
+                };
+                o += &format!("{part}\n");
+                for (k, x) in e {
+                    o += &format!(
+                        "  {k:<20} {}\n",
+                        x.as_str()
+                            .map(str::to_string)
+                            .unwrap_or_else(|| x.to_string())
+                    );
+                }
+            }
         }
         "assets" | "assets_clean" => {
             let all: Vec<&Value> = list(v, "unused").collect();
@@ -773,6 +789,23 @@ pub fn text(op: &str, v: &Value) -> String {
                         .unwrap_or_default()
                 }
             );
+            let ps: Vec<&Value> = list(v, "properties").collect();
+            if !ps.is_empty() {
+                o += "  properties\n";
+            }
+            for p in ps {
+                let val = match &p["value"] {
+                    Value::Array(l) => l
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .collect::<Vec<_>>()
+                        .join(", "),
+                    Value::Bool(b) => b.to_string(),
+                    Value::String(t) => t.replace('\n', " ⏎ "),
+                    x => x.to_string(),
+                };
+                o += &format!("    {} ({}): {}\n", s(p, "name"), s(p, "type"), val);
+            }
         }
         "insert" => o += &format!("inserted {}\n", refs(&v["inserted"])),
         "replace" => {

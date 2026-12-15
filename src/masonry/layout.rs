@@ -69,7 +69,7 @@ pub(crate) fn card_h(w: f32, ratio: f32) -> f32 {
 mod tests {
     use super::*;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn columns_at_least_the_size_asked() {
         assert_eq!(columns(1000., 240., 8.).0, 4);
         assert_eq!(columns(1000., 260., 8.).0, 3);
@@ -79,7 +79,7 @@ mod tests {
         assert!((w * n as f32 + 10. * (n - 1) as f32 - 1000.).abs() < 0.01);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn each_card_goes_under_the_shortest_column() {
         // three columns of 100: a tall card, then two squares, then whatever comes next sits under a square
         let l = layout(&[0.5, 1., 1., 1., 1.], 320., 100., 10.);
@@ -93,7 +93,7 @@ mod tests {
         assert_eq!(l.height, 210.);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn extreme_shapes_are_cropped_to_a_card() {
         assert_eq!(card_h(100., 0.01), 300.);
         assert_eq!(card_h(90., 100.), 30.);
@@ -101,7 +101,7 @@ mod tests {
         assert_eq!(layout(&[], 500., 100., 8.).height, 0.);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn cards_fill_the_width() {
         for w in [1000., 1100., 1200., 1300.] {
             let l = layout(&[1.], w, 240., 16.);

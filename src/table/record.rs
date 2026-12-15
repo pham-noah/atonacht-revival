@@ -35,6 +35,11 @@ pub(crate) fn open(
     window: &mut Window,
     cx: &mut Context<TableView>,
 ) {
+    // a 文件夹表's row is a page: it opens, there is no panel of its own
+    if let Some(page) = v.state.read(cx).folder_page(rec) {
+        cx.emit(TableEvent::OpenPage(page));
+        return;
+    }
     v.commit_edit(true, window, cx);
     commit(v, true, window, cx);
     if v.record.input.is_none() {
@@ -554,7 +559,7 @@ pub(crate) fn render(
         deferred(
             anchored()
                 .position(pos)
-                .snap_to_window_with_margin(px(8.))
+                .snap_to_window_with_margin(crate::design::menu::margin())
                 .child(
                     crate::design::Popover::new("tb-rec-menu")
                         .occlude()

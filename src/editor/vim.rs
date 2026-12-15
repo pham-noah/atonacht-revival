@@ -696,7 +696,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn full_width_punctuation_maps_to_vim_keys() {
         for (fw, ascii) in [
             ("：", ':'),
@@ -723,7 +723,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn keys_without_text_still_carry_their_letter() {
         assert_eq!(
             to_vim_key(&ks(
@@ -764,7 +764,7 @@ mod tests {
 
     /// The report of 2026-12-02 (k going left): `l`, `w`, `0`… left the column `j` / `k` had
     /// kept, so the next `k` went back to it.
-    #[test]
+    #[core::prelude::v1::test]
     fn sideways_moves_drop_the_kept_column() {
         let kept = Some(px(370.));
         assert_eq!(sticky_goal(kept, false, true, false), None);
@@ -775,7 +775,7 @@ mod tests {
     }
 
     /// The card waits for a pause (the space leader's shorter); a count alone shows none.
-    #[test]
+    #[core::prelude::v1::test]
     fn which_key_waits_for_a_pause() {
         assert_eq!(
             which_key_delay(false, None, Some(Operator::Delete)),

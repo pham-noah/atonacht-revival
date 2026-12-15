@@ -90,6 +90,7 @@ pub struct Item {
     title: SharedString,
     description: Option<SharedString>,
     actions: Vec<AnyElement>,
+    stacked: bool,
 }
 impl Styled for Item {
     fn style(&mut self) -> &mut StyleRefinement {
@@ -108,7 +109,13 @@ impl Item {
             title: title.into(),
             description: None,
             actions: vec![],
+            stacked: false,
         }
+    }
+    /// The control under the words, the full width (a field or a choice on a phone, `settings::row`).
+    pub fn stacked(mut self, on: bool) -> Self {
+        self.stacked = on;
+        self
     }
     pub fn description(mut self, s: Option<impl Into<SharedString>>) -> Self {
         self.description = s.map(Into::into);
@@ -123,19 +130,62 @@ impl RenderOnce for Item {
             title,
             description,
             actions,
+            stacked,
         } = self;
         let caller = std::mem::take(d.style());
+        if stacked {
+            let mut d = d
+                .w_full()
+                .px(px(g.item_px))
+                .py(px(g.item_py))
+                .flex()
+                .flex_col()
+                .gap(px(10.))
+                .child(
+                    div()
+                        .w_full()
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.))
+                        .child(
+                            div()
+                                .text_size(px(g.text))
+                                .line_height(px(g.text * 1.375))
+                                .text_color(color::foreground())
+                                .child(label(title)),
+                        )
+                        .when_some(description, |d, s| {
+                            d.child(
+                                div()
+                                    .text_size(px(g.text))
+                                    .line_height(px(g.text * 1.5))
+                                    .text_color(color::muted_foreground())
+                                    .child(crate::ui::ui_para(s)),
+                            )
+                        }),
+                )
+                .child(div().w_full().flex().flex_col().children(actions));
+            d.style().refine(&caller);
+            return d;
+        }
+        // The text holds 200pt before its control: a control too wide for the rest (a segmented one on a
+        // phone) goes under it, left-aligned, rather than squeezing it a letter to a line (#624). As wide
+        // as a desktop's settings, nothing moves.
         let mut d = d
             .w_full()
             .px(px(g.item_px))
             .py(px(g.item_py))
             .flex()
+            .flex_wrap()
             .items_center()
             .justify_between()
-            .gap(px(14.))
+            .gap_x(px(14.))
+            .gap_y(px(10.))
             .child(
                 div()
-                    .flex_1()
+                    .flex_grow(1.)
+                    .flex_shrink(1.)
+                    .flex_basis(px(200.))
                     .min_w_0()
                     .flex()
                     .flex_col()
@@ -160,6 +210,7 @@ impl RenderOnce for Item {
             .child(
                 div()
                     .flex_none()
+                    .max_w_full()
                     .flex()
                     .items_center()
                     .gap(px(8.))

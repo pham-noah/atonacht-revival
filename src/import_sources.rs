@@ -403,9 +403,10 @@ pub(crate) fn short_path(p: &Path) -> String {
 #[cfg(test)]
 mod tests {
     use super::{Found, SIYUAN, Source, found_name};
+    use crate::transfer::ImportKind;
     use std::path::{Path, PathBuf};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn icloud_app_folders_go_by_the_app() {
         let m = Path::new("/Users/me/Library/Mobile Documents");
         assert_eq!(
@@ -432,9 +433,8 @@ mod tests {
 
     /// 思源笔记 comes in by its own import, everything else as a folder of Markdown;
     /// a found folder by the import of its app.
-    #[test]
+    #[core::prelude::v1::test]
     fn each_source_names_its_import() {
-        use crate::transfer::ImportKind;
         assert_eq!(
             Source::ALL
                 .iter()

@@ -158,14 +158,12 @@ fn titles_of_the_documents() {
 /// A device: its library folder and the folder its sync state lives in.
 struct Device {
     name: &'static str,
-    root: PathBuf,
-    state: PathBuf,
+    root: vfs::TestDir,
+    state: vfs::TestDir,
 }
 
-fn temp(what: &str) -> PathBuf {
-    let p = vfs::temp_dir().join(format!("quiet-sync-{what}-{}", uuid::Uuid::new_v4()));
-    vfs::create_dir_all(&p).unwrap();
-    p
+fn temp(what: &str) -> vfs::TestDir {
+    vfs::TestDir::new(&format!("quiet-sync-{what}"))
 }
 
 fn copy_name(name: &str, path: &str) -> String {
@@ -184,7 +182,7 @@ impl Device {
         }
     }
     fn folder(&self) -> Dir {
-        Dir(self.root.clone())
+        Dir(self.root.to_path_buf())
     }
     fn write(&self, p: &str, s: &str) {
         self.folder().write(p, s.as_bytes()).unwrap()
@@ -1794,4 +1792,50 @@ fn random_lost_answers_never_conflict_with_oneself() {
         b.cloud_sync(&r, &found, false).unwrap();
         assert_eq!(a.files(), b.files(), "seed {seed}");
     }
+}
+
+/// An agent's files go up named in a `Quiet-By:` trailer, and the notes it carried go.
+#[test]
+fn an_agents_files_are_named_in_the_commit() {
+    let (r, a) = (FakeRemote::new(), Device::new("MacBook"));
+    let lib = format!("lib-{}", uuid::Uuid::new_v4().simple());
+    a.write(
+        ".quiet/format.json",
+        &format!("{{\"format\":6,\"id\":\"{lib}\"}}"),
+    );
+    a.sync(&r);
+    crate::writers::watch(&a.root, &lib);
+    crate::provenance::as_actor(
+        crate::provenance::Actor::new(crate::provenance::ActorKind::Cli, "Claude Code"),
+        || {
+            a.write("周报.xml", "1");
+            a.write("计划.xml", "1");
+            crate::writers::flush(&a.root);
+        },
+    );
+    a.write("我的.xml", "1");
+    crate::writers::flush(&a.root);
+    a.sync(&r);
+    let m = r.messages().last().unwrap().clone();
+    let by = crate::writers::parse(&m);
+    assert_eq!(by.len(), 1, "{m}");
+    assert_eq!(
+        (by[0].0.as_str(), by[0].1.as_str(), by[0].2.clone()),
+        (
+            "Claude Code",
+            crate::writers::batch().as_str(),
+            vec!["周报.xml".to_string(), "计划.xml".to_string()]
+        )
+    );
+    assert!(
+        crate::writers::load(&lib).is_empty(),
+        "the commit took the notes it carried"
+    );
+    // Another device's files, written by sync, are nobody's here.
+    let b = Device::new("iPad");
+    b.sync(&r);
+    b.write("周报.xml", "2");
+    b.sync(&r);
+    a.sync(&r);
+    assert!(crate::writers::load(&lib).is_empty());
 }

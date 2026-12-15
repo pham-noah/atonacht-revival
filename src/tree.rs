@@ -269,10 +269,13 @@ pub(crate) fn face(e: &Entry) -> Entry {
         title: e.title.clone(),
         icon: e.icon.clone(),
         body: Default::default(),
+        props: None,
         reminders: vec![],
         links: vec![],
         note: e.note.clone(),
         top: e.top.clone(),
+        tags: vec![],
+        aliases: vec![],
     }
 }
 
@@ -596,7 +599,7 @@ impl Workspace {
         cx.notify();
     }
 
-    fn close_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn close_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.move_dlg = None;
         // The keys back to the window, not the page: ⌘Z right away undoes the move (`capture_file_history`).
         window.focus(&self.focus, cx);
@@ -669,6 +672,127 @@ impl Workspace {
         self.sync_sub_pages(cx);
         self.sort();
         self.show_toast(crate::settings::text("移动成功"), cx);
+        cx.notify();
+    }
+
+    /// 手动排序 for several rows at once (a drag of the checked rows, 移到最前 / 移到最后): `ids` under
+    /// `parent`, before `before` (`None`: last), in the list's order, as one step of the history.
+    /// A folder goes with what it holds and never into itself; top-level folders stay put.
+    pub(crate) fn place_docs(
+        &mut self,
+        ids: &[String],
+        parent: Option<String>,
+        before: Option<String>,
+        label: &'static str,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::tree_writes::{PendingMove, TreeWrite};
+        let tree = Tree::new(&self.entries);
+        let order: Vec<String> = tree
+            .rows(|_| true)
+            .into_iter()
+            .map(|(e, _)| e.id.clone())
+            .collect();
+        let mut ids: Vec<String> = tree
+            .outermost(ids)
+            .into_iter()
+            .filter(|id| {
+                crate::shared_store::top_of_row(id).is_none()
+                    && !parent
+                        .as_ref()
+                        .is_some_and(|p| tree.subtree(id).contains(p))
+            })
+            .collect();
+        ids.sort_by_key(|id| order.iter().position(|x| x == id).unwrap_or(usize::MAX));
+        let before = before.filter(|b| !ids.contains(b));
+        if ids.is_empty() {
+            return;
+        }
+        let file_before = self.entries.to_vec();
+        let mut moves: Vec<PendingMove> = ids
+            .iter()
+            .map(|id| PendingMove {
+                id: id.clone(),
+                parent: parent.clone(),
+                before: before.clone(),
+                history: 0,
+                joined: ids.len() > 1,
+            })
+            .collect();
+        // each against the rows as the one before left them
+        for m in &moves {
+            self.apply_tree_move(m);
+            self.sort();
+        }
+        let history = self.remember_tree_move(file_before, label);
+        for mut m in moves.drain(..) {
+            m.history = history;
+            self.queue_tree_write(TreeWrite::Move(m), cx);
+        }
+        if let Some(p) = &parent {
+            self.expanded.insert(p.clone());
+        }
+        self.sync_sub_pages(cx);
+        cx.notify();
+    }
+
+    /// 移到最前 / 移到最后 on the checked rows: each to the top or the bottom among its siblings, keeping
+    /// their order. Under an automatic order nothing moves and a toast says why, as a drag's does.
+    pub(crate) fn batch_to_end(&mut self, last: bool, cx: &mut Context<Self>) {
+        if self.folder_page.order().field != crate::folder_page::PageSort::Manual {
+            self.show_toast_with(
+                crate::design::Toast::new(
+                    crate::ui::ToastKind::Info,
+                    crate::settings::tr("当前按自动顺序排列", "Pages are sorted automatically"),
+                )
+                .description(crate::settings::tr(
+                    "在文件夹页的「显示」里选「手动排序」后可以拖动",
+                    "Choose Manual order in a folder's View menu to drag them",
+                )),
+                cx,
+            );
+            return;
+        }
+        let Some(sel) = self.batch.clone() else {
+            return;
+        };
+        let tree = Tree::new(&self.entries);
+        let ids = tree.outermost(&sel);
+        let rows: Vec<(String, Option<String>)> = tree
+            .rows(|_| true)
+            .into_iter()
+            .map(|(e, _)| (e.id.clone(), e.meta.parent.clone()))
+            .collect();
+        let mut parents: Vec<Option<String>> = vec![];
+        for (id, p) in &rows {
+            if ids.contains(id) && !parents.contains(p) {
+                parents.push(p.clone());
+            }
+        }
+        let label = if last {
+            crate::settings::tr("移到最后", "Move to Bottom")
+        } else {
+            crate::settings::tr("移到最前", "Move to Top")
+        };
+        for parent in parents {
+            let group: Vec<String> = rows
+                .iter()
+                .filter(|(id, p)| *p == parent && ids.contains(id))
+                .map(|(id, _)| id.clone())
+                .collect();
+            let before = if last {
+                None
+            } else {
+                rows.iter()
+                    .find(|(id, p)| *p == parent && !ids.contains(id))
+                    .map(|(id, _)| id.clone())
+            };
+            if !last && before.is_none() {
+                continue;
+            }
+            self.place_docs(&group, parent, before, label, cx);
+        }
+        self.row_menu = None;
         cx.notify();
     }
 
@@ -968,8 +1092,11 @@ impl Workspace {
 #[cfg(test)]
 mod tests {
     use super::Tree;
+    use super::{Entry, shown_row};
+    use crate::editor::links::Glyph;
+    use std::collections::{HashMap, HashSet};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn hidden_page_marks_its_outermost_folded_folder() {
         let open = |set: &'static [&'static str]| move |f: &str| set.contains(&f);
         let above = ["top", "a", "b"];
@@ -985,7 +1112,7 @@ mod tests {
         assert_eq!(super::shown_row(&[], "doc", open(&[])), "doc");
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn move_source_is_one_top_folder() {
         let k = |v: &[Option<&str>]| super::one_top(v.iter().map(|k| k.map(str::to_string)));
         assert_eq!(k(&[Some("a"), Some("a")]).as_deref(), Some("a"));
@@ -996,7 +1123,7 @@ mod tests {
         assert_eq!(k(&[]), None);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn move_title_names_the_folder_in_every_language() {
         use crate::settings::{Lang, localized};
         for l in Lang::ALL {
@@ -1021,9 +1148,7 @@ mod tests {
         assert_eq!(crate::settings::translate("移动到…", Lang::En), "Move to…");
     }
     use crate::folder_page::{Order, PageSort, SortDir};
-    use crate::store::Entry;
     use crate::store::Meta;
-    use std::collections::{HashMap, HashSet};
 
     // The tree as it was built before #big-library-perf, to hold the faster one to.
     impl<'a> Tree<'a> {
@@ -1111,10 +1236,13 @@ mod tests {
             title: format!("t{}", place % 5),
             icon: None,
             body: "".into(),
+            props: None,
             reminders: vec![],
             links: vec![],
             note: None,
             top: String::new(),
+            tags: vec![],
+            aliases: vec![],
         }
     }
 
@@ -1145,7 +1273,7 @@ mod tests {
     /// 批量管理 with folders: a page inside a picked folder is not acted on
     /// twice (上层优先); 删除 counts the documents the picked folders hold; a
     /// folder's subtree is where 移动到 must not put it.
-    #[test]
+    #[core::prelude::v1::test]
     fn picked_folders_take_what_they_hold() {
         let e = |id: &str, folder: bool, parent: Option<&str>| {
             entry(id.into(), folder, parent.map(str::to_string), 0)
@@ -1183,7 +1311,7 @@ mod tests {
 
     /// 子文档: a document with child pages lists its folder's pages in the sidebar's order, not
     /// grandchildren; a document without any lists none.
-    #[test]
+    #[core::prelude::v1::test]
     fn doc_children_are_its_folders_pages() {
         let e = |id: &str, folder: bool, parent: Option<&str>, place: u64| {
             entry(id.into(), folder, parent.map(str::to_string), place)
@@ -1217,7 +1345,6 @@ mod tests {
             ["c", "x", "y"]
         );
         assert!(t.doc_children("y").is_empty() && t.doc_children("g").is_empty());
-        use crate::editor::links::Glyph;
         let glyphs: Vec<Glyph> = t
             .doc_children("n")
             .iter()
@@ -1237,7 +1364,7 @@ mod tests {
 
     /// #479: in every sort (each field, both directions, folders first or not, a visit held),
     /// a folder's page lists its level in the order the sidebar shows it.
-    #[test]
+    #[core::prelude::v1::test]
     fn folder_page_and_sidebar_agree() {
         let mut seed = 11u64;
         let mut next = |n: u64| {
@@ -1311,7 +1438,7 @@ mod tests {
 
     /// Same rows, depths and children as the old build, on random libraries
     /// with cycles, pages that are their own parent, 本机文件 and folders' 正文.
-    #[test]
+    #[core::prelude::v1::test]
     fn same_tree_as_before() {
         let mut seed = 7u64;
         let mut next = |n: u64| {

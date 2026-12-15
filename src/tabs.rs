@@ -27,7 +27,10 @@ pub const STRIP_H: f32 = 36.;
 /// (`GetTopCornerRadius`) and flaring 12 at the foot (`GetBottomCornerRadius`), neighbours overlapping
 /// by 18 so 6 is left between two faces for the divider (2 × 16 there, a hairline × 16 here).
 const TAB_MAX_W: f32 = 256.;
-const TAB_MIN_W: f32 = 100.;
+/// As narrow as a tab gets, Chrome's way: its icon and its close button (the title gone below
+/// `TITLE_W`); past that the strip scrolls.
+const TAB_MIN_W: f32 = 80.;
+const TITLE_W: f32 = 112.;
 const PINNED_W: f32 = 56.;
 /// The tab in front: its face is inset `FLARE` from either side of its slot, rounded `TOP_R` at the
 /// top, and flares out at the foot into the page by an inward arc of radius `FLARE` that reaches the
@@ -154,6 +157,16 @@ impl TabState {
     fn target(&self) -> Option<String> {
         target_of(self.view, &self.current, &self.folder_current).or_else(|| self.pending.clone())
     }
+    /// What `save_tabs` writes for it: 设置 is never a startup page, so what stood behind it is kept.
+    fn saved_target(&self) -> Option<String> {
+        saved_target_of(
+            self.view,
+            self.settings_from,
+            &self.current,
+            &self.folder_current,
+        )
+        .or_else(|| non_settings(self.pending.clone()))
+    }
 }
 
 fn target_of(view: View, current: &Option<String>, folder: &Option<String>) -> Option<String> {
@@ -165,6 +178,22 @@ fn target_of(view: View, current: &Option<String>, folder: &Option<String>) -> O
         View::Settings => Some(SETTINGS.into()),
         View::Default => None,
     }
+}
+fn saved_target_of(
+    view: View,
+    settings_from: View,
+    current: &Option<String>,
+    folder: &Option<String>,
+) -> Option<String> {
+    let v = match view {
+        View::Settings if settings_from != View::Settings => settings_from,
+        View::Settings => View::Default,
+        v => v,
+    };
+    target_of(v, current, folder)
+}
+fn non_settings(target: Option<String>) -> Option<String> {
+    target.filter(|t| t != SETTINGS)
 }
 const TRASH: &str = "view:trash";
 const SETTINGS: &str = "view:settings";
@@ -317,6 +346,8 @@ pub struct Layout {
     /// Where a dragged tab would land: the pane and the zone.
     pub drop: Option<(u64, Zone)>,
     save_task: Option<Task<()>>,
+    /// What the tab in front showed as last drawn (`moved`); None before the first frame.
+    shown: Option<Option<String>>,
     /// Each split's bounds as last drawn, by its path from the root (dragging its divider).
     split_bounds:
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<Vec<bool>, Bounds<Pixels>>>>,
@@ -335,6 +366,8 @@ pub struct Layout {
     edge_task: Option<Task<()>>,
     /// A page row dragged out of the sidebar or a folder page, and where it would open (`doc_drop_at`).
     pub doc_drop: Option<DocDrop>,
+    /// The window's tabs were already saved and cleared on close (`forget_on_close`).
+    pub(crate) window_closed: bool,
     /// As last drawn: each pane's page, each pane's strip and each tab's slot (by tab), in the window;
     /// and the page's room when no pane is drawn as such (one pane, no strip).
     places: std::rc::Rc<std::cell::RefCell<Places>>,
@@ -381,7 +414,9 @@ struct StripScroll {
     over: std::cell::Cell<bool>,
     on_thumb: std::cell::Cell<bool>,
     /// The tab in front and the number of tabs last drawn.
-    seen: std::cell::Cell<(u64, usize)>,
+    seen: std::cell::Cell<(u64, usize, i32)>,
+    /// The strip's width last paint (kept across frames, unlike `Places`).
+    width: std::cell::Cell<f32>,
     /// Frames still to draw after a scroll into view was asked for (it settles on the next layout).
     settle: std::cell::Cell<u8>,
 }
@@ -408,6 +443,7 @@ impl Default for Layout {
             divider: None,
             drop: None,
             save_task: None,
+            shown: None,
             split_bounds: Default::default(),
             pane_w: Default::default(),
             corner: std::cell::Cell::new(true),
@@ -416,6 +452,7 @@ impl Default for Layout {
             edge: None,
             edge_task: None,
             doc_drop: None,
+            window_closed: false,
             places: Default::default(),
         }
     }
@@ -425,6 +462,11 @@ impl Layout {
     fn id(&mut self) -> u64 {
         self.next += 1;
         self.next
+    }
+    /// The tab in front went on to another page since the last frame; the first frame only takes note.
+    fn moved(&mut self, now: Option<String>) -> bool {
+        let was = self.shown.replace(now);
+        was.is_some() && was != self.shown
     }
     pub fn count(&self) -> usize {
         self.panes.iter().map(|p| p.tabs.len()).sum()
@@ -469,6 +511,54 @@ impl Layout {
             .filter_map(|t| t.state.as_ref()?.current.clone())
             .collect()
     }
+    /// Clear the layout on window close (`forget_on_close`), returning the pages open in the tabs
+    /// behind; `window_closed` stops a later `on_app_quit` from overwriting what was just saved.
+    pub fn close(&mut self) -> Vec<String> {
+        let parked = self.parked_pages();
+        *self = Layout {
+            window_closed: true,
+            ..Default::default()
+        };
+        parked
+    }
+    fn saved(&self, front: &Option<String>) -> Option<SavedNode> {
+        (!self.window_closed).then(|| self.saved_node(&self.root, front))
+    }
+    fn saved_node(&self, n: &Node, front: &Option<String>) -> SavedNode {
+        match n {
+            Node::Leaf(p) => {
+                let Some(pane) = self.pane_ix(*p).map(|i| &self.panes[i]) else {
+                    return SavedNode::Pane {
+                        tabs: vec![],
+                        active: 0,
+                        focus: false,
+                    };
+                };
+                let tabs = pane
+                    .tabs
+                    .iter()
+                    .map(|t| SavedTab {
+                        target: match &t.state {
+                            Some(s) => s.saved_target(),
+                            None => front.clone(),
+                        },
+                        pinned: t.pinned,
+                    })
+                    .collect();
+                SavedNode::Pane {
+                    tabs,
+                    active: pane.active,
+                    focus: pane.id == self.focus,
+                }
+            }
+            Node::Split { axis, ratio, a, b } => SavedNode::Split {
+                axis: *axis,
+                ratio: *ratio,
+                a: Box::new(self.saved_node(a, front)),
+                b: Box::new(self.saved_node(b, front)),
+            },
+        }
+    }
     pub fn leaves(&self) -> Vec<u64> {
         let mut v = vec![];
         self.root.leaves(&mut v);
@@ -481,6 +571,16 @@ impl Layout {
             match n {
                 Node::Leaf(p) => return *p,
                 Node::Split { a, .. } => n = a,
+            }
+        }
+    }
+    /// The pane in the top-right corner, under the window's caption buttons.
+    fn top_right(&self) -> u64 {
+        let mut n = &self.root;
+        loop {
+            match n {
+                Node::Leaf(p) => return *p,
+                Node::Split { axis, a, b, .. } => n = if *axis == Axis::Row { b } else { a },
             }
         }
     }
@@ -531,6 +631,7 @@ fn zone_at(b: Bounds<Pixels>, p: Point<Pixels>) -> Zone {
 
 /// The window's layout as written down (`Settings::tabs`).
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 #[serde(tag = "kind", rename_all = "lowercase")]
 enum SavedNode {
     Pane {
@@ -548,6 +649,7 @@ enum SavedNode {
     },
 }
 #[derive(Serialize, Deserialize)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 struct SavedTab {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     target: Option<String>,
@@ -689,13 +791,58 @@ impl Workspace {
     ) -> bool {
         if self.tabs_on() && self.tabs.front_pinned() && self.target_now().is_some_and(|t| t != id)
         {
+            if let Some(t) = self.tab_showing(id) {
+                self.activate_tab(t, window, cx);
+                return true;
+            }
             self.new_tab(Some(id.to_string()), true, window, cx);
             return true;
         }
+        crate::crash::crumb(
+            "open",
+            match self.store.kind(id) {
+                crate::store::DocKind::Board => "board",
+                crate::store::DocKind::Table => "table",
+                crate::store::DocKind::Doc => "doc",
+            },
+        );
         self.try_open(id, window, cx)
     }
 
-    /// ⌘-click, a middle click, 在新标签页中打开: a new tab after the one in front, brought forward or not.
+    /// The tab showing page `id`, in front or behind (or about to: restored, opened in the background).
+    pub(crate) fn tab_showing(&self, id: &str) -> Option<u64> {
+        let front = self.tabs.front();
+        if self
+            .target_now()
+            .or_else(|| self.tab_pending.clone())
+            .as_deref()
+            == Some(id)
+        {
+            return Some(front);
+        }
+        self.tabs
+            .panes
+            .iter()
+            .flat_map(|p| p.tabs.iter())
+            .find(|t| {
+                t.id != front && t.state.as_ref().and_then(|s| s.target()).as_deref() == Some(id)
+            })
+            .map(|t| t.id)
+    }
+
+    /// The keyboard to the page in front: its document's text, else the window.
+    pub(crate) fn focus_page(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match &self.editor {
+            Some(ed) if self.view == View::Doc && !cfg!(mobile) => {
+                let f = ed.read(cx).focus.clone();
+                window.focus(&f, cx);
+            }
+            _ => window.focus(&self.focus, cx),
+        }
+    }
+
+    /// ⌘-click, a middle click, 在新标签页中打开: a new tab after the one in front, brought forward or
+    /// not; a page a tab already shows brings that tab forward instead (Chrome's 切换到这个标签页).
     pub(crate) fn open_in_new_tab(
         &mut self,
         id: &str,
@@ -705,6 +852,10 @@ impl Workspace {
     ) {
         if !self.tabs_on() {
             self.open(id, window, cx);
+            return;
+        }
+        if let Some(t) = self.tab_showing(id) {
+            self.activate_tab(t, window, cx);
             return;
         }
         self.new_tab(Some(id.to_string()), front, window, cx);
@@ -1233,7 +1384,10 @@ impl Workspace {
 
     /// The layout changed: written down shortly (the main window's alone).
     pub(crate) fn tabs_changed(&mut self, cx: &mut Context<Self>) {
-        if self.frame != crate::quick_note::Frame::Main || self.for_files {
+        if self.frame != crate::quick_note::Frame::Main
+            || self.tabs.window_closed
+            || self.starting()
+        {
             return;
         }
         self.tabs.save_task = Some(cx.spawn(async move |this, cx| {
@@ -1244,60 +1398,58 @@ impl Workspace {
         }));
     }
 
-    /// The layout into `Settings::tabs`.
+    /// Each frame: another page in the same tab is written down too (#692) — only the tabs' own changes were,
+    /// so a Quiet ended without 退出 came back on the page the tab had first shown.
+    pub(crate) fn note_shown(&mut self, cx: &mut Context<Self>) {
+        if self.tabs.window_closed || self.starting() {
+            return;
+        }
+        let now = self.saved_target_now();
+        if self.tabs.moved(now) {
+            self.tabs_changed(cx);
+        }
+    }
+
+    /// The layout into `Settings::tabs`. Not before the last one is back (`open_start`): it would be lost.
     pub(crate) fn save_tabs(&mut self) {
-        if self.frame != crate::quick_note::Frame::Main || self.for_files {
+        if self.frame != crate::quick_note::Frame::Main || self.starting() {
             return;
         }
         self.tabs.save_task = None;
-        let saved = self.saved_node(&self.tabs.root);
+        let front = self.saved_target_now();
+        let Some(saved) = self.tabs.saved(&front) else {
+            return;
+        };
         let mut s = self.store.settings();
-        s.tabs = serde_json::to_value(saved).ok();
+        let tabs = serde_json::to_value(saved).ok();
+        if s.tabs == tabs {
+            return;
+        }
+        s.tabs = tabs;
         if let Err(e) = self.store.save_settings(&s) {
             crate::logging::write(&format!("Could not save the tabs: {e:#}"));
         }
     }
 
-    fn saved_node(&self, n: &Node) -> SavedNode {
-        match n {
-            Node::Leaf(p) => {
-                let Some(pane) = self.tabs.pane_ix(*p).map(|i| &self.tabs.panes[i]) else {
-                    return SavedNode::Pane {
-                        tabs: vec![],
-                        active: 0,
-                        focus: false,
-                    };
-                };
-                let tabs = pane
-                    .tabs
-                    .iter()
-                    .map(|t| SavedTab {
-                        target: match &t.state {
-                            Some(s) => s.target(),
-                            None => self.target_now(),
-                        },
-                        pinned: t.pinned,
-                    })
-                    .collect();
-                SavedNode::Pane {
-                    tabs,
-                    active: pane.active,
-                    focus: pane.id == self.tabs.focus,
-                }
-            }
-            Node::Split { axis, ratio, a, b } => SavedNode::Split {
-                axis: *axis,
-                ratio: *ratio,
-                a: Box::new(self.saved_node(a)),
-                b: Box::new(self.saved_node(b)),
-            },
+    fn saved_target_now(&self) -> Option<String> {
+        if self.view == View::Doc
+            && let Some(id) = self.opening.as_ref().or(self.downloading.as_ref())
+        {
+            return Some(id.clone());
         }
+        saved_target_of(
+            self.view,
+            self.settings_from,
+            &self.current,
+            &self.folder_current,
+        )
+        .or_else(|| non_settings(self.tab_pending.clone()))
     }
 
     /// The layout written down last time, back: each pane's tab in front opened (it is drawn), the
     /// others when they come forward. False when there was none, or nothing of it is still there.
     pub(crate) fn restore_tabs(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.frame != crate::quick_note::Frame::Main || self.for_files {
+        if self.frame != crate::quick_note::Frame::Main {
             return false;
         }
         let Some(saved) = self
@@ -1384,10 +1536,16 @@ impl Workspace {
                 focus: f,
             } => {
                 let known = |w: &Self, t: &Option<String>| {
-                    t.as_deref().is_none_or(|t| {
-                        t == TRASH || t == SETTINGS || w.entries.iter().any(|e| e.id == t)
-                    })
+                    t.as_deref()
+                        .is_none_or(|t| t == TRASH || w.entries.iter().any(|e| e.id == t))
                 };
+                let tabs: Vec<SavedTab> = tabs
+                    .into_iter()
+                    .map(|mut t| {
+                        t.target = non_settings(t.target);
+                        t
+                    })
+                    .collect();
                 let active_target = tabs.get(active).map(|t| t.target.clone());
                 let tabs: Vec<SavedTab> = tabs
                     .into_iter()
@@ -1455,6 +1613,34 @@ impl Workspace {
                     .is_some_and(|c| self.store.same_file(c, id))
             })
             .filter_map(|s| s.editor.clone())
+            .collect()
+    }
+
+    /// The pages open in the tabs behind, each with its editor.
+    pub(crate) fn parked_pages_open(&self) -> Vec<(String, Entity<Editor>)> {
+        self.tabs
+            .panes
+            .iter()
+            .flat_map(|p| p.tabs.iter())
+            .filter_map(|t| {
+                let s = t.state.as_ref()?;
+                Some((s.current.clone()?, s.editor.clone()?))
+            })
+            .collect()
+    }
+
+    /// Every page this window shows, in front and in the tabs behind.
+    pub(crate) fn all_editors(&self) -> Vec<Entity<Editor>> {
+        self.editor
+            .iter()
+            .cloned()
+            .chain(
+                self.tabs
+                    .panes
+                    .iter()
+                    .flat_map(|p| p.tabs.iter())
+                    .filter_map(|t| t.state.as_ref()?.editor.clone()),
+            )
             .collect()
     }
 
@@ -1558,6 +1744,17 @@ impl Workspace {
         corner: bool,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // under the caption buttons (Windows, Linux) the strip keeps their room: the tabs and "+" end before them
+        let right = if self.tabs.top_right() == pane {
+            crate::ui::WINDOW_CONTROLS_W.max(8.)
+        } else {
+            8.
+        };
+        let left = if corner {
+            theme::traffic_lights_w() + 28.
+        } else {
+            0.
+        };
         let Some(p) = self.tabs.pane_ix(pane).map(|i| &self.tabs.panes[i]) else {
             return div().into_any_element();
         };
@@ -1575,12 +1772,23 @@ impl Workspace {
         let sc = self.tabs.strip_of(pane);
         // a new tab, or another brought forward: scrolled fully into view
         let front = p.tabs.get(p.active).map_or(0, |t| t.id);
-        if sc.seen.get() != (front, p.tabs.len()) {
-            sc.seen.set((front, p.tabs.len()));
+        // (or the strip resized, a narrower window scrolling it away)
+        let strip_w = sc.width.get() as i32;
+        if sc.seen.get() != (front, p.tabs.len(), strip_w) {
+            sc.seen.set((front, p.tabs.len(), strip_w));
             sc.handle.scroll_to_item(p.active);
             sc.settle.set(2);
         }
         let hovered = self.tabs.hovered;
+        // how wide the unpinned tabs come out in last frame's strip (less "+" and the insets): narrow
+        // ones show their icon and close button only
+        let pinned_n = p.pinned();
+        let loose = p.tabs.len() - pinned_n;
+        let titled = loose == 0 || sc.width.get() == 0. || {
+            let room = sc.width.get() - left - right - 34. - pinned_n as f32 * PINNED_W
+                + OVERLAP * p.tabs.len().saturating_sub(1) as f32;
+            room / loose as f32 >= TITLE_W
+        };
         let tabs = p
             .tabs
             .iter()
@@ -1682,7 +1890,7 @@ impl Workspace {
                             })
                             .when(active && !focused, |d| d.opacity(0.85))
                             .child(glyph.el())
-                            .when(!pinned, |d| {
+                            .when(!pinned && titled, |d| {
                                 d.child(
                                     div()
                                         .flex_1()
@@ -1692,7 +1900,10 @@ impl Workspace {
                                         .text_ellipsis()
                                         .child(ui_text(title.clone())),
                                 )
-                                .child(
+                            })
+                            .when(!pinned && !titled, |d| d.justify_between())
+                            .when(!pinned, |d| {
+                                d.child(
                                     div()
                                         .flex_none()
                                         .size(px(20.))
@@ -1750,9 +1961,7 @@ impl Workspace {
                         DRAGGING.with(|g| g.set(Some(d.tab)));
                         cx.new(|_| d.clone())
                     })
-                    .drag_over::<DraggedTab>(|s, _, _, _| {
-                        s.border_l_2().border_color(Theme::primary())
-                    })
+                    .drag_over::<DraggedTab>(|s, _, _, _| s.border_l_2().border_color(drop_bar()))
                     .on_drop(cx.listener(move |w, d: &DraggedTab, window, cx| {
                         cx.stop_propagation();
                         w.tabs.drop = None;
@@ -1840,10 +2049,15 @@ impl Workspace {
         div()
             .id(("strip", pane))
             .child({
-                let rec = self.tabs.places.clone();
+                let (rec, sc) = (self.tabs.places.clone(), sc.clone());
                 canvas(
-                    move |b, _, _| {
+                    move |b, window, _| {
                         rec.borrow_mut().strips.insert(pane, b);
+                        // a new width: one more frame, which scrolls the tab in front back into view and drops
+                        // or brings back the titles
+                        if sc.width.replace(f32::from(b.size.width)) != f32::from(b.size.width) {
+                            window.request_animation_frame();
+                        }
                     },
                     |_, _, _, _| {},
                 )
@@ -1856,7 +2070,7 @@ impl Workspace {
             .flex()
             .items_end()
             .gap(px(2.))
-            .pr(px(8.))
+            .pr(px(right))
             .pt(px(STRIP_TOP))
             .pl(px(if corner {
                 theme::traffic_lights_w()
@@ -2013,7 +2227,7 @@ impl Workspace {
                         w.split_tab(tab, pane_id, Zone::Bottom, window, cx)
                     })),
             )
-            .when(doc && !cfg!(target_family = "wasm"), |m| {
+            .when(doc && !cfg!(any(target_family = "wasm", mobile)), |m| {
                 m.child(
                     MenuItem::new("tab-window")
                         .label(tr("在新窗口中打开", "Open in New Window"))
@@ -2028,7 +2242,7 @@ impl Workspace {
                 anchored()
                     .anchor(Anchor::TopLeft)
                     .position(pos)
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(crate::design::menu::margin())
                     .child(menu.fit(crate::design::room(pos, Anchor::TopLeft))),
             )
             .with_priority(2)
@@ -2219,7 +2433,7 @@ impl Workspace {
     /// half of the pane a split gives it, the whole pane for a tab, a bar where it joins a strip.
     /// `bar`: the strip's bar (drawn over the carried row, which would hide it), else a pane's shade
     /// (under it).
-    pub(crate) fn render_doc_drop(&self, bar: bool) -> Option<AnyElement> {
+    pub(crate) fn render_doc_drop(&self, bar: bool, window: &Window) -> Option<AnyElement> {
         let d = self
             .tabs
             .doc_drop
@@ -2233,12 +2447,8 @@ impl Workspace {
             .h(b.size.height);
         Some(
             match d.at {
-                DocAt::Strip(_) => el.rounded(px(1.)).bg(Theme::primary()),
-                DocAt::Zone(_) => el
-                    .bg(Theme::block_selected())
-                    .border_2()
-                    .border_color(Theme::primary())
-                    .rounded(px(6.)),
+                DocAt::Strip(_) => el.rounded(px(1.)).bg(drop_bar()),
+                DocAt::Zone(_) => drop_shade(el, crate::design::window_corners(b, 6., window)),
             }
             .into_any_element(),
         )
@@ -2270,14 +2480,25 @@ impl Workspace {
                 }
                 // the first in front of `before`; each after it comes in behind the one before (a new tab
                 // goes right after the one in front)
+                // one a tab already shows: that tab, moved there
                 (DocAt::Strip(before), None) => {
-                    let t = self.new_tab(Some(id), true, window, cx);
+                    let t = match self.tab_showing(&id) {
+                        Some(t) => {
+                            self.activate_tab(t, window, cx);
+                            t
+                        }
+                        None => self.new_tab(Some(id), true, window, cx),
+                    };
                     self.move_tab(t, d.pane, before, window, cx);
                     placed = Some(t);
                 }
-                _ => {
-                    placed = Some(self.new_tab(Some(id), true, window, cx));
-                }
+                _ => match self.tab_showing(&id) {
+                    Some(t) => {
+                        self.activate_tab(t, window, cx);
+                        placed = Some(t);
+                    }
+                    None => placed = Some(self.new_tab(Some(id), true, window, cx)),
+                },
             }
         }
         self.tabs.doc_drop = None;
@@ -2604,7 +2825,7 @@ impl Workspace {
         self.tabs.pane_w.set(w);
         self.settle_default(cx);
         let main = self.render_main(window, cx);
-        let el = self.pane_shell(p, main, strip, tl, cx);
+        let el = self.pane_shell(p, main, strip, tl, window, cx);
         self.swap_anchors(pi);
         self.swap_tab(&mut st);
         self.tabs.panes[pi].tabs[ai].state = Some(st);
@@ -2616,7 +2837,7 @@ impl Workspace {
         &mut self,
         main: AnyElement,
         behind: Vec<(u64, AnyElement)>,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let (strip, split) = (self.tabs.strip(), self.tabs.split());
@@ -2624,7 +2845,7 @@ impl Workspace {
             return main;
         }
         let tl = self.tabs.top_left();
-        let front = self.pane_shell(self.tabs.focus, main, strip, tl, cx);
+        let front = self.pane_shell(self.tabs.focus, main, strip, tl, window, cx);
         if !split {
             return front;
         }
@@ -2754,17 +2975,31 @@ impl Workspace {
         main: AnyElement,
         strip: bool,
         tl: u64,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let focused = p == self.tabs.focus;
         let drop = self.tabs.drop.filter(|(q, _)| *q == p).map(|(_, z)| z);
+        // its corners from where it lands in the window (the body as last laid out)
+        let body_b = self.tabs.places.borrow().bodies.get(&p).copied();
         let shade = drop.map(|z| {
-            let d = div()
-                .absolute()
-                .bg(Theme::block_selected())
-                .border_2()
-                .border_color(Theme::primary())
-                .rounded(px(6.));
+            let half = |b: Bounds<Pixels>| match z {
+                Zone::Left => Bounds::new(b.origin, size(b.size.width * 0.5, b.size.height)),
+                Zone::Right => Bounds::new(
+                    point(b.left() + b.size.width * 0.5, b.top()),
+                    size(b.size.width * 0.5, b.size.height),
+                ),
+                Zone::Top => Bounds::new(b.origin, size(b.size.width, b.size.height * 0.5)),
+                Zone::Bottom => Bounds::new(
+                    point(b.left(), b.top() + b.size.height * 0.5),
+                    size(b.size.width, b.size.height * 0.5),
+                ),
+                Zone::Center => b,
+            };
+            let corners = body_b.map_or(Corners::all(px(6.)), |b| {
+                crate::design::window_corners(half(b), 6., window)
+            });
+            let d = drop_shade(div().absolute(), corners);
             match z {
                 Zone::Left => d.top_0().bottom_0().left_0().w(relative(0.5)),
                 Zone::Right => d.top_0().bottom_0().right_0().w(relative(0.5)),
@@ -2894,6 +3129,38 @@ impl Workspace {
     }
 }
 
+/// Where a dragged page or tab would open: the sidebar's drop grey (the slot a row lands in), its
+/// wash with an edge of the same grey, not the accent (group report, 2026-12-10).
+/// A corner it shares with the window takes the window's own radius (`design::window_corners`): the
+/// wash fills to the window's edge, cut by it as the page is, and its edge line runs `EDGE_IN` inside
+/// at that radius less `EDGE_IN`, parallel to the window's edge and never cut by it (macOS's corner is
+/// a continuous curve whose tail runs up to 0.4pt inside a circle of its radius: measured from a
+/// `winshot` on macOS 27, 2026-12-10), so the line is as wide in the corners as along the sides.
+fn drop_shade(d: Div, c: Corners<Pixels>) -> Div {
+    const EDGE_IN: f32 = 1.;
+    let less = |r: Pixels| (r - px(EDGE_IN)).max(px(0.));
+    d.bg(Theme::sidebar_drop_slot())
+        .rounded_tl(c.top_left)
+        .rounded_tr(c.top_right)
+        .rounded_br(c.bottom_right)
+        .rounded_bl(c.bottom_left)
+        .child(
+            div()
+                .absolute()
+                .inset(px(EDGE_IN))
+                .border_1()
+                .border_color(Theme::sidebar_drop_slot())
+                .rounded_tl(less(c.top_left))
+                .rounded_tr(less(c.top_right))
+                .rounded_br(less(c.bottom_right))
+                .rounded_bl(less(c.bottom_left)),
+        )
+}
+/// The bar where a dragged page or tab joins a strip, in the sidebar's grey.
+fn drop_bar() -> Hsla {
+    crate::design::color::muted_foreground()
+}
+
 /// `tip_label` only when `on`.
 trait TipWhen: Sized {
     fn tip_label_when(self, on: bool, label: String) -> Self;
@@ -2905,5 +3172,114 @@ impl<T: crate::ui::TipExt> TipWhen for T {
         } else {
             self
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{
+        Anchors, Axis, Layout, Pane, SETTINGS, SavedNode, SavedTab, TRASH, Tab, View, non_settings,
+        saved_target_of, target_of,
+    };
+
+    /// #692: pages opened one after another in the same tab are each written down, 设置 left for one too.
+
+    #[core::prelude::v1::test]
+    fn another_page_in_the_same_tab_is_a_change() {
+        let mut l = Layout::default();
+        let page = |s: &str| Some(s.to_string());
+        assert!(
+            !l.moved(page(super::SETTINGS)),
+            "the first frame shows what was just read back"
+        );
+        assert!(!l.moved(page(super::SETTINGS)));
+        assert!(l.moved(page("a")));
+        assert!(!l.moved(page("a")));
+        assert!(l.moved(page("b")));
+        assert!(l.moved(None), "the default page");
+    }
+
+    /// #692: quitting or closing from 设置 writes the page behind it instead of `view:settings`,
+    /// and going into 设置 and back over the same page does not trigger a tab save.
+    #[core::prelude::v1::test]
+    fn settings_keeps_the_page_behind_it_for_startup() {
+        let (doc, folder) = (Some("doc-b".to_string()), Some("folder-1".to_string()));
+        assert_eq!(
+            target_of(View::Settings, &doc, &folder),
+            Some(SETTINGS.into())
+        );
+        assert_eq!(
+            saved_target_of(View::Settings, View::Doc, &doc, &folder),
+            doc
+        );
+        assert_eq!(
+            saved_target_of(View::Settings, View::Folder, &doc, &folder),
+            folder
+        );
+        assert_eq!(
+            saved_target_of(View::Settings, View::Default, &doc, &folder),
+            None
+        );
+        assert_eq!(
+            saved_target_of(View::Settings, View::Settings, &doc, &folder),
+            None
+        );
+        assert_eq!(
+            saved_target_of(View::Trash, View::Doc, &doc, &folder),
+            Some(TRASH.into())
+        );
+        assert_eq!(non_settings(Some(SETTINGS.into())), None);
+        assert_eq!(non_settings(Some(TRASH.into())), Some(TRASH.into()));
+        assert_eq!(non_settings(doc.clone()), doc);
+
+        let mut l = Layout::default();
+        assert!(!l.moved(saved_target_of(View::Doc, View::Default, &doc, &folder)));
+        assert!(!l.moved(saved_target_of(View::Settings, View::Doc, &doc, &folder)));
+        assert!(!l.moved(saved_target_of(View::Doc, View::Doc, &doc, &folder)));
+    }
+
+    /// #692: `Layout::close` clears the window's panes after saving and marks `window_closed`, so a
+    /// subsequent `on_app_quit` cannot overwrite the saved layout with a blank one-tab default.
+    #[core::prelude::v1::test]
+    fn closing_the_window_freezes_what_was_saved() {
+        let mut l = Layout::default();
+        l.panes.push(Pane {
+            id: 4,
+            tabs: vec![Tab {
+                id: 5,
+                pinned: true,
+                state: None,
+            }],
+            active: 0,
+            anchors: Anchors::default(),
+        });
+        assert!(l.root.split(1, 4, Axis::Row, false));
+        let front = Some("doc-b".to_string());
+        assert_eq!(
+            l.saved(&front),
+            Some(SavedNode::Split {
+                axis: Axis::Row,
+                ratio: 0.5,
+                a: Box::new(SavedNode::Pane {
+                    tabs: vec![SavedTab {
+                        target: front.clone(),
+                        pinned: false
+                    }],
+                    active: 0,
+                    focus: true
+                }),
+                b: Box::new(SavedNode::Pane {
+                    tabs: vec![SavedTab {
+                        target: front.clone(),
+                        pinned: true
+                    }],
+                    active: 0,
+                    focus: false
+                }),
+            })
+        );
+        l.close();
+        assert!(l.window_closed);
+        assert_eq!(l.saved(&front), None);
     }
 }

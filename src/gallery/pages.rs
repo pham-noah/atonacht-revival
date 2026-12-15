@@ -4,9 +4,9 @@
 use super::*;
 use crate::design::focus::{Focusable, Roving, focusable};
 use crate::design::{
-    Badge, Button, ButtonSize, Card, Dialog, Field, Item, Kbd, Label, MenuItem, MenuLabel,
-    MenuSeparator, Popover, Radio, Segment, Segmented, Separator, Slider, Switch, Textarea, Toast,
-    ToastTone, geo,
+    Badge, Button, ButtonGroup, ButtonGroupSeparator, ButtonSize, Card, Dialog, Field, Item, Kbd,
+    Label, MenuItem, MenuLabel, MenuSeparator, Popover, Radio, Segment, Segmented, Separator,
+    Slider, Switch, Textarea, Toast, ToastTone, Toggle, Toolbar, geo,
 };
 
 type Cx<'a> = Context<'a, Gallery>;
@@ -36,12 +36,12 @@ const FIELDS: [(&str, &str); 5] = [
 ];
 
 /// A checkbox to click.
-fn check(k: K, cx: &mut Cx, on: bool) -> Focusable {
+fn check(k: K, cx: &mut Context<Gallery>, on: bool) -> Focusable {
     focusable(div().id(k).cursor_control().child(checkbox(on)), 6.)
         .on_click(tap(cx, move |g, _, _| g.flip(k)))
 }
 /// A switch to click.
-fn toggle(k: K, cx: &mut Cx, on: bool, enabled: bool) -> Focusable {
+fn toggle(k: K, cx: &mut Context<Gallery>, on: bool, enabled: bool) -> Focusable {
     focusable(
         div()
             .id(k)
@@ -55,7 +55,7 @@ fn toggle(k: K, cx: &mut Cx, on: bool, enabled: bool) -> Focusable {
     .disabled(!enabled)
 }
 /// A segmented control whose segments pick.
-fn segs(g: &Gallery, k: K, opts: &[&'static str], cx: &mut Cx) -> Segmented {
+fn segs(g: &Gallery, k: K, opts: &[&'static str], cx: &mut Context<Gallery>) -> Segmented {
     let mut s = Segmented::new().named(k);
     for (i, o) in opts.iter().enumerate() {
         s = s.child(
@@ -69,7 +69,7 @@ fn segs(g: &Gallery, k: K, opts: &[&'static str], cx: &mut Cx) -> Segmented {
     s
 }
 /// Option colours to pick from, `n` of them.
-fn swatches(g: &Gallery, k: K, n: u8, size: f32, cx: &mut Cx) -> Div {
+fn swatches(g: &Gallery, k: K, n: u8, size: f32, cx: &mut Context<Gallery>) -> Div {
     let mut d = div().flex().flex_wrap().gap(px(8.));
     for s in 0..n {
         let (bg, fg) = tag_colors(s);
@@ -88,7 +88,7 @@ fn swatches(g: &Gallery, k: K, n: u8, size: f32, cx: &mut Cx) -> Div {
     d
 }
 /// A slider to press and drag: the value in tenths (`pick`).
-fn slider(g: &Gallery, cx: &mut Cx) -> Stateful<Div> {
+fn slider(g: &Gallery, cx: &mut Context<Gallery>) -> Stateful<Div> {
     let at = std::rc::Rc::new(std::cell::Cell::new(Bounds::<Pixels>::default()));
     let (rec, a, b) = (at.clone(), at.clone(), at);
     let set = |g: &mut Gallery, x: Pixels, bd: Bounds<Pixels>| {
@@ -142,7 +142,7 @@ fn choices(
     k: K,
     items: &[(&'static str, &'static str)],
     w: f32,
-    cx: &mut Cx,
+    cx: &mut Context<Gallery>,
 ) -> Popover {
     let mut m = Popover::new(("menu", k.1)).menu().occlude().w(px(w));
     for (i, (glyph, name)) in items.iter().enumerate() {
@@ -160,7 +160,13 @@ fn choices(
     m
 }
 /// A small select of `items`, the picked one shown.
-fn small_select(g: &Gallery, k: K, items: &'static [&'static str], w: f32, cx: &mut Cx) -> Div {
+fn small_select(
+    g: &Gallery,
+    k: K,
+    items: &'static [&'static str],
+    w: f32,
+    cx: &mut Context<Gallery>,
+) -> Div {
     let list: Vec<(&str, &str)> = items.iter().map(|s| ("", *s)).collect();
     let menu = choices(g, k, &list, w.max(140.), cx);
     drop(
@@ -174,7 +180,7 @@ fn small_select(g: &Gallery, k: K, items: &'static [&'static str], w: f32, cx: &
     )
 }
 /// A field picker (glyph and name), `w` wide.
-fn field_select(g: &Gallery, k: K, w: f32, cx: &mut Cx) -> Div {
+fn field_select(g: &Gallery, k: K, w: f32, cx: &mut Context<Gallery>) -> Div {
     let (glyph, name) = FIELDS[g.at(k) % FIELDS.len()];
     let menu = choices(g, k, &FIELDS, 200., cx);
     drop(
@@ -196,7 +202,7 @@ fn field_select(g: &Gallery, k: K, w: f32, cx: &mut Cx) -> Div {
     )
 }
 /// Shuts the gallery's submenu when the pointer reaches a sibling row (Radix).
-fn shut(cx: &mut Cx) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
+fn shut(cx: &mut Context<Gallery>) -> impl Fn(&bool, &mut Window, &mut App) + 'static {
     crate::design::sub_hover(cx.listener(|g: &mut Gallery, on: &bool, _, cx| {
         if *on && g.is(("sub", 0)) {
             g.on.remove(&("sub", 0));
@@ -215,10 +221,10 @@ fn two(live: Div, still: Div) -> Div {
 
 // ---- 按钮 ----
 
-pub fn buttons(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
+pub fn buttons(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let gg = geo();
     let n = g.at(("tool", 0));
-    let variants = |sz: ButtonSize, tag: &'static str, cx: &mut Cx| {
+    let variants = |sz: ButtonSize, tag: &'static str, cx: &mut Context<Gallery>| {
         div()
             .flex()
             .items_center()
@@ -477,7 +483,7 @@ pub fn buttons(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 输入 ----
 
-pub fn fields(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
+pub fn fields(g: &mut Gallery, w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let gg = geo();
     let k = ("type", 0);
     let (glyph, name) = TYPES[g.at(k)];
@@ -622,7 +628,7 @@ pub fn fields(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 选择控件 ----
 
-pub fn toggles(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
+pub fn toggles(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let live = row()
         .child(item(
             "Checkbox",
@@ -712,7 +718,14 @@ pub fn toggles(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
             "Swatch（选项、填色、画板颜色）",
             swatches(g, ("sw-c", 0), 10, 22., cx).w(px(200.)),
         ))
-        .child(item("Slider（按下、拖动）", slider(g, cx)));
+        .child(item(
+            "Slider（按下、拖动；Tab 到它后 ← → / Home / End）",
+            slider(g, cx),
+        ))
+        .child(item(
+            "Progress",
+            crate::design::Progress::new(g.at(("sld", 0)) as f32 / 10.).w(px(200.)),
+        ));
     let still = row()
         .child(item(
             "Checkbox · 关 / 开 / 部分 / 不可用",
@@ -768,7 +781,7 @@ pub fn toggles(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 标签 ----
 
-pub fn badges(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
+pub fn badges(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let mut tags = div().flex().flex_wrap().gap(px(6.)).w(px(320.));
     for (slot, name) in ["蓝", "绿", "黄", "橙", "红", "粉", "紫", "青", "天蓝", "灰"]
         .iter()
@@ -812,6 +825,40 @@ pub fn badges(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
         .child(item("Badge · 选项颜色（点一下换成深一档）", tags))
         .child(item("Badge · 可删除（点一下去掉）", chips));
     let still = row()
+        .child(item(
+            "Badge · 全部 20 种选项颜色（第二行是飞书的深一档；两种主题都 ≥ 4.5:1）",
+            {
+                let mut all = div().flex().flex_wrap().gap(px(6.)).w(px(420.));
+                for (slot, name) in [
+                    "蓝",
+                    "绿",
+                    "黄",
+                    "橙",
+                    "红",
+                    "粉",
+                    "紫",
+                    "青",
+                    "天蓝",
+                    "灰",
+                    "深蓝",
+                    "深绿",
+                    "深黄",
+                    "深橙",
+                    "深红",
+                    "深粉",
+                    "深紫",
+                    "深青",
+                    "深天蓝",
+                    "深灰",
+                ]
+                .iter()
+                .enumerate()
+                {
+                    all = all.child(tag(name, slot as u8));
+                }
+                all
+            },
+        ))
         .child(item(
             "Badge · secondary / default / outline / destructive",
             div()
@@ -873,7 +920,7 @@ const FIELD_MENU: [(&str, &str, bool); 11] = [
 ];
 
 /// A menu line that says what it was and closes its menu.
-fn act(id: impl Into<ElementId>, label: &'static str, cx: &mut Cx) -> MenuItem {
+fn act(id: impl Into<ElementId>, label: &'static str, cx: &mut Context<Gallery>) -> MenuItem {
     MenuItem::new(id)
         .label(label)
         .on_click(tap(cx, move |g, _, cx| {
@@ -882,7 +929,7 @@ fn act(id: impl Into<ElementId>, label: &'static str, cx: &mut Cx) -> MenuItem {
         }))
 }
 
-fn field_menu(id: &'static str, hovered: Option<usize>, cx: &mut Cx) -> Popover {
+fn field_menu(id: &'static str, hovered: Option<usize>, cx: &mut Context<Gallery>) -> Popover {
     let mut m = Popover::new(id).menu().occlude().w(px(232.));
     for (i, (glyph, label, danger)) in FIELD_MENU.iter().enumerate() {
         if label.is_empty() {
@@ -900,7 +947,7 @@ fn field_menu(id: &'static str, hovered: Option<usize>, cx: &mut Cx) -> Popover 
 }
 
 /// The 单选's option list: a search that narrows it, the options, 新建选项 with what was typed.
-fn option_list(g: &Gallery, k: K, w: &Window, cx: &mut Cx) -> Popover {
+fn option_list(g: &Gallery, k: K, w: &Window, cx: &mut Context<Gallery>) -> Popover {
     let q = g.inputs.menu_search.read(cx).text.clone();
     let mut m = Popover::new(("opts", k.1))
         .occlude()
@@ -949,7 +996,7 @@ fn option_list(g: &Gallery, k: K, w: &Window, cx: &mut Cx) -> Popover {
     m
 }
 
-pub fn menus(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
+pub fn menus(g: &mut Gallery, w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let kind = |k: &str| {
         img(format!("illus/kinds/{k}.svg"))
             .flex_none()
@@ -1285,7 +1332,7 @@ pub fn menus(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
 // ---- 对话框 ----
 
 /// The field form's body: title, type (its list unfolds in place), options, 允许多选.
-fn form_body(g: &Gallery, w: &Window, cx: &mut Cx) -> Div {
+fn form_body(g: &Gallery, w: &Window, cx: &mut Context<Gallery>) -> Div {
     let gg = geo();
     let lab = |s: &str, el: AnyElement| {
         div()
@@ -1381,7 +1428,7 @@ fn form_body(g: &Gallery, w: &Window, cx: &mut Cx) -> Div {
                 .child(toggle(("multi", 0), cx, g.is(("multi", 0)), true)),
         )
 }
-fn form_footer(cx: &mut Cx) -> Div {
+fn form_footer(cx: &mut Context<Gallery>) -> Div {
     div()
         .flex()
         .justify_end()
@@ -1398,8 +1445,13 @@ fn form_footer(cx: &mut Cx) -> Div {
 }
 
 /// The open dialog over a scrim: a click on the scrim, 取消, 确定 or Esc closes it.
-pub fn dialog(g: &mut Gallery, which: &'static str, w: &mut Window, cx: &mut Cx) -> Div {
-    let close = |id: &'static str, label: &'static str, cx: &mut Cx| {
+pub fn dialog(
+    g: &mut Gallery,
+    which: &'static str,
+    w: &mut Window,
+    cx: &mut Context<Gallery>,
+) -> Div {
+    let close = |id: &'static str, label: &'static str, cx: &mut Context<Gallery>| {
         Button::outline(id)
             .label(label)
             .on_click(tap(cx, |g, _, _| g.dialog = None))
@@ -1470,8 +1522,8 @@ pub fn dialog(g: &mut Gallery, which: &'static str, w: &mut Window, cx: &mut Cx)
         .child(card)
 }
 
-pub fn dialogs(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
-    let open = |b: Button, which: &'static str, cx: &mut Cx| {
+pub fn dialogs(g: &mut Gallery, w: &mut Window, cx: &mut Context<Gallery>) -> Div {
+    let open = |b: Button, which: &'static str, cx: &mut Context<Gallery>| {
         b.on_click(tap(cx, move |g, _, _| g.dialog = Some(which)))
     };
     let live = row()
@@ -1541,8 +1593,8 @@ pub fn dialogs(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 卡片 ----
 
-pub fn cards(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
-    let line = |k: K, title: &'static str, about: &'static str, cx: &mut Cx| {
+pub fn cards(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
+    let line = |k: K, title: &'static str, about: &'static str, cx: &mut Context<Gallery>| {
         Item::new(title).description(Some(about)).child(
             div()
                 .id(k)
@@ -1636,14 +1688,21 @@ fn sample(which: usize) -> Toast {
             .description("原文件夹保持原样"),
         4 => Toast::new(ToastTone::Success, "已删除「周报」").action("撤销", |_, _| {}),
         5 => Toast::new(ToastTone::Info, LONG),
+        7 => Toast::new(ToastTone::Info, "Quiet 0.2.7 已准备好，重启即可更新")
+            .action("立即重启", |_, _| {})
+            .cancel("稍后", |_, _| {})
+            .lasting(),
         _ => Toast::new(ToastTone::Info, "正在同步 3 个文件")
             .description("点左上角的 × 可以先关掉")
             .close_button(),
     }
 }
 
-pub fn toasts(_g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
-    let push = |id: &'static str, name: &'static str, which: &'static [usize], cx: &mut Cx| {
+pub fn toasts(_g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
+    let push = |id: &'static str,
+                name: &'static str,
+                which: &'static [usize],
+                cx: &mut Context<Gallery>| {
         Button::outline(id).label(name).on_click(cx.listener(
             move |_, _, window: &mut Window, cx| {
                 for &i in which {
@@ -1676,6 +1735,7 @@ pub fn toasts(_g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
             .child(push("tp-act", "带撤销（6 秒）", &[4], cx))
             .child(push("tp-long", "长文案", &[5], cx))
             .child(push("tp-close", "带关闭按钮", &[6], cx))
+            .child(push("tp-cancel", "带稍后（不自动消失）", &[7], cx))
             .child(push("tp-stack", "连出三条（堆叠）", &[0, 3, 4], cx)),
     ));
     let col = |v: &[usize]| {
@@ -1687,13 +1747,14 @@ pub fn toasts(_g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
     let still = row()
         .child(item("Toast · 成功 / 出错 / 提示", col(&[0, 1, 2])))
         .child(item("带描述 / 带操作 / 带关闭按钮", col(&[3, 4, 6])))
-        .child(item("长文案：换行，三行后加省略号", col(&[5])));
+        .child(item("长文案：换行，三行后加省略号", col(&[5])))
+        .child(item("操作 + 取消（更新已就绪）", col(&[7])));
     two(live, still)
 }
 
 // ---- 面板 ----
 
-pub fn panels(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
+pub fn panels(g: &mut Gallery, w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let gg = geo();
     let mut filter = Popover::new("p-filter")
         .padded()
@@ -1892,7 +1953,7 @@ pub fn panels(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 工具栏 ----
 
-pub fn bars(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
+pub fn bars(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     const TOOLS: [(&str, usize); 6] = [
         ("view-settings", 1),
         ("text-search", 2),
@@ -2069,7 +2130,7 @@ const BOOKS: [(&str, &str, u8, &str, usize, f32); 4] = [
     ),
 ];
 
-pub fn grid(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
+pub fn grid(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let gg = geo();
     let (rh, hh) = (gg.row_medium, gg.table_head);
     let cols = [
@@ -2326,7 +2387,7 @@ pub fn grid(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 记录详情 ----
 
-pub fn record(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
+pub fn record(g: &mut Gallery, w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let gg = geo();
     let at = g.at(("rec", 0));
     let (title, author, ..) = BOOKS[at];
@@ -2506,7 +2567,7 @@ pub fn record(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
 
 // ---- 单元格编辑器 ----
 
-pub fn editors(g: &mut Gallery, w: &mut Window, cx: &mut Cx) -> Div {
+pub fn editors(g: &mut Gallery, w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     let month = g.at(("month", 0)) as i32; // 0-based, 2026
     // the 1st's weekday (Monday 0) and the month's length, 2026
     let (first, days) = {
@@ -2726,7 +2787,7 @@ fn text_toolbar(
     pressed: [bool; 6],
     open: Option<usize>,
     live: Option<&Gallery>,
-    cx: &mut Cx,
+    cx: &mut Context<Gallery>,
 ) -> crate::design::Toolbar {
     use crate::design::{ButtonGroup, ButtonGroupSeparator, Toggle, Toolbar};
     const MARKS: [&str; 6] = [
@@ -2779,7 +2840,7 @@ fn text_toolbar(
         .items_center()
         .justify_center()
         .text_size(px(16.))
-        .text_color(crate::theme::on_mark(color::foreground()))
+        .text_color(crate::theme::on_mark(color::foreground(), hl))
         .child("A");
     bar.child(
         ButtonGroup::new()
@@ -2802,7 +2863,66 @@ fn text_toolbar(
     )
 }
 
-pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
+/// The same in an agent's panel: ending in |, 问 Codex, the primary button (editor/agent_note.rs).
+fn agent_toolbar(
+    id: &'static str,
+    host: &str,
+    cx: &mut Context<Gallery>,
+) -> crate::design::Toolbar {
+    const MARKS: [&str; 6] = [
+        "bold",
+        "strikethrough",
+        "italic",
+        "underline",
+        "link",
+        "code",
+    ];
+    let trigger = |k: usize, ic: &'static str| {
+        Button::ghost((id, k))
+            .sized(ButtonSize::Sm)
+            .editor_icon(ic)
+            .icon_end("chevron-down")
+    };
+    let mut bar = Toolbar::new(id)
+        .child(trigger(0, "type"))
+        .child(ButtonGroupSeparator::new())
+        .child(trigger(1, "align-left"))
+        .child(ButtonGroupSeparator::new());
+    for (i, ic) in MARKS.iter().enumerate() {
+        bar = bar.child(Toggle::new((id, 10 + i)).editor_icon(*ic));
+    }
+    let a = div()
+        .size(px(20.))
+        .rounded(px(2.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_size(px(16.))
+        .text_color(color::foreground())
+        .child("A");
+    bar.child(
+        ButtonGroup::new()
+            .child(Button::ghost((id, 20usize)).sized(ButtonSize::Sm).child(a))
+            .child(
+                Button::ghost((id, 21usize))
+                    .sized(ButtonSize::Sm)
+                    .icon("chevron-down"),
+            ),
+    )
+    .child(ButtonGroupSeparator::new())
+    .child(
+        Button::ghost((id, 22usize))
+            .sized(ButtonSize::Sm)
+            .editor_icon("layout-grid"),
+    )
+    .child(ButtonGroupSeparator::new())
+    .child(
+        crate::agent_panel::ask_button((id, 23usize), host)
+            .on_click(says(cx, "问：选中的文字引用到对话里")),
+    )
+}
+
+pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     use crate::design::toolbar::{HANDLE_NARROW_W, block_handle};
     use crate::design::{ButtonGroup, Toggle, ToggleSize};
     let open = g.is(("tb-turn", 0)).then_some(0);
@@ -2844,6 +2964,47 @@ pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
                     .on_click(tap(cx, move |g, _, _| g.flip(k)))
             }),
     );
+    // one tab stop each; ← → move round the group, ↩ / space pick (ToggleGroup), or the arrows pick (radio)
+    let group = |id: &'static str,
+                 k: &'static str,
+                 radio: bool,
+                 joined: bool,
+                 cx: &mut Context<Gallery>| {
+        let gal = cx.entity().downgrade();
+        let at = g.at((k, 0));
+        let mut tg = crate::design::ToggleGroup::new(id).children(
+            ["align-left", "align-center", "align-right"]
+                .iter()
+                .enumerate()
+                .map(|(i, ic)| {
+                    let t = Toggle::new((id, i))
+                        .editor_icon(*ic)
+                        .pressed(at == i)
+                        .on_click(tap(cx, move |g, _, _| {
+                            g.pick.insert((k, 0), i);
+                        }));
+                    if joined { t.outline() } else { t }
+                }),
+        );
+        if joined {
+            tg = tg.spacing(0.);
+        }
+        if radio {
+            tg = tg.on_move(move |i, _, cx| {
+                let _ = gal.update(cx, |g, cx| {
+                    g.pick.insert((k, 0), i);
+                    cx.notify()
+                });
+            });
+        }
+        tg
+    };
+    let groups = div()
+        .flex()
+        .items_center()
+        .gap(px(16.))
+        .child(group("tgg0", "tgg-a", false, false, cx))
+        .child(group("tgg1", "tgg-b", true, true, cx));
     let handles = div()
         .flex()
         .items_center()
@@ -2873,7 +3034,34 @@ pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
                 .child(turn),
         ))
         .child(item("Toggle（sm）", toggles))
-        .child(item("块手柄（点一下 = 菜单开着）", handles));
+        .child(item(
+            "ToggleGroup（单选：方向键在组内走、↩ 选中）/ 连成一组、方向键直接选（RadioGroup）",
+            groups,
+        ))
+        .child(item("块手柄（点一下 = 菜单开着）", handles))
+        .child(item(
+            "Agent 面板里的工具条（最右是主按钮 问 Codex）",
+            agent_toolbar("tba", "Codex", cx),
+        ))
+        .child(item(
+            "Agent 面板 · 数据表选中格子 / 画板选中元素（问 Codex）",
+            div()
+                .flex()
+                .items_center()
+                .gap(px(16.))
+                .child(crate::agent_panel::table_ask_bar(
+                    "tb-agent-cells",
+                    "已选 6 个单元格".into(),
+                    crate::agent_panel::ask_button("tb-agent-cells-ask", "Codex")
+                        .on_click(says(cx, "问：选中的格子作为 Markdown 表格引用到对话里")),
+                ))
+                .child(
+                    crate::design::Toolbar::new("tb-agent-board").child(
+                        crate::agent_panel::ask_button("tb-agent-board-ask", "Codex")
+                            .on_click(says(cx, "问：选中元素的文字和 id 引用到对话里")),
+                    ),
+                ),
+        ));
     let t = |id: &'static str| Toggle::new(id).editor_icon("bold");
     let still = row()
         .child(item(
@@ -2953,6 +3141,10 @@ pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Cx) -> Div {
         .child(item(
             "工具条 · A▾ 展开",
             text_toolbar("tbs2", [false; 6], Some(2), None, cx),
+        ))
+        .child(item(
+            "Agent 面板 · 在 Claude 里",
+            agent_toolbar("tbc", "Claude", cx),
         ))
         .child(item(
             "块手柄 · 普通 / 菜单开着 / 空行 + / + 菜单开着",

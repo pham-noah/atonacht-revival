@@ -6,6 +6,10 @@
 </p>
 
 <p align="center">
+  <b>Sync free through your own Cloudflare account</b>: no credit card, and the web connects too. <a href="cloud/selfhost/README.md">Self-hosting in one click →</a>
+</p>
+
+<p align="center">
   English · <a href="README.zh-CN.md">简体中文</a> · <a href="docs/readme/README.zh-TW.md">繁體中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.ko.md">한국어</a> · <a href="docs/readme/README.es.md">Español</a> · <a href="docs/readme/README.fr.md">Français</a>
 </p>
 
@@ -41,7 +45,7 @@
 
 ## Why Atonacht
 
-**📁 Your notes are just files.** No account, no cloud, and nothing goes over the network by default, apart from the optional update check, anonymous daily usage counts from the app and the `quiet` command line tool (only counts such as how often the app was opened; turn them off in Settings › Network & Privacy › Anonymous usage statistics), and font downloads you cause: the handwriting font for Chinese, Japanese and Korean the first time a whiteboard needs it, and a downloadable document font when you pick one. Every folder in the sidebar is a real folder on your disk, and every note is a file named after its title: `.md` for Markdown, `.xml` for rich documents. Sync them with iCloud, Git or anything you like. If you ever stop using Atonacht, your files stay right where they are.
+**📁 Your notes are just files.** No account, no cloud, and nothing goes over the network by default, apart from the optional update check, anonymous daily usage counts from the app and the `quiet` command line tool (only counts such as how often the app was opened, sent with the version, operating system, CPU architecture and a random id; until you change it, this is on or off as Check for updates automatically is; turn them off in Settings › Network & Privacy › Anonymous usage statistics), a crash report the next time Quiet opens after it quit on an error (only where it went wrong, the version and the system, never your documents; turn it off in Settings › Network & Privacy › Send crash reports), and font downloads you cause: the handwriting font for Chinese, Japanese and Korean the first time a whiteboard needs it, and a downloadable document font when you pick one. Every folder in the sidebar is a real folder on your disk, and every note is a file named after its title: `.md` for Markdown, `.xml` for rich documents. Sync them with iCloud, Git or anything you like. If you ever stop using Quiet, your files stay right where they are.
 
 **⚡ Native, and fast.** The whole interface is drawn on the GPU by Rust and [GPUI](https://www.gpui.rs/). No Electron, no WebView. In a one-million-character note, typing takes about 5 ms a frame, and a 120 Hz display allows 8.3.
 
@@ -95,7 +99,7 @@ The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) r
 - [ ] Mermaid diagrams (in progress)
 - [x] Mobile support: Android (arm64 APK; iPhone/iPad in progress)
 - [ ] Sync across devices (in progress)
-- [ ] Document properties
+- [x] Document properties
 - [ ] Web clipper
 
 ## Download
@@ -120,8 +124,9 @@ The `quiet` command line tool lets an AI agent (Claude Code, Codex and others) r
 
 - **macOS**: open the `.dmg` and drag Atonacht onto the Applications shortcut beside it, then open it from Applications. The `.zip` on the Releases page holds the same app; it is what in-app updates download.
 - **Windows**: run the installer. By default it installs for the current user only, and uninstalling never deletes your notes. If SmartScreen appears on first launch, click **More info → Run anyway**.
-- **Linux** (experimental): `chmod +x atonacht-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
-- **Android**: install the APK directly (sideloading): `atonacht-0.1.0-android-arm64.apk`. The app reads and edits the same folders on the device; sync folders with Syncthing or another file sync.
+- **Windows portable**: unpack the ZIP and run it, no install needed. Settings, logs, caches and your sync sign-in stay in a `data` folder beside the program, so the whole folder can go on a USB drive or to another computer (your sign-in goes with it, so sign out before handing it to someone else); your library stays in the folder you chose. It doesn't update itself: unpack a newer ZIP over it.
+- **Linux** (experimental): `chmod +x quiet-md-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. AppImage 0.1.10 and later support in-app updates; older Linux versions need a one-time manual install. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
+- **Linux .deb** (Debian, Ubuntu): `sudo apt install ./quiet-md_*_amd64.deb`; it includes the `quiet` command line tool. The .deb doesn't update itself in the app: install a newer .deb over it, or use the AppImage for in-app updates.
 
 Every release and its SHA-256 checksums are on [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
@@ -144,6 +149,26 @@ Two pieces: the `quiet` command line tool, which ships inside the Atonacht app, 
 3. **Check:** `quiet ls` lists the folders Atonacht has open.
 
 An agent can do all of this for you. Tell it: *Install the Atonacht skill and CLI by following https://github.com/pham-noah/atonacht-revival/blob/main/docs/AGENT_INSTALL.md*. That page gives each agent (Claude Code, Codex, others) the exact commands.
+
+### Quiet in Codex's side panel
+
+The Quiet plugin opens Quiet itself in a Codex thread's side panel (the ChatGPT app), editing the same files as the desktop app: documents, data tables and boards. Select a passage, table rows or shapes on a board and press **Ask Codex** to quote them in the composer with where they are. Needs `quiet` on your PATH (step 2 above):
+
+```sh
+codex plugin marketplace add s1dashu/quiet-md
+codex plugin add quiet@quiet
+```
+
+Claude Code: `claude plugin marketplace add s1dashu/quiet-md`, then `claude plugin install quiet@quiet` (the tools; the panel shows where a host renders MCP Apps). The first panel downloads a signed web build of Quiet (about 30 MB) once per version. Details: [integrations/codex](integrations/codex/README.md), [integrations/claude](integrations/claude/README.md).
+
+## Sync through your own server
+
+Prefer not to use a Quiet account? Put Quiet's sync service on your own Cloudflare account. The free plan is enough, there's no Quiet account or Google sign-in, and your files only pass through your account.
+
+1. In Quiet on a computer, open Settings › Sync › **Your own server** › Deploy to Cloudflare. **Open Cloudflare** makes an API token with the right permissions filled in. Paste it and choose **Deploy**. It takes about 20 seconds, and this computer is then connected.
+2. On another computer, choose **Add Device** on this one and paste the link it gives into the same page.
+
+In mainland China, enter a hostname on a domain you have on Cloudflare when deploying, because `workers.dev` can't be reached there. From the command line: `quiet sync deploy --token-stdin < token.txt`, then `quiet sync pair`. There's also a [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/quiet-md/tree/main/cloud/selfhost) button, and the details are in [cloud/selfhost](cloud/selfhost/README.md).
 
 ## Performance
 
@@ -171,13 +196,21 @@ Thanks to everyone who has helped build Atonacht. Issues and pull requests are w
 
 See the [contributor graph](https://github.com/pham-noah/atonacht-revival/graphs/contributors). (Upstream Quiet's contributor wall was removed with the rest of its artwork.)
 
-## Community
-
-Release announcements are posted to Discord.
-
 ## Recent updates
 
-- **0.1.0** (Dec 13): first public Atonacht release — the Atonacht rename, the Android app, and the Quiet-branding cleanup. Internal version string stays `0.2.3`.
+- **0.2.12** (Dec 14): a [TOC] line shows the contents; mark your reading place; right-to-left text (Arabic and others) laid out properly; new opt-in editing settings; nothing pushed off screen in narrow windows.
+  - **Writing**: three switches in Settings › Editing, all off by default: work out sums after = (#570), a smooth caret (#672), page numbers when printing or exporting a PDF (#689); a line of only [TOC] shows the document's contents (#709); inline formulas take the size of the words around them (#677).
+  - **Reading**: "…" › View › Mark Place, with Back to mark once you scroll away (#710); quitting keeps the place you were reading (#680); the "…" menu is two levels at most, with Keep Window on Top on the first.
+  - **Layout**: right-to-left text gets its quotes, callouts and list markers on the right, code stays left-to-right, and exports carry the direction; opening the sidebar by the screen's right edge no longer pushes the window off screen, and a narrow pane's floating toolbar puts what doesn't fit into More (#697); the sidebar slides with Animation on High.
+  - **Also**: data tables filter by the past or next N days (#610); long tables scroll smoothly; animated WebP moves (#674); videos play in the Mac's own player (#684); a backslash at a Markdown line's end is a line break (#676); Vim's ⌘B and ⌘I work in Normal and Visual (#719); Linux windows resize from their edges (#704).
+- **0.2.11** (Dec 13): no more crashes opening a whiteboard on macOS 26 and 27; reminders on Windows and Linux; spell check off by default; updates restart in a fraction of a second; folders can be pinned.
+- **0.2.10** (Dec 11): encrypting a big library no longer times out or starts over; a sort button for the sidebar with Folders first; tidier folder page menus; a recovery code of letters and digits.
+- **0.2.9** (Dec 11): a hotfix for 0.2.8: folders whose move to encryption was interrupted sync again, and stuck ones recover on their own; charts and Mermaid diagrams at a frame's edge are no longer cut off; the command line shows encrypted folders' names.
+- **0.2.8** (Dec 11): free sync through your own Cloudflare account; Codex and Claude plugins; whiteboards that match Excalidraw; cloud sync end-to-end encrypted by default; SVG pictures and one-click picture widths; templates; a .deb for Linux and a portable Windows build.
+- **0.2.7** (Dec 11): a system tray on Windows and Linux; Fluent 3D emoji on every desktop; a name and picture of your own; a comments pane that opens when needed, with comments on hover; a changelog with rollback; Markdown files from outside open in a tab.
+- **0.2.6** (Dec 10): a table view for folders; properties get tags, aliases and a date picker; HTML blocks and .mdx files kept as written; drag table rows and columns; better videos and pictures; zoomable Mermaid diagrams; JSON formatting; a default page width; many fixes.
+- **0.2.5** (Dec 9): a simpler Settings › Sync, conflicts found and settled in one place, version history with who made each change, and faster sync.
+- **0.2.4** (Dec 9): tabs and split panes, comments, spell checking, a document info row, Markdown properties and a masonry view for pictures; a first sync several times faster, sign-in by email code or Apple, and many sync fixes.
 - **0.2.3** (Dec 5): fixes signing in to sync with Google on the desktop, which failed in 0.2.2.
 - **0.2.2** (Dec 5): Sync across devices (beta), Vim mode, pinyin search, justified text and first-line indent, a sort of its own for each folder, full keyboard control, and Mermaid diagrams are back; almost no CPU at rest; Markdown files and Obsidian vaults kept far more faithfully.
 - **0.2.1** (Dec 1): the app got a new name, large libraries use far less memory and feel smoother, and many fixes for what people reported after 0.2.0.

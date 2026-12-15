@@ -274,7 +274,7 @@ impl Workspace {
         self.current
             .as_ref()
             .and_then(|id| self.entries.iter().find(|e| &e.id == id))
-            .is_some_and(|e| e.meta.reading)
+            .is_some_and(|e| e.meta.reading || e.meta.html())
     }
 
     pub fn set_mode(&mut self, reading: bool, window: &mut Window, cx: &mut Context<Self>) {
@@ -283,6 +283,15 @@ impl Workspace {
         let Some(id) = self.current.clone() else {
             return;
         };
+        // An HTML page is only read (#438).
+        if !reading && self.entries.iter().any(|e| e.id == id && e.meta.html()) {
+            self.show_toast_kind(
+                ToastKind::Info,
+                crate::settings::tr("HTML 文件只能阅读", "HTML files are read-only"),
+                cx,
+            );
+            return;
+        }
         if self.reading() == reading {
             return;
         }
@@ -380,7 +389,7 @@ impl Workspace {
                 anchored()
                     .anchor(corner)
                     .position(pos)
-                    .snap_to_window_with_margin(px(crate::design::menu::EDGE))
+                    .snap_to_window_with_margin(crate::design::menu::margin())
                     .child(menu.fit(crate::design::room(pos, corner))),
             )
             .with_priority(2)

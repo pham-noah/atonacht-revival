@@ -1087,9 +1087,9 @@ impl Workspace {
             f32::from(origin.size.width),
             f32::from(origin.size.height),
         ];
-        // a phone's page keeps its own view (`phone.rs`)
+        // a phone's page shows the folder's view as near as it can (`phone_list`)
         let list = if self.phone_paged() {
-            self.folder_page.phone_list
+            self.phone_list()
         } else {
             !self.folder_page.grid
         };
@@ -1908,7 +1908,7 @@ impl Workspace {
                     }
                 }),
             )
-            .children(self.render_doc_drop(false))
+            .children(self.render_doc_drop(false, window))
             .child(
                 div()
                     .absolute()
@@ -1923,7 +1923,7 @@ impl Workspace {
                         None => d.child(lines),
                     }),
             )
-            .children(self.render_doc_drop(true));
+            .children(self.render_doc_drop(true, window));
         Some(deferred(layer).with_priority(5).into_any_element())
     }
 }
@@ -2785,6 +2785,7 @@ mod tests {
     use gpui::{Bounds, point, px, size};
 
     /// Four cards in a row, 100 wide with 20 between; C is a folder; A is carried.
+
     fn row(target: usize) -> CardDrag {
         let slot = |i: usize| {
             Some(Bounds::new(
@@ -2823,7 +2824,7 @@ mod tests {
         aim_reorder(d, point(px(x), px(60.)), &|k| k == "C")
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn the_half_of_a_card_says_before_or_after_it() {
         let d = row(0);
         assert_eq!(
@@ -2840,7 +2841,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_folders_middle_takes_it_in_its_sides_reorder() {
         let d = row(0);
         assert_eq!(aim(&d, 290.), (Some("C".into()), None));
@@ -2849,7 +2850,7 @@ mod tests {
     }
 
     /// The places are the pickup layout's: once the gap moved under the pointer, it stays.
-    #[test]
+    #[core::prelude::v1::test]
     fn the_gap_under_the_pointer_holds_still() {
         let mut d = row(0);
         let (_, t) = aim(&d, 190.);
@@ -2868,7 +2869,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_carried_card_scrolls_the_grid_only_near_its_edges() {
         assert_eq!(super::edge_scroll(110., 100., 900.), -1.);
         assert_eq!(super::edge_scroll(500., 100., 900.), 0.);

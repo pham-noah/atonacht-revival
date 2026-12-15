@@ -47,6 +47,7 @@ use super::shape::PathCmd;
 use super::text_measure::{Font as BFont, Measure};
 use super::types::{Element, FileData, TextAlign};
 use crate::whiteboard::Board;
+use base64::Engine as _;
 use fdl_core::vfs::PathExt as _;
 use gpui::*;
 use rustc_hash::FxHashMap;
@@ -56,6 +57,8 @@ use std::sync::{Arc, LazyLock, Mutex};
 
 #[path = "render_geom.rs"]
 mod geom;
+#[path = "render_grid.rs"]
+mod grid;
 #[path = "render_vello.rs"]
 mod vello;
 
@@ -79,7 +82,7 @@ fn backend() -> Backend {
     *B
 }
 /// `FDL_BOARD_PROF`: print each paint's backend, element count and times (tools/perf/board_bench.py).
-fn profiling() -> bool {
+pub(crate) fn profiling() -> bool {
     static P: LazyLock<bool> = LazyLock::new(|| std::env::var_os("FDL_BOARD_PROF").is_some());
     *P
 }
@@ -201,12 +204,24 @@ pub fn color(c: BRgba, opacity: f64) -> Hsla {
 }
 
 /// What a display item's paint draws as (`display::theme_color`: a sticky
-/// note's shadow and edge stay as they are).
+/// note's shadow and edge stay as they are; an embed card's neutrals are the
+/// theme's own).
 pub fn paint_color(p: Paint, d: &ElementDisplay, canvas: Hsla) -> Hsla {
     match p {
         Paint::Color(c) => hsla(dl::theme_color(c, d.ty, crate::theme::dark()), d.opacity),
         Paint::CanvasBackground => {
             let mut h = canvas;
+            h.a *= d.opacity as f32;
+            h
+        }
+        Paint::Neutral(n) => {
+            use crate::design::color as c;
+            let mut h = match n {
+                dl::Neutral::Surface => c::muted(),
+                dl::Neutral::Border => c::border(),
+                dl::Neutral::Text => c::foreground(),
+                dl::Neutral::Muted => c::muted_foreground(),
+            };
             h.a *= d.opacity as f32;
             h
         }
@@ -290,8 +305,17 @@ pub struct Painter {
     vello: Option<Box<vello::Vello>>,
     /// What the last vello frame showed (unchanged: shown again as is).
     vello_key: Option<u64>,
+    /// The eye dropper's one-pixel vello frame (`sample`).
+    probe: Option<Box<vello::Vello>>,
     /// Whether Xiaolai was here at the last paint (`clear` when it comes).
     xiaolai: bool,
+    /// The grid's size and step when it shows (`renderGrid`: the board view
+    /// sets it, thumbnails don't), and its bitmaps.
+    pub grid: Option<(f64, f64)>,
+    grid_paint: grid::Grid,
+    /// How many elements the last paint showed (none with some there:
+    /// upstream's `scrolledOutside`).
+    pub shown: usize,
 }
 
 /// The paint order of the last scene state, and what it was built from:
@@ -407,7 +431,13 @@ impl Painter {
                 })
         });
         if !fresh {
-            let display = element_display(e, scene, m, opts).map(Rc::new);
+            // an element at NaN, inf or past `MAX_EXTENT` (a bad file, a bad reading) isn't
+            // drawn: its outline's loops never ended, filling memory (0.2.9 crash candidate)
+            let display = e
+                .drawable()
+                .then(|| element_display(e, scene, m, opts))
+                .flatten()
+                .map(Rc::new);
             let mut b = get_element_bounds(e, scene, false);
             let pad = e.stroke_width * 2. + 4.;
             b = [b[0] - pad, b[1] - pad, b[2] + pad, b[3] + pad];
@@ -492,6 +522,7 @@ impl Painter {
         window: &mut Window,
         cx: &mut App,
     ) {
+        use std::hash::{Hash, Hasher};
         if self.xiaolai != crate::font_downloads::available(crate::font_downloads::XIAOLAI) {
             self.xiaolai = !self.xiaolai;
             self.clear();
@@ -509,6 +540,9 @@ impl Painter {
             frame_name: !self.screen_frame_names,
             ..RenderOpts::default()
         };
+        let grid_lines = self
+            .grid
+            .map(|g| grid::lines(g, view, clip, window.scale_factor()));
         let Painter {
             cache,
             data_images,
@@ -519,6 +553,7 @@ impl Painter {
             order,
             cropping,
             preview,
+            grid_paint,
             ..
         } = self;
         let crop_preview = cropping
@@ -544,7 +579,6 @@ impl Painter {
         // while the scene stays as it was (panning, zooming, hovering)
         let els = scene.elements_including_deleted();
         let okey = {
-            use std::hash::{Hash, Hasher};
             let mut k = rustc_hash::FxHasher::default();
             // not the scene nonce: every edit bumps it; a replaced or reshaped
             // array shows in the per-element checks below
@@ -655,6 +689,7 @@ impl Painter {
                 }
             }
         }
+        self.shown = shown.len();
         *use_vello = match backend() {
             Backend::Gpui => false,
             Backend::Vello => true,
@@ -673,6 +708,7 @@ impl Painter {
                 scene,
                 &shown,
                 crop_preview.as_ref(),
+                grid_lines.as_deref(),
                 files,
                 canvas,
                 dim,
@@ -694,6 +730,9 @@ impl Painter {
             return;
         }
         window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
+            if let Some(gl) = &grid_lines {
+                grid_paint.paint(gl, clip, window);
+            }
             for (e, fade) in &shown {
                 let Some(c) = cache.get_mut(&e.id) else {
                     continue;
@@ -759,6 +798,76 @@ impl Painter {
         }
     }
 
+    /// The color the scene shows at window point `at`, as painted at `view`
+    /// (the eye dropper: upstream reads the canvas pixel, `getImageData`):
+    /// the elements whose box holds the point, drawn by vello into one
+    /// device pixel over the canvas color. Not the grid or the overlay.
+    #[allow(clippy::too_many_arguments)]
+    pub fn sample(
+        &mut self,
+        scene: &Scene,
+        files: &BTreeMap<String, FileData>,
+        canvas: Hsla,
+        dim: &FxHashMap<String, f32>,
+        view: View,
+        at: Point<Pixels>,
+        window: &mut Window,
+    ) -> BRgba {
+        let m = measure(window);
+        let opts = RenderOpts {
+            frame_name: !self.screen_frame_names,
+            ..RenderOpts::default()
+        };
+        let p = view.to_scene(at);
+        let sf = window.scale_factor() as f64;
+        let o = view.origin;
+        let t = vello_cpu::kurbo::Affine::translate((
+            0.5 - f32::from(at.x) as f64 * sf,
+            0.5 - f32::from(at.y) as f64 * sf,
+        )) * vello_cpu::kurbo::Affine::scale(sf)
+            * vello_cpu::kurbo::Affine::translate((f32::from(o.x) as f64, f32::from(o.y) as f64))
+            * vello_cpu::kurbo::Affine::scale(view.zoom as f64);
+        let mut probe =
+            std::mem::take(&mut self.probe).unwrap_or_else(|| Box::new(vello::Vello::new()));
+        probe.begin(1, 1, canvas, t, view.zoom as f64);
+        let Painter {
+            cache,
+            trash,
+            sources,
+            ..
+        } = self;
+        let mut src = |img: &ImageItem, need: f64, have: Option<u32>| match img
+            .file_id
+            .as_deref()
+            .and_then(|id| files.get(id))
+        {
+            Some(fd) => sources.take(fd, need, have),
+            None => Take::Same,
+        };
+        for e in renderable_elements(scene.elements_including_deleted(), scene) {
+            let fade = dim.get(&e.id).copied().unwrap_or(1.);
+            if fade <= 0. {
+                continue;
+            }
+            let c = Self::entry(cache, trash, e, scene, &*m, &opts);
+            let b = c.bounds;
+            if p[0] < b[0] || p[0] > b[2] || p[1] < b[1] || p[1] > b[3] {
+                continue;
+            }
+            settle(c);
+            let Some(d) = c.display.clone() else { continue };
+            probe.element(c, &d, fade, canvas, &mut src, window);
+        }
+        let px = probe.pixel();
+        self.probe = Some(probe);
+        BRgba {
+            r: px[0],
+            g: px[1],
+            b: px[2],
+            a: 255,
+        }
+    }
+
     /// The vello frame for `shown` (re-shown as is while nothing changed).
     #[allow(clippy::too_many_arguments)]
     fn paint_vello(
@@ -766,6 +875,7 @@ impl Painter {
         scene: &Scene,
         shown: &[(&Element, f32)],
         crop_preview: Option<&ElementDisplay>,
+        grid_lines: Option<&[super::grid::GridLine]>,
         files: &BTreeMap<String, FileData>,
         canvas: Hsla,
         dim: &FxHashMap<String, f32>,
@@ -798,6 +908,9 @@ impl Painter {
             crate::theme::dark(),
         )
             .hash(&mut k);
+        self.grid
+            .map(|(a, b)| (a.to_bits(), b.to_bits()))
+            .hash(&mut k);
         for (id, f) in dim {
             (id, f.to_bits()).hash(&mut k);
         }
@@ -826,6 +939,9 @@ impl Painter {
                 ))
                 * vello_cpu::kurbo::Affine::scale(view.zoom as f64);
             v.begin(w, h, canvas, t, view.zoom as f64);
+            if let Some(gl) = grid_lines {
+                self.grid_paint.paint_vello(gl, v.ctx(), sf as f64);
+            }
             let sources = &mut self.sources;
             let mut src = |img: &ImageItem, need: f64, have: Option<u32>| match img
                 .file_id
@@ -1123,6 +1239,7 @@ fn paint_text(
         );
         let at = view.to_screen(d.to_scene([l.x, l.baseline]));
         let x = match t.align {
+            TextAlign::Left if t.rtl => at.x - line.width,
             TextAlign::Left => at.x,
             TextAlign::Center => at.x - line.width / 2.,
             TextAlign::Right => at.x - line.width,
@@ -1201,11 +1318,13 @@ fn glyph_path(
 /// A text run as a monochrome SVG (black: `paint_svg` tints it), with its
 /// local box `[x, y, w, h]`.
 fn text_sprite(t: &dl::TextRun, m: &GpuiMeasure) -> Option<(SharedString, [f64; 4])> {
+    use std::hash::{Hash, Hasher};
     let font = BFont::new(t.font_size, t.font_family);
     let (mut x1, mut x2) = (f64::INFINITY, f64::NEG_INFINITY);
     for l in &t.lines {
         let w = m.line_width(&l.text, font);
         let left = match t.align {
+            TextAlign::Left if t.rtl => l.x - w,
             TextAlign::Left => l.x,
             TextAlign::Center => l.x - w / 2.,
             TextAlign::Right => l.x - w,
@@ -1229,6 +1348,7 @@ fn text_sprite(t: &dl::TextRun, m: &GpuiMeasure) -> Option<(SharedString, [f64; 
         }
         let w = m.line_width(&l.text, font);
         let left = match t.align {
+            TextAlign::Left if t.rtl => l.x - w,
             TextAlign::Left => l.x,
             TextAlign::Center => l.x - w / 2.,
             TextAlign::Right => l.x - w,
@@ -1237,7 +1357,6 @@ fn text_sprite(t: &dl::TextRun, m: &GpuiMeasure) -> Option<(SharedString, [f64; 
         svg.push_str(&format!(r##"<path d="{d}" fill="#000"/>"##));
     }
     svg.push_str("</svg>");
-    use std::hash::{Hash, Hasher};
     let mut h = std::collections::hash_map::DefaultHasher::new();
     svg.hash(&mut h);
     let key = format!("{SVG_PREFIX}{:016x}.svg", h.finish());
@@ -1304,13 +1423,22 @@ fn image_of(
         .clone()
 }
 
+/// A data URL's picture: a raster image, or an SVG (`image/svg+xml`, which
+/// excalidraw.com's scenes hold) drawn at its size, at most `cap` on the long edge.
+fn load_picture(bytes: &[u8], cap: u32) -> Option<image::DynamicImage> {
+    if crate::editor::image::is_svg(bytes) {
+        return crate::editor::image::svg_pixels(bytes, cap).map(|(im, ..)| im);
+    }
+    image::load_from_memory(bytes).ok()
+}
+
 fn decode_data_url(url: &str) -> Option<Arc<RenderImage>> {
     use base64::Engine;
     let (_, b64) = url.split_once(";base64,")?;
     let bytes = base64::engine::general_purpose::STANDARD
         .decode(b64.trim())
         .ok()?;
-    let mut rgba = image::load_from_memory(&bytes).ok()?.into_rgba8();
+    let mut rgba = load_picture(&bytes, 4096)?.into_rgba8();
     for px in rgba.as_chunks_mut::<4>().0 {
         px.swap(0, 2);
     }
@@ -1483,12 +1611,11 @@ fn decode_source(fd: &FileData, cap: u32) -> Option<geom::Src> {
     {
         Some(p) => crate::editor::image::decode_rgba(&p, cap)?,
         None => {
-            use base64::Engine;
             let (_, b64) = fd.data_url.as_deref()?.split_once(";base64,")?;
             let bytes = base64::engine::general_purpose::STANDARD
                 .decode(b64.trim())
                 .ok()?;
-            let mut im = image::load_from_memory(&bytes).ok()?;
+            let mut im = load_picture(&bytes, cap)?;
             if im.width().max(im.height()) > cap {
                 im = im.thumbnail(cap, cap);
             }

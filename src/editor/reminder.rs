@@ -718,126 +718,33 @@ impl Editor {
         let rect = self.probed(Probe::Button(p.at))?;
         let now = now();
 
-        // Calendar, Sunday first.
+        // Calendar (`design::Calendar`, Sunday first)
         let (vy, vm) = p.month;
-        let first = crate::time::days_from_civil(vy, vm, 1);
-        let start = first - i64::from((crate::time::weekday(vy, vm, 1) + 1) % 7);
-        let today = day_of(now);
-        let picked = day_of(r.expire);
-        let nav = |key: &'static str, name: &'static str, delta: i64| {
-            Button::ghost(key)
-                .sized(ButtonSize::Xs)
-                .icon(name)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |e, _, _, cx| {
+        let ent = cx.entity();
+        let cal = crate::design::Calendar::new("rm-cal", vy, vm)
+            .selected(Some(super::countdown::from_days(day_of(r.expire))))
+            .on_month({
+                let ent = ent.clone();
+                move |y, m, _, cx| {
+                    ent.update(cx, |e, cx| {
                         if let Some(p) = &mut e.rm.panel {
-                            let k = p.month.0 * 12 + i64::from(p.month.1) - 1 + delta;
-                            p.month = (k.div_euclid(12), k.rem_euclid(12) as u32 + 1);
+                            p.month = (y, m)
                         }
-                        cx.notify();
-                    }),
-                )
-        };
-        let header = div()
-            .pl(px(8.))
-            .pb(px(10.))
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .line_height(px(22.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(crate::localized_format!("{vy}年 {vm}月", "{vy}-{vm:02}")),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(4.))
-                    .child(nav("rm-prev", "chevron-left", -1))
-                    .child(nav("rm-next", "chevron-right", 1)),
-            );
-        let mut weeks_row = div().mb(px(4.)).flex().justify_between();
-        for w in [
-            crate::settings::text("日"),
-            crate::settings::text("一"),
-            crate::settings::text("二"),
-            crate::settings::text("三"),
-            crate::settings::text("四"),
-            crate::settings::text("五"),
-            crate::settings::text("六"),
-        ] {
-            weeks_row = weeks_row.child(
-                div()
-                    .size(px(32.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(12.))
-                    .text_color(Theme::text_placeholder())
-                    .child(w),
-            );
-        }
-        let mut body = div()
-            .h(px(248.))
-            .flex()
-            .flex_col()
-            .justify_between()
-            .child(weeks_row);
-        for row in 0..6 {
-            let mut el = div().flex().justify_between();
-            for col in 0..7 {
-                let day = start + row * 7 + col;
-                let (y, m, d) = super::countdown::from_days(day);
-                let sel = day == picked;
-                let is_today = day == today;
-                // Day cells: radius 8; the chosen day on the accent, today in
-                // accent semibold, a grey hover.
-                el = el.child(
-                    div()
-                        .id(("rm-day", day as usize))
-                        .size(px(32.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(8.))
-                        .text_size(px(13.))
-                        .cursor_control()
-                        .text_color(if sel {
-                            gpui::white()
-                        } else if is_today {
-                            Theme::primary()
-                        } else if (y, m) == (vy, vm) {
-                            Theme::text()
-                        } else {
-                            Theme::text_placeholder()
-                        })
-                        .when(sel, |s| {
-                            s.bg(Theme::primary()).font_weight(FontWeight::SEMIBOLD)
-                        })
-                        .when(is_today && !sel, |s| s.font_weight(FontWeight::SEMIBOLD))
-                        .when(!sel, |s| s.hover(|s| s.bg(Theme::fill_hover())))
-                        .child(d.to_string())
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |e, _, window, cx| {
-                                if let Some(p) = &mut e.rm.panel {
-                                    p.month = (y, m);
-                                    p.drop = None;
-                                }
-                                e.apply_reminder(|r| on_day(r, day), window, cx);
-                            }),
-                        ),
-                );
-            }
-            body = body.child(el);
-        }
-        let calendar = div()
-            .mt(px(12.))
-            .px(px(10.))
-            .child(div().p(px(16.)).child(header).child(body));
+                        cx.notify()
+                    })
+                }
+            })
+            .on_pick(move |(y, m, d), window, cx| {
+                ent.update(cx, |e, cx| {
+                    if let Some(p) = &mut e.rm.panel {
+                        p.month = (y, m);
+                        p.drop = None;
+                    }
+                    let day = crate::time::days_from_civil(y, m, d);
+                    e.apply_reminder(|r| on_day(r, day), window, cx);
+                })
+            });
+        let calendar = div().mt(px(8.)).flex().justify_center().child(cal);
 
         // 设置时间 / 提醒
         let timed = !r.whole_day;
@@ -1117,7 +1024,7 @@ mod tests {
         time_string_for(expire, timed, now, Lang::Zh)
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn chip_text() {
         // Thursday 2026-10-22, 10:00.
         let now = t(2026, 10, 22, 10, 0);
@@ -1135,7 +1042,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn english_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1168,7 +1075,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn korean_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1201,7 +1108,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn japanese_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1222,7 +1129,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn spanish_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1243,7 +1150,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn arabic_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1268,7 +1175,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn traditional_chinese_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1293,7 +1200,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn turkish_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(
@@ -1318,7 +1225,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn statuses() {
         let now = t(2026, 10, 22, 10, 0);
         assert_eq!(status(now - 1, now), Status::Expired);
@@ -1326,7 +1233,7 @@ mod tests {
         assert_eq!(status(now + 8 * DAY, now), Status::Later);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn times() {
         assert_eq!(parse_time("9:5"), Some(9 * HOUR + 5 * MINUTE));
         assert_eq!(parse_time("14：30"), Some(14 * HOUR + 30 * MINUTE));
@@ -1341,7 +1248,7 @@ mod tests {
         assert_eq!(current_slot(t(2026, 10, 22, 23, 40)), 0);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn toggles() {
         let now = t(2026, 10, 22, 10, 10);
         let r = default_reminder(now);

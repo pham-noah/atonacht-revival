@@ -20,7 +20,7 @@ pub struct ExportMd {
     pub all: bool,
 }
 
-const MARKDOWN_EXTS: [&str; 4] = ["md", "markdown", "mark", "txt"];
+const MARKDOWN_EXTS: [&str; 6] = ["md", "markdown", "mdown", "mdx", "mark", "txt"];
 
 /// What the header's 导入 menu picks.
 #[derive(Clone, Copy)]
@@ -692,13 +692,11 @@ pub(crate) fn import_csv(
     let mut base = crate::table::Base::default();
     let t = crate::table::csv::import(&mut base, name, text);
     base.tables.push(t);
-    // The web build has no 数据表 (no SQLite).
-    #[cfg(target_family = "wasm")]
-    {
-        let _ = (store, parent);
-        anyhow::bail!("数据表 isn't available here")
-    }
-    #[cfg(not(target_family = "wasm"))]
+    // The web build has no 数据表 (no SQLite) but in an agent's panel, whose server has.
+    anyhow::ensure!(
+        crate::table::sqlite::available(),
+        "数据表 isn't available here"
+    );
     store.create_table_in(name, &base, parent)
 }
 
@@ -1226,7 +1224,7 @@ impl Workspace {
         cx.notify();
         let picked = crate::devtools::take_pick();
         let (folders, extensions): (bool, &[&str]) = match kind {
-            ImportKind::Markdown => (false, &["md", "markdown", "mdown"]),
+            ImportKind::Markdown => (false, &["md", "markdown", "mdown", "mdx"]),
             ImportKind::Folder => (true, &[]),
             // A workspace or notebook folder, or a `.sy.zip`.
             ImportKind::SiYuan => (true, &["zip"]),
@@ -2232,10 +2230,9 @@ impl Workspace {
 mod tests {
     use super::{BlockKind, markdown_document, percent_decode};
 
-    #[test]
+    #[core::prelude::v1::test]
     fn importing_many_small_notes_preserves_the_tree() {
-        let tmp =
-            fdl_core::vfs::temp_dir().join(format!("quiet-many-notes-{}", uuid::Uuid::new_v4()));
+        let tmp = fdl_core::vfs::TestDir::new("quiet-many-notes");
         let source = tmp.join("input");
         for n in 0..600 {
             let dir = source.join(format!("dir-{}", n % 253));
@@ -2263,17 +2260,15 @@ mod tests {
                 format!("body {n}")
             );
         }
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
     /// #469 / #464: a Markdown file's pictures however it names them — relative, absolute, with
     /// Windows' `\\` (alone or mixed with `/`), percent-encoded, `file://`, `![[…]]`, `<img>` — are
     /// copied into the library and written relative to the note with `/`; none keeps a path to
     /// where it came from. The same, imported as part of a folder one level down.
-    #[test]
+    #[core::prelude::v1::test]
     fn imported_pictures_are_copied_in_and_written_relative() {
-        let tmp =
-            fdl_core::vfs::temp_dir().join(format!("quiet-import-pics-{}", uuid::Uuid::new_v4()));
+        let tmp = fdl_core::vfs::TestDir::new("quiet-import-pics");
         let src = tmp.join("from");
         for d in ["pics/sub", "my pics"] {
             std::fs::create_dir_all(src.join(d)).unwrap();
@@ -2366,16 +2361,14 @@ mod tests {
             .cloned()
             .unwrap();
         check(&mut store, &inner.id);
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
     /// An Obsidian vault imported: its `![[picture.png]]` embeds — in the
     /// attachment folder, by a path, by a name only, with a width — are pictures
     /// copied into the library, written as Markdown writes one; `![[Note]]` stays.
-    #[test]
+    #[core::prelude::v1::test]
     fn imported_vault_embeds_become_library_pictures() {
-        let tmp =
-            fdl_core::vfs::temp_dir().join(format!("quiet-vault-embeds-{}", uuid::Uuid::new_v4()));
+        let tmp = fdl_core::vfs::TestDir::new("quiet-vault-embeds");
         let v = tmp.join("vault");
         for d in [".obsidian", "attachments", "pics", "notes/deep"] {
             std::fs::create_dir_all(v.join(d)).unwrap();
@@ -2454,12 +2447,11 @@ mod tests {
                 && text.contains(&format!("src=\"{up}.assets/")),
             "{text}"
         );
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn notes_left_in_icloud_are_counted_not_read() {
-        let tmp = fdl_core::vfs::temp_dir().join(format!("quiet-icloud-{}", uuid::Uuid::new_v4()));
+        let tmp = fdl_core::vfs::TestDir::new("quiet-icloud");
         let source = tmp.join("vault");
         std::fs::create_dir_all(source.join("journals")).unwrap();
         std::fs::write(source.join("here.md"), "here").unwrap();
@@ -2476,12 +2468,11 @@ mod tests {
         assert!(super::import_problems(0, 0).is_none());
         assert!(super::import_problems(0, 2).is_some_and(|m| m.contains('2')));
         assert!(super::import_problems(3, 2).is_some_and(|m| m.contains('3') && m.contains('2')));
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
     /// The guard turns iCloud downloads off for its thread only while it lives.
     #[cfg(target_os = "macos")]
-    #[test]
+    #[core::prelude::v1::test]
     fn reads_skip_icloud_downloads_while_guarded() {
         use super::{DATALESS, OFF, THREAD, getiopolicy_np};
         let before = unsafe { getiopolicy_np(DATALESS, THREAD) };
@@ -2498,10 +2489,9 @@ mod tests {
         assert_eq!(unsafe { getiopolicy_np(DATALESS, THREAD) }, before);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn imports_markdown_file() {
-        let dir =
-            fdl_core::vfs::temp_dir().join(format!("fdl-import-{}", fdl_core::vfs::process_id()));
+        let dir = fdl_core::vfs::TestDir::new("fdl-import");
         fdl_core::vfs::create_dir_all(&dir).unwrap();
         let path = dir.join("周报.md");
         fdl_core::vfs::write(
@@ -2585,7 +2575,7 @@ mod tests {
     /// 导入文件夹 (and 从其他应用导入, a folder dropped: all `scan_folder` and `import_tree`) keeps
     /// every level, a level holding only folders too; links between the levels still lead to their
     /// notes and pictures are copied in, written relative to each note.
-    #[test]
+    #[core::prelude::v1::test]
     fn a_nested_folder_keeps_every_level() {
         let (tmp, from, mut store) = places("nested");
         let notes = nested(&from);
@@ -2652,13 +2642,12 @@ mod tests {
                 "{text}"
             );
         }
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
     /// A level's contents dropped together, files and folders: every folder comes in with all its
     /// levels beside the files (one import; the folders were lost behind the files' import), a folder
     /// with nothing to import is counted, not made.
-    #[test]
+    #[core::prelude::v1::test]
     fn files_and_folders_dropped_together_keep_their_levels() {
         let (tmp, from, mut store) = places("dropped");
         let notes = nested(&from);
@@ -2684,16 +2673,21 @@ mod tests {
                 .map(|p| p.strip_prefix("Notes/").unwrap())
                 .collect::<Vec<_>>()
         );
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
     /// A temporary library and a folder of files to import.
-    fn places(name: &str) -> (std::path::PathBuf, std::path::PathBuf, crate::store::Store) {
-        let tmp =
-            fdl_core::vfs::temp_dir().join(format!("quiet-times-{name}-{}", uuid::Uuid::new_v4()));
+    fn places(
+        name: &str,
+    ) -> (
+        fdl_core::vfs::TestDir,
+        std::path::PathBuf,
+        crate::store::Store,
+    ) {
+        let tmp = fdl_core::vfs::TestDir::new(&format!("quiet-times-{name}"));
         std::fs::create_dir_all(tmp.join("from")).unwrap();
         let store = crate::store::Store::open_at(tmp.join("library")).unwrap();
-        (tmp.clone(), tmp.join("from"), store)
+        let from = tmp.join("from");
+        (tmp, from, store)
     }
 
     /// `text` written at `path`, last changed at unix second `t`.
@@ -2717,7 +2711,7 @@ mod tests {
 
     const THEN: u64 = 1_600_000_000;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn imported_files_keep_their_times() {
         let (tmp, from, mut store) = places("files");
         let mut files = vec![
@@ -2753,12 +2747,11 @@ mod tests {
                 .iter()
                 .all(|e| e.meta.folder.is_some() || (THEN..THEN + 5000).contains(&e.meta.created))
         );
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn made_is_the_creation_time_where_the_system_keeps_one() {
-        let (tmp, from, mut store) = places("created");
+        let (_tmp, from, mut store) = places("created");
         let src = from.join("later.md");
         let later = fdl_core::time::now() + 86_400;
         aged(&src, "body", later);
@@ -2780,13 +2773,12 @@ mod tests {
         if cfg!(any(target_os = "macos", windows)) {
             assert!(made.is_some() && m.created < later);
         }
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_folder_import_keeps_each_files_times() {
         // 导入文件夹, a dropped folder, and 从其他应用导入's Obsidian / Typora import (import_tree).
-        let (tmp, from, mut store) = places("folder");
+        let (_tmp, from, mut store) = places("folder");
         aged(&from.join("vault/a.md"), "a", THEN);
         aged(&from.join("vault/sub/b.md"), "b", THEN + 60);
         aged(
@@ -2807,13 +2799,12 @@ mod tests {
             assert_eq!((e.meta.created, e.meta.modified), (t, t), "{title}");
             assert_eq!(mtime(&store.file_path(&e.id).unwrap()), t);
         }
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_copy_of_a_local_file_keeps_its_times() {
         // 导入到文档库 and a 本机文件 row dropped on the tree: a Markdown copy.
-        let (tmp, from, mut store) = places("local");
+        let (_tmp, from, mut store) = places("local");
         let src = from.join("本机.md");
         aged(&src, "# 本机\n\nbody\n", THEN);
         let local = store.open_local(&src).unwrap();
@@ -2832,10 +2823,9 @@ mod tests {
             .meta;
         assert_eq!((m.created, m.modified), (THEN, THEN));
         assert_eq!(mtime(&src), THEN, "the original is left alone");
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn without_the_files_times_an_import_keeps_its_own() {
         let (tmp, _, mut store) = places("gone");
         let before = fdl_core::time::now();
@@ -2851,12 +2841,11 @@ mod tests {
             .unwrap()
             .meta;
         assert!(m.created >= before && m.modified >= before);
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn front_matter_times_come_first() {
-        let (tmp, from, mut store) = places("front");
+        let (_tmp, from, mut store) = places("front");
         let t = |s| fdl_core::time::parse_date(s).unwrap();
         let import = |store: &mut crate::store::Store, name: &str, text: &str, changed: u64| {
             let src = from.join(name);
@@ -2938,10 +2927,9 @@ mod tests {
             .0,
             (THEN, THEN)
         );
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_folder_import_keeps_when_its_folders_were_made() {
         let (tmp, from, mut store) = places("folders");
         aged(&from.join("vault/a.md"), "a", THEN + 500);
@@ -2990,10 +2978,9 @@ mod tests {
                 .created
         };
         assert_eq!(vault(&again), vault(&entries));
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn pictures_copied_in_keep_their_change_time() {
         let (tmp, from, _store) = places("pictures");
         // Into this library's assets, never the real library's (nor the global one in front).
@@ -3015,12 +3002,11 @@ mod tests {
             panic!("{:?}", doc.blocks[0].kind)
         };
         assert_eq!(mtime(std::path::Path::new(src)), THEN);
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn siyuan_markdown_comes_in_as_plain_markdown_with_its_times() {
-        let (tmp, from, mut store) = places("siyuan-md");
+        let (_tmp, from, mut store) = places("siyuan-md");
         // 思源's 导出 Markdown of a notebook: pages in folders, pictures once in `assets/` at the top.
         let nb = from.join("笔记本");
         std::fs::create_dir_all(nb.join("assets")).unwrap();
@@ -3064,10 +3050,9 @@ mod tests {
             "{:?}",
             doc.blocks[3].kind
         );
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn other_markdown_reads_as_before() {
         let (tmp, from, _store) = places("plain-md");
         for (k, text) in ["# Heading\n\n## Two #\n\nC# and F#; issue #12 and #34.\n", "A [link](http://x/#a#b), {curly}, {: not an attribute list}, ((parens)).\n\n- [ ] task\n\n```\n{: id=\"20240101120000-aaaaaaa\"}\n#code#\n```\n", "Text#with#hashes and ![pic](assets/none.png)\n"].iter().enumerate() {
@@ -3077,6 +3062,5 @@ mod tests {
             let plain = crate::markdown::parse_file(text, &k.to_string(), Some(&from));
             assert_eq!(crate::docxml::serialize(&doc), crate::docxml::serialize(&plain), "{text}");
         }
-        std::fs::remove_dir_all(tmp).unwrap();
     }
 }

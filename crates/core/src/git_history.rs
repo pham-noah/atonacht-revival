@@ -265,7 +265,10 @@ impl Kind {
         }
         match message
             .lines()
-            .find_map(|l| l.strip_prefix("Atonacht: ").or_else(|| l.strip_prefix("Quiet: ")))
+            .find_map(|l| {
+                l.strip_prefix("Atonacht: ")
+                    .or_else(|| l.strip_prefix("Quiet: "))
+            })
             .map(str::trim)
         {
             Some("start") => Kind::Start,
@@ -273,7 +276,9 @@ impl Kind {
             Some("outside") => Kind::Outside,
             // before the line was written (the first builds of 改动记录)
             _ if message.starts_with("开始记录") => Kind::Start,
-            _ if message.starts_with("Atonacht 之外") || message.starts_with("Quiet 之外") => Kind::Outside,
+            _ if message.starts_with("Atonacht 之外") || message.starts_with("Quiet 之外") => {
+                Kind::Outside
+            }
             _ if message.starts_with("改了 ") || message.starts_with("编辑 ") => Kind::Edit,
             _ => Kind::Other,
         }
@@ -291,7 +296,10 @@ impl Kind {
 
 /// The message of the commit that starts a history.
 pub fn start_message() -> String {
-    format!("Start recording changes\n\nAtonacht: {}", Kind::Start.word())
+    format!(
+        "Start recording changes\n\nAtonacht: {}",
+        Kind::Start.word()
+    )
 }
 /// The message of a commit of files changed outside Atonacht, taken in before an agent's round or a revert.
 pub fn outside_message() -> String {

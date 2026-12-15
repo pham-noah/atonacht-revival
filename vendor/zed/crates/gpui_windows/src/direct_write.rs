@@ -33,7 +33,8 @@ struct FontInfo {
     font_collection: IDWriteFontCollection1,
 }
 
-pub(crate) struct DirectWriteTextSystem {
+/// quiet.md: public for the app's tests that shape with DirectWrite (src/emoji_style.rs).
+pub struct DirectWriteTextSystem {
     components: DirectWriteComponents,
     state: RwLock<DirectWriteState>,
 }
@@ -70,7 +71,7 @@ struct DirectWriteState {
 }
 
 impl DirectWriteTextSystem {
-    pub(crate) fn new() -> Result<Self> {
+    pub fn new() -> Result<Self> {
         Self::with_text_locale(None)
     }
 
@@ -407,6 +408,17 @@ impl DirectWriteState {
             let res = maybe!({
                 let font_face_ref = unsafe { font.GetFontFaceReference(index).log_err()? };
                 let font_face = unsafe { font_face_ref.CreateFontFace().log_err()? };
+                // quiet.md: synthetic bold for bold text in a family whose heaviest face is well
+                // short of it (霞鹜文楷 stops at Medium; 小赖, 朱雀仿宋 have only a Regular), as
+                // the macOS side does (gpui_apple `embolden`) and Word and browsers do.
+                let font_face = unsafe {
+                    let sims = font_face.GetSimulations();
+                    if weight.0 >= font_face.GetWeight().0 as f32 + 150. && (sims.0 & DWRITE_FONT_SIMULATIONS_BOLD.0) == 0 {
+                        font_face_ref.CreateFontFaceWithSimulations(DWRITE_FONT_SIMULATIONS(sims.0 | DWRITE_FONT_SIMULATIONS_BOLD.0)).log_err().unwrap_or(font_face)
+                    } else {
+                        font_face
+                    }
+                };
                 let direct_write_features =
                     unsafe { Self::generate_font_features(factory, features).log_err()? };
                 let fallbacks = fallbacks.as_ref().and_then(|fallbacks| {
@@ -593,7 +605,23 @@ impl DirectWriteState {
                 break_ligatures = !break_ligatures;
             }
 
-            // a line that opens with a right-to-left letter reads right
+            // quiet.md: an emoji sequence goes to Segoe UI Emoji whole. DirectWrite falls back
+            // character by character, so a part the line's font has stays in it and the
+            // sequence comes apart: a keycap's digit, # or * apart from its U+20E3 (a 4 struck
+            // over a keycap drawn in another font, "444"), a ZWJ family's joiners splitting it
+            // into its people, drawn over each other; ©️'s © as text. A run already in an emoji
+            // font (Quiet's pictures) keeps it.
+            for seq in emoji_sequences(text) {
+                let mut at = 0usize;
+                let Some(run) = font_runs.iter().find(|r| { at += r.len; seq.start < at }) else { continue };
+                if self.fonts[run.font_id.0].font_family_h.to_string().contains("Emoji") { continue }
+                let start = text[..seq.start].encode_utf16().count() as u32;
+                let range = DWRITE_TEXT_RANGE { startPosition: start, length: text[seq].encode_utf16().count() as u32 };
+                text_layout.SetFontCollection(&self.system_font_collection, range)?;
+                text_layout.SetFontFamilyName(&HSTRING::from("Segoe UI Emoji"), range)?;
+            }
+
+            // quiet.md: a line that opens with a right-to-left letter reads right
             // to left, so neutral characters and embedded left-to-right words
             // take their places as on macOS (CoreText picks the paragraph
             // direction from the text). A finite width keeps the run origins
@@ -1241,6 +1269,35 @@ struct RendererContext<'t, 'a, 'b> {
 
 /// characters of right-to-left scripts (Hebrew, Arabic, Syriac,
 /// Thaana, N'Ko and their presentation forms), as in `gpui::line_layout`.
+/// quiet.md: the byte ranges of the emoji sequences in `text` that per-character fallback would
+/// split (`layout_line_without_separators`): an emoji-capable character with a presentation
+/// selector (FE0F), a keycap mark, skin tones, tags, or ZWJ and the emoji it joins. Flags (two
+/// regional indicators) aren't: Segoe UI Emoji draws them as letters anyway. ZWJ between letters
+/// (Indic and Arabic scripts shape with it) is left to the line's font.
+fn emoji_sequences(text: &str) -> Vec<std::ops::Range<usize>> {
+    let emojiish = |c: u32| c >= 0x1F000 || (0x2000..=0x2BFF).contains(&c) || matches!(c, 0xA9 | 0xAE | 0x3030 | 0x303D | 0x3297 | 0x3299);
+    let base = |c: char| emojiish(c as u32) || c.is_ascii_digit() || c == '#' || c == '*';
+    let marks = |c: u32| matches!(c, 0xFE0F | 0x20E3 | 0x1F3FB..=0x1F3FF | 0xE0020..=0xE007F);
+    let cs: Vec<(usize, char)> = text.char_indices().collect();
+    let (mut out, mut i) = (Vec::new(), 0);
+    while i < cs.len() {
+        if !base(cs[i].1) { i += 1; continue }
+        let mut end = i + 1;
+        loop {
+            match cs.get(end).map(|c| c.1 as u32) {
+                Some(c) if marks(c) => end += 1,
+                Some(0x200D) if cs.get(end + 1).is_some_and(|c| emojiish(c.1 as u32)) => end += 2,
+                _ => break,
+            }
+        }
+        // a digit, # or * only as a keycap: with U+20E3
+        let keycap = cs[i].1.is_ascii() && !cs[i + 1..end].iter().any(|c| c.1 == '\u{20E3}');
+        if end > i + 1 && !keycap { out.push(cs[i].0..cs.get(end).map_or(text.len(), |c| c.0)) }
+        i = end;
+    }
+    out
+}
+
 fn is_rtl_char(c: char) -> bool {
     matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
 }
@@ -1253,13 +1310,6 @@ fn units_are_rtl(units: &[u16]) -> bool {
         .filter_map(Result::ok)
         .find(|c| c.is_alphabetic())
         .is_some_and(is_rtl_char)
-}
-
-/// Right edge of an RTL run. `baseline` is that edge when DirectWrite reports
-/// it there; a baseline on the left still puts the run in `left..left+width`.
-fn rtl_run_right(baseline: f32, left: f32, run_width: f32) -> f32 {
-    let fallback = left + run_width;
-    if baseline + 0.5 >= fallback { baseline } else { fallback }
 }
 
 #[derive(Debug)]
@@ -1514,14 +1564,16 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
             } else {
                 glyph_advances.iter().sum()
             };
-            let run_left = if rtl_run {
-                let right = if context.rtl_paragraph {
-                    rtl_run_right(baselineoriginx, context.width, run_width)
-                } else {
-                    context.width + run_width
-                };
-                right - run_width
-            } else if context.rtl_paragraph {
+            // DirectWrite draws the runs in reading order, each from its origin:
+            // an odd level's is its right edge, an even level's its left. Placed
+            // one after another instead, the words of a line split into runs (a
+            // fallback face, a size nudged per run) came out in reading order
+            // from the left (#597). Left-to-right text outside any embedding
+            // keeps the running pen (tabs are measured there).
+            let odd = glyphrun.bidiLevel % 2 == 1;
+            let run_left = if odd {
+                baselineoriginx - run_width
+            } else if rtl_run || context.rtl_paragraph || glyphrun.bidiLevel > 0 {
                 baselineoriginx
             } else {
                 context.width
@@ -1567,10 +1619,8 @@ impl IDWriteTextRenderer_Impl for TextRenderer_Impl {
             if rtl_run {
                 glyphs.reverse();
             }
-            context.width = if context.rtl_paragraph {
+            context.width = if rtl_run || context.rtl_paragraph || glyphrun.bidiLevel > 0 {
                 context.width.max(run_left + run_width)
-            } else if rtl_run {
-                context.width + run_width
             } else {
                 pen
             };
@@ -1740,10 +1790,14 @@ fn font_face_to_font(font_face: &IDWriteFontFace3, locale: &HSTRING) -> Option<F
     let family_name = get_name(localized_family_name, locale).log_err()?;
     let weight = unsafe { font_face.GetWeight() };
     let style = unsafe { font_face.GetStyle() };
+    // quiet.md: a face DirectWrite emboldened (bold text in a family with no bold face) is
+    // bold, so the face found for it is emboldened too (`make_font_from_font_collection`).
+    let bold = unsafe { font_face.GetSimulations().0 & DWRITE_FONT_SIMULATIONS_BOLD.0 != 0 };
+    let weight = font_weight_from_dwrite(weight);
     Some(Font {
         family: family_name.into(),
         features: FontFeatures::default(),
-        weight: font_weight_from_dwrite(weight),
+        weight: if bold { FontWeight(weight.0.max(FontWeight::BOLD.0)) } else { weight },
         style: font_style_from_dwrite(style),
         fallbacks: None,
     })
@@ -2057,7 +2111,7 @@ fn is_line_separator(character: char) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{rtl_run_right, units_are_rtl, DirectWriteTextSystem};
+    use super::{units_are_rtl, DirectWriteTextSystem};
     use crate::direct_write::ClusterAnalyzer;
     use anyhow::Result;
     use gpui::{Font, FontWeight, PlatformTextSystem, TextRun, TextSystem, WindowTextSystem, px};
@@ -2070,10 +2124,51 @@ mod tests {
         assert!(units_are_rtl(&arabic));
         assert!(!units_are_rtl(&"Hello".encode_utf16().collect::<Vec<_>>()));
         assert!(!units_are_rtl(&"0.2.0".encode_utf16().collect::<Vec<_>>()));
-        // A baseline stuck on the left still yields the run's right edge.
-        assert_eq!(rtl_run_right(0., 0., 30.), 30.);
-        assert_eq!(rtl_run_right(30., 0., 30.), 30.);
-        assert_eq!(rtl_run_right(10., 40., 30.), 70.);
+    }
+
+    /// quiet.md (#597): the words of a right-to-left title keep their order,
+    /// whether a line is one run or several (a fallback face per word, a size
+    /// nudged per run): the first word read sits on the right.
+    #[test]
+    fn rtl_words_keep_their_order() -> Result<()> {
+        use gpui::FontRun;
+        let ts = DirectWriteTextSystem::new()?;
+        // Mean x of the glyphs of each word, by its byte range.
+        let xs = |family: &str, text: &str, cuts: &[usize], words: &[&str]| -> Result<Vec<f32>> {
+            let font_id = ts.font_id(&Font { family: family.to_string().into(), ..Default::default() })?;
+            let mut ends: Vec<usize> = cuts.to_vec();
+            ends.push(text.len());
+            let mut at = 0;
+            let runs: Vec<FontRun> = ends.iter().map(|&e| { let r = FontRun { len: e - at, font_id }; at = e; r }).collect();
+            let layout = ts.layout_line(text, px(14.), &runs);
+            Ok(words.iter().map(|w| {
+                let start = text.find(w).unwrap();
+                let xs: Vec<f32> = layout.runs.iter().flat_map(|r| r.glyphs.iter())
+                    .filter(|g| (start..start + w.len()).contains(&g.index)).map(|g| g.position.x.as_f32()).collect();
+                xs.iter().sum::<f32>() / xs.len().max(1) as f32
+            }).collect())
+        };
+        let cuts_at_spaces = |t: &str| -> Vec<usize> { t.char_indices().filter(|(_, c)| *c == ' ').flat_map(|(i, _)| [i, i + 1]).collect() };
+        // (text, words from left to right on screen)
+        let cases: [(&str, [&str; 2]); 5] = [
+            ("الاولى الثانية", ["الثانية", "الاولى"]),
+            ("שלום עולם", ["עולם", "שלום"]),
+            ("笔记 الاولى الثانية", ["笔记", "الثانية"]),
+            ("笔记 الاولى الثانية", ["الثانية", "الاولى"]),
+            ("الاولى 笔记", ["笔记", "الاولى"]),
+        ];
+        let mut bad = vec![];
+        for family in ["Segoe UI", "Microsoft YaHei UI", "Consolas"] {
+            for (text, words) in cases {
+                for cuts in [vec![], cuts_at_spaces(text)] {
+                    let x = xs(family, text, &cuts, &words)?;
+                    eprintln!("{family} {text:?} cuts {cuts:?}: {:?} {x:?}", words);
+                    if x[0] >= x[1] { bad.push(format!("{family} {text:?} cuts {cuts:?}: {words:?} at {x:?}")); }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "{bad:#?}");
+        Ok(())
     }
 
     /// quiet.md (#529): on an English Windows Han falls back to a Simplified
@@ -2137,9 +2232,7 @@ mod tests {
                     "a\tb\tc",
                     "é\t𐐀\tz",
                     "a \tb  ",
-                    "אב",
-                    "aאבb",
-                    "a\tאב\tb",
+                    // (right-to-left words lie in visual order: rtl_words_keep_their_order)
                 ] {
                     let mut native_metrics = DWRITE_TEXT_METRICS::default();
                     unsafe {
@@ -2328,6 +2421,16 @@ mod tests {
             }
         }
         Ok(())
+    }
+
+    #[test]
+    fn emoji_sequences_are_found_whole() {
+        let found = |t: &str| super::emoji_sequences(t).into_iter().map(|r| t[r].to_string()).collect::<Vec<_>>();
+        assert_eq!(found("语4\u{FE0F}\u{20E3}中"), ["4\u{FE0F}\u{20E3}"]);
+        assert_eq!(found("#\u{20E3} *\u{FE0F}\u{20E3} 0\u{FE0F}\u{20E3}"), ["#\u{20E3}", "*\u{FE0F}\u{20E3}", "0\u{FE0F}\u{20E3}"]);
+        assert_eq!(found("a👨\u{200D}👩\u{200D}👧b 👍🏽 ☺\u{FE0F} ©\u{FE0F}"), ["👨\u{200D}👩\u{200D}👧", "👍🏽", "☺\u{FE0F}", "©\u{FE0F}"]);
+        // plain text, single emoji, flags, a digit with a selector but no keycap, ZWJ in Devanagari
+        assert!(found("abc 123 你好 👍 🇨🇳 4\u{FE0F} क्\u{200D}ष").is_empty());
     }
 
     #[test]

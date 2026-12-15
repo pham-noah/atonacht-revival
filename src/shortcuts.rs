@@ -147,10 +147,11 @@ fn yield_to_custom(
 
 #[cfg(any(test, not(target_os = "macos")))]
 fn pc_binding(binding: KeyBinding) -> Option<KeyBinding> {
-    // Vim's Ctrl keys (and its Ctrl+[ Esc) are Vim's on every platform.
-    if binding
-        .predicate()
-        .is_some_and(|p| p.to_string().contains("EditorVim"))
+    // Vim's Ctrl keys (and its Ctrl+[ Esc) are Vim's on every platform; 我的配色's are the editor's, moved below.
+    if !binding.action().name().contains("::ApplyColorPreset")
+        && binding
+            .predicate()
+            .is_some_and(|p| p.to_string().contains("EditorVim"))
         && !binding.keystrokes().iter().any(|k| k.modifiers().platform)
     {
         return Some(binding);
@@ -182,12 +183,22 @@ fn pc_binding(binding: KeyBinding) -> Option<KeyBinding> {
     }
     // Ctrl+Shift+C is 行内代码 there, so 复制为 Markdown takes M. Not Ctrl+Alt:
     // Windows reads Ctrl+Alt as AltGr, which types a letter on many layouts (#290).
-    // 后退 / 前进 also take Alt+← / Alt+→ there, as in browsers and Explorer:
+    // 后退 / 前进 also take Alt+← / Alt+→ there, as in browsers and Explorer, and 上层文件夹 Alt+↑:
     // kept as written (Alt with an arrow is otherwise Ctrl, the word moves).
     if binding.action().name().contains("nav_history::")
-        && matches!(keys.as_str(), "alt-left" | "alt-right")
+        && matches!(keys.as_str(), "alt-left" | "alt-right" | "alt-up")
     {
         return load(&keys, &binding);
+    }
+    // The board's keys are Excalidraw's, whose Windows keys are its Mac ones with Ctrl for ⌘:
+    // Ctrl+arrows add flowchart nodes, Ctrl+Shift+arrows align, Alt+arrows walk the nodes. The
+    // editor's caret mapping below (⌘← as Home, ⌥← as Ctrl+←) left them dead on Windows.
+    if binding.action().name().starts_with("board::") {
+        return load(&keys.replace("cmd-", "ctrl-"), &binding);
+    }
+    // 我的配色's ⌃⌥ with a number: Alt+Shift there (Ctrl+Alt is AltGr, Ctrl+Shift+7 / 8 are lists).
+    if binding.action().name().contains("::ApplyColorPreset") && keys.starts_with("ctrl-alt-") {
+        return load(&keys.replacen("ctrl-alt-", "alt-shift-", 1), &binding);
     }
     let keys = if binding.action().name().ends_with("::InlineCode") {
         "ctrl-shift-c".to_string()
@@ -238,7 +249,8 @@ mod tests {
     use super::{migrate_quick_switch, pc_binding, store, stored, unparse};
     use std::collections::BTreeMap;
     /// #408: 显示 / 隐藏 Quiet is a global key of one stroke with none by default; a key set is kept.
-    #[test]
+
+    #[core::prelude::v1::test]
     fn show_hide_quiet_has_no_key_until_set() {
         use super::{TOGGLE_DEFAULT, TOGGLE_ID, is_global};
         assert!(is_global(TOGGLE_ID) && TOGGLE_DEFAULT.is_empty());
@@ -249,7 +261,7 @@ mod tests {
         store(&mut custom, TOGGLE_ID, "", TOGGLE_DEFAULT);
         assert!(custom.is_empty());
     }
-    #[test]
+    #[core::prelude::v1::test]
     fn a_cleared_key_is_off_until_reset() {
         let mut custom = BTreeMap::new();
         assert_eq!(stored(&custom, "global", "alt-space"), "alt-space");
@@ -270,7 +282,7 @@ mod tests {
             ("alt-space".into(), String::new())
         );
     }
-    #[test]
+    #[core::prelude::v1::test]
     fn the_old_quick_note_switch_off_clears_its_key() {
         let mut custom = BTreeMap::from([("global".to_string(), "ctrl-alt-n".to_string())]);
         assert!(!migrate_quick_switch(&mut custom, true));
@@ -284,7 +296,7 @@ mod tests {
         assert_eq!(stored(&fresh, "global", "alt-space"), "");
     }
     use gpui::KeyBinding;
-    #[test]
+    #[core::prelude::v1::test]
     fn pc_word_deletion_has_no_line_deletion_collision() {
         use crate::editor::keymap::{
             Backspace, DeleteToLineStart, DeleteWordBack, DeleteWordForward,
@@ -312,7 +324,32 @@ mod tests {
         );
         assert!(pc_binding(KeyBinding::new("ctrl-backspace", Backspace, Some("Editor"))).is_none());
     }
-    #[test]
+    #[core::prelude::v1::test]
+    fn board_keys_on_pc_are_excalidraws() {
+        use crate::board::keys::{AlignTop, FlowLeft, NavLeft, SelectAll, Undo};
+        for (binding, expected) in [
+            (
+                KeyBinding::new("cmd-left", FlowLeft, Some("Board")),
+                "ctrl-left",
+            ),
+            (
+                KeyBinding::new("alt-left", NavLeft, Some("Board")),
+                "alt-left",
+            ),
+            (
+                KeyBinding::new("cmd-shift-up", AlignTop, Some("Board")),
+                "ctrl-shift-up",
+            ),
+            (KeyBinding::new("cmd-a", SelectAll, Some("Board")), "ctrl-a"),
+            (KeyBinding::new("cmd-z", Undo, Some("Board")), "ctrl-z"),
+        ] {
+            assert_eq!(
+                unparse(&pc_binding(binding).unwrap().keystrokes()[0]),
+                expected
+            );
+        }
+    }
+    #[core::prelude::v1::test]
     fn copy_and_inline_code_keep_distinct_pc_shortcuts() {
         use crate::editor::keymap::{Copy, InlineCode};
         let copy = pc_binding(KeyBinding::new("cmd-c", Copy, Some("Editor"))).unwrap();
@@ -339,7 +376,7 @@ mod tests {
     }
     /// 复制路径 / 复制相对路径 (#549): ⌥⇧⌘C / ⌥⇧⌘R, free of 代码块's and 复制样式's ⌥⌘C; Shift+Alt+C / R
     /// on PCs, never Ctrl+Alt (AltGr), nor Ctrl+Shift+C (行内代码 there).
-    #[test]
+    #[core::prelude::v1::test]
     fn copy_path_keys() {
         use crate::copy_path::{CopyPath, CopyRelativePath, KEYS};
         let keys = |b: KeyBinding| {
@@ -364,7 +401,7 @@ mod tests {
         assert!(!["cmd-alt-c", "cmd-shift-c", "cmd-ctrl-c"].contains(&KEYS[0]));
     }
     /// Vim 编辑模式's switch: ⌘⇧J, Ctrl+Shift+J on PCs, apart from 复制为 Markdown's Ctrl+Shift+M.
-    #[test]
+    #[core::prelude::v1::test]
     fn vim_toggle_is_shift_j_on_every_platform() {
         let vim = KeyBinding::new("cmd-shift-j", crate::editor::vim::ToggleVim, None);
         assert_eq!(
@@ -398,7 +435,7 @@ mod tests {
     }
     /// 后退 / 前进: Alt+← / Alt+→ on PCs, which no PC-mapped key takes (word
     /// moves become Ctrl+←/→ there).
-    #[test]
+    #[core::prelude::v1::test]
     fn pc_back_and_forward_are_alt_arrows() {
         use crate::nav_history::{GoBack, GoForward};
         let keys = |b: KeyBinding| {
@@ -418,6 +455,10 @@ mod tests {
         assert_eq!(
             keys(KeyBinding::new("alt-right", GoForward, None)),
             ["alt-right"]
+        );
+        assert_eq!(
+            keys(KeyBinding::new("alt-up", crate::nav_history::GoUp, None)),
+            ["alt-up"]
         );
         assert_eq!(
             keys(KeyBinding::new(
@@ -444,7 +485,7 @@ mod tests {
     }
     /// Vim's Ctrl keys stay Ctrl everywhere (Ctrl+D is not dropped as Cocoa's delete, Ctrl+[ is
     /// not 后退); its ⌘Z becomes the platform's undo key as the editor's does.
-    #[test]
+    #[core::prelude::v1::test]
     fn vim_ctrl_keys_stay_as_written_on_pcs() {
         use crate::editor::keymap::{Escape, Undo, VimCtrlD, VimCtrlO};
         let v = Some("EditorVim");
@@ -460,6 +501,19 @@ mod tests {
         assert_eq!(keys(KeyBinding::new("ctrl-o", VimCtrlO, v)), ["ctrl-o"]);
         assert_eq!(keys(KeyBinding::new("ctrl-[", Escape, v)), ["ctrl-["]);
         assert_eq!(keys(KeyBinding::new("cmd-z", Undo, v)), ["ctrl-z"]);
+        // its formats are the editor's keys there (#719)
+        use crate::editor::keymap::{ApplyColorPreset1, Bold, InlineCode};
+        for v in [v, Some("Editor")] {
+            assert_eq!(keys(KeyBinding::new("cmd-b", Bold, v)), ["ctrl-b"]);
+            assert_eq!(
+                keys(KeyBinding::new("cmd-ctrl-c", InlineCode, v)),
+                ["ctrl-shift-c"]
+            );
+            assert_eq!(
+                keys(KeyBinding::new("ctrl-alt-1", ApplyColorPreset1, v)),
+                ["alt-shift-1"]
+            );
+        }
         // The Editor's own Ctrl+D (Cocoa's delete) still goes off the Mac.
         assert!(
             pc_binding(KeyBinding::new(
@@ -473,7 +527,7 @@ mod tests {
     /// Keys the user set are kept by action name: moving 展开 / 收起侧栏 to
     /// ⌘⌥B and giving ⌘[ / ⌘] to 后退 / 前进 leaves them as they were, and a
     /// new default landing on one of them yields.
-    #[test]
+    #[core::prelude::v1::test]
     fn new_defaults_keep_custom_keys() {
         use super::{Shortcuts, default_key, yield_to_custom};
         use crate::{
@@ -532,6 +586,25 @@ mod tests {
                 ("nav_history::GoBack", "")
             ])
         );
+    }
+    #[core::prelude::v1::test]
+    fn json_shortcuts_stay_clear_of_add_comment_and_altgr() {
+        use crate::editor::keymap::{AddComment, CompactJson, FormatJson};
+        let keys = |b: KeyBinding| {
+            pc_binding(b)
+                .unwrap()
+                .keystrokes()
+                .iter()
+                .map(unparse)
+                .collect::<Vec<_>>()
+        };
+        let fmt = keys(KeyBinding::new("alt-shift-m", FormatJson, Some("Editor")));
+        let cmp = keys(KeyBinding::new("alt-shift-n", CompactJson, Some("Editor")));
+        let comment = keys(KeyBinding::new("cmd-alt-m", AddComment, Some("Editor")));
+        assert_eq!(fmt, ["alt-shift-m"]);
+        assert_eq!(cmp, ["alt-shift-n"]);
+        assert_ne!(fmt, comment);
+        assert_ne!(cmp, comment);
     }
 }
 /// Mac key notation (⌘ ⌥ ⇧ ⌃, "⌘ + Shift + 7") as Windows writes it, the way
@@ -810,6 +883,7 @@ fn info(name: &str) -> Option<(usize, &'static str, &'static str)> {
         "ToggleDarkMode" => (0, "切换深色 / 浅色", "Toggle dark mode"),
         "GoBack" => (0, "后退", "Back"),
         "GoForward" => (0, "前进", "Forward"),
+        "GoUp" => (0, "上层文件夹", "Enclosing folder"),
         "FocusSearch" => (0, "搜索文档", "Search documents"),
         "ToggleShortcuts" => (0, "查看快捷键", "Show shortcuts"),
         "FocusNextPart" => (0, "焦点移到下一个区域", "Focus next part"),
@@ -836,6 +910,8 @@ fn info(name: &str) -> Option<(usize, &'static str, &'static str)> {
         "Paste" => (2, "粘贴", "Paste"),
         "SelectAll" => (2, "全选", "Select all"),
         "PastePlain" => (2, "粘贴为纯文本", "Paste as plain text"),
+        "FormatJson" => (2, "格式化 JSON", "Format JSON"),
+        "CompactJson" => (2, "压缩 JSON", "Compact JSON"),
         "Link" => (2, "插入链接", "Insert link"),
         "InsertReminder" => (2, "插入提醒", "Insert reminder"),
         "MoveBlockUp" => (2, "上移当前块", "Move block up"),
@@ -853,6 +929,14 @@ fn info(name: &str) -> Option<(usize, &'static str, &'static str)> {
         "Strike" => (3, "删除线", "Strikethrough"),
         "InlineCode" => (3, "行内代码", "Inline code"),
         "ApplyLastColor" => (3, "应用上次的文字色和背景色", "Apply last colors"),
+        "ApplyColorPreset1" => (3, "我的配色 1", "My colors 1"),
+        "ApplyColorPreset2" => (3, "我的配色 2", "My colors 2"),
+        "ApplyColorPreset3" => (3, "我的配色 3", "My colors 3"),
+        "ApplyColorPreset4" => (3, "我的配色 4", "My colors 4"),
+        "ApplyColorPreset5" => (3, "我的配色 5", "My colors 5"),
+        "ApplyColorPreset6" => (3, "我的配色 6", "My colors 6"),
+        "ApplyColorPreset7" => (3, "我的配色 7", "My colors 7"),
+        "ApplyColorPreset8" => (3, "我的配色 8", "My colors 8"),
         "TurnText" => (4, "正文", "Text"),
         "TurnH1" => (4, "1 级标题", "Heading 1"),
         "TurnH2" => (4, "2 级标题", "Heading 2"),
@@ -1712,7 +1796,7 @@ impl Workspace {
 #[cfg(test)]
 mod key_text_tests {
     use super::windows_keys as w;
-    #[test]
+    #[core::prelude::v1::test]
     fn mac_key_text_reads_as_windows_keys() {
         assert_eq!(w("<code>⌘ ⌥ 1</code>"), "<code>Ctrl+Alt+1</code>");
         assert_eq!(

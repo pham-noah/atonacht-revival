@@ -140,10 +140,13 @@ mod tests {
             title: String::new(),
             icon: None,
             body: Default::default(),
+            props: None,
             reminders: vec![],
             links: vec![],
             note: None,
             top: String::new(),
+            tags: vec![],
+            aliases: vec![],
         };
         e.meta.pinned = true;
         e.meta.pin_order = key.map(str::to_string);

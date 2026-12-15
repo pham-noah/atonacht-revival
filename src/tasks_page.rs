@@ -187,7 +187,9 @@ pub(crate) fn write(
             if out.is_some() {
                 return;
             }
-            if let (Ok(id), Some(f)) = (s.open_local(&abs), f.take()) {
+            if let Ok(id) = s.open_local(&abs)
+                && let Some(f) = f.take()
+            {
                 out = Some(f(s, &id));
             }
         });

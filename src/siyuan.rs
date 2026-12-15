@@ -399,7 +399,7 @@ fn report_page(r: &Report) -> Document {
 mod tests {
     use super::*;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn the_report_page_lists_what_changed_form() {
         let mut r = Report {
             docs: 3,
