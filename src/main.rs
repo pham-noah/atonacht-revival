@@ -196,7 +196,7 @@ use gpui::*;
 #[cfg(target_os = "macos")]
 fn set_app_icon() {
     use objc::runtime::Object;
-    use objc::{class, msg_send};
+    use objc::{class, msg_send, sel, sel_impl};
     let Some(png) = crate::assets::get("branding/app-icon-352.png") else {
         return;
     };
