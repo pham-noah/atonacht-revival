@@ -5218,6 +5218,8 @@ mod tests {
     #[core::prelude::v1::test]
     #[cfg(unix)]
     fn downloads_go_out_with_a_browser_user_agent() {
+        use fdl_core::vfs::PathExt as _;
+        use std::io::{Read, Write};
         let dir = fdl_core::vfs::TestDir::new("qmd-img-dl");
         std::fs::create_dir_all(&dir).unwrap();
         let body = std::fs::read(photo(&dir, 8, 8)).unwrap();

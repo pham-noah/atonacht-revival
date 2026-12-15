@@ -171,6 +171,7 @@ pub(crate) fn stack(ips: &mut [*mut std::ffi::c_void; 64]) -> usize {
 /// older phones at all (#663: 0.2.6 closed at once on Android 10). The unwinder the NDK links in.
 #[cfg(target_os = "android")]
 pub(crate) fn stack(ips: &mut [*mut std::ffi::c_void; 64]) -> usize {
+    use std::ffi::c_void;
     unsafe extern "C" {
         fn _Unwind_Backtrace(
             cb: extern "C" fn(*mut c_void, *mut c_void) -> i32,

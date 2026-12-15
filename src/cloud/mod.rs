@@ -43,10 +43,10 @@ pub fn selfhost_entries() -> Vec<String> {
     Vec::new()
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum E2eeAct {
-    JoinQr,
-    Allow,
+    JoinQr(String),
+    Allow(String),
     Remove,
     Dismiss,
 }
