@@ -44,8 +44,10 @@
 
 mod board_reload;
 mod board_state;
+mod priority;
 
 use gpui::*;
+use std::io::Write as _;
 use std::sync::Mutex;
 use std::time::Duration;
 use web_time::Instant;

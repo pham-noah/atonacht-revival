@@ -8,6 +8,12 @@
 //!
 //! Everything here runs off the interface thread: one thread per sync, the result handed back
 //! to [`Workspace::sync_now`]'s caller through the app.
+// On targets with no HTTP transport the bodies below are inert stubs, so their
+// parameters and imports legitimately go unused there.
+#![cfg_attr(
+    any(target_family = "wasm", target_os = "ios"),
+    allow(unused_imports, unused_variables, dead_code, clippy::needless_return)
+)]
 use crate::app::Workspace;
 use crate::localized_format;
 #[cfg(not(any(target_family = "wasm", target_os = "ios")))]

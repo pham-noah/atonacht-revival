@@ -9,7 +9,6 @@
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 /// The Activity, for calls into QuietActivity from any thread.
@@ -400,6 +399,7 @@ pub fn notify(_title: &str, _body: &str, _note: Option<&str>) {}
 
 /// 扫码 (QuietActivity.scanQr): Google's code scanner; a `quietmd://` code read comes back as a link.
 pub fn scan_qr() -> bool {
+    use crate::settings::tr;
     let Some((vm, _)) = HOST.get() else {
         return false;
     };
