@@ -7,4 +7,4 @@ export XLOCALEDIR="$appdir/usr/share/X11/locale"
 # runtime passes its name as ARGV0), or as `atonacht.AppImage --cli ARGS`.
 case $(basename "${ARGV0:-$0}") in atonacht-cli) exec "$appdir/usr/bin/atonacht-cli" "$@" ;; esac
 if [ "${1:-}" = --cli ]; then shift; exec "$appdir/usr/bin/atonacht-cli" "$@"; fi
-exec "$appdir/usr/bin/atonacht" "$@"
+exec "$appdir/usr/bin/quiet_md" "$@"

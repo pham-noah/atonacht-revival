@@ -1,4 +1,4 @@
-package com.s1dashu.quietmd
+package com.phamnoah.atonacht
 
 import android.content.Context
 import android.net.Uri
