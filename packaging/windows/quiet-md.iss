@@ -28,7 +28,7 @@ MinVersion=10.0.17763
 OutputDir=..\..\dist\windows
 OutputBaseFilename=atonacht-{#AppVersion}-windows-x64-setup
 SetupIconFile=..\..\assets\branding\app-icon.ico
-UninstallDisplayIcon={app}\atonacht.exe
+UninstallDisplayIcon={app}\quiet_md.exe
 WizardStyle=modern light
 WizardSmallImageFile=wizard-logo.bmp
 WizardSmallImageBackColor=$FFFFFF
@@ -61,7 +61,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "addtopath"; Description: "Add the atonacht-cli command to PATH (for the terminal and AI agents)"
 
 [Files]
-Source: "{#AppSource}\atonacht.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "{#AppSource}\quiet_md.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppSource}\atonacht-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppSource}\vcruntime140.dll"; DestDir: "{app}"; Flags: ignoreversion
 ; The web build for Quiet in an agent's side panel (`quiet mcp --app` looks in web beside quiet_md.exe), when packaged with it.
@@ -107,7 +107,7 @@ Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: str
 [Run]
 Filename: "{app}\quiet_md.exe"; Description: "Launch Quiet"; Flags: nowait postinstall skipifsilent; Check: not IsStage
 ; The in-app updater installs silently with /UPDATE=1 and expects the app back afterwards.
-Filename: "{app}\atonacht.exe"; Flags: nowait; Check: IsUpdate
+Filename: "{app}\quiet_md.exe"; Flags: nowait; Check: IsUpdate
 
 [Code]
 function IsUpdate: Boolean;
