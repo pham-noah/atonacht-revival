@@ -7,7 +7,7 @@ cd "$(dirname "$0")/.."
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo 'Build on Linux x86_64.' >&2; exit 1; }
 if command -v magick >/dev/null 2>&1; then resize=magick; else resize=convert; fi
 bin="${CARGO_TARGET_DIR:-target}/dist"
-[ -x "$bin/quiet_md" ] && [ -x "$bin/quiet" ] || cargo build --profile dist --locked
+[ -x "$bin/quiet_md" ] && [ -x "$bin/atonacht-cli" ] || cargo build --profile dist --locked
 version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
 out="$PWD/dist/linux"
 mkdir -p "$out"
@@ -15,8 +15,8 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 root="$stage/quiet-md"
 install -Dm755 "$bin/quiet_md" "$root/usr/bin/quiet_md"
-install -Dm755 "$bin/quiet" "$root/usr/bin/quiet"
-strip --strip-unneeded "$root/usr/bin/quiet_md" "$root/usr/bin/quiet"
+install -Dm755 "$bin/atonacht-cli" "$root/usr/bin/atonacht-cli"
+strip --strip-unneeded "$root/usr/bin/quiet_md" "$root/usr/bin/atonacht-cli"
 install -Dm644 packaging/linux/com.s1dashu.quietmd.desktop "$root/usr/share/applications/com.s1dashu.quietmd.desktop"
 for s in 48 64 128 256 512; do
   mkdir -p "$root/usr/share/icons/hicolor/${s}x$s/apps"
