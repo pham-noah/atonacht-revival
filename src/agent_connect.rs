@@ -220,7 +220,7 @@ fn part(
         .into_any_element()
 }
 
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
+#[cfg_attr(target_family = "wasm", allow(dead_code))]
 fn small(s: &'static str) -> Div {
     div()
         .text_size(px(geo().text_xs))

@@ -399,6 +399,7 @@ mod imp {
 
 #[cfg(target_os = "linux")]
 mod imp {
+    use super::{Cmd, items, send};
     use ksni::blocking::TrayMethods;
 
     struct Tray;

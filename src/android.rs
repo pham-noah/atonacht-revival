@@ -9,7 +9,8 @@
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Mutex, OnceLock};
 
 /// The Activity, for calls into QuietActivity from any thread.
 static HOST: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
@@ -391,6 +392,11 @@ pub fn open_url(url: &str) {
     let Ok(u) = env.new_string(url) else { return };
     call("openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&u)]);
 }
+
+/// Posts a system notification through the Activity (`notify.rs`'s Android arm).
+/// The bridge into `QuietActivity` is not wired in this fork, so the note is
+/// dropped; the call shape is kept so `notify.rs` compiles unchanged.
+pub fn notify(_title: &str, _body: &str, _note: Option<&str>) {}
 
 /// 扫码 (QuietActivity.scanQr): Google's code scanner; a `quietmd://` code read comes back as a link.
 pub fn scan_qr() -> bool {

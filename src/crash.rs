@@ -17,6 +17,7 @@
 #![cfg_attr(any(target_family = "wasm", target_os = "ios"), allow(dead_code))]
 
 use serde_json::{Value, json};
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
