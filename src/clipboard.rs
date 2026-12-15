@@ -72,6 +72,8 @@ pub fn clipboard_html(item: Option<&gpui::ClipboardItem>) -> Option<String> {
 /// ones among them, answer 404 without).
 #[cfg(target_os = "macos")]
 pub fn clipboard_source_url(_item: Option<&gpui::ClipboardItem>) -> Option<String> {
+    use objc::runtime::Object;
+    use objc::{class, msg_send};
     let t = "org.chromium.source-url";
     unsafe {
         let pb: *mut Object = msg_send![class!(NSPasteboard), generalPasteboard];

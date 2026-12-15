@@ -52,7 +52,7 @@ test -x "$stage/squashfs-root/usr/bin/atonacht-cli"
 ln -s "$OUTPUT" "$stage/atonacht-cli"
 "$stage/atonacht-cli" version | grep -q '^atonacht-cli '
 "$OUTPUT" --cli version | grep -q '^atonacht-cli '
-payload="$stage/squashfs-root/usr/bin/atonacht"
+payload="$stage/squashfs-root/usr/bin/quiet_md"
 LD_LIBRARY_PATH="$stage/squashfs-root/usr/lib" ldd "$payload" > "$OUTPUT.libraries.txt"
 if grep -q 'not found' "$OUTPUT.libraries.txt"; then cat "$OUTPUT.libraries.txt" >&2; exit 1; fi
 objdump -T "$payload" | sed -n 's/.*(GLIBC_\([0-9.]*\)).*/\1/p' | sort -Vu > "$OUTPUT.glibc.txt"
