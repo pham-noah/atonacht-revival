@@ -118,16 +118,19 @@ impl PlatformDispatcher for WindowsDispatcher {
     fn dispatch_on_main_thread(&self, runnable: RunnableVariant, priority: Priority) {
         match self.main_sender.send(priority, runnable) {
             Ok(_) => {
-                if !self.wake_posted.swap(true, Ordering::AcqRel) {
-                    unsafe {
-                        PostMessageW(
-                            Some(self.platform_window_handle.as_raw()),
-                            WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD,
-                            WPARAM(self.validation_number),
-                            LPARAM(0),
-                        )
-                        .log_err();
-                    }
+                // quiet-md: always post the wake. Coalescing on wake_posted lost
+                // wakeups in the release self-test (the child parked in
+                // GetMessage while dispatched tasks never ran); a duplicate
+                // wake just drains an empty queue.
+                self.wake_posted.store(true, Ordering::Release);
+                unsafe {
+                    PostMessageW(
+                        Some(self.platform_window_handle.as_raw()),
+                        WM_GPUI_TASK_DISPATCHED_ON_MAIN_THREAD,
+                        WPARAM(self.validation_number),
+                        LPARAM(0),
+                    )
+                    .log_err();
                 }
             }
             Err(runnable) => {
