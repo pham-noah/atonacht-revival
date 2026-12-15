@@ -32,12 +32,14 @@ struct Point {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 struct Size {
     w: f64,
     h: f64,
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
+#[allow(dead_code)]
 struct Rect {
     o: Point,
     s: Size,
