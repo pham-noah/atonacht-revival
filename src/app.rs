@@ -4429,6 +4429,7 @@ impl Render for Workspace {
         // Android: the same for the status and navigation bars' icons.
         #[cfg(target_os = "android")]
         {
+            use std::sync::atomic::{AtomicU8, Ordering};
             static SHOWN: AtomicU8 = AtomicU8::new(u8::MAX);
             let dark = (theme::dark()
                 || self.view == View::Doc
