@@ -940,12 +940,11 @@ pub enum BlockKind {
     },
     /// `show_code`: a Mermaid block shows its source instead of the diagram
     /// (`view="code"`; the diagram is the default, see src/mermaid.rs).
-    Code {
-        lang: String,
-        caption: Option<String>,
-        wrap: bool,
-        show_code: bool,
-    },
+    /// `raw`: an HTML block of a Markdown file (`<div>`, `<details>`, a JSX `<Note>`,
+    /// MDX's `import` / `export` lines), its source shown here and written back as it
+    /// is, without a fence (DocxXML `md-raw="true"`).
+    /// `lines`: the line-number gutter shows (the default; off is `line-numbers="false"`).
+    Code { lang: String, caption: Option<String>, wrap: bool, show_code: bool, raw: bool, lines: bool },
     Quote,
     Callout {
         emoji: String,
@@ -969,6 +968,10 @@ pub enum BlockKind {
         /// Visible part as [left, top, right, bottom] fractions of the full
         /// image (the `image.crop` attribute); None: uncropped.
         crop: Option<[f32; 4]>,
+        /// Its width as a share of the column it is in (0–1, `width-ratio`): set by 25 / 50 / 75 /
+        /// 100%, so it keeps that share on a phone and as the window changes. `width`/`height`
+        /// still say the size it was set at, for what reads only those. See `picture`.
+        share: Option<f32>,
     },
     Table(Table),
     Grid,
@@ -995,7 +998,29 @@ pub enum BlockKind {
     },
 }
 
+/// 设置 › 编辑 › 代码块自动换行: whether a code block made now (typed, inserted, pasted, imported,
+/// read from a Markdown file, which can't say) wraps its long lines. One a document already keeps
+/// says for itself.
+static CODE_WRAP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn set_code_wrap(on: bool) {
+    CODE_WRAP.store(on, Ordering::Relaxed);
+    #[cfg(test)]
+    CODE_WRAP_HERE.with(|c| c.set(on));
+}
+#[cfg(not(test))]
+pub fn code_wrap() -> bool { CODE_WRAP.load(Ordering::Relaxed) }
+// Tests run side by side: each its own.
+#[cfg(test)]
+thread_local! { static CODE_WRAP_HERE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+#[cfg(test)]
+pub fn code_wrap() -> bool { CODE_WRAP_HERE.with(|c| c.get()) }
+
 impl BlockKind {
+    /// A new code block in `lang`, wrapping as 设置 says (`code_wrap`).
+    pub fn code(lang: impl Into<String>) -> BlockKind {
+        BlockKind::Code { lang: lang.into(), caption: None, wrap: code_wrap(), show_code: false, raw: false, lines: true }
+    }
+
     /// Blocks that own a rich-text line that the caret can enter.
     pub fn has_text(&self) -> bool {
         matches!(
@@ -1144,6 +1169,11 @@ pub struct Block {
 }
 
 impl Block {
+    /// A line of only `[TOC]`, Typora's 目录 (either case): drawn as the page's headings, kept as it is.
+    pub fn is_toc(&self) -> bool {
+        self.kind == BlockKind::Text && self.children.is_empty() && self.text.text.trim().eq_ignore_ascii_case("[toc]") && self.text.runs.iter().all(|r| r.marks == Marks::default())
+    }
+
     pub fn new(kind: BlockKind, text: RichText) -> Self {
         Block {
             id: BlockId::new(),
@@ -1267,6 +1297,26 @@ impl Document {
     }
 
     /// Plain text of the whole document (for search and snippets).
+    /// Its tags: its 属性's `tags`, then the `#标签` in its text (code and
+    /// links aside), each once (`props::tags`, `props::body_tags`).
+    pub fn tags(&self) -> Vec<String> {
+        let mut out = self.props.as_deref().map(crate::props::tags).unwrap_or_default();
+        fn walk(blocks: &[Block], out: &mut Vec<String>) {
+            for b in blocks {
+                if !matches!(b.kind, BlockKind::Code { .. }) && b.text.text.contains('#') {
+                    for (r, m) in b.text.spans() { if !m.code && m.link.is_none() { crate::props::body_tags(&b.text.text[r], out) } }
+                }
+                walk(&b.children, out);
+                if let BlockKind::Table(t) = &b.kind { for c in t.rows.iter().flatten() { walk(&c.blocks, out) } }
+            }
+        }
+        walk(&self.blocks, &mut out);
+        out
+    }
+
+    /// The other names `[[…]]` finds it by (`props::aliases`).
+    pub fn aliases(&self) -> Vec<String> { self.props.as_deref().map(crate::props::aliases).unwrap_or_default() }
+
     pub fn plain_text(&self) -> String {
         let mut out = String::new();
         fn walk(blocks: &[Block], out: &mut String) {

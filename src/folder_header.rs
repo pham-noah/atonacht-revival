@@ -280,17 +280,7 @@ impl Workspace {
     /// The sort rows, shared by the sort dropdown and 显示: the orders, then 升序 / 降序 for
     /// the automatic ones, then 文件夹优先.
     pub(crate) fn sort_rows(&self, mut menu: Popover, cx: &mut Context<Self>) -> Popover {
-        for (index, order) in [
-            PageSort::Manual,
-            PageSort::Visited,
-            PageSort::Modified,
-            PageSort::Created,
-            PageSort::Title,
-            PageSort::Kind,
-        ]
-        .into_iter()
-        .enumerate()
-        {
+        for (index, order) in crate::folder_page::SORTS.into_iter().enumerate() {
             let g = SharedString::from(format!("page-order-{index}"));
             menu = menu.child(
                 MenuItem::new(g)
@@ -358,13 +348,13 @@ impl Workspace {
     }
 
     /// 显示 (Finder's and Notion's view options): 视图 and 排序 in one menu.
-    /// `phone`: a phone's page, whose view is its own (`FolderPage::phone_list`): 宫格 or 列表, no 瀑布流.
+    /// `phone`: a phone's page, which shows the folder's view as 宫格 or 列表 (`phone_list`).
     pub(crate) fn view_menu(&self, phone: bool, cx: &mut Context<Self>) -> Popover {
         use crate::masonry::PageView;
         let shut = self.sort_sub_shut(crate::folder_page::view_sort_sub(), cx);
         let folder = self.folder_current.clone().unwrap_or_default();
         let current = if phone {
-            if self.folder_page.phone_list {
+            if self.phone_list() {
                 PageView::List
             } else {
                 PageView::Grid
@@ -381,12 +371,7 @@ impl Workspace {
                 .label(label)
                 .checked(current == v)
                 .on_click(cx.listener(move |w, _, _, cx| {
-                    if phone {
-                        w.folder_page.phone_list = v == PageView::List;
-                        w.save_page_view();
-                    } else {
-                        w.set_page_view(&f, v);
-                    }
+                    w.set_page_view(&f, v);
                     if v != PageView::Masonry {
                         w.folder_page.view_menu = false;
                     }
@@ -417,6 +402,10 @@ impl Workspace {
             .child(view("tb-grid", tr("宫格", "Grid"), PageView::Grid))
             .child(view("tb-list", tr("列表", "List"), PageView::List))
             .when(!phone, |m| {
+                m.child(view("tb-table", tr("表格", "Table"), PageView::Table))
+            })
+            // the least used, last
+            .when(!phone, |m| {
                 m.child(view(
                     "tb-masonry",
                     tr("图片瀑布流", "Masonry"),
@@ -426,6 +415,30 @@ impl Workspace {
             .when(masonry, |m| {
                 m.child(MenuSeparator::new())
                     .children(self.masonry_menu_rows(&folder, cx))
+            })
+            // 列表: which time columns show beside 标题 (#536: none, a list of titles alone).
+            .when(!phone && current == PageView::List, |m| {
+                let mut m = m
+                    .child(MenuSeparator::new())
+                    .child(MenuLabel::new(tr("列", "Columns")));
+                for c in crate::folder_page::COLS {
+                    m = m.child(
+                        MenuItem::new(SharedString::from(format!("tb-col-{}", c.label())))
+                            .label(crate::settings::label(c.label()))
+                            .checked(!self.folder_page.hidden_cols.contains(&c))
+                            .on_click(cx.listener(move |w, _, _, cx| {
+                                let hidden = &mut w.folder_page.hidden_cols;
+                                if let Some(i) = hidden.iter().position(|h| *h == c) {
+                                    hidden.remove(i);
+                                } else {
+                                    hidden.push(c);
+                                }
+                                w.save_page_view();
+                                cx.notify();
+                            })),
+                    );
+                }
+                m
             })
             .child(MenuSeparator::new())
             .child(MenuLabel::new(tr("排序", "Sort by")));

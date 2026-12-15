@@ -23,9 +23,10 @@ pub(crate) fn key_down(
     }
     // A confirmation (删除记录 / 删除字段) or a popup is in front: the grid behind it takes no keys
     // (Radix's modal content and DropdownMenu keep the keyboard); Esc shuts it, ⌘ keys pass.
-    if v.notes.ask.is_some() && !cmd {
+    if (v.notes.ask.is_some() || v.pages_ask.is_some()) && !cmd {
         if key == "escape" {
             v.notes.ask = None;
+            v.pages_ask = None;
             cx.notify();
         }
         cx.stop_propagation();
@@ -155,7 +156,11 @@ impl EntityInputHandler for TableView {
     ) {
         let Some(s) = self.sel else { return };
         // typing with a popup or a confirmation in front doesn't start editing the cell behind it
-        if self.popup.is_some() || self.dropdown.is_some() || self.notes.ask.is_some() {
+        if self.popup.is_some()
+            || self.dropdown.is_some()
+            || self.notes.ask.is_some()
+            || self.pages_ask.is_some()
+        {
             return;
         }
         if self.editing.is_some() || text.is_empty() || text.chars().any(char::is_control) {

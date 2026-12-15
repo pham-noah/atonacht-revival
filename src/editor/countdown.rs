@@ -54,14 +54,26 @@ fn hex(s: &str) -> Hsla {
         .unwrap_or(theme::c(craft::old::O500))
 }
 
-/// The fill behind the white figures: the colour as drawn in the light look; in the dark not
-/// mirrored light (white on the mirrored blue read 2.1:1) but that same vivid colour, lowered until
-/// the white reads 4.5:1 under the 15% white wash too (about 6.6:1 bare).
+/// The fill behind the white figures: the colour as the light look draws it, lowered in OKLab
+/// lightness (hue and chroma kept) until the white reads. In the dark not mirrored light (white on
+/// the mirrored blue read 2.1:1) but that vivid colour, until the white reads 4.5:1 under the 15%
+/// white wash too (about 6.6:1 bare). In the light look the large figures (26pt bold) need 3:1 under
+/// the wash (about 3.6:1 bare): the Feishu look's pastel swatches and Craft's yellow and grey carried
+/// white at 1.1–2.5:1 (a user's report, 12-12).
 fn tile(s: &str) -> Hsla {
-    if !crate::theme::dark() {
-        return hex(s);
+    tile_of(crate::theme::light(|| hex(s)))
+}
+fn tile_of(fill: Hsla) -> Hsla {
+    crate::theme::under_white(fill, if crate::theme::dark() { 6. } else { 3.6 })
+}
+/// The units under the tiles and the colons between them, in the tile's colour on the page: 4.5:1
+/// (lifted in the dark, lowered in the light, where a pastel unit all but vanished on white).
+fn unit_of(tile: Hsla) -> Hsla {
+    if crate::theme::dark() {
+        crate::theme::lift(tile, 4.5)
+    } else {
+        crate::theme::under_white(tile, 4.5)
     }
-    crate::theme::under_white(crate::theme::light(|| hex(s)), 6.)
 }
 
 /// Selection and focus: the accent.
@@ -265,7 +277,7 @@ impl R<'_> {
         let left = c.remaining(now);
         let parts = [left / 86_400, left / 3600 % 24, left / 60 % 60, left % 60];
         let color = tile(&c.color);
-        let unit = crate::theme::lift(color, 4.5);
+        let unit = unit_of(color);
         let progress = if c.duration > 0. {
             (left as f32 / c.duration as f32).clamp(0., 1.)
         } else {
@@ -1080,7 +1092,11 @@ impl Editor {
                     .child(col(self, 2, 60, mm, cx));
                 (panel.into_any_element(), 113., 240.)
             }
-            Drop::Date => (self.cd_calendar(d, cx).into_any_element(), 278., 316.),
+            Drop::Date => (
+                self.cd_calendar(d, cx).into_any_element(),
+                crate::design::calendar::W,
+                crate::design::calendar::H,
+            ),
         };
         let x = f32::from(a.left())
             .min(f32::from(vp.width) - w - 8.)
@@ -1155,124 +1171,103 @@ impl Editor {
 
     fn cd_calendar(&self, d: &Dialog, cx: &mut Context<Self>) -> impl IntoElement {
         let (vy, vm) = d.month;
-        let (ty, tm, td, _, _) = crate::time::civil(crate::time::now_ms() / 1000);
-        let first = crate::time::days_from_civil(vy, vm, 1);
-        let start = first - i64::from(crate::time::weekday(vy, vm, 1));
-        let nav = |key: &'static str, name: &'static str, delta: i32| {
-            Button::ghost(key)
-                .sized(ButtonSize::Xs)
-                .icon(name)
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |e, _, _, cx| {
+        let ent = cx.entity();
+        let cal = crate::design::Calendar::new("cd-cal", vy, vm)
+            .monday_first()
+            .selected(Some(d.date))
+            .on_month({
+                let ent = ent.clone();
+                move |y, m, _, cx| {
+                    ent.update(cx, |e, cx| {
                         if let Some(d) = &mut e.cd.dialog {
-                            let k = d.month.0 * 12 + i64::from(d.month.1) - 1 + i64::from(delta);
-                            d.month = (k.div_euclid(12), k.rem_euclid(12) as u32 + 1);
+                            d.month = (y, m)
                         }
-                        cx.notify();
-                    }),
-                )
-        };
-        let header = div()
-            .pt(px(15.))
-            .pr(px(15.))
-            .pb(px(10.))
-            .pl(px(23.))
-            .flex()
-            .items_center()
-            .justify_between()
-            .child(
-                div()
-                    .text_size(px(13.))
-                    .line_height(px(22.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .child(crate::localized_format!("{vy}年 {vm}月", "{vy}-{vm:02}")),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap(px(4.))
-                    .child(nav("cd-prev", "chevron-left", -1))
-                    .child(nav("cd-next", "chevron-right", 1)),
-            );
-        let mut weeks = div().mb(px(4.)).flex().justify_between();
-        for w in [
-            crate::settings::text("一"),
-            crate::settings::text("二"),
-            crate::settings::text("三"),
-            crate::settings::text("四"),
-            crate::settings::text("五"),
-            crate::settings::text("六"),
-            crate::settings::text("日"),
-        ] {
-            weeks = weeks.child(
-                div()
-                    .w(px(32.))
-                    .h(px(32.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_size(px(12.))
-                    .text_color(Theme::text_placeholder())
-                    .child(w),
-            );
-        }
-        let mut body = div().flex().flex_col().gap(px(4.)).child(weeks);
-        for r in 0..6 {
-            let mut row = div().flex().justify_between();
-            for c in 0..7 {
-                let day = start + r * 7 + c;
-                let (y, m, dd) = from_days(day);
-                let sel = (y, m, dd) == d.date;
-                let today = (y, m, dd) == (ty, tm, td);
-                let inside = (y, m) == (vy, vm);
-                // Day cells: radius 8; the chosen day on the accent, today in
-                // accent semibold, a grey hover.
-                row = row.child(
-                    div()
-                        .id(("cd-day", day as usize))
-                        .size(px(32.))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .rounded(px(8.))
-                        .text_size(px(13.))
-                        .cursor_control()
-                        .text_color(if sel {
-                            gpui::white()
-                        } else if today {
-                            accent()
-                        } else if inside {
-                            Theme::text()
-                        } else {
-                            Theme::text_placeholder()
-                        })
-                        .when(sel, |d| d.bg(accent()).font_weight(FontWeight::SEMIBOLD))
-                        .when(today && !sel, |d| d.font_weight(FontWeight::SEMIBOLD))
-                        .when(!sel, |d| d.hover(|s| s.bg(Theme::fill_hover())))
-                        .child(dd.to_string())
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |e, _, _, cx| {
-                                if let Some(d) = &mut e.cd.dialog {
-                                    d.date = (y, m, dd);
-                                    d.drop = None;
-                                }
-                                cx.notify();
-                            }),
-                        ),
-                );
-            }
-            body = body.child(row);
-        }
+                        cx.notify()
+                    })
+                }
+            })
+            .on_pick(move |day, _, cx| {
+                ent.update(cx, |e, cx| {
+                    if let Some(d) = &mut e.cd.dialog {
+                        d.date = day;
+                        d.month = (day.0, day.1);
+                        d.drop = None;
+                    }
+                    cx.notify()
+                })
+            });
         list_box("cd-calendar")
-            .w(px(278.))
-            .child(header)
-            .child(div().px(px(15.)).pb(px(16.)).child(body))
+            .w(px(crate::design::calendar::W))
+            .child(cal)
     }
 }
 
 /// The dropdown shell (`ud__select-dropdown`): a popover.
 pub(super) fn list_box(id: impl Into<ElementId>) -> Popover {
     Popover::new(id)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HUES, tile_of, unit_of};
+    use gpui::{Hsla, Rgba};
+
+    fn contrast(a: Hsla, b: Hsla) -> f32 {
+        let l = |c: Hsla| {
+            let Rgba { r, g, b, .. } = Rgba::from(c);
+            let ch = |v: f32| {
+                if v <= 0.03928 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b)
+        };
+        let (x, y) = (l(a), l(b));
+        (x.max(y) + 0.05) / (x.min(y) + 0.05)
+    }
+    /// Every preset in both looks, light and dark: the white figures read 3:1 under the 15% wash
+    /// (large text, WCAG), the units 4.5:1 on the page (12-12: yellow and grey were unreadable).
+    #[core::prelude::v1::test]
+    fn presets_read_in_either_look() {
+        for dark in [false, true] {
+            crate::theme::with_dark(dark, || {
+                let page = crate::theme::adapt(gpui::white());
+                for h in HUES {
+                    for (look, fill) in [
+                        (
+                            "feishu",
+                            crate::theme::light(|| crate::feishu_theme::callout_border_swatch(h)),
+                        ),
+                        (
+                            "craft",
+                            crate::theme::light(|| crate::theme::callout_border_swatch(h)),
+                        ),
+                    ] {
+                        let t = tile_of(fill.unwrap());
+                        let Rgba { r, g, b, .. } = Rgba::from(t);
+                        let washed: Hsla = Rgba {
+                            r: r + (1. - r) * 0.15,
+                            g: g + (1. - g) * 0.15,
+                            b: b + (1. - b) * 0.15,
+                            a: 1.,
+                        }
+                        .into();
+                        assert!(
+                            contrast(gpui::white(), washed) >= 3.,
+                            "{look} {h} dark={dark}: figures {:.2}",
+                            contrast(gpui::white(), washed)
+                        );
+                        let u = unit_of(t);
+                        assert!(
+                            contrast(u, page) >= 4.5,
+                            "{look} {h} dark={dark}: units {:.2}",
+                            contrast(u, page)
+                        );
+                    }
+                }
+            });
+        }
+    }
 }

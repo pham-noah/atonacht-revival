@@ -284,7 +284,7 @@ the field's type takes (the error lists them). Conditions hold together;
 --any: any of the given ones. A date compares with a day (2026-11-26) or one
 relative to today: today, yesterday, tomorrow, this_week, last_week,
 next_week, this_month, last_month, next_month, past_7, next_7, past_30,
-next_30 (今天, 本周, 过去 7 天内 …). Grouped output comes in sections (JSON:
+next_30, or any number: past_14 (今天, 本周, 过去 7 天内 …). Grouped output comes in sections (JSON:
 groups with field, value, count, rows). --stats gives each column's 统计
 (numbers sum/average/min/max, dates earliest/latest, checkboxes
 checked/unchecked, the rest filled/unique, or the view's own), or the ones
@@ -421,6 +421,9 @@ kept and rev; for a folder how many documents and folders it holds."),
     (&["props"], "atonacht-cli props DOC [--icon EMOJI|none] [--cover FILE|none] [--cover-x N] [--cover-y N]
       [--width standard|wide|full] [--reading on|off] [--refs on|off] [--outline on|off]
       [--info-row off|created,modified]
+      [--set KEY=VALUE]… [--type KEY=text|list|number|checkbox|date|datetime]…
+      [--add KEY=ITEM]… [--remove KEY=ITEM]… [--rename OLD=NEW]… [--unset KEY]…
+      [--yaml TEXT]
 
 A document's own settings, shown, or set: 文档图标, 封面 (a picture copied
 in; -1…1 places it), 页宽, 阅读模式, 显示引用列表, the pinned 目录, the

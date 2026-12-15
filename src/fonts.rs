@@ -94,12 +94,15 @@ fn other_name(family: &str, cx: &App) -> bool {
     true
 }
 
+/// A family no system has: what the text system falls back to. GPUI warns of it each time;
+/// `logging` leaves that out (#660's log read like a font was missing).
+pub(crate) const NO_SUCH_FAMILY: &str = "Quiet: no such family";
+
 /// Whether the text system finds `family` itself: a family it does not have
 /// resolves to the same fallback face as any other it does not have.
 fn resolves(family: &str, cx: &App) -> bool {
     let ts = cx.text_system();
-    ts.resolve_font(&gpui::font(family.to_string()))
-        != ts.resolve_font(&gpui::font("Quiet: no such family"))
+    ts.resolve_font(&gpui::font(family.to_string())) != ts.resolve_font(&gpui::font(NO_SUCH_FAMILY))
 }
 
 static CJK_PUNCT_MISSING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
@@ -217,7 +220,7 @@ pub(crate) fn set_families_for_test(list: Option<Vec<String>>) {
 mod tests {
     use super::*;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn tidy_sorts_dedups_and_drops_private_faces() {
         let l = tidy(
             ["b", ".SystemUIFont", "A", "", "a", "C", "B"]
@@ -230,7 +233,7 @@ mod tests {
     /// The only test that touches the family list: an uninstalled family
     /// leaves the slot empty (the default face), an installed one fills it,
     /// and before the list is read the family is taken as saved.
-    #[test]
+    #[core::prelude::v1::test]
     fn store_falls_back_when_uninstalled() {
         static SLOT: RwLock<Option<&'static str>> = RwLock::new(None);
         set_families_for_test(None);
@@ -246,7 +249,7 @@ mod tests {
         set_families_for_test(None);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn unprobed_families_keep_the_swaps() {
         assert_eq!(own_glyphs(".SystemUIFont"), Glyphs::default());
     }

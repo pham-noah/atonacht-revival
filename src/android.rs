@@ -38,10 +38,12 @@ pub extern "system" fn Java_org_holool_gpui_GpuiNative_start(
         if let Some(tmp) = dir(&mut env, &activity, "getCacheDir") {
             unsafe { std::env::set_var("TMPDIR", &tmp) }
         }
+        documents(&mut env, &activity);
         for (k, v) in env_extras(&mut env, &activity) {
             unsafe { std::env::set_var(k, v) }
         }
         keystore(&mut env, &activity);
+        fdl_core::remote::cloud::local::set_escrow(Box::new(BlockStore::default()));
         if let Some(m) = string(&mut env, &activity, "deviceName") {
             fdl_core::store::set_device_name(&m)
         }
@@ -57,6 +59,56 @@ pub extern "system" fn Java_org_holool_gpui_GpuiNative_start(
         }
         Err(_) => 0,
     }
+}
+
+/// Where the top-level folders live (QuietActivity.documentsDir: the app's own `Documents`,
+/// LibraryPlace.kt) becomes the Documents folder every
+/// part of the app asks `dirs::document_dir` for: the XDG pointer `dirs` reads on Android, in HOME.
+fn documents(env: &mut JNIEnv, activity: &JObject) {
+    let (Some(docs), Some(home)) = (
+        string(env, activity, "documentsDir"),
+        std::env::var_os("HOME"),
+    ) else {
+        return;
+    };
+    let config = PathBuf::from(home).join(".config");
+    let _ = std::fs::create_dir_all(&config);
+    let line = format!(
+        "XDG_DOCUMENTS_DIR=\"{}\"\n",
+        docs.replace('\\', "\\\\").replace('"', "\\\"")
+    );
+    if std::fs::read_to_string(config.join("user-dirs.dirs"))
+        .ok()
+        .as_deref()
+        != Some(&line)
+    {
+        let _ = std::fs::write(config.join("user-dirs.dirs"), line);
+    }
+    *DOCUMENTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(PathBuf::from(docs));
+}
+
+static DOCUMENTS: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// `path` as someone finds it on the phone: 「文件」 › Quiet › … for the app's own storage,
+/// 内部存储 › Documents › Quiet › … for the shared folder; None for a path elsewhere.
+pub fn shown(path: &std::path::Path) -> Option<String> {
+    use crate::settings::tr;
+    let docs = DOCUMENTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()?;
+    let rest = path.strip_prefix(&docs).ok()?;
+    let start = if docs.starts_with("/storage/") || docs.starts_with("/sdcard") {
+        tr(
+            "内部存储 › Documents › Quiet",
+            "Internal storage › Documents › Quiet",
+        )
+    } else {
+        tr("「文件」› Quiet", "Files › Quiet")
+    };
+    Some(rest.components().fold(start.to_string(), |s, c| {
+        format!("{s} › {}", c.as_os_str().to_string_lossy())
+    }))
 }
 
 /// `activity.<method>()` (a `java.io.File`) as a path.
@@ -131,6 +183,74 @@ fn keystore(env: &mut JNIEnv, activity: &JObject) {
     }
 }
 
+/// End-to-end encryption's escrow key in Google's Block Store (QuietActivity.escrowGet / escrowPut /
+/// escrowAvailable, BlockStore.kt), the core's [`fdl_core::remote::cloud::local::Escrow`]: a new phone on the
+/// same Google account unlocks with nothing asked (cloud-e2ee.md §6.2). Only where Block Store's cloud copy is
+/// end-to-end encrypted (a screen lock). What was read or written is remembered: the settings page asks whether it is there.
+#[derive(Default)]
+struct BlockStore {
+    seen: Mutex<std::collections::HashMap<(String, String), String>>,
+}
+
+impl fdl_core::remote::cloud::local::Escrow for BlockStore {
+    fn get(&self, service: &str, account: &str) -> Option<String> {
+        let k = (service.to_string(), account.to_string());
+        if let Some(t) = self.seen.lock().unwrap_or_else(|e| e.into_inner()).get(&k) {
+            return Some(t.clone());
+        }
+        let t = with_activity(|env, a| {
+            let (s, u) = (env.new_string(service)?, env.new_string(account)?);
+            let v = env
+                .call_method(
+                    a,
+                    "escrowGet",
+                    "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;",
+                    &[JValue::Object(&s), JValue::Object(&u)],
+                )?
+                .l()?;
+            if v.is_null() {
+                return Ok(None);
+            }
+            Ok(Some(String::from(env.get_string(&JString::from(v))?)))
+        })
+        .flatten()
+        .filter(|t| !t.is_empty())?;
+        self.seen
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(k, t.clone());
+        Some(t)
+    }
+    fn put(&self, service: &str, account: &str, text: &str) -> bool {
+        let ok = with_activity(|env, a| {
+            let (s, u, t) = (
+                env.new_string(service)?,
+                env.new_string(account)?,
+                env.new_string(text)?,
+            );
+            env.call_method(
+                a,
+                "escrowPut",
+                "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z",
+                &[JValue::Object(&s), JValue::Object(&u), JValue::Object(&t)],
+            )?
+            .z()
+        })
+        .unwrap_or(false);
+        if ok {
+            self.seen
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .insert((service.into(), account.into()), text.into());
+        }
+        ok
+    }
+    fn available(&self) -> bool {
+        with_activity(|env, a| env.call_method(a, "escrowAvailable", "()Z", &[])?.z())
+            .unwrap_or(false)
+    }
+}
+
 /// The system's Back (the button, or the swipe in from either side): what Esc would close goes
 /// first (a menu, a picker, a dialog; Radix's order), then a phone's drawer, then the page goes back a level (the
 /// phone's 「‹」), and at the top level the app goes to the background as Android's own apps do
@@ -166,6 +286,12 @@ pub(crate) fn install_back() {
                 if w.sidebar_open && w.drawer(window) {
                     w.sidebar_open = false;
                     cx.notify();
+                    return true;
+                }
+                // 设置 and 回收站 aren't places on the page stack: 返回 as their own ← does (回收站 to 设置's
+                // list when opened from it, a page of 设置 to the list, the list to where it was opened from).
+                if matches!(w.view, crate::app::View::Settings | crate::app::View::Trash) {
+                    w.close_settings(cx);
                     return true;
                 }
                 if w.back_target().is_none() {
@@ -213,6 +339,48 @@ fn call(method: &str, sig: &str, args: &[JValue]) -> bool {
     true
 }
 
+/// Sign in with Google's answer, from the account sheet (QuietActivity.googleSignIn).
+static GOOGLE: Mutex<Option<Result<String, String>>> = Mutex::new(None);
+
+/// Opens the system's Google account sheet (Credential Manager); the id token, or why not
+/// (`cancelled`, `unavailable`: no Google Play services or account provider), comes as
+/// [`take_google`].
+pub fn google_sign_in(nonce: &str) -> bool {
+    *GOOGLE.lock().unwrap_or_else(|e| e.into_inner()) = None;
+    let Some((vm, _)) = HOST.get() else {
+        return false;
+    };
+    let Ok(env) = vm.attach_current_thread() else {
+        return false;
+    };
+    let Ok(n) = env.new_string(nonce) else {
+        return false;
+    };
+    call(
+        "googleSignIn",
+        "(Ljava/lang/String;)V",
+        &[JValue::Object(&n)],
+    )
+}
+
+/// The Home Screen's long-press items (`home_shortcuts`): type and title, one item per two lines.
+pub fn set_home_shortcuts(items: &str) -> bool {
+    let Some((vm, _)) = HOST.get() else {
+        return false;
+    };
+    let Ok(env) = vm.attach_current_thread() else {
+        return false;
+    };
+    let Ok(s) = env.new_string(items) else {
+        return false;
+    };
+    call(
+        "setHomeShortcuts",
+        "(Ljava/lang/String;)V",
+        &[JValue::Object(&s)],
+    )
+}
+
 /// Opens `url` in the browser (GpuiActivity.openUrl), from any thread.
 #[allow(dead_code)] // the vendored backend's link handling calls in here (gpui_android)
 pub fn open_url(url: &str) {
@@ -224,24 +392,49 @@ pub fn open_url(url: &str) {
     call("openUrl", "(Ljava/lang/String;)V", &[JValue::Object(&u)]);
 }
 
-/// A system notification (a reminder, a sync message) through the Activity's NotificationManager;
-/// `note` is what a tap on it hands back through `take_notification_click`.
-pub(crate) fn notify(title: &str, body: &str, note: Option<&str>) {
-    with_activity(|env, a| {
-        let t = env.new_string(title)?;
-        let b = env.new_string(body)?;
-        let n = match note {
-            Some(n) => env.new_string(n)?.into(),
-            None => JObject::null(),
-        };
-        env.call_method(
-            a,
-            "notify",
-            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)V",
-            &[JValue::Object(&t), JValue::Object(&b), JValue::Object(&n)],
-        )?;
-        Ok(())
-    });
+/// 扫码 (QuietActivity.scanQr): Google's code scanner; a `quietmd://` code read comes back as a link.
+pub fn scan_qr() -> bool {
+    let Some((vm, _)) = HOST.get() else {
+        return false;
+    };
+    let Ok(env) = vm.attach_current_thread() else {
+        return false;
+    };
+    let (Ok(d), Ok(f)) = (env.new_string(tr("扫码功能正在下载，请稍后再试。", "The scanner is still downloading. Try again in a moment.")), env.new_string(tr("没能打开扫码，可以用系统相机扫另一台设备上的二维码。", "The scanner didn’t open. Scan the code on your other device with the system camera instead."))) else { return false };
+    call(
+        "scanQr",
+        "(Ljava/lang/String;Ljava/lang/String;)V",
+        &[JValue::Object(&d), JValue::Object(&f)],
+    )
+}
+
+pub fn cancel_google_sign_in() {
+    call("cancelGoogleSignIn", "()V", &[]);
+}
+
+pub fn take_google() -> Option<Result<String, String>> {
+    GOOGLE.lock().unwrap_or_else(|e| e.into_inner()).take()
+}
+
+/// Whether this device has Google Play services, which the account sheet needs; without them
+/// (many phones sold in China) Google's page opens in the browser instead (the desktop's way).
+pub fn has_play_services() -> bool {
+    let Some((vm, activity)) = HOST.get() else {
+        return false;
+    };
+    let Ok(mut env) = vm.attach_current_thread() else {
+        return false;
+    };
+    match env
+        .call_method(activity.as_obj(), "hasPlayServices", "()Z", &[])
+        .and_then(|v| v.z())
+    {
+        Ok(v) => v,
+        Err(_) => {
+            let _ = env.exception_clear();
+            false
+        }
+    }
 }
 
 /// The note whose notification the user tapped since the last call (the Activity keeps the one the

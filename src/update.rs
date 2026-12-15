@@ -1,16 +1,18 @@
 //! 自动更新. A copy installed from a release package reads
 //! `https://download.quiet.md/latest/update-<platform>.json` (written last by
-//! scripts/publish-downloads.sh) 10s after launch and every 12h while
+//! scripts/publish-downloads.sh) 10s after launch, then hourly while one of its
+//! windows is in front and every 6h while none is, when a window comes forward
+//! an hour after the last look, and after the computer wakes, while
 //! 自动检查更新 is on; 检查更新… asks at once. A newer version downloads in the
-//! background without a word (no progress, no toast): the package is fetched
+//! background without a word (no progress; 关于 says it is under way): the package is fetched
 //! with `curl`, its minisign signature checked against packaging/update-key.pub
 //! (the trusted comment must be the package's own file name, so an old signed
 //! package cannot pose as a newer version), and on macOS the unpacked app must
 //! also carry this copy's code signature team. Only then does the sidebar's
-//! 更新 pill appear; one click quits through the usual save path and a detached
-//! helper waits for this process to exit, then swaps the bundle (macOS) or runs
-//! the Inno installer silently (Windows), or replaces the AppImage (Linux), then
-//! restarts.
+//! update button appear, with a toast once per version (立即重启 / 稍后); one click quits through the usual save path and a detached
+//! helper waits for this process to exit, then swaps the bundle (macOS), moves in
+//! the files the installer unpacked ahead (Windows; the installer itself, silently,
+//! when that cannot be done), or replaces the AppImage (Linux), then restarts.
 //!
 //! Staging (`updates/<version>/`): the verified package and its manifest stay
 //! across launches, so a later launch shows the pill at once, even offline,
@@ -38,6 +40,7 @@
 //! enables the check in unsigned builds, and allows http and any host). The public key can be replaced at
 //! build time with `QUIET_MD_UPDATE_PUBKEY`.
 
+use crate::settings::tr;
 use gpui::{prelude::FluentBuilder, *};
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -82,8 +85,9 @@ pub enum State {
     Failed(String),
 }
 
-/// `last`: when the latest automatic check started; `next`: when the next is
-/// due (12h on, sooner after `failures` in a row: [`backoff`]); `busy`: a
+/// `last`: when the latest automatic check started; `next`: a retry's time
+/// (after `failures` in a row: [`backoff`], or a metered or offline network),
+/// else the next is due `every` after `last`; `busy`: a
 /// package is being fetched (behind a staged one, too). `forced`: what the
 /// signed policy requires of this copy; `policy_last` / `policy_busy`: its check.
 pub struct Updater {
@@ -104,18 +108,38 @@ pub fn state(cx: &App) -> State {
 }
 
 fn set(state: State, cx: &mut App) {
+    crate::tray::update_ready(matches!(state, State::Ready(..)));
     cx.global_mut::<Updater>().state = state;
     cx.refresh_windows();
 }
 
-/// How often the automatic check runs.
-const EVERY: Duration = Duration::from_secs(12 * 3600);
+/// How often the automatic check runs: hourly while a window of Quiet's is in front (some leave it
+/// there for days), every 6h while Quiet is in the background. Read each time it looks, so coming
+/// forward never waits on the background's interval.
+const EVERY: Duration = Duration::from_secs(3600);
+const EVERY_BEHIND: Duration = Duration::from_secs(6 * 3600);
+fn every(front: bool) -> Duration {
+    scaled(if front { EVERY } else { EVERY_BEHIND })
+}
+/// A window coming forward looks again once the last look is this old.
+const STALE: Duration = EVERY;
 const LOOK_EVERY: Duration = Duration::from_secs(300);
+/// For a test against a local server (`QUIET_MD_UPDATE_URL`): `QUIET_MD_UPDATE_EVERY=60` makes the
+/// hour 60s, the background's 6h 6 minutes, a look every 5s; read once.
+fn scaled(d: Duration) -> Duration {
+    static SECS: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
+    let secs = *SECS.get_or_init(|| {
+        override_url()
+            .and(std::env::var("QUIET_MD_UPDATE_EVERY").ok()?.parse().ok())
+            .filter(|n| *n > 0)
+    });
+    secs.map_or(d, |n| d.mul_f64(n as f64 / 3600.))
+}
 
 /// The wait before trying again after `failures` failed checks or downloads
-/// in a row: 10 minutes, then longer, at most the usual 12h.
+/// in a row: 10 minutes, then 30, then the usual hour.
 fn backoff(failures: u32) -> Duration {
-    const STEPS: [u64; 5] = [10, 30, 60, 180, 720];
+    const STEPS: [u64; 3] = [10, 30, 60];
     Duration::from_secs(60 * STEPS[(failures.max(1) as usize - 1).min(STEPS.len() - 1)])
 }
 
@@ -144,24 +168,32 @@ pub fn init(cx: &mut App) {
         };
         cx.update(|cx| {
             if matches!(state(cx), State::Idle | State::Current) && !cx.global::<Updater>().busy {
-                set(State::Ready(m, path), cx)
+                set(State::Ready(m.clone(), path), cx);
+                offer(&m, cx)
             }
         });
     })
     .detach();
     // #497: both are due every ten minutes at the soonest (`backoff`, POLICY_RETRY), so a look every
     // five is enough; coming forward also looks (`check_if_stale`).
+    // A look that took far longer by the wall clock than by the timer slept through a sleep of the
+    // computer (the monotonic clock stops in it, `next` with it): look now, as on waking.
     cx.spawn(async |cx| {
         cx.background_executor()
             .timer(Duration::from_secs(10))
             .await;
+        let mut wall = web_time::SystemTime::now();
         loop {
+            let woke = woke(wall.elapsed().ok());
+            wall = web_time::SystemTime::now();
             cx.update(|cx| {
-                if crate::settings::prefs().auto_update && due(cx) {
+                if crate::settings::prefs().auto_update
+                    && (due(cx) || woke && !cx.global::<Updater>().busy)
+                {
                     check(false, cx)
                 }
             });
-            cx.background_executor().timer(LOOK_EVERY).await;
+            cx.background_executor().timer(scaled(LOOK_EVERY)).await;
         }
     })
     .detach();
@@ -169,6 +201,8 @@ pub fn init(cx: &mut App) {
     cx.background_executor()
         .spawn(async { tidy_renamed() })
         .detach();
+    #[cfg(target_os = "windows")]
+    std::thread::spawn(tidy_moved_aside);
     // The policy, regardless of 自动检查更新: soon after launch, then whenever it is due.
     cx.spawn(async |cx| {
         cx.background_executor().timer(Duration::from_secs(3)).await;
@@ -184,13 +218,59 @@ pub fn init(cx: &mut App) {
     .detach();
 }
 
-fn due(cx: &App) -> bool {
-    let u = cx.global::<Updater>();
-    !u.busy && u.next.is_none_or(|t| web_time::Instant::now() >= t)
+/// The wall clock moved this much over one look's timer: the computer slept in between.
+fn woke(wall: Option<Duration>) -> bool {
+    wall.is_some_and(|d| d > LOOK_EVERY + Duration::from_secs(120))
 }
 
-/// A window came to the front: check again if the last check is over an
-/// hour old, so a copy left open learns of a release within hours, not 12.
+/// A window coming forward looks again: only once the last look is `STALE`.
+fn stale(since_last: Option<Duration>) -> bool {
+    since_last.is_some_and(|d| d >= scaled(STALE))
+}
+
+/// The ready toast (`offer`): once per version, never over a required update's banner.
+fn toast_due(offered: &str, version: &str, forced: bool) -> bool {
+    offered != version && !forced
+}
+
+/// One of Quiet's windows is the one in front. Not `cx.active_window()` on Windows: that is the
+/// thread's active window (`GetActiveWindow`), still ours with Quiet minimized or behind another
+/// app, and the window's own active flag can stay set when the system never moved it (tried on
+/// sida-windows, 2026-12-10): there the system's foreground window, if it is this process's.
+fn in_front(cx: &mut App) -> bool {
+    #[cfg(target_os = "windows")]
+    let front = {
+        let _ = &cx;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            GetForegroundWindow, GetWindowThreadProcessId,
+        };
+        let mut pid = 0u32;
+        unsafe { GetWindowThreadProcessId(GetForegroundWindow(), Some(&mut pid)) };
+        pid == std::process::id()
+    };
+    #[cfg(not(target_os = "windows"))]
+    let front = cx.active_window().is_some();
+    if scaled(EVERY) != EVERY {
+        crate::logging::write(&format!("update: in front {front}"))
+    }
+    front
+}
+
+fn due(cx: &mut App) -> bool {
+    let front = in_front(cx);
+    let u = cx.global::<Updater>();
+    if u.busy {
+        return false;
+    }
+    match u.next {
+        Some(t) => web_time::Instant::now() >= t,
+        None => u.last.is_none_or(|t| t.elapsed() >= every(front)),
+    }
+}
+
+/// A window came to the front: check again if the last check is over an hour
+/// old (the background's are 6h apart), so a copy left open learns of a release
+/// soon after it is out.
 /// Not while failures back off: the timer has those.
 pub fn check_if_stale(cx: &mut App) {
     let Some(u) = cx.try_global::<Updater>() else {
@@ -200,8 +280,7 @@ pub fn check_if_stale(cx: &mut App) {
     if !crate::settings::prefs().auto_update
         || u.busy
         || u.failures > 0
-        || u.last
-            .is_none_or(|t| t.elapsed() < Duration::from_secs(3600))
+        || !stale(u.last.map(|t| t.elapsed()))
     {
         return;
     }
@@ -234,7 +313,7 @@ pub(crate) fn check_now(manual: bool, cx: &mut App) {
     } else {
         let u = cx.global_mut::<Updater>();
         u.last = Some(now);
-        u.next = Some(now + EVERY);
+        u.next = None;
     }
     let task = cx.background_executor().spawn(async move {
         // Offline or metered: no request at all, and no failure counted.
@@ -256,7 +335,7 @@ pub(crate) fn check_now(manual: bool, cx: &mut App) {
                 {
                     let u = cx.global_mut::<Updater>();
                     u.failures = 0;
-                    u.next = Some(web_time::Instant::now() + EVERY);
+                    u.next = None;
                 }
                 if !matches!(state(cx), State::Ready(..)) {
                     set(State::Current, cx)
@@ -333,27 +412,25 @@ fn fetch(m: Manifest, manual: bool, cx: &mut App) {
     if !matches!(state(cx), State::Ready(..)) {
         set(State::Downloading(m.clone()), cx)
     }
-    // Redraw the progress (read off the partial file) while the download runs.
-    if manual {
-        cx.spawn(async |cx| {
-            loop {
-                cx.background_executor()
-                    .timer(Duration::from_millis(300))
-                    .await;
-                if !cx.update(|cx| {
-                    if matches!(state(cx), State::Downloading(_)) {
-                        cx.refresh_windows();
-                        true
-                    } else {
-                        false
-                    }
-                }) {
-                    break;
+    // Redraw the progress (read off the partial file, 关于 shows it) while the download runs; a
+    // background one less often.
+    let tick = Duration::from_millis(if manual { 300 } else { 1000 });
+    cx.spawn(async move |cx| {
+        loop {
+            cx.background_executor().timer(tick).await;
+            if !cx.update(|cx| {
+                if matches!(state(cx), State::Downloading(_)) {
+                    cx.refresh_windows();
+                    true
+                } else {
+                    false
                 }
+            }) {
+                break;
             }
-        })
-        .detach();
-    }
+        }
+    })
+    .detach();
     let task = cx.background_executor().spawn({
         let m = m.clone();
         async move { fetch_package(&m) }
@@ -368,10 +445,11 @@ fn fetch(m: Manifest, manual: bool, cx: &mut App) {
                     {
                         let u = cx.global_mut::<Updater>();
                         u.failures = 0;
-                        u.next = Some(web_time::Instant::now() + EVERY);
+                        u.next = None;
                     }
                     if !matches!(state(cx), State::Installing(_)) {
-                        set(State::Ready(m, path), cx)
+                        set(State::Ready(m.clone(), path), cx);
+                        offer(&m, cx)
                     }
                 }
                 Err(e) => {
@@ -394,6 +472,13 @@ fn fetch(m: Manifest, manual: bool, cx: &mut App) {
     .detach();
 }
 
+/// Quitting to restart into another version: what is left of a sync is not waited for, as the
+/// new version takes it up at once (`cloud::runtime::Runtime::quit`).
+static RESTARTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn restarting() -> bool {
+    RESTARTING.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 /// Hands the downloaded version to a helper that installs it once this
 /// process has exited, then quits (asking first if a document did not save).
 /// A failure says so in a toast with the way round it: the website.
@@ -401,9 +486,12 @@ pub fn install(cx: &mut App) {
     let State::Ready(m, path) = state(cx) else {
         return;
     };
-    match start_installer(&path) {
+    let started = start_installer(&path);
+    crate::devtools::mark("helper-started");
+    match started {
         // After the click's window update: the quit asks every window to save.
         Ok(()) => {
+            RESTARTING.store(true, std::sync::atomic::Ordering::Relaxed);
             set(State::Installing(m), cx);
             cx.defer(crate::app::quit);
         }
@@ -426,8 +514,196 @@ pub fn install(cx: &mut App) {
 /// Where a copy that cannot update itself gets the new version.
 const WEBSITE: &str = "https://github.com/pham-noah/atonacht-revival";
 
-fn install_failed(e: &str, cx: &mut App) {
+/// A package is ready: a toast says so once per version (立即重启 / 稍后), in the window in front.
+/// Not over a required update's banner, which already asks.
+fn offer(m: &Manifest, cx: &mut App) {
     use crate::settings::tr;
+    let mut p = crate::settings::prefs();
+    if !toast_due(
+        &p.update_offered,
+        &m.version,
+        cx.global::<Updater>().forced.is_some(),
+    ) {
+        return;
+    }
+    let w = cx
+        .active_window()
+        .or_else(|| cx.windows().first().copied())
+        .and_then(|w| w.downcast::<crate::app::Workspace>());
+    // Every window closed, Quiet in the tray: a notice from there, and its menu offers 重启以更新.
+    if w.is_none() && !crate::tray::keeps_running() {
+        return;
+    }
+    p.update_offered = m.version.clone();
+    if let Err(e) = crate::settings::save(&p) {
+        crate::logging::write(&format!("update offer: {e}"));
+    }
+    let Some(w) = w else {
+        return crate::tray::notify(
+            &crate::localized_format!("Quiet {} 已准备好", "Quiet {} is ready", m.version),
+            tr(
+                "重启即可更新：在托盘菜单中选「重启以更新」。",
+                "Choose Restart to Update in the tray menu.",
+            ),
+            cx,
+        );
+    };
+    let t = crate::design::Toast::new(
+        crate::ui::ToastKind::Info,
+        crate::localized_format!(
+            "Quiet {} 已准备好，重启即可更新",
+            "Quiet {} is ready. Restart to update",
+            m.version
+        ),
+    )
+    .action(tr("立即重启", "Restart now"), |_, cx| install(cx))
+    .cancel(tr("稍后", "Later"), |_, _| {})
+    .lasting();
+    let _ = w.update(cx, |ws, _, cx| ws.show_toast_with(t, cx));
+}
+
+// ---- 回滚 (设置 › 更新日志)
+
+/// A rollback under way: the version coming down, and the last one's error.
+#[derive(Clone, Default)]
+pub struct RollbackState {
+    pub version: Option<String>,
+    pub error: Option<String>,
+}
+impl Global for RollbackState {}
+
+pub fn rollback_state(cx: &App) -> RollbackState {
+    cx.try_global::<RollbackState>()
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// This copy can put another version in its place (an installed, release-signed build): else
+/// 更新日志 offers the version's download page instead.
+pub fn can_replace_itself() -> bool {
+    supported()
+}
+
+/// Where `version`'s packages are: `v<version>/` beside `latest/` (a test server's too).
+fn release_base(version: &str) -> String {
+    let base = override_url()
+        .map(|u| {
+            u.trim_end_matches('/')
+                .trim_end_matches("/latest")
+                .to_string()
+        })
+        .unwrap_or_else(|| PACKAGES.trim_end_matches('/').to_string());
+    format!("{base}/v{version}")
+}
+
+/// `version`'s manifest made from what `v<version>/` holds: the package's size (a HEAD request)
+/// and its `.minisig`, then validated as an update's.
+fn release_manifest(version: &str) -> Result<Manifest, String> {
+    let platform = platform().ok_or("platform")?;
+    let url = format!(
+        "{}/{}",
+        release_base(version),
+        package_name(version, platform)
+    );
+    let head = String::from_utf8_lossy(&curl(&["-I", "--max-time", "20", &url])?).into_owned();
+    let size = head
+        .lines()
+        .rev()
+        .find_map(|l| {
+            l.split_once(':')
+                .filter(|(k, _)| k.trim().eq_ignore_ascii_case("content-length"))
+                .and_then(|(_, v)| v.trim().parse::<u64>().ok())
+        })
+        .unwrap_or(0);
+    let signature = String::from_utf8(curl(&["--max-time", "20", &format!("{url}.minisig")])?)
+        .map_err(|e| e.to_string())?;
+    let m = Manifest {
+        version: version.to_string(),
+        url,
+        size,
+        signature,
+    };
+    validate(&m, platform, override_url().is_some())?;
+    Ok(m)
+}
+
+/// 回滚到此版本, once confirmed: `version`'s package from download.quiet.md, checked as an
+/// update is (size, signature under its own name, on macOS the team), then installed as one
+/// (the bundle swapped, the installer run, the AppImage replaced) and Quiet restarted. 自动检查更新
+/// goes off first, so the older copy does not update itself straight back (it reads the same
+/// switch); 关于 turns it on again. A failure says why on the page and changes nothing.
+pub fn rollback(version: String, cx: &mut App) {
+    if rollback_state(cx).version.is_some() || cx.global::<Updater>().busy {
+        return;
+    }
+    cx.set_global(RollbackState {
+        version: Some(version.clone()),
+        error: None,
+    });
+    cx.refresh_windows();
+    let task = cx.background_executor().spawn({
+        let v = version.clone();
+        async move { release_manifest(&v).and_then(|m| fetch_package(&m)) }
+    });
+    cx.spawn(async move |cx| {
+        let result = task.await;
+        cx.update(|cx| {
+            let path = match result {
+                Ok(p) => p,
+                Err(e) => {
+                    crate::logging::write(&format!("rollback to {version}: {e}"));
+                    cx.set_global(RollbackState {
+                        version: None,
+                        error: Some(e),
+                    });
+                    cx.refresh_windows();
+                    return;
+                }
+            };
+            drop_newer(&updates_dir(), &version);
+            let mut p = crate::settings::prefs();
+            let was = std::mem::replace(&mut p.auto_update, false);
+            if let Err(e) = crate::settings::save(&p) {
+                cx.set_global(RollbackState {
+                    version: None,
+                    error: Some(e.to_string()),
+                });
+                cx.refresh_windows();
+                return;
+            }
+            match start_installer(&path) {
+                Ok(()) => {
+                    RESTARTING.store(true, std::sync::atomic::Ordering::Relaxed);
+                    crate::logging::write(&format!("rolling back to {version}"));
+                    cx.defer(crate::app::quit);
+                }
+                Err(e) => {
+                    p.auto_update = was;
+                    let _ = crate::settings::save(&p);
+                    cx.set_global(RollbackState {
+                        version: None,
+                        error: Some(e),
+                    });
+                    cx.refresh_windows();
+                }
+            }
+        });
+    })
+    .detach();
+}
+
+/// Before going back to `version`: packages staged for later versions go (this one's among
+/// them), else the older copy would find one at launch and offer it straight away.
+fn drop_newer(root: &Path, version: &str) {
+    for e in std::fs::read_dir(root).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        if name.split('.').all(|p| p.parse::<u64>().is_ok()) && newer(&name, version) {
+            let _ = std::fs::remove_dir_all(e.path());
+        }
+    }
+}
+
+fn install_failed(e: &str, cx: &mut App) {
     let t = crate::design::Toast::new(
         crate::ui::ToastKind::Error,
         tr("无法完成更新", "Couldn't finish the update"),
@@ -929,7 +1205,11 @@ pub(crate) fn newer(a: &str, b: &str) -> bool {
     (a, a_released) > (b, b_released)
 }
 
-/// This copy can replace itself: an installed, release-signed build.
+/// This copy can replace itself: an installed, release-signed build. On macOS
+/// that means signed with a Developer ID, as release.sh signs: a local preview
+/// signed with an Apple Development certificate carries the same team, and
+/// would otherwise "update" itself into the last release (Dec 10, a preview of
+/// main still at 0.2.5 replaced itself with 0.2.6).
 fn supported() -> bool {
     if platform().is_none() || public_key().is_none() {
         return false;
@@ -942,7 +1222,7 @@ fn supported() -> bool {
     }
     #[cfg(target_os = "macos")]
     {
-        app_bundle().is_some_and(|app| team(&app).is_some())
+        app_bundle().is_some_and(|app| team(&app).is_some() && developer_id(&app))
     }
     #[cfg(target_os = "windows")]
     {
@@ -1039,11 +1319,11 @@ fn updates_dir() -> PathBuf {
     if let Some((_, dir)) = REDIRECT.get() {
         return dir.clone();
     }
-    let base = dirs::cache_dir().unwrap_or_else(fdl_core::vfs::temp_dir);
+    let base = fdl_core::app_dirs::cache().unwrap_or_else(fdl_core::vfs::temp_dir);
     if cfg!(target_os = "macos") {
         base.join("com.s1dashu.quietmd").join("updates")
     } else {
-        base.join("atonacht").join("updates")
+        base.join("quiet.md").join("updates")
     }
 }
 
@@ -1125,6 +1405,7 @@ fn stage(m: &Manifest, download: bool) -> Result<PathBuf, String> {
             if team(&app) != mine || mine.is_none() && override_url().is_none() {
                 return Err(failed("team"));
             }
+            warm(&app.join("Contents/MacOS/quiet_md"));
             Ok(app)
         })();
         if app.is_err() {
@@ -1133,10 +1414,98 @@ fn stage(m: &Manifest, download: bool) -> Result<PathBuf, String> {
         }
         app
     }
-    #[cfg(not(target_os = "macos"))]
+    #[cfg(target_os = "windows")]
+    {
+        let _ = discard;
+        unpack_setup(&file, &dir, &m.version);
+        Ok(file)
+    }
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
     {
         let _ = discard;
         Ok(file)
+    }
+}
+
+/// The first version whose installer stages its files without installing them (`/STAGE=1`); an
+/// older one (a rollback to 0.2.10, say) would install itself into the folder given, its
+/// uninstaller and file types with it. Copies from before this one have no `registration` file,
+/// so the first update from them runs the installer.
+#[cfg(target_os = "windows")]
+const STAGES_FROM: &str = "0.2.11";
+
+/// Windows: the installer's files, unpacked by the installer itself (`/STAGE=1`, nothing registered)
+/// into `files` beside it, now, in the background, once per version (`files.ok` says it finished). The
+/// restart then only moves them into place (`swap_main`); without them it runs the installer.
+#[cfg(target_os = "windows")]
+fn unpack_setup(setup: &Path, dir: &Path, version: &str) {
+    use std::os::windows::process::CommandExt;
+    if newer(STAGES_FROM, version) || dir.join("files.ok").is_file() && dir.join("files").is_dir() {
+        return;
+    }
+    let (files, part) = (dir.join("files"), dir.join(part_name("files")));
+    let _ = std::fs::remove_file(dir.join("files.ok"));
+    let _ = std::fs::remove_dir_all(&files);
+    let _ = std::fs::remove_dir_all(&part);
+    let t = std::time::Instant::now();
+    let ran = command(setup)
+        .args([
+            "/VERYSILENT",
+            "/SUPPRESSMSGBOXES",
+            "/NORESTART",
+            "/NOCANCEL",
+            "/STAGE=1",
+        ])
+        .raw_arg(format!("/DIR=\"{}\"", part.display()))
+        .raw_arg(format!("/LOG=\"{}\"", dir.join("files.log").display()))
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    let done = ran.as_ref().is_ok_and(|s| s.success())
+        && part.join("quiet_md.exe").is_file()
+        && part.join("registration").is_file()
+        && std::fs::rename(&part, &files).is_ok()
+        && std::fs::write(dir.join("files.ok"), version).is_ok();
+    if !done {
+        let _ = std::fs::remove_dir_all(&part);
+        crate::logging::write(&format!(
+            "update: unpacking {version} ended in {ran:?}; the restart runs the installer"
+        ));
+        return;
+    }
+    if t.elapsed() > Duration::from_secs(10) {
+        crate::logging::write(&format!(
+            "update: unpacking {version} took {:.1} s",
+            t.elapsed().as_secs_f32()
+        ))
+    }
+    warm(&files.join("quiet_md.exe"));
+}
+
+/// Runs the unpacked program once (`quiet --version`), now, in the background: the first run of
+/// a program new to this computer waits for the system to look it over (macOS: XProtect, the
+/// notarization ticket, 0.4–0.65 s on an M5 Pro, longer on a slow connection; Windows: Defender,
+/// 0.1 s on sida-windows), and what it found stays with the file through the move into place,
+/// so 重启 does not wait for it.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+fn warm(program: &Path) {
+    let t = std::time::Instant::now();
+    let ran = command(program)
+        .args(["--cli", "--version"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    if !ran.as_ref().is_ok_and(|s| s.success()) {
+        crate::logging::write(&format!(
+            "update: the new version's first run ended in {ran:?}"
+        ))
+    } else if t.elapsed() > Duration::from_secs(2) {
+        crate::logging::write(&format!(
+            "update: the new version's first run took {:.1} s",
+            t.elapsed().as_secs_f32()
+        ))
     }
 }
 
@@ -1618,11 +1987,12 @@ mod network {
 
 /// A command that opens no console window on Windows.
 fn command(program: impl AsRef<std::ffi::OsStr>) -> Command {
+    #[cfg(target_os = "windows")]
+    use std::os::windows::process::CommandExt as _;
     #[allow(unused_mut)]
     let mut c = Command::new(program);
     #[cfg(target_os = "windows")]
     {
-        use std::os::windows::process::CommandExt;
         c.creation_flags(0x0800_0000);
     }
     c
@@ -1665,16 +2035,34 @@ fn team(app: &Path) -> Option<String> {
     (id != "not set" && !id.is_empty()).then(|| id.to_string())
 }
 
+/// Signed for distribution outside the App Store (`Authority=Developer ID Application: …`).
+#[cfg(target_os = "macos")]
+fn developer_id(app: &Path) -> bool {
+    let Ok(out) = Command::new("/usr/bin/codesign")
+        .args(["-d", "-vv"])
+        .arg(app)
+        .stdin(Stdio::null())
+        .output()
+    else {
+        return false;
+    };
+    String::from_utf8_lossy(&out.stderr)
+        .lines()
+        .any(|l| l.starts_with("Authority=Developer ID Application"))
+}
+
 /// Waits for `pid` to exit, swaps the bundles (putting the old one back if the
 /// new one cannot move in) and opens whichever is in place. The new bundle goes
 /// in at `dest`: the running one's path, or Quiet.app beside an old quiet.md.app
 /// (the app's name before 0.2.1). `open` starts apps without the caller's
 /// environment, so a copy run with its own library (`QUIET_MD_HOME`) or update
-/// folder gets them back through `--env`.
+/// folder gets them back through `--env` ([`relaunch_args`]). The wait is a read of
+/// [`exit_pipe`]: it ends the moment this process does.
 #[cfg(target_os = "macos")]
 const SWAP: &str = r#"pid=$1 app=$2 new=$3 old=$4 dest=$5
 shift 5
-while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+read -r _
+while kill -0 "$pid" 2>/dev/null; do sleep 0.01; done
 if mv "$app" "$old"; then
   if mv "$new" "$dest"; then rm -rf "$old"; else mv "$old" "$app"; dest=$app; fi
 else dest=$app; fi
@@ -1760,6 +2148,38 @@ fn renamed(app: &Path) -> PathBuf {
     }
 }
 
+/// A pipe's reading end that sees the end of the file when this process exits: the writing end
+/// is held here until then (no child inherits it: Rust opens pipes close-on-exec). The helper
+/// reads it instead of looking every 0.2 s whether this process is still there.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn exit_pipe() -> Result<Stdio, String> {
+    static HELD: std::sync::Mutex<Vec<std::io::PipeWriter>> = std::sync::Mutex::new(Vec::new());
+    let (read, write) = std::io::pipe().map_err(|e| e.to_string())?;
+    HELD.lock().map_err(|e| e.to_string())?.push(write);
+    Ok(read.into())
+}
+
+/// `open`'s arguments for the new version: this copy's own settings (`QUIET_*`: its library,
+/// update folder, cloud home…) through `--env`. A scripted devtools copy also passes its `FDL_*` and `HOME`
+/// and opens it in the background (`-g`, no focus taken), its output to `FDL_RELAUNCH_LOG`.
+#[cfg(target_os = "macos")]
+fn relaunch_args() -> Vec<String> {
+    let scripted = cfg!(feature = "devtools") && crate::devtools::scripted();
+    let mut args: Vec<String> = std::env::vars()
+        .filter(|(k, _)| {
+            k.starts_with("QUIET_") || scripted && (k.starts_with("FDL_") || k == "HOME")
+        })
+        .flat_map(|(k, v)| ["--env".to_string(), format!("{k}={v}")])
+        .collect();
+    if scripted {
+        args.push("-g".into());
+        if let Ok(log) = std::env::var("FDL_RELAUNCH_LOG") {
+            args.extend(["--stdout".into(), log.clone(), "--stderr".into(), log]);
+        }
+    }
+    args
+}
+
 #[cfg(target_os = "macos")]
 fn start_installer(new: &Path) -> Result<(), String> {
     use std::os::unix::process::CommandExt;
@@ -1789,14 +2209,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
     }
     let _ = std::fs::remove_dir(&probe);
     let old = parent.join(format!(".quiet.md-old-{}.app", fdl_core::vfs::process_id()));
-    let env = ["QUIET_MD_HOME", "QUIET_MD_UPDATE_URL"]
-        .into_iter()
-        .filter_map(|k| {
-            std::env::var(k)
-                .ok()
-                .map(|v| ["--env".to_string(), format!("{k}={v}")])
-        })
-        .flatten();
+    let env = relaunch_args();
     Command::new("/bin/sh")
         .arg("-c")
         .arg(SWAP)
@@ -1807,7 +2220,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
         .arg(&old)
         .arg(renamed(&app))
         .args(env)
-        .stdin(Stdio::null())
+        .stdin(exit_pipe()?)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .process_group(0)
@@ -1816,31 +2229,267 @@ fn start_installer(new: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// PowerShell waits for this process, then runs the installer silently;
-/// `/UPDATE=1` makes it start the app again (packaging/windows/quiet-md.iss).
+/// Windows' restart: this same program again, `--update-swap` (`swap_main`), started at the click.
+/// Already running and looked over by Defender, it is up in milliseconds, before this process
+/// has quit; PowerShell took 0.3 s, and Defender's look at an encoded command line up to 1.2 s.
 #[cfg(target_os = "windows")]
 fn start_installer(setup: &Path) -> Result<(), String> {
-    let quote = |s: &str| format!("'{}'", s.replace('\'', "''"));
-    let script = format!(
-        "Wait-Process -Id {} -ErrorAction SilentlyContinue; Start-Process -FilePath {} -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART','/CLOSEAPPLICATIONS','/UPDATE=1'",
-        fdl_core::vfs::process_id(),
-        quote(&setup.to_string_lossy())
-    );
-    command("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-WindowStyle",
-            "Hidden",
-            "-Command",
-            &script,
-        ])
+    let dir = setup.parent().ok_or("parent")?;
+    let version = dir
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let swap = std::env::var("QUIET_MD_UPDATE_SWAP")
+        .ok()
+        .is_none_or(|v| v != "0");
+    let files = if swap && dir.join("files.ok").is_file() && dir.join("files").is_dir() {
+        dir.join("files")
+    } else {
+        PathBuf::new()
+    };
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let app = exe.parent().ok_or("app")?;
+    command(&exe)
+        .arg("--update-swap")
+        .arg(fdl_core::vfs::process_id().to_string())
+        .arg(setup)
+        .arg(&files)
+        .arg(app)
+        .arg(&version)
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .map(drop)
         .map_err(|e| e.to_string())
+}
+
+/// Windows: `quiet_md.exe --update-swap <pid> <setup> <files> <app> <version>`, the restart's
+/// helper. Settles whether the staged files (`unpack_setup`) can go in while the old copy quits,
+/// waits for it, moves them into the install folder and the old ones aside into
+/// `.update-old-<pid>` (renaming a running program is allowed, this one included), starts the new
+/// version and brings the uninstaller's entry up to it (version, size, date); the uninstaller's
+/// own record still holds, as the files are the same ones. Only when both installs agree on what
+/// they register (`registration`, packaging/windows/quiet-md.iss) and the new one adds nothing;
+/// anything that fails puts back what moved and runs the installer silently as before
+/// (`/UPDATE=1` starts the app again). `QUIET_MD_UPDATE_SWAP=0` always runs it (testing).
+#[cfg(target_os = "windows")]
+pub fn swap_main(args: &[std::ffi::OsString]) -> i32 {
+    let [pid, setup, files, app, version] = args else {
+        return 2;
+    };
+    let pid: u32 = pid.to_string_lossy().parse().unwrap_or(0);
+    let (setup, files, app, version) = (
+        PathBuf::from(setup),
+        PathBuf::from(files),
+        PathBuf::from(app),
+        version.to_string_lossy().into_owned(),
+    );
+    let note = |m: &str| crate::logging::append(&format!("update: {m}"));
+    let installer = || {
+        if let Err(e) = command(&setup)
+            .args([
+                "/VERYSILENT",
+                "/SUPPRESSMSGBOXES",
+                "/NORESTART",
+                "/CLOSEAPPLICATIONS",
+                "/UPDATE=1",
+            ])
+            .spawn()
+        {
+            note(&format!("the installer did not start: {e}"))
+        }
+    };
+    let mark =
+        |d: &Path| std::fs::read_to_string(d.join("registration")).map(|s| s.trim().to_owned());
+    let names = (|| -> Result<Vec<std::ffi::OsString>, String> {
+        if files.as_os_str().is_empty() {
+            return Err(String::new());
+        }
+        if !app.join("unins000.exe").is_file() {
+            return Err("no uninstaller beside the app".into());
+        }
+        let installed = mark(&app).map_err(|_| "the installed copy predates swapping")?;
+        if mark(&files).map_err(|e| e.to_string())? != installed {
+            return Err("the new version registers something else".into());
+        }
+        let names: Vec<_> = std::fs::read_dir(&files)
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .map(|e| e.file_name())
+            .collect();
+        if let Some(n) = names.iter().find(|n| !app.join(n).exists()) {
+            return Err(format!("the new version adds {}", n.to_string_lossy()));
+        }
+        Ok(names)
+    })();
+    wait_exit(pid);
+    let names = match names {
+        Ok(names) => names,
+        Err(why) => {
+            if !why.is_empty() {
+                note(&format!(
+                    "not moving the new files in ({why}); running the installer"
+                ))
+            }
+            installer();
+            return 0;
+        }
+    };
+    let t = std::time::Instant::now();
+    let old = app.join(format!(".update-old-{pid}"));
+    let (mut moved, mut placed) = (vec![], vec![]);
+    let result = (|| -> std::io::Result<()> {
+        std::fs::create_dir_all(&old)?;
+        for n in &names {
+            std::fs::rename(app.join(n), old.join(n))?;
+            moved.push(n);
+            std::fs::rename(files.join(n), app.join(n))?;
+            placed.push(n);
+        }
+        Ok(())
+    })();
+    if let Err(e) = result {
+        for n in placed {
+            let _ = std::fs::rename(app.join(n), files.join(n));
+        }
+        for n in moved {
+            let _ = std::fs::rename(old.join(n), app.join(n));
+        }
+        let _ = std::fs::remove_dir_all(&old);
+        note(&format!(
+            "moving the new files in failed ({e}); running the installer"
+        ));
+        installer();
+        return 0;
+    }
+    if let Err(e) = Command::new(app.join("quiet_md.exe"))
+        .current_dir(&app)
+        .spawn()
+    {
+        note(&format!("the new version did not start: {e}"))
+    }
+    let swapped = t.elapsed().as_millis();
+    if let Err(e) = register(&app, &version, &old) {
+        note(&format!(
+            "the uninstaller's entry still says the old version: {e}"
+        ))
+    }
+    // What moved aside goes once this helper, running from there, has quit (`tidy_moved_aside`).
+    let _ = std::fs::remove_dir_all(&files);
+    let _ = std::fs::remove_file(files.with_file_name("files.ok"));
+    note(&format!("{version} moved in and started in {swapped} ms"));
+    0
+}
+
+/// Windows: returns once process `pid` has exited (at once when it is gone already).
+#[cfg(target_os = "windows")]
+fn wait_exit(pid: u32) {
+    use windows::Win32::{
+        Foundation::CloseHandle,
+        System::Threading::{INFINITE, OpenProcess, PROCESS_SYNCHRONIZE, WaitForSingleObject},
+    };
+    let Ok(h) = (unsafe { OpenProcess(PROCESS_SYNCHRONIZE, false, pid) }) else {
+        return;
+    };
+    unsafe {
+        WaitForSingleObject(h, INFINITE);
+        let _ = CloseHandle(h);
+    }
+}
+
+/// Windows: the uninstaller's entry (Settings › Apps) of the install in `app` says `version`, as
+/// the installer would have left it: name, version, date, size. HKCU for a per-user install, HKLM
+/// when installed for everyone and this user may write there.
+#[cfg(target_os = "windows")]
+fn register(app: &Path, version: &str, aside: &Path) -> Result<(), String> {
+    use windows::Win32::System::SystemInformation::GetLocalTime;
+    const KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{59DC98EE-A136-40C9-A7BD-EB0CC50E37C2}_is1";
+    fn size(d: &Path, skip: &Path) -> u64 {
+        std::fs::read_dir(d)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.path() != skip)
+            .map(|e| {
+                if e.file_type().is_ok_and(|t| t.is_dir()) {
+                    size(&e.path(), skip)
+                } else {
+                    e.metadata().map_or(0, |m| m.len())
+                }
+            })
+            .sum()
+    }
+    let here = |l: &str| {
+        l.trim_end_matches('\\')
+            .eq_ignore_ascii_case(app.to_string_lossy().trim_end_matches('\\'))
+    };
+    let mut found = false;
+    for root in [
+        windows_registry::CURRENT_USER,
+        windows_registry::LOCAL_MACHINE,
+    ] {
+        let Ok(k) = root.options().read().write().open(KEY) else {
+            continue;
+        };
+        if !k.get_string("InstallLocation").is_ok_and(|l| here(&l)) {
+            continue;
+        }
+        found = true;
+        let e = |e: windows_registry::Result<()>| e.map_err(|e| e.to_string());
+        if let (Ok(name), Ok(was)) = (k.get_string("DisplayName"), k.get_string("DisplayVersion"))
+            && !was.is_empty()
+        {
+            e(k.set_string("DisplayName", name.replace(&was, version)))?
+        }
+        e(k.set_string("DisplayVersion", version))?;
+        let now = unsafe { GetLocalTime() };
+        e(k.set_string(
+            "InstallDate",
+            format!("{:04}{:02}{:02}", now.wYear, now.wMonth, now.wDay),
+        ))?;
+        let mut v = version.split('.').map(|p| p.parse::<u32>().unwrap_or(0));
+        let (major, minor) = (v.next().unwrap_or(0), v.next().unwrap_or(0));
+        for n in ["MajorVersion", "VersionMajor"] {
+            e(k.set_u32(n, major))?
+        }
+        for n in ["MinorVersion", "VersionMinor"] {
+            e(k.set_u32(n, minor))?
+        }
+        e(k.set_u32("EstimatedSize", (size(app, aside) / 1024) as u32))?;
+    }
+    if found {
+        Ok(())
+    } else {
+        Err("no entry for this folder".into())
+    }
+}
+
+/// Windows: what an in-app update moved aside goes at the next launch, once the helper that moved
+/// it (running from there until it has started this copy and written the uninstaller's entry) has
+/// quit: tried for up to a minute.
+#[cfg(target_os = "windows")]
+fn tidy_moved_aside() {
+    let Some(app) = std::env::current_exe()
+        .ok()
+        .and_then(|e| e.parent().map(Path::to_path_buf))
+    else {
+        return;
+    };
+    let Ok(entries) = std::fs::read_dir(&app) else {
+        return;
+    };
+    for e in entries.flatten() {
+        if !e.file_name().to_string_lossy().starts_with(".update-old-") {
+            continue;
+        }
+        for _ in 0..120 {
+            if std::fs::remove_dir_all(e.path()).is_ok() || !e.path().exists() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+    }
 }
 
 /// The runtime supplies APPIMAGE and APPDIR; extracted tarballs and distro packages
@@ -1862,7 +2511,8 @@ fn appimage() -> Option<PathBuf> {
 const SWAP_APPIMAGE: &str = r#"pid=$1 app=$2 stage=$3 identity=$4
 shift 4
 trap '' HUP
-while kill -0 "$pid" 2>/dev/null; do sleep 0.2; done
+read -r _
+while kill -0 "$pid" 2>/dev/null; do sleep 0.01; done
 # Another running copy may have updated the same file while we waited.
 if [ "$(stat -Lc '%d:%i' -- "$app")" != "$identity" ]; then rm -rf -- "$stage"; exit 0; fi
 if ! mv -f -- "$stage/new.AppImage" "$app"; then
@@ -1936,7 +2586,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
             .env_remove("OWD")
             .env_remove("XLOCALEDIR")
             .current_dir(parent)
-            .stdin(Stdio::null())
+            .stdin(exit_pipe()?)
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .process_group(0)
@@ -1959,13 +2609,13 @@ fn start_installer(_: &Path) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        Manifest, Policy, backoff, download_verified, newer, newest_staged, offers, part_name,
-        policy_comment, required_version, signed, stage_package, tidy_in, uncached, validate,
-        verified, verify_policy,
+        EVERY, LOOK_EVERY, Manifest, Policy, backoff, download_verified, drop_newer, every, newer,
+        newest_staged, offers, part_name, policy_comment, required_version, signed, stage_package,
+        stale, tidy_in, toast_due, uncached, validate, verified, verify_policy, woke,
     };
     use std::time::Duration;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn versions_compare_numerically() {
         assert!(newer("0.1.10", "0.1.9"));
         assert!(newer("0.2", "0.1.9"));
@@ -2002,7 +2652,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn packages_verify_only_under_their_own_name() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         let name = "quiet-md-0.2.0-macos-arm64.zip";
@@ -2061,14 +2711,13 @@ mod tests {
         (url, seen)
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_package_that_does_not_match_is_fetched_again_past_caches() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         // The fixture signature's trusted comment names this package; it
         // cannot be re-signed under the fork's asset name.
         let name = "quiet-md-0.2.0-macos-arm64.zip";
-        let dir =
-            fdl_core::vfs::temp_dir().join(format!("atonacht-update-test-{}", uuid::Uuid::new_v4()));
+        let dir = fdl_core::vfs::TestDir::new("quiet-update-test");
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join(format!("{name}.part"));
         // A stale copy first (a cache's), then the real one.
@@ -2110,14 +2759,13 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 
-    fn temp() -> std::path::PathBuf {
-        let dir =
-            fdl_core::vfs::temp_dir().join(format!("atonacht-update-test-{}", uuid::Uuid::new_v4()));
+    fn temp() -> fdl_core::vfs::TestDir {
+        let dir = fdl_core::vfs::TestDir::new("quiet-update-test");
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_staged_package_is_reused_and_a_bad_one_discarded() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         // The fixture signature's trusted comment names this package; it
@@ -2169,7 +2817,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn launches_keep_only_the_newest_staged_version() {
         let root = temp();
         let put = |path: &str, text: &str| {
@@ -2251,15 +2899,55 @@ mod tests {
         out
     }
 
-    #[test]
+    #[core::prelude::v1::test]
+    fn looks_again_soon_after_a_release() {
+        // hourly with a window in front, every 6h behind
+        assert_eq!(every(true), Duration::from_secs(3600));
+        assert_eq!(every(false), Duration::from_secs(6 * 3600));
+        // a window coming forward: not before the first look, nor within the hour of the last
+        assert!(!stale(None));
+        assert!(!stale(Some(Duration::from_secs(59 * 60))));
+        assert!(stale(Some(EVERY)));
+        // waking: a five-minute timer that took far longer by the wall clock
+        assert!(!woke(None));
+        assert!(!woke(Some(LOOK_EVERY + Duration::from_secs(5))));
+        assert!(woke(Some(Duration::from_secs(3 * 3600))));
+    }
+
+    #[core::prelude::v1::test]
+    fn going_back_drops_the_later_packages() {
+        let root = fdl_core::vfs::TestDir::new("quiet-drop-newer");
+        for v in ["0.2.4", "0.2.5", "0.2.6", "notes"] {
+            std::fs::create_dir_all(root.join(v)).unwrap();
+        }
+        drop_newer(&root, "0.2.4");
+        let mut left: Vec<String> = std::fs::read_dir(&root)
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
+        left.sort();
+        assert_eq!(left, ["0.2.4", "notes"]);
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[core::prelude::v1::test]
+    fn the_ready_toast_comes_once_per_version() {
+        assert!(toast_due("", "0.2.7", false));
+        assert!(!toast_due("0.2.7", "0.2.7", false));
+        assert!(toast_due("0.2.7", "0.2.8", false));
+        assert!(!toast_due("", "0.2.7", true));
+    }
+
+    #[core::prelude::v1::test]
     fn failures_back_off_up_to_the_usual_interval() {
         let mins: Vec<u64> = (1..=7).map(|n| backoff(n).as_secs() / 60).collect();
-        assert_eq!(mins, [10, 30, 60, 180, 720, 720, 720]);
+        assert_eq!(mins, [10, 30, 60, 60, 60, 60, 60]);
         assert_eq!(backoff(0), Duration::from_secs(600));
         assert!(backoff(u32::MAX) <= super::EVERY);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn no_cache_queries_join_what_is_there() {
         assert!(
             uncached("https://download.quiet.md/v1/a.zip")
@@ -2272,7 +2960,7 @@ mod tests {
         assert_ne!(uncached("u"), uncached("u"));
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn manifests_must_name_the_signed_package() {
         let ok = manifest(
             "0.2.0",
@@ -2352,7 +3040,7 @@ mod tests {
 
     const POLICY: &str = r#"{"policy": "{\"message_en\":\"Fixes data loss.\",\"message_zh\":\"修复数据丢失。\",\"min_version\":\"0.2.0\",\"platforms\":{\"windows-x64\":\"0.3.0\"}}", "signature": "untrusted comment: signature from minisign secret key\nRUTvwKTrlEuycKrn7m4egRLvx4YtSR71nd4nWGkK5ywSBXN9dgPfEzUkRndz24uYYKMsQJWEMD5usm7TFtbwL4eWsanE/98rEQo=\ntrusted comment: quiet-md-policy sha256:ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5\n0a/1ujlwXddCwk8fHJcgtW4PBcW542+Cz6N9eLSfoN4azkNX1epq4MywSXwDjZ0qJQqzfSv++1wat454TOpDBA==\n"}"#;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn policies_verify_only_as_signed() {
         let key = minisign_verify::PublicKey::from_base64(POLICY_KEY).unwrap();
         let p = verify_policy(POLICY.as_bytes(), &key).expect("genuine policy");
@@ -2412,7 +3100,7 @@ mod tests {
         assert!(verify_policy(manifest.as_bytes(), &key).is_none());
     }
 
-#[test]
+    #[core::prelude::v1::test]
     fn policies_require_only_newer_versions() {
         let p: Policy = serde_json::from_str(
             r#"{"min_version":"0.2.0","platforms":{"windows-x64":"0.3.0"},"later":"ignored"}"#,
@@ -2454,7 +3142,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_policy_ahead_of_the_packages_forces_nothing() {
         let m = manifest(
             "0.2.0",
@@ -2478,11 +3166,10 @@ mod linux_tests {
         time::Duration,
     };
 
-    #[test]
+    #[core::prelude::v1::test]
     fn appimage_swap_waits_preserves_arguments_and_recovers() {
         for case in ["success", "failed-launch", "concurrent", "missing-stage"] {
-            let root = fdl_core::vfs::temp_dir()
-                .join(format!("quiet update 中文 {}", uuid::Uuid::new_v4()));
+            let root = fdl_core::vfs::TestDir::new("quiet update 中文");
             let stage = root.join("stage with spaces");
             std::fs::create_dir_all(&stage).unwrap();
             let app = root.join("quiet $name.AppImage");

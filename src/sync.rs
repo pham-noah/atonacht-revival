@@ -10,6 +10,7 @@
 //! to [`Workspace::sync_now`]'s caller through the app.
 use crate::app::Workspace;
 use crate::localized_format;
+use fdl_core::remote::device::Step;
 use fdl_core::remote::engine::{self, Dir, Options, Outcome};
 use fdl_core::remote::{Error, GitHub, SyncRemote, UreqHttp};
 use gpui::{Context, Window};
@@ -247,13 +248,14 @@ pub fn signin_begin() -> std::result::Result<SigninStep, Error> {
 
 /// Poll once: still waiting, approved, or gone.
 pub fn signin_poll(device_code: &str) -> std::result::Result<SigninStep, Error> {
-    use fdl_core::remote::device::{self, Step};
-    Ok(match device::poll(&signin_http(), device_code)? {
-        Step::Wait(s) => SigninStep::Waiting { interval: s },
-        Step::Done { token, refresh } => SigninStep::Done { token, refresh },
-        Step::Gone(k) => SigninStep::Gone(k),
-        Step::Code { .. } => SigninStep::Gone("bad-step".into()),
-    })
+    Ok(
+        match fdl_core::remote::device::poll(&signin_http(), device_code)? {
+            Step::Wait(s) => SigninStep::Waiting { interval: s },
+            Step::Done { token, refresh } => SigninStep::Done { token, refresh },
+            Step::Gone(k) => SigninStep::Gone(k),
+            Step::Code { .. } => SigninStep::Gone("bad-step".into()),
+        },
+    )
 }
 
 impl Config {
@@ -990,7 +992,12 @@ impl Workspace {
                             w.signin_code = None;
                             // Unknown keys (and transport errors above) get the precise
                             // words; only the named ones keep their own.
-                            w.signin_gone = Some(if matches!(k.as_str(), "denied" | "expired" | "offline") { k } else { "failed".into() });
+                            w.signin_gone =
+                                Some(if matches!(k.as_str(), "denied" | "expired" | "offline") {
+                                    k
+                                } else {
+                                    "failed".into()
+                                });
                             cx.notify();
                         });
                         return;

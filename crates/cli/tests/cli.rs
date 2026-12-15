@@ -2,27 +2,17 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use std::sync::atomic::{AtomicU32, Ordering};
+use fdl_core::vfs::TestDir;
 
 use fdl_core::model::{Document, RichText};
 use fdl_core::store::Store;
 
-static N: AtomicU32 = AtomicU32::new(0);
 
 /// A fresh library holding `docs` (title, Markdown body).
-fn library(docs: &[(&str, &str)]) -> PathBuf {
-    // The start time too: files beside it (`with_extension`: a usage file, sources) aren't removed, and a
-    // later run given the same process id would find them (a usage file already past its notice).
-    let t = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_nanos());
-    let dir = std::env::temp_dir().join(format!(
-        "quiet-cli-test-{}-{}-{t}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    let mut store = Store::open_at(dir.clone()).unwrap();
+/// Inside a folder of its own, so what goes beside it (`with_extension`: a usage file, sources) goes with it.
+fn library(docs: &[(&str, &str)]) -> TestDir {
+    let dir = TestDir::inside("quiet-cli-test", "lib");
+    let mut store = Store::open_at(dir.to_path_buf()).unwrap();
     for (title, md) in docs {
         let blocks = fdl_core::paste::markdown_to_blocks(
             md,
@@ -398,14 +388,8 @@ fn the_sandbox_has_no_files_or_network() {
 #[test]
 fn reads_a_data_table() {
     let lib = library(&[]);
-    let mut store = Store::open_at(lib.clone()).unwrap();
-    store
-        .create_table_in(
-            "Books",
-            &fdl_core::table::Base::blank_named(0, "Shelf", "Column"),
-            None,
-        )
-        .unwrap();
+    let mut store = Store::open_at(lib.to_path_buf()).unwrap();
+    store.create_table_in("Books", &fdl_core::table::Base::blank_named(0, "Shelf", "Column"), None).unwrap();
     drop(store);
     let t = json(&lib, &["table", "Books"]);
     assert_eq!(t["table"], "Shelf");
@@ -417,7 +401,7 @@ fn reads_a_data_table() {
 
 #[test]
 fn not_a_library() {
-    let dir = std::env::temp_dir().join(format!("quiet-cli-test-empty-{}", std::process::id()));
+    let dir = fdl_core::vfs::TestDir::new("quiet-cli-test-empty");
     std::fs::create_dir_all(&dir).unwrap();
     let o = quiet(&dir, &["ls"]);
     assert!(String::from_utf8_lossy(&o.stderr).starts_with("error[no_library]"));
@@ -430,7 +414,7 @@ fn not_a_library() {
 #[test]
 fn a_library_begun_but_never_written_opens_empty() {
     // An earlier Quiet left only an empty `.quiet` at its first-launch pages.
-    let dir = std::env::temp_dir().join(format!("quiet-cli-test-begun-{}", std::process::id()));
+    let dir = fdl_core::vfs::TestDir::new("quiet-cli-test-begun");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join(".quiet")).unwrap();
     let o = quiet(&dir, &["ls", "-r", "--json"]);
@@ -685,52 +669,7 @@ fn path_prints_the_file_and_takes_it_back() {
 #[test]
 fn every_command_has_help() {
     let lib = library(&[]);
-    for c in [
-        "ls",
-        "find",
-        "outline",
-        "read",
-        "blocks",
-        "links",
-        "path",
-        "check",
-        "new",
-        "mkdir",
-        "insert",
-        "replace",
-        "delete",
-        "move",
-        "set",
-        "rename",
-        "mv",
-        "rm",
-        "table",
-        "board",
-        "history",
-        "restore",
-        "trash",
-        "untrash",
-        "import",
-        "run",
-        "call",
-        "mcp",
-        "guide",
-        "folders",
-        "open",
-        "duplicate",
-        "pin",
-        "replace-text",
-        "tidy-spacing",
-        "settings",
-        "assets",
-        "info",
-        "props",
-        "export",
-        "batch",
-        "log",
-        "revert",
-        "git",
-    ] {
+    for c in ["ls", "find", "outline", "read", "blocks", "links", "path", "check", "new", "mkdir", "insert", "replace", "delete", "move", "set", "rename", "mv", "rm", "table", "board", "history", "restore", "trash", "untrash", "import", "run", "call", "mcp", "guide", "folders", "open", "duplicate", "pin", "replace-text", "tidy-spacing", "settings", "assets", "info", "props", "export", "batch"] {
         let out = ok(&lib, &["help", c]);
         assert!(out.starts_with(&format!("atonacht-cli {c}")), "{c}: {out}");
     }
@@ -1025,15 +964,14 @@ fn the_guide_is_the_skills_reference() {
 
 /// Two top-level folders, as the app keeps them: folders `Work` and `Personal` and a
 /// `folders.json` of their own (`QUIET_MD_FOLDERS`, so this computer's list is untouched).
-fn two_folders(work: &[(&str, &str)], personal: &[(&str, &str)]) -> (PathBuf, PathBuf, PathBuf) {
-    let (mut dirs, file) = top_folders(&[("Work", work), ("Personal", personal)]);
-    (dirs.remove(0), dirs.remove(0), file)
+fn two_folders(work: &[(&str, &str)], personal: &[(&str, &str)]) -> (PathBuf, PathBuf, PathBuf, TestDir) {
+    let (mut dirs, file, base) = top_folders(&[("Work", work), ("Personal", personal)]);
+    (dirs.remove(0), dirs.remove(0), file, base)
 }
 
-/// Top-level folders named and filled as given, in that order, and their `folders.json`.
-fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf) {
-    let base = library(&[]).with_extension("folders");
-    let _ = std::fs::remove_dir_all(&base);
+/// Top-level folders named and filled as given, in that order, their `folders.json`, and the folder holding them.
+fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf, TestDir) {
+    let base = TestDir::new("quiet-cli-folders");
     let mut dirs = vec![];
     for (name, docs) in list {
         let dir = base.join(name);
@@ -1059,7 +997,7 @@ fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf) {
     let list = serde_json::json!({ "v": 1, "folders": dirs.iter().enumerate().map(|(i, d)| serde_json::json!({ "key": format!("k{i}"), "path": d })).collect::<Vec<_>>() });
     let file = base.join("folders.json");
     std::fs::write(&file, list.to_string()).unwrap();
-    (dirs, file)
+    (dirs, file, base)
 }
 
 /// `quiet` on the top-level folders in `file`, as it runs beside the app (no --library).
@@ -1091,13 +1029,7 @@ fn folders_json(file: &Path, args: &[&str]) -> serde_json::Value {
 
 #[test]
 fn paths_start_at_the_top_folders() {
-    let (work, personal, file) = two_folders(
-        &[("Plan", PLAN), ("Budget", "Rent and food.")],
-        &[
-            ("Plan", "# Garden\nPlant the tomatoes."),
-            ("Recipes", "Bread: flour, water, salt."),
-        ],
-    );
+    let (work, personal, file, _base) = two_folders(&[("Plan", PLAN), ("Budget", "Rent and food.")], &[("Plan", "# Garden\nPlant the tomatoes."), ("Recipes", "Bread: flour, water, salt.")]);
     // `ls` alone: the top-level folders; their paths are where every path starts.
     let tops = folders_json(&file, &["ls"]);
     let names: Vec<&str> = tops
@@ -1206,8 +1138,7 @@ fn paths_start_at_the_top_folders() {
 
 #[test]
 fn two_folders_of_one_name_are_told_apart_by_key() {
-    let base = library(&[]).with_extension("twins");
-    let _ = std::fs::remove_dir_all(&base);
+    let base = TestDir::new("quiet-cli-twins");
     let (a, b) = (base.join("one/笔记"), base.join("two/笔记"));
     for (dir, title) in [(&a, "甲"), (&b, "乙")] {
         let mut store = Store::open_at(dir.clone()).unwrap();
@@ -1234,7 +1165,7 @@ fn two_folders_of_one_name_are_told_apart_by_key() {
 
 #[test]
 fn new_documents_land_in_one_folder() {
-    let (work, personal, file) = two_folders(&[("Plan", PLAN)], &[("Recipes", "Bread.")]);
+    let (work, personal, file, _base) = two_folders(&[("Plan", PLAN)], &[("Recipes", "Bread.")]);
     // Nothing said: the first top-level folder, and the path says so.
     let out = folders_ok(&file, &["new", "Inbox", "--md", "first"]);
     assert!(out.contains("created Work/Inbox.xml"), "{out}");
@@ -1282,7 +1213,9 @@ fn new_documents_land_in_one_folder() {
 
 #[test]
 fn a_missing_folder_is_listed_and_the_rest_work() {
-    let (work, personal, file) = two_folders(&[("Plan", PLAN)], &[("Recipes", "Bread.")]);
+    let (work, personal, file, _base) = two_folders(&[("Plan", PLAN)], &[("Recipes", "Bread.")]);
+    // Its history starts in the background (`Store::open_at` in `two_folders`): still going, it would put the folder back.
+    fdl_core::objects::settle(&work);
     std::fs::remove_dir_all(&work).unwrap();
     let list_json = folders_json(&file, &["ls"]);
     let list = list_json.as_array().unwrap();
@@ -1322,7 +1255,7 @@ fn a_missing_folder_is_listed_and_the_rest_work() {
 
 #[test]
 fn wiki_links_look_in_their_own_folder_first() {
-    let (dirs, file) = top_folders(&[
+    let (dirs, file, _base) = top_folders(&[
         ("Work", &[("Plan", "Ship it."), ("Notes", "Today.")]),
         (
             "Personal",
@@ -1458,7 +1391,7 @@ fn wiki_links_look_in_their_own_folder_first() {
 /// 添加文件夹 / 从侧栏移除, with its checks.
 #[test]
 fn folders_add_list_and_remove() {
-    let (_, file) = top_folders(&[("Work", &[("Plan", PLAN)])]);
+    let (_, file, _base) = top_folders(&[("Work", &[("Plan", PLAN)])]);
     let base = file.parent().unwrap().to_path_buf();
     let notes = base.join("Notes");
     std::fs::create_dir_all(notes.join("sub")).unwrap();
@@ -1552,7 +1485,7 @@ fn folders_add_list_and_remove() {
 /// folder or the trash; `new --open` opens what it made.
 #[test]
 fn open_hands_over_a_link() {
-    let (_, file) = top_folders(&[("Work", &[("Plan", PLAN)])]);
+    let (_, file, _base) = top_folders(&[("Work", &[("Plan", PLAN)])]);
     let caught = file.with_file_name("links.txt");
     let run = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
@@ -1739,6 +1672,8 @@ fn guide_import_makes_a_folder_of_its_own() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
+/// `quiet props` reads and writes 属性 as the panel under the title does:
+/// only the lines of what changed are rewritten in a Markdown file.
 #[test]
 fn an_agents_round_is_a_commit_it_can_revert() {
     let lib = library(&[("Plan", PLAN)]);

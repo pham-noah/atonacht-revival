@@ -2,17 +2,21 @@
 //! actions' `contextItemLabel` / `predicate`, `ContextMenu.tsx`,
 //! `ContextMenu.scss` and `actions/shortcuts.ts` @ 3a317b5: the canvas menu
 //! and the element menu, in upstream order, with the items we have (no
-//! library, links, zen / view / minimap mode, stats). Separators collapse when
+//! minimap), and view mode's two short ones. Separators collapse when
 //! the items between them are all hidden, as upstream's. Looks: the app's
 //! menu (`design::Popover`, `MenuItem`): the shortcut at the end, Delete
-//! destructive, toggles that are on checked.
+//! destructive, toggles that are on checked; a keyboard menu
+//! (`Popover::keyboard`).
 
 use super::*;
 use crate::board::action::{BoardAction, Layer};
 use crate::board::actions::{
     can_group, can_toggle_element_lock, can_ungroup, can_unlock_all_elements,
     can_wrap_selection_in_frame, is_single_frame_selected, should_lock,
+    wrap_selection_removes_frame,
 };
+use crate::board::element_link::can_create_link_from_elements;
+use crate::board::hyperlink::{LinkLabel, can_edit_link, get_context_menu_label};
 use crate::board::selection::{SelectedOpts, get_selected_elements};
 use crate::board::text::{can_bind_text, can_unbind_text, can_wrap_text_in_container};
 use crate::design::{MenuItem, MenuSeparator, Popover};
@@ -27,7 +31,6 @@ fn row(label: &'static str, k: Option<&str>, a: BoardAction) -> Item {
     Item::Row(label, k.map(shortcut), a, false)
 }
 
-/// `actionCopyAsPng`, `actionCopyAsSvg`.
 /// `actionCopyAsPng`, `actionCopyAsSvg`, then `copyText` when the selection
 /// (labels included) has text.
 fn pictures(text: bool) -> Vec<Item> {
@@ -53,6 +56,15 @@ fn pictures(text: bool) -> Vec<Item> {
     v
 }
 
+/// `labels.link.*`, as `getContextMenuLabel` picks.
+pub(crate) fn link_label(l: LinkLabel) -> &'static str {
+    match l {
+        LinkLabel::Create => tr("添加链接", "Add link"),
+        LinkLabel::Edit => tr("编辑链接", "Edit link"),
+        LinkLabel::EditEmbed => tr("编辑嵌入链接", "Edit embeddable link"),
+    }
+}
+
 pub(crate) fn render(
     me: &BoardView,
     _window: &mut Window,
@@ -73,7 +85,56 @@ pub(crate) fn render(
     )
     .iter()
     .any(|e| e.is_text());
-    let items: Vec<Item> = if !on_element {
+    // the switches at the canvas menu's end (`actionToggleZenMode`, `actionToggleViewMode`, `actionToggleStats`)
+    let modes = || {
+        [
+            Item::Row(
+                tr("禅模式", "Zen mode"),
+                Some(shortcut("Alt+Z")),
+                BoardAction::ToggleZenMode,
+                a.zen_mode_enabled,
+            ),
+            Item::Row(
+                tr("查看模式", "View mode"),
+                Some(shortcut("Alt+R")),
+                BoardAction::ToggleViewMode,
+                a.view_mode_enabled,
+            ),
+            Item::Row(
+                tr("画布与形状属性", "Canvas & Shape properties"),
+                Some(shortcut("Alt+/")),
+                BoardAction::ToggleStats,
+                a.stats.open,
+            ),
+        ]
+    };
+    let grid = || {
+        Item::Row(
+            tr("切换网格显示", "Toggle grid"),
+            Some(shortcut("CtrlOrCmd+'")),
+            BoardAction::ToggleGrid,
+            a.grid_mode_enabled,
+        )
+    };
+    let items: Vec<Item> = if a.view_mode_enabled {
+        // view mode: the copies, and on the canvas the view's switches
+        let mut v = vec![];
+        if on_element {
+            v.push(row(
+                tr("拷贝", "Copy"),
+                Some("CtrlOrCmd+C"),
+                BoardAction::Copy,
+            ));
+        }
+        if on_element || elements.iter().any(|e| !e.is_deleted) {
+            v.extend(pictures(on_element && has_text));
+        }
+        if !on_element {
+            v.push(grid());
+            v.extend(modes());
+        }
+        v
+    } else if !on_element {
         let mut v = vec![
             row(tr("粘贴", "Paste"), Some("CtrlOrCmd+V"), BoardAction::Paste),
             Item::Sep,
@@ -98,12 +159,7 @@ pub(crate) fn render(
         }
         v.extend([
             Item::Sep,
-            Item::Row(
-                tr("切换网格显示", "Toggle grid"),
-                Some(shortcut("CtrlOrCmd+'")),
-                BoardAction::ToggleGrid,
-                a.grid_mode_enabled,
-            ),
+            grid(),
             Item::Row(
                 tr("吸附至对象", "Snap to objects"),
                 Some(shortcut("Alt+S")),
@@ -123,6 +179,7 @@ pub(crate) fn render(
                 a.is_midpoint_snapping_enabled,
             ),
         ]);
+        v.extend(modes());
         v
     } else {
         let single_linear =
@@ -162,6 +219,15 @@ pub(crate) fn render(
                 None,
                 BoardAction::FrameFromSelection,
             ));
+        }
+        if can_wrap_selection_in_frame(elements, a) {
+            // all of a frame's children: the action unwraps (`labels.removeFrame`)
+            let label = if wrap_selection_removes_frame(elements, a) {
+                tr("移除画框", "Remove frame")
+            } else {
+                tr("用选中的元素创建画框", "Wrap selection in frame")
+            };
+            v.push(row(label, None, BoardAction::FrameFromSelection));
         }
         v.push(Item::Sep);
         if a.cropping_element_id.is_none() && selected.len() == 1 && selected[0].is_image() {
@@ -232,8 +298,16 @@ pub(crate) fn render(
                 BoardAction::Ungroup,
             ));
         }
+        // `actionAddToLibrary` (no predicate: refused with a toast for images and embeds)
         v.extend([
             Item::Sep,
+            row(
+                tr("添加到素材库", "Add to library"),
+                None,
+                BoardAction::AddToLibrary,
+            ),
+        ]);
+        v.extend([
             row(
                 tr("下移一层", "Send backward"),
                 Some("CtrlOrCmd+["),
@@ -275,8 +349,25 @@ pub(crate) fn render(
             ),
             Item::Sep,
         ]);
-        if (single_linear && !editing_line) || editing_line {
+        // `actionToggleLinearEditor`'s predicate: not while editing
+        if single_linear && !editing_line {
             v.push(row(line_label, None, BoardAction::ToggleLinearEditor));
+        }
+        // `actionLink` (its label as `getContextMenuLabel`), `actionCopyElementLink`
+        v.push(Item::Sep);
+        if can_edit_link(&selected) {
+            v.push(row(
+                link_label(get_context_menu_label(&selected)),
+                Some("CtrlOrCmd+K"),
+                BoardAction::Link,
+            ));
+        }
+        if can_create_link_from_elements(&selected) {
+            v.push(row(
+                tr("复制此对象的链接", "Copy link to object"),
+                None,
+                BoardAction::CopyElementLink,
+            ));
         }
         v.extend([
             Item::Sep,
@@ -304,9 +395,15 @@ pub(crate) fn render(
         v
     };
 
+    // a keyboard menu: opened by the pointer it takes the keys from the board (↓ to the first row,
+    // the arrows, ↩, Esc), and gives them back once shut (`focus::restore`), so V, R … work again
+    let board = cx.entity().downgrade();
     let mut menu = eat(Popover::new("board-context-menu")
         .menu()
         .w(px(crate::design::menu_w::SM)))
+    .keyboard(move |_, cx| {
+        let _ = board.update(cx, |me, cx| me.close_context_menu(cx));
+    })
     .on_mouse_down_out(cx.listener(|me, _, _, cx| me.close_context_menu(cx)));
     let (mut pending_sep, mut any) = (false, false);
     for (i, it) in items.into_iter().enumerate() {
@@ -337,7 +434,7 @@ pub(crate) fn render(
         deferred(
             anchored()
                 .position(pos)
-                .snap_to_window_with_margin(px(8.))
+                .snap_to_window_with_margin(crate::design::menu::margin())
                 .child(menu),
         )
         .with_priority(4)

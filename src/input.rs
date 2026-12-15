@@ -5,6 +5,7 @@ use crate::editor::core::{next_word, prev_word};
 use crate::editor::text::{LayoutCache, RichTextElement, TextSpec};
 use crate::model::{Align, BlockId, RichText};
 use crate::theme::Theme;
+use gpui::prelude::FluentBuilder;
 use gpui::*;
 use std::ops::Range;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -142,6 +143,11 @@ pub struct TextField {
     pub max_len: Option<usize>,
     /// Only digits get in, full-width ones as ASCII (number inputs, a sign-in code).
     pub digits: bool,
+    /// An email address: a phone shows its email keyboard, and the full-width `。．＠` and letters a
+    /// Chinese or Japanese input method may type come in as ASCII.
+    pub email: bool,
+    /// A secret (an access token): shown as dots, printable ASCII only, never copied out.
+    pub masked: bool,
     /// Tab / Shift+Tab emit events instead of reaching the parent.
     pub tab_events: bool,
     /// Shift+Enter breaks the line in a field whose Enter submits (a table's text cell).
@@ -156,6 +162,16 @@ pub struct TextField {
     scroll: Rc<Cell<Pixels>>,
     /// What ⌘Z / ⌘⇧Z go back and forth through.
     history: History,
+    /// Touch: the edit menu (粘贴, 全选…) hangs over the field, after a long press or a tap on the caret.
+    /// A phone's keyboard has no paste key, so without it nothing could be pasted in (a recovery code).
+    touch_menu: bool,
+    /// The touch menu is the system's (iOS: its 粘贴 reads the clipboard without the 允许粘贴 prompt).
+    system_menu: bool,
+    /// A finger (or the mouse) is down on the field: the system menu waits for it to lift, as
+    /// showing it takes the touch away from the field (UIKit cancels it), which then reads as a tap.
+    held: bool,
+    /// The field's window bounds, as last drawn: the touch menu hangs from them.
+    bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
 }
 
 /// The text and selection a field had before (or after) one step.
@@ -244,6 +260,8 @@ impl TextField {
             shift: Point::default(),
             max_len: None,
             digits: false,
+            email: false,
+            masked: false,
             tab_events: false,
             shift_newline: false,
             hide_caret: false,
@@ -251,7 +269,15 @@ impl TextField {
             pointer_hidden: false,
             scroll: Rc::new(Cell::new(px(0.))),
             history: History::default(),
+            touch_menu: false,
+            system_menu: false,
+            held: false,
+            bounds: Rc::new(Cell::new(None)),
         }
+    }
+
+    pub fn placeholder(&self) -> &SharedString {
+        &self.placeholder
     }
 
     pub fn set_placeholder(&mut self, s: impl Into<SharedString>, cx: &mut Context<Self>) {
@@ -422,6 +448,21 @@ impl TextField {
                 })
                 .collect();
         }
+        if self.email {
+            s = s
+                .chars()
+                .filter(|c| !c.is_whitespace())
+                .map(|c| match c {
+                    '。' | '．' | '｡' => '.',
+                    '！'..='～' => char::from_u32(c as u32 - 0xfee0).unwrap_or(c),
+                    _ => c,
+                })
+                .collect();
+        }
+        // one byte a character, so a dot (3 bytes) stands at 3× its offset (`shown`)
+        if self.masked {
+            s.retain(|c| c.is_ascii_graphic());
+        }
         if let Some(max) = self.max_len {
             let room = max.saturating_sub(
                 self.text.chars().count() - self.text[range.clone()].chars().count(),
@@ -434,6 +475,7 @@ impl TextField {
         if record {
             self.marked = None;
         }
+        self.touch_menu = false;
         self.text.replace_range(range.clone(), &s);
         let o = range.start + s.len();
         self.sel = o..o;
@@ -473,66 +515,65 @@ impl TextField {
         self.replace(self.sel.clone(), "", cx);
     }
 
-    fn left(&mut self, _: &Left, _: &mut Window, cx: &mut Context<Self>) {
-        if self.sel.is_empty() && self.cursor() == 0 {
-            cx.emit(TextFieldEvent::LeftEdge);
+    fn line_rtl(&self) -> bool {
+        !self.masked && line_rtl_at(&self.text, self.cursor())
+    }
+
+    fn move_h(&mut self, right: bool, word: bool, extend: bool, cx: &mut Context<Self>) {
+        let forward = right != self.line_rtl();
+        if !extend
+            && !word
+            && self.sel.is_empty()
+            && (if forward {
+                self.cursor() == self.text.len()
+            } else {
+                self.cursor() == 0
+            })
+        {
+            cx.emit(if right {
+                TextFieldEvent::RightEdge
+            } else {
+                TextFieldEvent::LeftEdge
+            });
         }
-        let o = if self.sel.is_empty() {
-            self.prev(self.cursor())
+        let o = move_h_offset(&self.text, &self.sel, self.cursor(), forward, word, extend);
+        if extend {
+            self.select_to(o, cx)
         } else {
-            self.sel.start
-        };
-        self.move_to(o, cx);
+            self.move_to(o, cx)
+        }
+    }
+
+    fn left(&mut self, _: &Left, _: &mut Window, cx: &mut Context<Self>) {
+        self.move_h(false, false, false, cx);
     }
 
     fn right(&mut self, _: &Right, _: &mut Window, cx: &mut Context<Self>) {
-        if self.sel.is_empty() && self.cursor() == self.text.len() {
-            cx.emit(TextFieldEvent::RightEdge);
-        }
-        let o = if self.sel.is_empty() {
-            self.next(self.cursor())
-        } else {
-            self.sel.end
-        };
-        self.move_to(o, cx);
+        self.move_h(true, false, false, cx);
     }
 
     fn select_left(&mut self, _: &SelectLeft, _: &mut Window, cx: &mut Context<Self>) {
-        let p = self.prev(self.cursor());
-        self.select_to(p, cx);
+        self.move_h(false, false, true, cx);
     }
 
     fn select_right(&mut self, _: &SelectRight, _: &mut Window, cx: &mut Context<Self>) {
-        let n = self.next(self.cursor());
-        self.select_to(n, cx);
+        self.move_h(true, false, true, cx);
     }
 
     fn word_left(&mut self, _: &WordLeft, _: &mut Window, cx: &mut Context<Self>) {
-        let o = if self.sel.is_empty() {
-            prev_word(&self.text, self.cursor())
-        } else {
-            self.sel.start
-        };
-        self.move_to(o, cx);
+        self.move_h(false, true, false, cx);
     }
 
     fn word_right(&mut self, _: &WordRight, _: &mut Window, cx: &mut Context<Self>) {
-        let o = if self.sel.is_empty() {
-            next_word(&self.text, self.cursor())
-        } else {
-            self.sel.end
-        };
-        self.move_to(o, cx);
+        self.move_h(true, true, false, cx);
     }
 
     fn select_word_left(&mut self, _: &SelectWordLeft, _: &mut Window, cx: &mut Context<Self>) {
-        let p = prev_word(&self.text, self.cursor());
-        self.select_to(p, cx);
+        self.move_h(false, true, true, cx);
     }
 
     fn select_word_right(&mut self, _: &SelectWordRight, _: &mut Window, cx: &mut Context<Self>) {
-        let n = next_word(&self.text, self.cursor());
-        self.select_to(n, cx);
+        self.move_h(true, true, true, cx);
     }
 
     fn home(&mut self, _: &Home, _: &mut Window, cx: &mut Context<Self>) {
@@ -548,7 +589,7 @@ impl TextField {
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.sel.is_empty() {
+        if !self.sel.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.text[self.sel.clone()].to_string(),
             ));
@@ -556,7 +597,7 @@ impl TextField {
     }
 
     fn cut(&mut self, _: &Cut, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.sel.is_empty() {
+        if !self.sel.is_empty() && !self.masked {
             cx.write_to_clipboard(ClipboardItem::new_string(
                 self.text[self.sel.clone()].to_string(),
             ));
@@ -664,16 +705,35 @@ impl TextField {
             .borrow()
             .get(&self.id)
             .map(|l| l.index_for(p))
+            .map(|i| if self.masked { i / 3 } else { i })
             .unwrap_or(0)
             .min(self.text.len())
     }
 
+    /// Offset `o` of the text in what is drawn (a masked field's dots are 3 bytes each).
+    fn shown(&self, o: usize) -> usize {
+        if self.masked { o * 3 } else { o }
+    }
+
     fn on_down(&mut self, ev: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        // touch: a tap on the caret of the field being typed in shows the edit menu, another tap hides it
+        let on_caret = crate::design::touch()
+            && self.focus.is_focused(window)
+            && self.sel.is_empty()
+            && ev.click_count == 1;
+        let menu = std::mem::take(&mut self.touch_menu);
+        self.held = true;
         window.focus(&self.focus, cx);
+        // A tap in a field brings a phone's keyboard back: Android shows it only when asked, and a
+        // field focused all along (the keyboard put away, or the code field after 发送) never asked (#620).
+        window.request_virtual_keyboard();
         let i = self.index_for(ev.position);
-        // double click: the word under the pointer (as in any text field); triple: everything
+        // double click: the word under the pointer (as in any text field); triple: everything. A
+        // finger's brings the edit menu over what it picked out, as a long press does.
+        let touch = crate::design::touch();
         if ev.click_count >= 3 {
             self.select_all_text(cx);
+            self.touch_menu = touch;
             return;
         }
         if ev.click_count == 2 {
@@ -686,14 +746,153 @@ impl TextField {
                 Some(r) => self.select_range(r, cx),
                 None => self.select_all_text(cx),
             }
+            self.touch_menu = touch;
             return;
         }
         self.selecting = true;
+        if on_caret && i == self.cursor() {
+            self.touch_menu = !menu;
+            cx.notify();
+        }
         if ev.modifiers.shift {
             self.select_to(i, cx)
         } else {
             self.move_to(i, cx)
         }
+    }
+
+    /// Touch: a long press picks out the word under the finger (the caret, in an empty field or
+    /// past the text) and shows the edit menu over it.
+    fn on_long_press(&mut self, p: Point<Pixels>, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus(&self.focus, cx);
+        let i = self.index_for(p);
+        self.selecting = false;
+        if !self.masked
+            && let Some(r) = self
+                .text
+                .split_word_bound_indices()
+                .map(|(s, w)| s..s + w.len())
+                .find(|r| r.contains(&i) && !self.text[r.clone()].trim().is_empty())
+        {
+            self.select_range(r, cx)
+        }
+        self.touch_menu = true;
+        cx.notify();
+    }
+
+    /// What the touch menu offers: nothing to cut or copy at a caret or in a secret, nothing to pick
+    /// out in an empty field.
+    fn menu_items(&self) -> &'static [crate::editor::touch::Item] {
+        use crate::editor::touch::Item::*;
+        match (self.sel.is_empty(), self.text.is_empty(), self.masked) {
+            (true, true, _) => &[Paste],
+            (true, false, true) => &[Paste, SelectAll],
+            (true, false, false) => &[Paste, Select, SelectAll],
+            (false, _, true) => &[Paste, SelectAll],
+            (false, _, false) => &[Cut, Copy, Paste, SelectAll],
+        }
+    }
+
+    fn menu_act(
+        &mut self,
+        it: crate::editor::touch::Item,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        use crate::editor::touch::Item;
+        self.touch_menu = false;
+        match it {
+            Item::Cut => self.cut(&Cut, window, cx),
+            Item::Copy => self.copy(&Copy, window, cx),
+            Item::Paste => self.paste(&Paste, window, cx),
+            Item::Select => {
+                let p = self.cursor();
+                if let Some(r) = self
+                    .text
+                    .split_word_bound_indices()
+                    .map(|(s, w)| s..s + w.len())
+                    .find(|r| {
+                        (r.contains(&p) || r.end == p) && !self.text[r.clone()].trim().is_empty()
+                    })
+                {
+                    self.select_range(r, cx)
+                }
+                self.touch_menu = true
+            }
+            Item::SelectAll => {
+                self.select_all_text(cx);
+                self.touch_menu = true
+            }
+            Item::Delete | Item::Comment => {}
+        }
+        cx.notify();
+    }
+
+    /// The touch menu as the system's edit menu, over the middle of the field's top (it goes under
+    /// when there is no room): false where there is none. Closed without a choice, the menu is off.
+    fn show_system_menu(&mut self, window: &Window, cx: &mut Context<Self>) -> bool {
+        let Some(b) = self.bounds.get() else {
+            return false;
+        };
+        let items = self.menu_items();
+        let list = items
+            .iter()
+            .map(|&it| EditMenuItem {
+                label: it.label().into(),
+                paste: it == crate::editor::touch::Item::Paste,
+            })
+            .collect();
+        let this = cx.entity().downgrade();
+        self.system_menu = window.show_edit_menu(
+            point(b.center().x, b.top()),
+            list,
+            move |i, window, cx| {
+                this.update(cx, |f, cx| match i {
+                    Some(i) => f.menu_act(items[i], window, cx),
+                    None => {
+                        f.touch_menu = false;
+                        cx.notify()
+                    }
+                })
+                .ok();
+            },
+            cx,
+        );
+        self.system_menu
+    }
+
+    /// The touch menu over the field, from its left edge, clear of the box drawn around it (under it
+    /// when there is no room above).
+    fn touch_menu(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        use crate::design::{Button, ButtonSize, Toolbar};
+        let b = self.bounds.get()?;
+        let mut tb = Toolbar::new(("field-touch-menu", self.id.0 as usize))
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation());
+        for &it in self.menu_items() {
+            tb = tb.child(
+                Button::ghost(("field-touch-menu", it as usize))
+                    .sized(ButtonSize::Sm)
+                    .label(it.label())
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |f: &mut TextField, _: &MouseDownEvent, window, cx| {
+                            cx.stop_propagation();
+                            f.menu_act(it, window, cx)
+                        }),
+                    ),
+            );
+        }
+        Some(
+            deferred(
+                anchored()
+                    .position(point(b.left(), b.top() - px(14.)))
+                    .anchor(Anchor::BottomLeft)
+                    .snap_to_window_with_margin(crate::design::menu::margin())
+                    .child(tb),
+            )
+            .with_priority(2)
+            .into_any_element(),
+        )
     }
 
     fn on_move(&mut self, ev: &MouseMoveEvent, _: &mut Window, cx: &mut Context<Self>) {
@@ -703,8 +902,11 @@ impl TextField {
         }
     }
 
-    fn on_up(&mut self, _: &MouseUpEvent, _: &mut Window, _: &mut Context<Self>) {
+    fn on_up(&mut self, _: &MouseUpEvent, _: &mut Window, cx: &mut Context<Self>) {
         self.selecting = false;
+        if std::mem::take(&mut self.held) {
+            cx.notify()
+        }
     }
 
     // utf16 helpers
@@ -799,6 +1001,19 @@ fn compose(
 }
 
 impl EntityInputHandler for TextField {
+    // a digits-only field (a sign-in code) asks a phone for its number keyboard, an email field for its email one
+    fn text_input_configuration(
+        &mut self,
+        _: &mut Window,
+        _: &mut Context<Self>,
+    ) -> TextInputConfiguration {
+        TextInputConfiguration {
+            numeric: self.digits,
+            email: self.email,
+            ..Default::default()
+        }
+    }
+
     fn text_for_range(
         &mut self,
         range: Range<usize>,
@@ -887,8 +1102,8 @@ impl EntityInputHandler for TextField {
         let r = self.range8(&range);
         let cache = self.cache.borrow();
         let l = cache.get(&self.id)?;
-        let a = l.position_for(r.start);
-        let b = l.position_for(r.end);
+        let a = l.position_for(self.shown(r.start));
+        let b = l.position_for(self.shown(r.end));
         Some(Bounds::from_corners(a, point(b.x, b.y + l.line_height)))
     }
 
@@ -919,18 +1134,24 @@ impl Render for TextField {
         spec.shift = self.shift;
         let el = RichTextElement {
             id: self.id,
-            text: RichText::plain(self.text.clone()),
+            text: RichText::plain(if self.masked {
+                "•".repeat(self.text.len())
+            } else {
+                self.text.clone()
+            }),
             spec,
             align: self.align,
             placeholder: Some(crate::settings::label(self.placeholder.clone()).into()),
             placeholder_color: Some(self.placeholder_color),
             placeholder_dx: 0.,
-            selection: (focused && !self.sel.is_empty()).then(|| self.sel.clone()),
-            caret: Some(self.cursor()),
+            selection: (focused && !self.sel.is_empty())
+                .then(|| self.shown(self.sel.start)..self.shown(self.sel.end)),
+            caret: Some(self.shown(self.cursor())),
             caret_row_end: false,
             fit_content: false,
             inert: false,
-            marked: self.marked8(),
+            glide: None,
+            marked: if self.masked { None } else { self.marked8() },
             cache: self.cache.clone(),
             show_caret: focused && !self.hide_caret && self.sel.is_empty(),
             block_caret: false,
@@ -946,6 +1167,15 @@ impl Render for TextField {
         let entity = cx.entity();
         let focus = self.focus.clone();
         let pointer_hidden = self.pointer_hidden;
+        let bounds = self.bounds.clone();
+        let wanted = crate::design::touch() && focused && self.touch_menu;
+        // the system's edit menu where there is one (moved along each frame), else one drawn here
+        let wait = self.held && cfg!(target_os = "ios");
+        let system = wanted && (wait || self.show_system_menu(window, cx));
+        if (!system || wait) && std::mem::take(&mut self.system_menu) {
+            window.hide_edit_menu()
+        }
+        let menu = (wanted && !system).then(|| self.touch_menu(cx)).flatten();
         div()
             .id(("text-field", self.id.0))
             .track_focus(&self.focus)
@@ -985,17 +1215,39 @@ impl Render for TextField {
             .on_mouse_move(cx.listener(Self::on_move))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_up))
+            .when(menu.is_some(), |d| {
+                d.on_mouse_down_out(cx.listener(|f, _: &MouseDownEvent, _, cx| {
+                    f.touch_menu = false;
+                    cx.notify()
+                }))
+            })
             .text_color(self.color)
             .child(el)
+            .children(menu)
             .child(
                 canvas(
                     |_, _, _| (),
-                    move |bounds, _, window, cx| {
+                    move |b, _, window, cx| {
                         window.handle_input(
                             &focus,
-                            ElementInputHandler::new(bounds, entity.clone()),
+                            ElementInputHandler::new(b, entity.clone()),
                             cx,
                         );
+                        bounds.set(Some(b));
+                        if crate::design::touch() {
+                            let e = entity.clone();
+                            window.on_mouse_event(move |ev: &LongPressEvent, phase, window, cx| {
+                                if phase != DispatchPhase::Bubble
+                                    || ev.phase != TouchPhase::Started
+                                    || !b.contains(&ev.position)
+                                {
+                                    return;
+                                }
+                                e.update(cx, |f, cx| f.on_long_press(ev.position, window, cx));
+                                window.prevent_default();
+                                cx.stop_propagation();
+                            });
+                        }
                         if pointer_hidden {
                             crate::devtools::hide_cursor(cx);
                             let e = entity.clone();
@@ -1016,6 +1268,37 @@ impl Render for TextField {
     }
 }
 
+fn line_rtl_at(text: &str, offset: usize) -> bool {
+    let o = offset.min(text.len());
+    let start = text[..o].rfind('\n').map_or(0, |i| i + 1);
+    crate::editor::bidi::rtl_line(text[start..].split('\n').next().unwrap_or(""))
+}
+
+fn move_h_offset(
+    text: &str,
+    sel: &Range<usize>,
+    cursor: usize,
+    forward: bool,
+    word: bool,
+    extend: bool,
+) -> usize {
+    if !extend && !sel.is_empty() {
+        return if forward { sel.end } else { sel.start };
+    }
+    match (forward, word) {
+        (true, false) => text[cursor..]
+            .chars()
+            .next()
+            .map_or(cursor, |c| cursor + c.len_utf8()),
+        (false, false) => text[..cursor]
+            .chars()
+            .next_back()
+            .map_or(0, |c| cursor - c.len_utf8()),
+        (true, true) => next_word(text, cursor),
+        (false, true) => prev_word(text, cursor),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     // (`test` here is GPUI's, through the glob)
@@ -1028,6 +1311,9 @@ mod tests {
             reversed: false,
         }
     }
+
+    /// Typing is one step until the caret moves or something else changes the text; undo and redo
+    /// go back and forth through the steps; a new step drops what was undone.
 
     /// Typing is one step until the caret moves or something else changes the text; undo and redo
     /// go back and forth through the steps; a new step drops what was undone.
@@ -1115,5 +1401,28 @@ mod tests {
             (1, 6, 3..3)
         );
         assert_eq!(clamp_range("", 1..2), 0..0);
+    }
+
+    #[core::prelude::v1::test]
+    fn rtl_arrow_keys_follow_visual_direction() {
+        let text = "مرحبا عالم\nhello world";
+        // Line 1 is RTL: pressing Left (right=false) moves logically forward, Right (right=true) backward.
+        let rtl = line_rtl_at(text, 0);
+        assert!(rtl);
+        assert_eq!(move_h_offset(text, &(0..0), 0, rtl, false, false), 2);
+        // Word left on RTL line advances to end of "مرحبا" (10 bytes).
+        assert_eq!(move_h_offset(text, &(0..0), 0, true, true, false), 10);
+        // Word right from end of "مرحبا" returns to 0.
+        assert_eq!(move_h_offset(text, &(10..10), 10, false, true, false), 0);
+        // Collapsing a selection with Left (forward=true in RTL) goes to sel.end; Right goes to sel.start.
+        assert_eq!(move_h_offset(text, &(0..10), 10, true, false, false), 10);
+        assert_eq!(move_h_offset(text, &(0..10), 10, false, false, false), 0);
+        // Line 2 is LTR: line_rtl_at is false.
+        let line2 = text.find("hello").unwrap();
+        assert!(!line_rtl_at(text, line2));
+        assert_eq!(
+            move_h_offset(text, &(line2..line2), line2, true, false, false),
+            line2 + 1
+        );
     }
 }

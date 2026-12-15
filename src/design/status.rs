@@ -10,7 +10,6 @@
 //! Notice::new("That folder was moved.").action(button)
 //! ```
 
-use super::base::label;
 use super::{R, alpha, color, geo, icon};
 use gpui::prelude::FluentBuilder;
 use gpui::*;
@@ -371,7 +370,7 @@ impl RenderOnce for Notice {
                             div()
                                 .font_weight(FontWeight::MEDIUM)
                                 .line_height(px(g.text * 1.375))
-                                .child(label(t)),
+                                .child(crate::ui::ui_para(t)),
                         )
                     })
                     .child(

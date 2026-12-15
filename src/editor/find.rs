@@ -142,7 +142,8 @@ impl Editor {
 
     /// Select the first body hit of `q` and bring it into view (centred like
     /// a find hit), instead of the remembered reading position; false when
-    /// the page shows none. 搜索 opens a body hit this way (#64).
+    /// the page shows none. 搜索 opens a body hit this way (#64). A hit in a
+    /// 画板's text before any in the text opens the board at it (`show_board_hit`).
     /// With `on`, the hit [`body_hit_on`] that line finds (#467).
     pub fn reveal_body_hit(
         &mut self,
@@ -151,13 +152,29 @@ impl Editor {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
-        if self.board_file || self.table_file {
+        if self.table_file {
             return false;
         }
-        let hit = match on {
-            Some((line, nth)) => body_hit_on(&self.core, q, line, nth),
-            None => first_body_hit(&self.core, q),
+        if let Some((line, nth)) = on.filter(|_| !self.board_file) {
+            return self.reveal_hit(body_hit_on(&self.core, q, line, nth), window, cx);
+        }
+        let hit = if self.board_file {
+            None
+        } else {
+            first_body_hit(&self.core, q)
         };
+        if self.show_board_hit(q, hit.as_ref().map(|h| h.0), window, cx) {
+            return true;
+        }
+        self.reveal_hit(hit, window, cx)
+    }
+
+    fn reveal_hit(
+        &mut self,
+        hit: Option<(BlockId, Range<usize>)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some((id, r)) = hit else { return false };
         self.core.block_sel = None;
         self.core.cell_sel = None;
@@ -502,74 +519,130 @@ impl Editor {
         let next = button("find-next", crate::settings::text("下一处"), false)
             .tip_label("Enter".into(), TipSide::Above)
             .on_click(cx.listener(|e, _, window, cx| e.step_find(true, window, cx)));
-        let body = div()
-            .px(px(20.))
-            .pb(px(20.))
-            .flex()
-            .flex_col()
-            .child(
-                div()
-                    .mt(px(16.))
-                    .flex()
-                    .flex_col()
-                    .when(replace, |d| d.child(label(crate::settings::text("查找"))))
-                    .child(div().when(replace, |d| d.mt(px(6.))).child(input(
-                        "find-field",
-                        &self.find_field,
-                        Some(counter),
-                        Some(regex_toggle),
-                    ))),
-            )
-            .when(replace, |d| {
-                d.child(
+        // A phone or tablet (Android's 「显示不全」): under 436pt the box spans the page, its buttons share
+        // each row; wider (landscape, a tablet) each field and its buttons share one row, so with the
+        // keyboard up the whole box stays in the strip above it. The desktop's box is as it was.
+        let vw = f32::from(window.viewport_size().width);
+        let narrow = crate::design::touch() && vw < BOX_W + 32.;
+        let inline = crate::design::touch() && !narrow;
+        let pad = if crate::design::touch() { 12. } else { 20. };
+        let grow = |b: Button| if narrow { b.flex_1() } else { b };
+        let replace_all = || {
+            grow(button(
+                "find-replace-all",
+                crate::settings::text("全部替换"),
+                true,
+            ))
+            .on_click(cx.listener(|e, _, window, cx| e.replace_all(window, cx)))
+        };
+        let replace_one = || {
+            grow(button("find-replace", crate::settings::text("替换"), false))
+                .on_click(cx.listener(|e, _, window, cx| e.replace_one(window, cx)))
+        };
+        let body = if inline {
+            let row = |d: Div| d.flex().items_center().gap(px(8.));
+            div()
+                .px(px(pad))
+                .py(px(pad))
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .child(
+                    row(div())
+                        .child(div().flex_1().min_w_0().child(input(
+                            "find-field",
+                            &self.find_field,
+                            Some(counter),
+                            Some(regex_toggle),
+                        )))
+                        .child(prev)
+                        .child(next),
+                )
+                .when(replace, |d| {
+                    d.child(
+                        row(div())
+                            .child(label(crate::settings::text("替换为")).flex_none())
+                            .child(div().flex_1().min_w_0().child(input(
+                                "replace-field",
+                                &self.replace_field,
+                                None,
+                                None,
+                            )))
+                            .child(replace_one())
+                            .child(replace_all()),
+                    )
+                })
+        } else {
+            div()
+                .px(px(pad))
+                .pb(px(pad))
+                .flex()
+                .flex_col()
+                .child(
                     div()
-                        .mt(px(14.))
+                        .mt(px(if narrow { 12. } else { 16. }))
                         .flex()
                         .flex_col()
-                        .child(label(crate::settings::text("替换为")))
-                        .child(div().mt(px(6.)).child(input(
-                            "replace-field",
-                            &self.replace_field,
-                            None,
-                            None,
+                        .when(replace, |d| d.child(label(crate::settings::text("查找"))))
+                        .child(div().when(replace, |d| d.mt(px(6.))).child(input(
+                            "find-field",
+                            &self.find_field,
+                            Some(counter),
+                            Some(regex_toggle),
                         ))),
                 )
-            })
-            .child(
-                div()
-                    .mt(px(20.))
-                    .flex()
-                    .justify_end()
-                    .gap(px(8.))
-                    .when(replace, |d| {
-                        d.child(
-                            button("find-replace-all", crate::settings::text("全部替换"), true)
-                                .on_click(
-                                    cx.listener(|e, _, window, cx| e.replace_all(window, cx)),
-                                ),
-                        )
-                        .child(
-                            button("find-replace", crate::settings::text("替换"), false).on_click(
-                                cx.listener(|e, _, window, cx| e.replace_one(window, cx)),
-                            ),
-                        )
-                    })
-                    .child(prev)
-                    .child(next),
-            );
+                .when(replace, |d| {
+                    d.child(
+                        div()
+                            .mt(px(if narrow { 10. } else { 14. }))
+                            .flex()
+                            .flex_col()
+                            .child(label(crate::settings::text("替换为")))
+                            .child(div().mt(px(6.)).child(input(
+                                "replace-field",
+                                &self.replace_field,
+                                None,
+                                None,
+                            ))),
+                    )
+                })
+                // narrow: 替换 and 全部替换 on a row of their own, then 上一处 and 下一处, each half the row
+                .when(narrow && replace, |d| {
+                    d.child(
+                        div()
+                            .mt(px(12.))
+                            .flex()
+                            .gap(px(8.))
+                            .child(replace_one())
+                            .child(replace_all()),
+                    )
+                })
+                .child(
+                    div()
+                        .mt(px(if narrow { 8. } else { 20. }))
+                        .flex()
+                        .justify_end()
+                        .gap(px(8.))
+                        .when(replace && !narrow, |d| {
+                            d.child(replace_all()).child(replace_one())
+                        })
+                        .child(grow(prev))
+                        .child(grow(next)),
+                )
+        };
         // The popover.
         let el = Popover::new("find-box")
             .absolute()
             .top(px(8.))
-            .right(px(16.))
-            .min_w(px(BOX_W))
+            .when(narrow, |p| p.left(px(8.)).right(px(8.)))
+            .when(!narrow, |p| p.right(px(16.)).min_w(px(BOX_W)))
             .cursor(CursorStyle::Arrow)
             .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
             .child(
                 div()
                     .relative()
                     .h(px(44.))
-                    .px(px(20.))
+                    .px(px(pad))
                     .flex()
                     .gap(px(24.))
                     .border_b_1()
@@ -612,7 +685,7 @@ mod tests {
         compile(q).unwrap().unwrap()
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn regex_groups_fill_the_replacement() {
         let t = RichText::plain("2026-11-21 and 1999-01-02");
         let r = re(r"(\d{4})-(?P<m>\d\d)-(\d\d)");
@@ -635,7 +708,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn bad_and_empty_patterns() {
         assert!(compile("(").is_err());
         assert!(compile("[a-").is_err());
@@ -654,7 +727,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn regex_skips_inline_objects_and_keeps_styles() {
         let mut t = RichText::default();
         let bold = Marks {
@@ -689,7 +762,7 @@ mod tests {
         assert!(!t.slice(0..1).runs[0].marks.bold);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn find_ignores_case_and_inline_objects() {
         let mut t = RichText::plain("Hello hello ");
         t.push(
@@ -709,7 +782,7 @@ mod tests {
         assert_eq!(find_in(&RichText::plain("aaa"), "aa"), vec![0..2]);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn body_hit_skips_the_title_and_folded_lines() {
         let doc = crate::docxml::parse("<title>Apple notes</title>\n<h2 folded=\"true\">Fold</h2>\n<p>hidden APPLE</p>\n<h2>Open</h2>\n<p>a <b>red</b> Apple, an apple</p>\n").unwrap();
         let core = crate::editor::core::Core::new(doc);
@@ -723,7 +796,7 @@ mod tests {
     }
 
     /// A further 搜索 hit opens on its own line, counted among lines reading the same (#467).
-    #[test]
+    #[core::prelude::v1::test]
     fn body_hit_on_finds_the_line() {
         let doc = crate::docxml::parse("<title>T</title>\n<p>one apple</p>\n<p>an apple, apple pie</p>\n<p>apple</p>\n<p>an apple, apple pie</p>\n<pre lang=\"plaintext\"><code>x\napple\ny</code></pre>\n").unwrap();
         let core = crate::editor::core::Core::new(doc);

@@ -28,10 +28,11 @@ pub(crate) const BAR_H: f32 = 44.;
 const SEARCH_H: f32 = 44.;
 /// The large title's slot: 34pt bold on a 41pt line, 8 under it.
 const TITLE_H: f32 = 49.;
-const ROW_H: f32 = 60.;
-/// A row at the reader's Dynamic Type size: its two lines grow, its padding does not.
+/// A list row: one line, as a single-line UITableView cell or Material list item (48pt at the default size).
+const ROW_H: f32 = 48.;
+/// A row at the reader's Dynamic Type size: its line grows, its padding does not.
 fn row_h() -> f32 {
-    ROW_H - 40. + text(22.) + text(18.)
+    ROW_H - 22. + text(22.)
 }
 /// One swipe action's width: a glyph alone, as iOS Mail's (the row's icon and date stay in sight).
 const ACTION_W: f32 = 60.;
@@ -88,7 +89,24 @@ pub struct Phone {
     rows: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
     /// A phone's page was drawn in the last frame.
     paged: bool,
+    /// The drawer following a finger, or settling after one let go or ☰ was tapped.
+    drawer: Option<DrawerPull>,
 }
+
+/// The drawer part-way out: `x` of its width `w` showing (0 shut).
+struct DrawerPull {
+    x: f32,
+    w: f32,
+    drag: bool,
+    /// Points a second across, rightward positive, smoothed; and when it was last moved.
+    vel: f32,
+    last: Instant,
+    /// Let go: (since, from, to); at 0 it shuts.
+    settle: Option<(Instant, f32, f32)>,
+}
+
+/// A let-go drawer faster than this (pt/s) goes the way it was flung, however far out.
+const FLING: f32 = 400.;
 
 fn ease(t: f32) -> f32 {
     1. - (1. - t).powi(3)
@@ -109,13 +127,11 @@ impl Workspace {
         theme::compact(f32::from(window.viewport_size().width))
     }
 
-    /// The swipe actions a row has, leftmost first. A top-level folder's row and a
-    /// file outside the library keep to their own menus.
+    /// The swipe actions a row has, leftmost first (a folder pins as a page does). A top-level
+    /// folder's row and a file outside the library keep to their own menus.
     fn phone_actions(&self, e: &Entry) -> &'static [Action] {
         if crate::shared_store::top_of_row(&e.id).is_some() || e.meta.local() {
             &[]
-        } else if e.meta.folder.is_some() && e.note.is_none() {
-            &[Action::Delete]
         } else {
             &[Action::Pin, Action::Delete]
         }
@@ -147,6 +163,161 @@ impl Workspace {
             s.settle = Some((Instant::now(), s.x, 0.));
             cx.notify();
         }
+    }
+
+    /// How far the drawer is out, of its width `w`: following a finger or settling, else all or nothing.
+    pub(crate) fn drawer_out(&self, w: f32) -> f32 {
+        match &self.phone.drawer {
+            Some(d) => d.x.min(w),
+            None => {
+                if self.sidebar_open {
+                    w
+                } else {
+                    0.
+                }
+            }
+        }
+    }
+
+    /// ☰ and the scrim: the drawer slides out or back rather than appearing.
+    pub(crate) fn slide_drawer(&mut self, open: bool, window: &Window, cx: &mut Context<Self>) {
+        let w = self.sidebar_w(window);
+        let from = self.drawer_out(w);
+        self.sidebar_open = true;
+        self.phone.drawer = Some(DrawerPull {
+            x: from,
+            w,
+            drag: false,
+            vel: 0.,
+            last: Instant::now(),
+            settle: Some((Instant::now(), from, if open { w } else { 0. })),
+        });
+        cx.notify();
+    }
+
+    /// A touch pan that pulls the drawer: out from a top-level folder's page (`page`: the pan
+    /// started on its content, clear of the system's edge gestures), back over the open drawer.
+    /// Only a pan clearly sideways, so the column's scroll and a row's press and carry keep theirs.
+    /// Returns whether the pan was the drawer's.
+    fn drawer_pan(
+        &mut self,
+        ev: &ScrollEvent,
+        page: bool,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if ev.source != ScrollSource::Touch || !self.drawer(window) {
+            return false;
+        }
+        let d = ev.delta.pixel_delta(px(20.));
+        let (dx, dy) = (f32::from(d.x), f32::from(d.y));
+        match ev.touch_phase {
+            TouchPhase::Started => {
+                if self
+                    .phone
+                    .drawer
+                    .as_ref()
+                    .is_some_and(|d| d.settle.is_none())
+                    || dx.abs() <= 2. * dy.abs()
+                {
+                    return false;
+                }
+                if self.phone.swipe.is_some()
+                    || self.phone.held.is_some()
+                    || self.batch.is_some()
+                    || self.rename.is_some()
+                {
+                    return false;
+                }
+                let w = self.sidebar_w(window);
+                let from = self.drawer_out(w);
+                let opening = page && !self.sidebar_open && dx > 0.;
+                // over the open drawer only the drawer's listener, after its rows', takes a pan back
+                let closing = !page && self.sidebar_open && dx < 0.;
+                if !opening && !closing {
+                    return false;
+                }
+                self.sidebar_open = true;
+                self.phone.drawer = Some(DrawerPull {
+                    x: (from + dx).clamp(0., w),
+                    w,
+                    drag: true,
+                    vel: 0.,
+                    last: Instant::now(),
+                    settle: None,
+                });
+                cx.notify();
+                true
+            }
+            TouchPhase::Moved => {
+                let Some(p) = self.phone.drawer.as_mut().filter(|p| p.drag) else {
+                    return false;
+                };
+                let dt = p.last.elapsed().as_secs_f32().max(0.004);
+                p.vel = 0.6 * (dx / dt) + 0.4 * p.vel;
+                p.last = Instant::now();
+                p.x = (p.x + dx).clamp(0., p.w);
+                cx.notify();
+                true
+            }
+            TouchPhase::Ended | TouchPhase::Cancelled => {
+                let Some(p) = self.phone.drawer.as_mut().filter(|p| p.drag) else {
+                    return false;
+                };
+                p.drag = false;
+                // a finger that stopped before lifting flung nothing
+                let vel = if p.last.elapsed().as_secs_f32() > 0.1 {
+                    0.
+                } else {
+                    p.vel
+                };
+                let open = if vel > FLING {
+                    true
+                } else if vel < -FLING {
+                    false
+                } else {
+                    p.x > p.w / 2.
+                };
+                p.settle = Some((Instant::now(), p.x, if open { p.w } else { 0. }));
+                cx.notify();
+                true
+            }
+        }
+    }
+
+    /// The listener for those pans: on a top-level folder's page (`page`), the content
+    /// under the bar; over the open drawer, all of it but rows swiped for their actions.
+    pub(crate) fn drawer_gesture(&self, page: bool, cx: &mut Context<Self>) -> AnyElement {
+        let ws = cx.entity();
+        canvas(
+            |b, _, _| b,
+            move |_, b, window, _| {
+                window.on_mouse_event(move |ev: &ScrollEvent, phase, window, cx| {
+                    if phase != DispatchPhase::Capture {
+                        return;
+                    }
+                    if ev.touch_phase == TouchPhase::Started {
+                        if !b.contains(&ev.position) {
+                            return;
+                        }
+                        // Android's gesture navigation keeps the screen's edges for its back swipe
+                        let edge = window.insets().gestures;
+                        if page
+                            && (f32::from(ev.position.x) < f32::from(edge.left)
+                                || f32::from(ev.position.x) > f32::from(b.right() - edge.right))
+                        {
+                            return;
+                        }
+                    }
+                    if ws.update(cx, |w, cx| w.drawer_pan(ev, page, window, cx)) {
+                        cx.stop_propagation();
+                    }
+                });
+            },
+        )
+        .absolute()
+        .inset_0()
+        .into_any_element()
     }
 
     /// A touch pan over the list, before the column scrolls: a sideways one pulls
@@ -501,6 +672,20 @@ impl Workspace {
     pub(crate) fn phone_tick(&mut self, window: &mut Window) {
         sheet_tick();
         self.phone.paged = false;
+        if let Some(d) = self.phone.drawer.as_mut()
+            && let Some(a) = d.settle
+        {
+            let (x, moving) = settle(a);
+            d.x = x;
+            if moving {
+                window.request_animation_frame();
+            } else {
+                if a.2 == 0. {
+                    self.sidebar_open = false;
+                }
+                self.phone.drawer = None;
+            }
+        }
         // The drawer's row goes with the drawer; a list's, when the drawer comes over it.
         if self
             .phone
@@ -627,7 +812,9 @@ impl Workspace {
     fn phone_row(&self, e: &Entry, last: bool, cx: &mut Context<Self>) -> AnyElement {
         let folder = e.meta.folder.is_some() && e.note.is_none();
         let x = self.swiped(&e.id, false);
-        let sub = if folder {
+        // The title alone on the row's left; what tells rows apart (a folder's count, a page's date)
+        // at its right end, small and faint, before a folder's › (#643; the group's 「列表辅助信息影响阅读」).
+        let aux = if folder {
             let n = self
                 .entries
                 .iter()
@@ -664,7 +851,7 @@ impl Workspace {
         }
         let over = self.card_drop_over(&e.id);
         let open = self.phone.swipe.is_some();
-        // Pulled, the row gives up its right end to the actions: the icon and the date stay where they are.
+        // Pulled, the row gives up its right end to the actions, its date or count moving left with it.
         let face = div()
             .id(SharedString::from(format!("phone-row-{}", e.id)))
             .relative()
@@ -693,22 +880,11 @@ impl Workspace {
                         div()
                             .flex_1()
                             .min_w_0()
-                            .child(
-                                div()
-                                    .text_size(px(text(17.)))
-                                    .line_height(px(text(22.)))
-                                    .text_color(Theme::text())
-                                    .truncate()
-                                    .child(ui_text(display_title(&e.title))),
-                            )
-                            .child(
-                                div()
-                                    .text_size(px(text(13.)))
-                                    .line_height(px(text(18.)))
-                                    .text_color(Theme::text_caption())
-                                    .truncate()
-                                    .child(sub),
-                            ),
+                            .text_size(px(text(17.)))
+                            .line_height(px(text(22.)))
+                            .text_color(Theme::text())
+                            .truncate()
+                            .child(ui_text(display_title(&e.title))),
                     )
                     .when(e.meta.pinned, |d| {
                         d.child(
@@ -717,6 +893,15 @@ impl Workspace {
                                 .flex_none(),
                         )
                     })
+                    .child(
+                        div()
+                            .ml(px(8.))
+                            .flex_none()
+                            .text_size(px(text(13.)))
+                            .line_height(px(text(18.)))
+                            .text_color(Theme::text_placeholder())
+                            .child(aux),
+                    )
                     .when(folder, |d| {
                         d.child(
                             icon("chevron-right", 16., color::muted_foreground())
@@ -831,6 +1016,33 @@ impl Workspace {
             .map(|e| display_title(&e.title))
             .unwrap_or_else(|| tr("文件夹", "Folder").to_string());
         let entries = self.level_entries(Some(&fid));
+        // A top-level folder's page puts its pinned pages first, wherever in it they live, in the
+        // drawer's 置顶 order (#645: they showed only in the drawer).
+        let entries: Rc<Vec<Entry>> = if self.at_root(&crate::phone_nav::Place::Folder(fid.clone()))
+        {
+            let pins: Vec<Entry> = fdl_core::pins::sorted(self.entries.iter())
+                .into_iter()
+                .filter(|e| {
+                    e.id != fid
+                        && (e.meta.parent.as_deref() == Some(fid.as_str())
+                            || self.ancestors(&e.id).iter().any(|a| a.id == fid))
+                })
+                .cloned()
+                .collect();
+            if pins.is_empty() {
+                entries
+            } else {
+                let first: std::collections::HashSet<String> =
+                    pins.iter().map(|e| e.id.clone()).collect();
+                Rc::new(
+                    pins.into_iter()
+                        .chain(entries.iter().filter(|e| !first.contains(&e.id)).cloned())
+                        .collect(),
+                )
+            }
+        } else {
+            entries
+        };
         let scroll = self.phone_scroll_handle();
         // A page newly shown starts under its search field, as a pushed list does on iOS.
         if self.phone.shown.as_ref() != Some(&fid) {
@@ -910,8 +1122,12 @@ impl Workspace {
                     .text_color(color::foreground())
                     .truncate()
                     .child(ui_text(title.clone())),
-            );
-        if entries.is_empty() {
+            )
+            // end-to-end encryption needing the person: this device waiting to be let in, a new device asking
+            .children(self.e2ee_banner(16., cx));
+        // Its folder still coming down (a first download): skeleton cards after what is here, not 还是空的.
+        let downloading = self.first_downloading(&fid, cx);
+        if entries.is_empty() && !downloading {
             column = column.child(
                 div()
                     .h(px(vh - top - BAR_H - SEARCH_H - TITLE_H - 80.))
@@ -924,7 +1140,7 @@ impl Workspace {
         }
         let n = entries.len();
         self.phone.paged = true;
-        let (rows, rows_h) = if self.folder_page.phone_list {
+        let (rows, rows_h) = if self.phone_list() {
             let mut rows = div().relative().flex_none().child(self.phone_gestures(cx));
             for (i, e) in entries.iter().enumerate() {
                 rows = rows.child(self.phone_row(e, i + 1 == n, cx));
@@ -943,13 +1159,14 @@ impl Workspace {
             Some(back) if !self.at_root(&crate::phone_nav::Place::Folder(fid.clone())) => back,
             _ => crate::design::Button::ghost("open-sidebar")
                 .icon(crate::sidebar::toggle_glyph(false))
-                .on_click(cx.listener(|w, _, _, cx| {
-                    w.sidebar_open = true;
-                    cx.notify();
-                }))
+                .on_click(cx.listener(|w, _, window, cx| w.slide_drawer(true, window, cx)))
                 .into_any_element(),
         };
         let trail = self.phone_bar_buttons(&fid, cx);
+        // A top-level folder's page: a pan right anywhere under the bar pulls the drawer out.
+        let pull = self
+            .at_root(&crate::phone_nav::Place::Folder(fid.clone()))
+            .then(|| self.drawer_gesture(true, cx));
         let parent = Some(fid);
         let fab = div()
             .id("phone-new")
@@ -992,8 +1209,20 @@ impl Workspace {
             .flex()
             .flex_col()
             .child(self.phone_bar(lead, title, shown, trail, window))
-            .child(column)
-            .child(fab)
+            // first, so its listener hears a pan before the rows' and the column's do
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .children(pull)
+                    .child(column),
+            )
+            // Under the open drawer 新建 would straddle its edge, and under a dialog's scrim it sat by
+            // the card's edge as if part of it: it goes until they close.
+            .when(!self.sidebar_open && !self.scrim_open(), |d| d.child(fab))
             .into_any_element()
     }
 
@@ -1003,7 +1232,7 @@ impl Workspace {
         use crate::folder_page::header::TB_MORE;
         let view_open = self.folder_page.view_menu;
         let display = crate::design::Button::ghost("page-view")
-            .icon(if self.folder_page.phone_list {
+            .icon(if self.phone_list() {
                 "view-list"
             } else {
                 "view-grid"
@@ -1057,6 +1286,17 @@ impl Workspace {
             search.into_any_element(),
             more.into_any_element(),
         ]
+    }
+
+    /// A dialog over the page (its scrim): 恢复码, 登录, 确认, 移动, 导出, 导入, 文档信息, 头像, 搜索.
+    fn scrim_open(&self) -> bool {
+        self.confirm.is_some()
+            || self.move_dlg.is_some()
+            || self.export_md.is_some()
+            || self.import_apps.is_some()
+            || self.doc_info.is_some()
+            || self.avatar_crop.is_some()
+            || self.search_open
     }
 
     /// The long-pressed row over a dimmed page: the page's first screen in
@@ -1122,21 +1362,21 @@ impl Workspace {
             })
         };
         let mut rows: Vec<AnyElement> = vec![];
+        rows.push(
+            item(
+                "ph-pin",
+                if pinned { "pin-off" } else { "pin" },
+                if pinned {
+                    crate::settings::text("从“置顶”移除")
+                } else {
+                    crate::settings::text("添加到“置顶”")
+                },
+            )
+            .on_click(done(|w, id, _, cx| w.toggle_pin(id, cx), &doc))
+            .into_any_element(),
+        );
+        rows.push(MenuSeparator::new().into_any_element());
         if !folder {
-            rows.push(
-                item(
-                    "ph-pin",
-                    if pinned { "pin-off" } else { "pin" },
-                    if pinned {
-                        crate::settings::text("从“置顶”移除")
-                    } else {
-                        crate::settings::text("添加到“置顶”")
-                    },
-                )
-                .on_click(done(|w, id, _, cx| w.toggle_pin(id, cx), &doc))
-                .into_any_element(),
-            );
-            rows.push(MenuSeparator::new().into_any_element());
             rows.push(
                 item("ph-copy", "copy", crate::settings::text("创建副本"))
                     .on_click(done(
@@ -1144,6 +1384,17 @@ impl Workspace {
                         &doc,
                     ))
                     .into_any_element(),
+            );
+        }
+        if self.can_save_as_template(&e.id) {
+            rows.push(
+                item(
+                    "ph-template",
+                    "template",
+                    crate::settings::tr("存为模板", "Save as Template"),
+                )
+                .on_click(done(|w, id, _, cx| w.save_as_template(id, cx), &e.id))
+                .into_any_element(),
             );
         }
         rows.push(

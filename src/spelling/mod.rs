@@ -405,7 +405,7 @@ pub(crate) fn utf16_map(s: &str) -> Vec<usize> {
 mod tests {
     use super::*;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn utf16_offsets_map_back_to_bytes() {
         let s = "a中😀b";
         let m = utf16_map(s);
@@ -415,7 +415,7 @@ mod tests {
         assert_eq!(utf16_to_byte(&m, 99), 9);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn language_names_carry_the_region() {
         assert_eq!(language_name("en_GB"), "English (GB)");
         assert_eq!(language_name("fr"), "Français");
