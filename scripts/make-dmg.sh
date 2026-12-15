@@ -1,5 +1,5 @@
 #!/bin/bash
-# make-dmg.sh <Quiet.app> <out.dmg>: the disk image people install from (release.sh calls it; it
+# make-dmg.sh <Atonacht.app> <out.dmg>: the disk image people install from (release.sh calls it; it
 # signs and notarizes the result). One window, laid out once by Finder and kept in the image's
 # .DS_Store: the website's pixel-art meadow with a title and an arrow (packaging/macos/
 # render-dmg-background.py makes the .tiff beside it), Quiet on the left, the Applications link on
@@ -13,7 +13,7 @@ work=$(mktemp -d "${TMPDIR:-/tmp}/quiet-md-dmg.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 stage="$work/root"
 mkdir -p "$stage/.background"
-ditto --norsrc --noextattr --noqtn "$app" "$stage/Quiet.app"
+ditto --norsrc --noextattr --noqtn "$app" "$stage/Atonacht.app"
 ln -s /Applications "$stage/Applications"
 cp packaging/macos/dmg-background.tiff "$stage/.background/background.tiff"
 # Window geometry matches the background: 740×460 pt of content under a 32 pt title bar, icons
@@ -45,7 +45,7 @@ on run argv
     set shows item info of o to false
     set shows icon preview of o to true
     set background picture of o to bgPicture
-    set position of item "Quiet.app" of theDisk to {202, 224}
+    set position of item "Atonacht.app" of theDisk to {202, 224}
     set position of item "Applications" of theDisk to {538, 224}
     update theDisk without registering applications
     delay 1
