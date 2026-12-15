@@ -671,8 +671,6 @@ impl RenderOnce for Slider {
 
 #[cfg(test)]
 mod tests {
-
-    use super::*;
     #[core::prelude::v1::test]
     fn slider_keys_step() {
         use super::slider_step;

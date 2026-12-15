@@ -2785,7 +2785,6 @@ mod tests {
     use gpui::{Bounds, point, px, size};
 
     /// Four cards in a row, 100 wide with 20 between; C is a folder; A is carried.
-
     fn row(target: usize) -> CardDrag {
         let slot = |i: usize| {
             Some(Bounds::new(

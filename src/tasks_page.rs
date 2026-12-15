@@ -154,11 +154,6 @@ impl Tasks {
     }
 }
 
-/// Today as a task line writes it (`2026-12-09`).
-pub(crate) fn today_str() -> String {
-    Date::today().to_string()
-}
-
 /// `f` on the store that owns `path`, with that file open: the write every task
 /// change goes through. `Open, edit, save` — never a bare file write.
 pub(crate) fn write(

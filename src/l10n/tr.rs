@@ -2655,10 +2655,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "段落、列表项之间的距离，所有文档统一生效。",
         "Paragraflar ve liste öğeleri arasındaki boşluk; tüm notlarda geçerli.",
     ),
-    (
-        "原位使用电脑上的文件夹，直接编辑里面的文件，显示在侧栏里；要新的文件夹，在选择窗口里新建。",
-        "Bilgisayarınızdaki bir klasörü yerinde kullanır, dosyalarını doğrudan düzenler ve kenar çubuğunda gösterir; yenisi için seçim penceresinde oluşturun.",
-    ),
     ("标记阅读位置", "Okuma yerini işaretle"),
     (
         "滚到别处后，点右下角的「回到标记」回来",
@@ -2685,7 +2681,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Quiet 的授权。这台设备上的文件仍在「文件」App 里。",
         "{} hesabı ve buluttaki tüm klasörler ile sürümler hemen silinir ve geri yüklenemez; Apple ile giriş yaptıysanız Quiet’in erişimi de iptal edilir. Bu cihazdaki dosyalar Dosyalar uygulamasında kalır.",
     ),
-    ("退出登录", "Çıkış yap"),
     ("这个版本打不开", "Bu sürüm açılamıyor"),
     ("云端 · {}", "Bulut · {}"),
     ("读不到云端版本：{}", "Buluttaki sürümler okunamadı: {}"),
@@ -3052,9 +3047,7 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，别的电脑不再收到它的改动；这台电脑上的文件都会保留。30 天内可以在 设置 › 同步 里找回。",
         "Klasör buluttan kaldırılır ve diğer bilgisayarlarınız değişikliklerini almaz; bu bilgisayardaki dosyalar kalır. 30 gün boyunca Ayarlar › Eşitleme’den geri getirebilirsiniz.",
     ),
-    ("账号", "Hesap"),
     ("还没有文件夹", "Henüz klasör yok"),
-    ("登录", "Giriş yap"),
     (
         "这个文件夹还有改动没同步完，等同步好了再删除",
         "Bu klasörde henüz eşitlenmemiş değişiklikler var; eşitlendikten sonra sil",
@@ -3067,7 +3060,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，所有设备都不再同步它，这个浏览器里的副本也会移除；其他设备上已有的文件会保留。30 天内可以在 设置 › 同步 里找回。",
         "Klasör buluttan silinir ve hiçbir cihazında artık eşitlenmez; bu tarayıcıdaki kopya da kaldırılır, diğer cihazlarındaki dosyalar kalır. 30 gün içinde Ayarlar › Eşitleme'den geri getirebilirsin.",
     ),
-    ("文件夹名称", "Klasör adı"),
     (
         "文件夹在云端，登录这个账号的设备都会同步它。",
         "Klasör buluttadır; bu hesapla oturum açmış tüm cihazlar onu eşitler.",

@@ -196,7 +196,6 @@ mod tests {
     use gpui::{FontId, GlyphId, ShapedGlyph, ShapedRun, point, px};
 
     /// A layout with one 10pt glyph per (byte index, x), in the given order.
-
     fn layout(glyphs: &[(usize, f32)], width: f32, len: usize) -> LineLayout {
         let glyphs = glyphs
             .iter()

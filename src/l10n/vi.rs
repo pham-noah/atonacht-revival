@@ -2646,7 +2646,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "段落、列表项之间的距离，所有文档统一生效。",
         "Khoảng cách giữa các đoạn và mục danh sách, áp dụng cho mọi ghi chú.",
     ),
-    ("账号", "Tài khoản"),
     (
         "克制：切换即时，只有拖拽带动画。丰富：侧栏开合、展开收起、选中和悬停也带动画。",
         "Ít: chuyển đổi tức thì, chỉ kéo thả mới có hiệu ứng động. Nhiều: ẩn/hiện thanh bên, mở rộng/thu gọn, vùng chọn và di chuột cũng có hiệu ứng động.",
@@ -2703,10 +2702,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "Khi Quiet thoát do lỗi, lần mở tiếp theo nó sẽ gửi một báo cáo: chỉ gồm vị trí lỗi và phiên bản, không bao giờ có nội dung tài liệu.",
     ),
     ("重新导入", "Nhập lại"),
-    (
-        "原位使用电脑上的文件夹，直接编辑里面的文件，显示在侧栏里；要新的文件夹，在选择窗口里新建。",
-        "Dùng thư mục trên máy tính ngay tại chỗ, chỉnh sửa trực tiếp các tệp trong đó và hiển thị trong thanh bên; muốn thư mục mới thì tạo trong cửa sổ chọn.",
-    ),
     ("移除画框", "Xóa khung"),
     ("上下移动页面", "Chuyển trang lên/xuống"),
     ("左右移动页面", "Chuyển trang trái/phải"),
@@ -3015,7 +3010,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
     ),
     ("重新登录", "Đăng nhập lại"),
     ("导出数据", "Xuất dữ liệu"),
-    ("退出登录", "Đăng xuất"),
     ("注销账号", "Xoá tài khoản"),
     ("这个版本打不开", "Không mở được phiên bản này"),
     ("云端 · {}", "Đám mây · {}"),
@@ -3041,7 +3035,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "Tài khoản {} cùng mọi thư mục và lịch sử phiên bản trên đám mây sẽ bị xoá ngay và không khôi phục được. Thư mục và tệp trên máy tính này vẫn được giữ.",
     ),
     ("还没有文件夹", "Chưa có thư mục nào"),
-    ("登录", "Đăng nhập"),
     (
         "这个文件夹还有改动没同步完，等同步好了再删除",
         "Thư mục này vẫn còn thay đổi chưa đồng bộ xong; hãy xoá khi đồng bộ xong",
@@ -3054,7 +3047,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，所有设备都不再同步它，这个浏览器里的副本也会移除；其他设备上已有的文件会保留。30 天内可以在 设置 › 同步 里找回。",
         "Thư mục này sẽ bị xoá khỏi đám mây và không còn đồng bộ trên mọi thiết bị của bạn; bản sao trong trình duyệt này cũng bị gỡ, còn tệp đã có trên các thiết bị khác vẫn được giữ. Bạn có thể khôi phục trong Cài đặt › Đồng bộ trong 30 ngày.",
     ),
-    ("文件夹名称", "Tên thư mục"),
     (
         "文件夹在云端，登录这个账号的设备都会同步它。",
         "Thư mục nằm trên đám mây; mọi thiết bị đăng nhập tài khoản này đều đồng bộ nó.",
