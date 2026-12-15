@@ -1488,7 +1488,6 @@ mod tests {
     use crate::model::{Block, BlockKind, RichText};
 
     /// Outer holding Inner, both top-level folders, each with a page of its own and one shared (`inner/<name>`).
-
     fn nested(name: &str, body: &str) -> (fdl_core::vfs::TestDir, SharedStore) {
         let o = fdl_core::vfs::TestDir::new("quiet-shared").canonical();
         fdl_core::vfs::create_dir_all(o.join("inner")).unwrap();

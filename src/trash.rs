@@ -24,7 +24,6 @@ struct PurgedTrash {
 struct ListedTrash {
     lists: Vec<(String, Vec<TrashEntry>)>,
     warnings: Vec<String>,
-    errors: Vec<String>,
 }
 
 /// 自动删除's choices; 自定义 steps through the days between them.
@@ -784,11 +783,7 @@ impl Workspace {
                 PurgedTrash {
                     errors: errors.clone(),
                 },
-                ListedTrash {
-                    lists,
-                    warnings,
-                    errors,
-                },
+                ListedTrash { lists, warnings },
             )
         });
         // The rows go now; the 回收站 read back afterwards replaces this.
@@ -978,15 +973,10 @@ impl Workspace {
             }
             Confirm::SaveFailed => self.resolve_save_failed(true, window, cx),
             Confirm::Migrate(_) => self.migrate_library(window, cx),
-            Confirm::RemoveFolder(key, _) => self.remove_folder(&key, window, cx),
             Confirm::RemoveFromCloud(key, _) => self.remove_from_cloud(&key, cx),
             Confirm::ClearBrowser(_) => crate::cloud::Cloud::sign_in(cx),
             Confirm::DeleteAccount(_) => crate::cloud::Cloud::delete_account(cx),
             Confirm::RotateKey => crate::cloud::Cloud::rotate_key(cx),
-            Confirm::RemoveFromCloud(key, _) => self.remove_from_cloud(&key, cx),
-            Confirm::RemoveFolder(key, _) => self.remove_folder(&key, window, cx),
-            Confirm::ClearHistory(..) => self.clear_history(cx),
-            Confirm::HistoryOff => self.set_keeps_history(false, window, cx),
             Confirm::Import { what, target } => self.import_dropped(what, target, window, cx),
             Confirm::AddFolder(ask) => self.add_asked_folder(ask, window, cx),
             Confirm::NewFolder(f) => {

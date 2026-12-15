@@ -239,8 +239,6 @@ fn serve() {
 
 #[cfg(test)]
 mod tests {
-
-    use super::*;
     #[core::prelude::v1::test]
     fn handoff_round_trips() {
         let args: Vec<String> = [

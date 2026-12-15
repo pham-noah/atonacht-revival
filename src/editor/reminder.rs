@@ -8,9 +8,7 @@ use super::core::Pos;
 use super::overlays::{Probe, at};
 use super::view::{Editor, Menu};
 use crate::design::Pointer;
-use crate::design::{
-    Button, ButtonSize, Checkbox, Field, FieldSize, MenuItem, Popover, menu as dmenu,
-};
+use crate::design::{Checkbox, Field, FieldSize, MenuItem, Popover, menu as dmenu};
 use crate::editor_theme::{Theme, c, craft};
 use crate::input::{TextField, TextFieldEvent};
 use crate::model::InlineReminder;

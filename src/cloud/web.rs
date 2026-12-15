@@ -1,4 +1,5 @@
 //! The web client's boot and session pumps, stubbed inert: the web build is
+#![allow(dead_code)]
 //! not shipped by this fork.
 
 use gpui::{App, Task};

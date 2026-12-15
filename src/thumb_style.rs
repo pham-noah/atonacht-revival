@@ -19,10 +19,6 @@ pub fn scale() -> f32 {
 pub const RADIUS: f32 = 10.;
 // Keep the existing callout's closed border: a focus decoration is a separate
 // quote treatment, not a replacement for a stored border colour.
-pub const CALLOUT_RADIUS: f32 = 8.;
-pub const INSET: f32 = 16.;
-pub const ICON: f32 = 22.;
-pub const ICON_GAP: f32 = 12.;
 // Native Styling Basics sample, measured at 2x; these are not PageStyles CSS.
 pub const QUOTE_INSET: f32 = 14.;
 pub const QUOTE_BAR: f32 = 4.;

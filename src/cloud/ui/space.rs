@@ -1,4 +1,5 @@
 //! Cloud storage page vocabulary, stubbed inert.
+#![allow(dead_code)]
 
 pub const PAGE: u32 = 100;
 

@@ -1,4 +1,5 @@
 //! Settings › Sync's own pages and the local folder list, stubbed inert.
+#![allow(dead_code)]
 
 use gpui::AnyElement;
 

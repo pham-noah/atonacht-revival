@@ -475,9 +475,6 @@ fn fetch(m: Manifest, manual: bool, cx: &mut App) {
 /// Quitting to restart into another version: what is left of a sync is not waited for, as the
 /// new version takes it up at once (`cloud::runtime::Runtime::quit`).
 static RESTARTING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-pub fn restarting() -> bool {
-    RESTARTING.load(std::sync::atomic::Ordering::Relaxed)
-}
 
 /// Hands the downloaded version to a helper that installs it once this
 /// process has exited, then quits (asking first if a document did not save).
