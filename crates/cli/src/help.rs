@@ -549,5 +549,7 @@ pub fn of(cmd: Option<&str>) -> R<String> {
         .iter()
         .find(|(names, _)| names.contains(&c))
         .map(|(_, t)| format!("{t}\n"))
-        .ok_or_else(|| fail("usage", format!("no command {c:?}")).hint("`atonacht-cli help` lists them"))
+        .ok_or_else(|| {
+            fail("usage", format!("no command {c:?}")).hint("`atonacht-cli help` lists them")
+        })
 }

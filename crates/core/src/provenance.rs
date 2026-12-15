@@ -27,7 +27,12 @@ pub enum ActorKind {
 
 impl ActorKind {
     /// Not a person in Quiet.
-    pub fn is_agent(self) -> bool { matches!(self, ActorKind::Cli | ActorKind::Mcp | ActorKind::Script | ActorKind::External) }
+    pub fn is_agent(self) -> bool {
+        matches!(
+            self,
+            ActorKind::Cli | ActorKind::Mcp | ActorKind::Script | ActorKind::External
+        )
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -127,18 +132,28 @@ static ACTOR: Mutex<Option<Actor>> = Mutex::new(None);
 
 /// This process's actor from now on (the CLI and MCP say so at start; the app
 /// is `Actor::app()` without saying).
-pub fn set_actor(actor: Actor) { *ACTOR.lock().unwrap() = Some(actor); }
+pub fn set_actor(actor: Actor) {
+    *ACTOR.lock().unwrap() = Some(actor);
+}
 
 thread_local! { static HERE: std::cell::RefCell<Option<Actor>> = const { std::cell::RefCell::new(None) }; }
 
 /// Who writes now: this thread's (`as_actor`), else the process's.
-pub fn actor() -> Actor { HERE.with(|h| h.borrow().clone()).unwrap_or_else(|| ACTOR.lock().unwrap().clone().unwrap_or_else(Actor::app)) }
+pub fn actor() -> Actor {
+    HERE.with(|h| h.borrow().clone())
+        .unwrap_or_else(|| ACTOR.lock().unwrap().clone().unwrap_or_else(Actor::app))
+}
 
 /// Run `f` as `actor` on this thread (an MCP client's call, a test).
 pub fn as_actor<R>(actor: Actor, f: impl FnOnce() -> R) -> R {
     let before = HERE.with(|h| h.replace(Some(actor)));
     struct Back(Option<Option<Actor>>);
-    impl Drop for Back { fn drop(&mut self) { let b = self.0.take().flatten(); HERE.with(|h| *h.borrow_mut() = b) } }
+    impl Drop for Back {
+        fn drop(&mut self) {
+            let b = self.0.take().flatten();
+            HERE.with(|h| *h.borrow_mut() = b)
+        }
+    }
     let _back = Back(Some(before));
     f()
 }
@@ -170,7 +185,12 @@ mod tests {
             Some("Cursor")
         );
         assert_eq!(agent_from_env(&env(&[("HOME", "/h")])), None);
-        assert!(ActorKind::Cli.is_agent() && ActorKind::External.is_agent() && !ActorKind::App.is_agent() && !ActorKind::Sync.is_agent());
+        assert!(
+            ActorKind::Cli.is_agent()
+                && ActorKind::External.is_agent()
+                && !ActorKind::App.is_agent()
+                && !ActorKind::Sync.is_agent()
+        );
         assert_eq!(Actor::new(ActorKind::Cli, "Codex").writer_name(), "Codex");
         assert_eq!(Actor::new(ActorKind::Cli, "").writer_name(), "命令行");
     }

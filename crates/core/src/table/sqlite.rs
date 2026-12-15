@@ -40,7 +40,9 @@ A Quiet database file. Each of its tables is a SQL table of the same name; its c
 
 /// Whether table files can be read and written here: always, where there is SQLite (the web
 /// build's `sqlite_remote.rs` answers for itself).
-pub const fn available() -> bool { true }
+pub const fn available() -> bool {
+    true
+}
 
 /// Make the file (an error if it is there already) and write `base` to it.
 pub fn create(path: &Path, base: &Base) -> Result<()> {
@@ -59,12 +61,18 @@ pub fn create(path: &Path, base: &Base) -> Result<()> {
         write(&tx, base, None)?;
         Ok(tx.commit()?)
     })();
-    if done.is_err() { let _ = std::fs::remove_file(path); } else { wrote(path) }
+    if done.is_err() {
+        let _ = std::fs::remove_file(path);
+    } else {
+        wrote(path)
+    }
     done
 }
 
 /// SQLite writes the file itself, past `vfs`: told to `writers` here, so an agent's table edit is noted like its pages.
-fn wrote(path: &Path) { crate::writers::saw(crate::writers::Op::Write(path.to_path_buf())) }
+fn wrote(path: &Path) {
+    crate::writers::saw(crate::writers::Op::Write(path.to_path_buf()))
+}
 
 /// Write what `dirty` says changed, in one transaction. Nothing changed:
 /// the file is not touched. (A file that went missing is written whole.)
@@ -684,7 +692,10 @@ pub fn replace_text(path: &Path, from: &str, to: &str) -> Result<usize> {
     }
     tx.commit()?;
     // the old text gone from the file too, not left in its free pages
-    if n > 0 { conn.execute_batch("VACUUM")?; wrote(path); }
+    if n > 0 {
+        conn.execute_batch("VACUUM")?;
+        wrote(path);
+    }
     Ok(n)
 }
 
@@ -2131,17 +2142,45 @@ mod tests {
         let dir = Tmp::new("days");
         let path = dir.file("a.sqlite");
         let mut base = library();
-        let f = base.tables[0].fields.iter().find(|f| f.ty == FieldType::Date).unwrap().id;
-        let cond = |date: DateRef, value: &str| Cond { field: f, op: FilterOp::Is, value: value.into(), date };
-        base.tables[0].views[0].opts.filter.conds = vec![cond(DateRef::Past7, "14"), cond(DateRef::Next7, ""), cond(DateRef::Next7, Cond::NO_DAYS)];
+        let f = base.tables[0]
+            .fields
+            .iter()
+            .find(|f| f.ty == FieldType::Date)
+            .unwrap()
+            .id;
+        let cond = |date: DateRef, value: &str| Cond {
+            field: f,
+            op: FilterOp::Is,
+            value: value.into(),
+            date,
+        };
+        base.tables[0].views[0].opts.filter.conds = vec![
+            cond(DateRef::Past7, "14"),
+            cond(DateRef::Next7, ""),
+            cond(DateRef::Next7, Cond::NO_DAYS),
+        ];
         create(&path, &base).unwrap();
         let got = load(&path).unwrap();
         let conds = &got.tables[0].views[0].opts.filter.conds;
         assert_eq!(*conds, base.tables[0].views[0].opts.filter.conds);
-        assert_eq!(conds.iter().map(Cond::days).collect::<Vec<_>>(), [Some("14"), None, Some("-")]);
+        assert_eq!(
+            conds.iter().map(Cond::days).collect::<Vec<_>>(),
+            [Some("14"), None, Some("-")]
+        );
         let conn = Connection::open(&path).unwrap();
-        let config = text(&grid(&conn, &format!("SELECT config FROM _views WHERE id = {}", base.tables[0].views[0].id))[0][0]);
-        assert!(config.contains("past7") && !config.contains("past14"), "{config}");
+        let config = text(
+            &grid(
+                &conn,
+                &format!(
+                    "SELECT config FROM _views WHERE id = {}",
+                    base.tables[0].views[0].id
+                ),
+            )[0][0],
+        );
+        assert!(
+            config.contains("past7") && !config.contains("past14"),
+            "{config}"
+        );
     }
 
     #[test]

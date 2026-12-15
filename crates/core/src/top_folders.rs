@@ -134,8 +134,12 @@ static WEB_LISTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool
 /// The web demo (the site's page): the top-level folders are the libraries open in this
 /// browser, which the page lists in `folders.json` as the desktop does and changes as they
 /// open and close; the app follows the list (the site's demo keeps its one fixed library).
-pub fn set_web_listed() { WEB_LISTED.store(true, std::sync::atomic::Ordering::Relaxed) }
-pub fn web_listed() -> bool { WEB_LISTED.load(std::sync::atomic::Ordering::Relaxed) }
+pub fn set_web_listed() {
+    WEB_LISTED.store(true, std::sync::atomic::Ordering::Relaxed)
+}
+pub fn web_listed() -> bool {
+    WEB_LISTED.load(std::sync::atomic::Ordering::Relaxed)
+}
 /// The web build in an agent's panel: the top-level folders its server mirrors.
 #[cfg(target_family = "wasm")]
 static WEB_LIST: std::sync::Mutex<Option<Vec<TopFolderEntry>>> = std::sync::Mutex::new(None);
@@ -143,22 +147,36 @@ static WEB_LIST: std::sync::Mutex<Option<Vec<TopFolderEntry>>> = std::sync::Mute
 impl TopFolders {
     /// The web build's top-level folders, in place of its one library in memory (an agent's panel).
     #[cfg(target_family = "wasm")]
-    pub fn set_web(list: Vec<TopFolderEntry>) { *WEB_LIST.lock().unwrap() = Some(list); }
+    pub fn set_web(list: Vec<TopFolderEntry>) {
+        *WEB_LIST.lock().unwrap() = Some(list);
+    }
 
     /// `folders.json`: beside the other things this computer keeps, or where
     /// `QUIET_MD_FOLDERS` says (test runs with several top-level folders, which must not
     /// touch this computer's list).
     pub fn list_file() -> PathBuf {
-        if let Some(f) = std::env::var_os("QUIET_MD_FOLDERS") { return PathBuf::from(f); }
-        crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir).join("quiet-md").join("folders.json")
+        if let Some(f) = std::env::var_os("QUIET_MD_FOLDERS") {
+            return PathBuf::from(f);
+        }
+        crate::app_dirs::data_local()
+            .unwrap_or_else(crate::vfs::temp_dir)
+            .join("quiet-md")
+            .join("folders.json")
     }
 
     /// Where builds before the rename kept the list (`roots.json`): read once
     /// when `folders.json` is not there yet, and left in place (older builds
     /// read it; it is also the way back). Drop the reading after 0.1.16.
     fn old_list_file() -> Option<PathBuf> {
-        if std::env::var_os("QUIET_MD_FOLDERS").is_some() { return None; }
-        Some(crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir).join("quiet-md").join("roots.json"))
+        if std::env::var_os("QUIET_MD_FOLDERS").is_some() {
+            return None;
+        }
+        Some(
+            crate::app_dirs::data_local()
+                .unwrap_or_else(crate::vfs::temp_dir)
+                .join("quiet-md")
+                .join("roots.json"),
+        )
     }
 
     /// The list in `path`, if it is there and reads.
@@ -207,7 +225,9 @@ impl TopFolders {
             );
         }
         #[cfg(target_family = "wasm")]
-        if let Some(v) = WEB_LIST.lock().unwrap().clone() { return (v, true); }
+        if let Some(v) = WEB_LIST.lock().unwrap().clone() {
+            return (v, true);
+        }
         // The web client: the cloud libraries open in this browser, listed by the page. iOS
         // likewise: a phone holds only cloud folders it has opened, so nothing is made for it.
         if web_listed() || cfg!(mobile) {
@@ -374,7 +394,9 @@ impl TopFolders {
     /// Where `dir` stands among the open top-level folders: its canonical path when it may be
     /// added. Inside one or around one it may (`AddError`).
     pub fn check(&self, dir: &Path) -> std::result::Result<PathBuf, AddError> {
-        if disk_root(dir) { return Err(AddError::TooBroad); }
+        if disk_root(dir) {
+            return Err(AddError::TooBroad);
+        }
         let dir = canonical(dir);
         if disk_or_home(&dir) {
             return Err(AddError::TooBroad);
@@ -812,13 +834,24 @@ impl TopFolders {
 
     /// Where the app keeps the files opened on their own while no top-level folder is open (`loose`):
     /// a library of its own beside `folders.json`, in the app's data folder.
-    pub fn loose_dir() -> PathBuf { crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir).join("quiet-md").join(LOOSE_KEY) }
+    pub fn loose_dir() -> PathBuf {
+        crate::app_dirs::data_local()
+            .unwrap_or_else(crate::vfs::temp_dir)
+            .join("quiet-md")
+            .join(LOOSE_KEY)
+    }
 
     /// The app's own library for files opened on their own (`loose`), opened (made) the first
     /// time; a test run's or a tool's (`fixed`) is a temporary one of its own.
     pub fn loose_store(&mut self) -> Result<&mut Store> {
         if self.loose.is_none() {
-            let dir = if self.fixed || cfg!(test) { self.loose_tmp.insert(crate::vfs::TestDir::new("quiet-md-loose")).to_path_buf() } else { Self::loose_dir() };
+            let dir = if self.fixed || cfg!(test) {
+                self.loose_tmp
+                    .insert(crate::vfs::TestDir::new("quiet-md-loose"))
+                    .to_path_buf()
+            } else {
+                Self::loose_dir()
+            };
             crate::vfs::create_dir_all(&dir)?;
             let store = Store::open_at_as(dir.clone(), LOOSE_KEY)?;
             self.loose = Some(TopFolder {
@@ -1076,8 +1109,12 @@ fn new_key() -> String {
 /// A disk's top or the home folder (`dir` canonical): never a top-level folder, from the
 /// sidebar or the command line.
 // Canonicalization can turn a Windows SUBST drive root into an ordinary directory.
-fn disk_root(dir: &Path) -> bool { dir.has_root() && dir.parent().is_none() }
-fn disk_or_home(dir: &Path) -> bool { disk_root(dir) || dirs::home_dir().is_some_and(|h| canonical(&h) == dir) }
+fn disk_root(dir: &Path) -> bool {
+    dir.has_root() && dir.parent().is_none()
+}
+fn disk_or_home(dir: &Path) -> bool {
+    disk_root(dir) || dirs::home_dir().is_some_and(|h| canonical(&h) == dir)
+}
 
 /// A folder the system keeps (`dir` canonical): its programs, settings and libraries. Never a
 /// top-level folder, from the sidebar or the command line.
@@ -1121,7 +1158,9 @@ fn system_folder(dir: &Path) -> bool {
 /// A folder too broad to open as a top-level folder: a disk's top, the home folder, or one the
 /// system keeps (`TopFolders::check` says which).
 pub fn too_broad(dir: &Path) -> bool {
-    if disk_root(dir) { return true; }
+    if disk_root(dir) {
+        return true;
+    }
     let dir = canonical(dir);
     disk_or_home(&dir) || system_folder(&dir)
 }
@@ -1503,7 +1542,15 @@ mod tests {
         s.recover_later(&doc("unsaved")).unwrap();
         drop(s);
         let key = new_key();
-        let mut tops = TopFolders::open(vec![TopFolderEntry { key: key.clone(), path: a.to_path_buf(), bookmark: None, added: 0 }], true);
+        let mut tops = TopFolders::open(
+            vec![TopFolderEntry {
+                key: key.clone(),
+                path: a.to_path_buf(),
+                bookmark: None,
+                added: 0,
+            }],
+            true,
+        );
         let s = tops.store(&key).unwrap();
         assert_eq!(s.key(), key);
         let list = s.list();
@@ -1517,9 +1564,19 @@ mod tests {
         );
         drop(tops);
         // Taken over once: the next launch neither restores nor loses anything.
-        let mut tops = TopFolders::open(vec![TopFolderEntry { key: key.clone(), path: a.to_path_buf(), bookmark: None, added: 0 }], true);
+        let mut tops = TopFolders::open(
+            vec![TopFolderEntry {
+                key: key.clone(),
+                path: a.to_path_buf(),
+                bookmark: None,
+                added: 0,
+            }],
+            true,
+        );
         assert_eq!(tops.list().len(), 2);
-        if let Some(d) = crate::app_dirs::data_local() { let _ = crate::vfs::remove_dir_all(under(&d, "quiet-md/recovery").join(&key)); }
+        if let Some(d) = crate::app_dirs::data_local() {
+            let _ = crate::vfs::remove_dir_all(under(&d, "quiet-md/recovery").join(&key));
+        }
     }
 
     /// A list written before the rename (`roots.json`, its `roots`) still reads.
@@ -1545,8 +1602,23 @@ mod tests {
         let ka = app.add(&a).unwrap();
         let kb = app.add(&b).unwrap();
         app.fixed = false;
-        let mut now: Vec<TopFolderEntry> = app.folders.iter().filter(|r| r.key != kb).map(|r| TopFolderEntry { key: r.key.clone(), path: r.path.clone(), bookmark: None, added: 0 }).collect();
-        now.push(TopFolderEntry { key: "from-cli".into(), path: c.to_path_buf(), bookmark: None, added: 0 });
+        let mut now: Vec<TopFolderEntry> = app
+            .folders
+            .iter()
+            .filter(|r| r.key != kb)
+            .map(|r| TopFolderEntry {
+                key: r.key.clone(),
+                path: r.path.clone(),
+                bookmark: None,
+                added: 0,
+            })
+            .collect();
+        now.push(TopFolderEntry {
+            key: "from-cli".into(),
+            path: c.to_path_buf(),
+            bookmark: None,
+            added: 0,
+        });
         let (added, removed) = app.changed_elsewhere(&now);
         assert_eq!(
             (
@@ -1827,7 +1899,18 @@ mod tests {
 
     fn with_picture(title: &str, src: &Path) -> Document {
         let mut d = doc(title);
-        d.blocks.push(crate::model::Block::new(crate::model::BlockKind::Image { src_kind: "src".into(), src: src.to_string_lossy().into_owned(), width: None, height: None, caption: None, crop: None, share: None }, Default::default()));
+        d.blocks.push(crate::model::Block::new(
+            crate::model::BlockKind::Image {
+                src_kind: "src".into(),
+                src: src.to_string_lossy().into_owned(),
+                width: None,
+                height: None,
+                caption: None,
+                crop: None,
+                share: None,
+            },
+            Default::default(),
+        ));
         d
     }
     fn pictures(tops: &mut TopFolders, k: &str, id: &str) -> Vec<String> {
@@ -1985,7 +2068,10 @@ mod tests {
     #[test]
     fn a_rename_through_one_keeps_what_the_other_has() {
         let (o, mut tops, ko, ki) = nested();
-        let (io, ii) = (id_at(&mut tops, &ko, "inner/note.md").unwrap(), id_at(&mut tops, &ki, "note.md").unwrap());
+        let (io, ii) = (
+            id_at(&mut tops, &ko, "inner/note.md").unwrap(),
+            id_at(&mut tops, &ki, "note.md").unwrap(),
+        );
         tops.store(&ki).unwrap().set_pinned(&ii, true).unwrap();
         tops.store(&ko).unwrap().set_pinned(&io, true).unwrap();
         tops.list();
@@ -2045,7 +2131,9 @@ mod tests {
     /// Renamed in the Finder: found by its inode where it turns up, the same id and pin.
     #[test]
     fn a_rename_in_the_finder_keeps_what_it_had() {
-        if !cfg!(any(unix, windows)) { return; }
+        if !cfg!(any(unix, windows)) {
+            return;
+        }
         let (o, mut tops, ko, ki) = nested();
         let ii = id_at(&mut tops, &ki, "note.md").unwrap();
         let top = id_at(&mut tops, &ko, "top.md").unwrap();
@@ -2459,7 +2547,15 @@ mod tests {
         let (a, b) = same_ids("other-device", "00000000-lib-a", "ffffffff-lib-b");
         let list = TopFolders::open(vec![entry("ka", &a), entry("kb", &b)], true).list();
         let mine = ids_by_path(&list, "kb");
-        let mut other = Store::open_as(b.to_path_buf(), "elsewhere", crate::store::Device { id: "other-device".into(), ..Default::default() }).unwrap();
+        let mut other = Store::open_as(
+            b.to_path_buf(),
+            "elsewhere",
+            crate::store::Device {
+                id: "other-device".into(),
+                ..Default::default()
+            },
+        )
+        .unwrap();
         let theirs = other.list();
         assert_eq!(ids_by_path(&theirs, ""), mine);
         assert!(theirs.iter().any(|e| e.title == "one" && e.meta.pinned));

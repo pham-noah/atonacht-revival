@@ -156,9 +156,15 @@ fn titles_of_the_documents() {
 // ------------------------------------------------------------ two devices
 
 /// A device: its library folder and the folder its sync state lives in.
-struct Device { name: &'static str, root: vfs::TestDir, state: vfs::TestDir }
+struct Device {
+    name: &'static str,
+    root: vfs::TestDir,
+    state: vfs::TestDir,
+}
 
-fn temp(what: &str) -> vfs::TestDir { vfs::TestDir::new(&format!("quiet-sync-{what}")) }
+fn temp(what: &str) -> vfs::TestDir {
+    vfs::TestDir::new(&format!("quiet-sync-{what}"))
+}
 
 fn copy_name(name: &str, path: &str) -> String {
     match path.rsplit_once('.') {
@@ -168,11 +174,27 @@ fn copy_name(name: &str, path: &str) -> String {
 }
 
 impl Device {
-    fn new(name: &'static str) -> Self { Device { name, root: temp(name), state: temp(&format!("{name}-state")) } }
-    fn folder(&self) -> Dir { Dir(self.root.to_path_buf()) }
-    fn write(&self, p: &str, s: &str) { self.folder().write(p, s.as_bytes()).unwrap() }
-    fn read(&self, p: &str) -> Option<String> { vfs::read(self.root.join(p)).ok().map(|b| String::from_utf8(b).unwrap()) }
-    fn remove(&self, p: &str) { self.folder().remove(p).unwrap() }
+    fn new(name: &'static str) -> Self {
+        Device {
+            name,
+            root: temp(name),
+            state: temp(&format!("{name}-state")),
+        }
+    }
+    fn folder(&self) -> Dir {
+        Dir(self.root.to_path_buf())
+    }
+    fn write(&self, p: &str, s: &str) {
+        self.folder().write(p, s.as_bytes()).unwrap()
+    }
+    fn read(&self, p: &str) -> Option<String> {
+        vfs::read(self.root.join(p))
+            .ok()
+            .map(|b| String::from_utf8(b).unwrap())
+    }
+    fn remove(&self, p: &str) {
+        self.folder().remove(p).unwrap()
+    }
     fn files(&self) -> BTreeMap<String, String> {
         let f = self.folder();
         f.list()
@@ -1777,22 +1799,38 @@ fn random_lost_answers_never_conflict_with_oneself() {
 fn an_agents_files_are_named_in_the_commit() {
     let (r, a) = (FakeRemote::new(), Device::new("MacBook"));
     let lib = format!("lib-{}", uuid::Uuid::new_v4().simple());
-    a.write(".quiet/format.json", &format!("{{\"format\":6,\"id\":\"{lib}\"}}"));
+    a.write(
+        ".quiet/format.json",
+        &format!("{{\"format\":6,\"id\":\"{lib}\"}}"),
+    );
     a.sync(&r);
     crate::writers::watch(&a.root, &lib);
-    crate::provenance::as_actor(crate::provenance::Actor::new(crate::provenance::ActorKind::Cli, "Claude Code"), || {
-        a.write("周报.xml", "1");
-        a.write("计划.xml", "1");
-        crate::writers::flush(&a.root);
-    });
+    crate::provenance::as_actor(
+        crate::provenance::Actor::new(crate::provenance::ActorKind::Cli, "Claude Code"),
+        || {
+            a.write("周报.xml", "1");
+            a.write("计划.xml", "1");
+            crate::writers::flush(&a.root);
+        },
+    );
     a.write("我的.xml", "1");
     crate::writers::flush(&a.root);
     a.sync(&r);
     let m = r.messages().last().unwrap().clone();
     let by = crate::writers::parse(&m);
     assert_eq!(by.len(), 1, "{m}");
-    assert_eq!((by[0].0.as_str(), by[0].1.as_str(), by[0].2.clone()), ("Claude Code", crate::writers::batch().as_str(), vec!["周报.xml".to_string(), "计划.xml".to_string()]));
-    assert!(crate::writers::load(&lib).is_empty(), "the commit took the notes it carried");
+    assert_eq!(
+        (by[0].0.as_str(), by[0].1.as_str(), by[0].2.clone()),
+        (
+            "Claude Code",
+            crate::writers::batch().as_str(),
+            vec!["周报.xml".to_string(), "计划.xml".to_string()]
+        )
+    );
+    assert!(
+        crate::writers::load(&lib).is_empty(),
+        "the commit took the notes it carried"
+    );
     // Another device's files, written by sync, are nobody's here.
     let b = Device::new("iPad");
     b.sync(&r);

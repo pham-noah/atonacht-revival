@@ -9,21 +9,36 @@ use std::path::Path;
 
 /// File names an HTML page has, in any case.
 pub fn is_html_name(name: &str) -> bool {
-    name.rsplit_once('.').filter(|(s, _)| !s.is_empty()).is_some_and(|(_, e)| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"))
+    name.rsplit_once('.')
+        .filter(|(s, _)| !s.is_empty())
+        .is_some_and(|(_, e)| e.eq_ignore_ascii_case("html") || e.eq_ignore_ascii_case("htm"))
 }
 
 /// `text` (an HTML file named `name` in `dir`) as a page to read.
 pub fn read(text: &str, name: &str, dir: Option<&Path>) -> Document {
-    let mut doc = Document { blocks: crate::paste::html_to_blocks_in(text, dir), ..Default::default() };
-    let title = title_of(text).unwrap_or_else(|| name.rsplit_once('.').map_or(name, |(s, _)| s).to_string());
+    let mut doc = Document {
+        blocks: crate::paste::html_to_blocks_in(text, dir),
+        ..Default::default()
+    };
+    let title = title_of(text)
+        .unwrap_or_else(|| name.rsplit_once('.').map_or(name, |(s, _)| s).to_string());
     doc.title = RichText::plain(&title);
     doc.for_each_block_mut(|b| {
-        let BlockKind::Image { src, caption, .. } = &mut b.kind else { return };
+        let BlockKind::Image { src, caption, .. } = &mut b.kind else {
+            return;
+        };
         let s = src.trim().to_string();
         if s.contains("://") || s.starts_with("//") {
             // from the web: a link to the picture, never fetched
-            let words = caption.clone().filter(|c| !c.trim().is_empty()).unwrap_or_else(|| s.clone());
-            let link = if s.starts_with("//") { format!("https:{s}") } else { s };
+            let words = caption
+                .clone()
+                .filter(|c| !c.trim().is_empty())
+                .unwrap_or_else(|| s.clone());
+            let link = if s.starts_with("//") {
+                format!("https:{s}")
+            } else {
+                s
+            };
             let mut text = RichText::plain(&words);
             text.update_marks(0..words.len(), |m| m.link = Some(link.clone()));
             b.kind = BlockKind::Text;
@@ -39,7 +54,10 @@ fn title_of(text: &str) -> Option<String> {
     let open = lower.find("<title")?;
     let start = open + lower[open..].find('>')? + 1;
     let end = start + lower[start..].find("</title")?;
-    let t: String = crate::paste::html_to_blocks(&format!("<p>{}</p>", &text[start..end])).first().map(|b| b.text.text.clone()).unwrap_or_default();
+    let t: String = crate::paste::html_to_blocks(&format!("<p>{}</p>", &text[start..end]))
+        .first()
+        .map(|b| b.text.text.clone())
+        .unwrap_or_default();
     let t = t.split_whitespace().collect::<Vec<_>>().join(" ");
     (!t.is_empty()).then_some(t)
 }
@@ -58,15 +76,36 @@ mod tests {
             <img src=\"img/a%20b.png\"><iframe src=\"https://evil.example\"></iframe><ul><li>一</li></ul></body></html>";
         let doc = read(src, "spec.html", Some(&d));
         assert_eq!(doc.title.text, "设计 & 说明");
-        let all: String = doc.blocks.iter().map(|b| b.text.text.as_str()).collect::<Vec<_>>().join("|");
-        assert!(!all.contains("alert") && !all.contains("color:red") && !all.contains("evil"), "{all}");
-        assert!(doc.blocks.iter().any(|b| b.kind == BlockKind::Heading { level: 1, seq_auto: false } && b.text.text == "概览"));
+        let all: String = doc
+            .blocks
+            .iter()
+            .map(|b| b.text.text.as_str())
+            .collect::<Vec<_>>()
+            .join("|");
+        assert!(
+            !all.contains("alert") && !all.contains("color:red") && !all.contains("evil"),
+            "{all}"
+        );
+        assert!(doc.blocks.iter().any(|b| b.kind
+            == BlockKind::Heading {
+                level: 1,
+                seq_auto: false
+            }
+            && b.text.text == "概览"));
         // the picture from the web is a link to it, not an image to load
         let remote = doc.blocks.iter().find(|b| b.text.text == "远程图").unwrap();
-        assert_eq!((&remote.kind, remote.text.runs[0].marks.link.as_deref()), (&BlockKind::Text, Some("https://cdn.example.com/x.png")));
+        assert_eq!(
+            (&remote.kind, remote.text.runs[0].marks.link.as_deref()),
+            (&BlockKind::Text, Some("https://cdn.example.com/x.png"))
+        );
         assert!(doc.blocks.iter().any(|b| matches!(&b.kind, BlockKind::Image { src, .. } if src == &d.join("img/a b.png").to_string_lossy())));
         assert_eq!(read("<p>x</p>", "笔记.HTML", None).title.text, "笔记");
-        assert!(is_html_name("a.HTM") && is_html_name("b.html") && !is_html_name(".html") && !is_html_name("c.xhtml"));
+        assert!(
+            is_html_name("a.HTM")
+                && is_html_name("b.html")
+                && !is_html_name(".html")
+                && !is_html_name("c.xhtml")
+        );
         let _ = std::fs::remove_dir_all(&d);
     }
 }

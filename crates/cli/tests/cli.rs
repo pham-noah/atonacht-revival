@@ -1,12 +1,11 @@
 //! The `quiet` binary against libraries made in temporary folders.
 
+use fdl_core::vfs::TestDir;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
-use fdl_core::vfs::TestDir;
 
 use fdl_core::model::{Document, RichText};
 use fdl_core::store::Store;
-
 
 /// A fresh library holding `docs` (title, Markdown body).
 /// Inside a folder of its own, so what goes beside it (`with_extension`: a usage file, sources) goes with it.
@@ -389,7 +388,13 @@ fn the_sandbox_has_no_files_or_network() {
 fn reads_a_data_table() {
     let lib = library(&[]);
     let mut store = Store::open_at(lib.to_path_buf()).unwrap();
-    store.create_table_in("Books", &fdl_core::table::Base::blank_named(0, "Shelf", "Column"), None).unwrap();
+    store
+        .create_table_in(
+            "Books",
+            &fdl_core::table::Base::blank_named(0, "Shelf", "Column"),
+            None,
+        )
+        .unwrap();
     drop(store);
     let t = json(&lib, &["table", "Books"]);
     assert_eq!(t["table"], "Shelf");
@@ -669,7 +674,49 @@ fn path_prints_the_file_and_takes_it_back() {
 #[test]
 fn every_command_has_help() {
     let lib = library(&[]);
-    for c in ["ls", "find", "outline", "read", "blocks", "links", "path", "check", "new", "mkdir", "insert", "replace", "delete", "move", "set", "rename", "mv", "rm", "table", "board", "history", "restore", "trash", "untrash", "import", "run", "call", "mcp", "guide", "folders", "open", "duplicate", "pin", "replace-text", "tidy-spacing", "settings", "assets", "info", "props", "export", "batch"] {
+    for c in [
+        "ls",
+        "find",
+        "outline",
+        "read",
+        "blocks",
+        "links",
+        "path",
+        "check",
+        "new",
+        "mkdir",
+        "insert",
+        "replace",
+        "delete",
+        "move",
+        "set",
+        "rename",
+        "mv",
+        "rm",
+        "table",
+        "board",
+        "history",
+        "restore",
+        "trash",
+        "untrash",
+        "import",
+        "run",
+        "call",
+        "mcp",
+        "guide",
+        "folders",
+        "open",
+        "duplicate",
+        "pin",
+        "replace-text",
+        "tidy-spacing",
+        "settings",
+        "assets",
+        "info",
+        "props",
+        "export",
+        "batch",
+    ] {
         let out = ok(&lib, &["help", c]);
         assert!(out.starts_with(&format!("atonacht-cli {c}")), "{c}: {out}");
     }
@@ -960,11 +1007,12 @@ fn the_guide_is_the_skills_reference() {
     );
 }
 
-
-
 /// Two top-level folders, as the app keeps them: folders `Work` and `Personal` and a
 /// `folders.json` of their own (`QUIET_MD_FOLDERS`, so this computer's list is untouched).
-fn two_folders(work: &[(&str, &str)], personal: &[(&str, &str)]) -> (PathBuf, PathBuf, PathBuf, TestDir) {
+fn two_folders(
+    work: &[(&str, &str)],
+    personal: &[(&str, &str)],
+) -> (PathBuf, PathBuf, PathBuf, TestDir) {
     let (mut dirs, file, base) = top_folders(&[("Work", work), ("Personal", personal)]);
     (dirs.remove(0), dirs.remove(0), file, base)
 }
@@ -1029,7 +1077,13 @@ fn folders_json(file: &Path, args: &[&str]) -> serde_json::Value {
 
 #[test]
 fn paths_start_at_the_top_folders() {
-    let (work, personal, file, _base) = two_folders(&[("Plan", PLAN), ("Budget", "Rent and food.")], &[("Plan", "# Garden\nPlant the tomatoes."), ("Recipes", "Bread: flour, water, salt.")]);
+    let (work, personal, file, _base) = two_folders(
+        &[("Plan", PLAN), ("Budget", "Rent and food.")],
+        &[
+            ("Plan", "# Garden\nPlant the tomatoes."),
+            ("Recipes", "Bread: flour, water, salt."),
+        ],
+    );
     // `ls` alone: the top-level folders; their paths are where every path starts.
     let tops = folders_json(&file, &["ls"]);
     let names: Vec<&str> = tops

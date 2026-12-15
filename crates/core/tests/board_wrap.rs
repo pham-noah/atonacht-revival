@@ -30,41 +30,97 @@ mod board {
     const RED: &str = "#e03131";
 
     /// The board under test: its elements, app state and wrap memory.
-    struct H { els: Vec<Element>, a: AppState, mem: WrapMemory }
+    struct H {
+        els: Vec<Element>,
+        a: AppState,
+        mem: WrapMemory,
+    }
 
     impl H {
-        fn new(els: Vec<Element>) -> H { reseed(1); fix_timestamp(Some(1)); H { els, a: AppState::default(), mem: WrapMemory::default() } }
-        fn get(&self, id: &str) -> &Element { self.els.iter().find(|e| e.id == id).unwrap_or_else(|| panic!("no {id}")) }
-        fn text(&self, id: &str) -> &TextData { self.get(id).text().unwrap() }
-        fn container(&self, id: &str) -> Option<String> { self.text(id).container_id.clone() }
+        fn new(els: Vec<Element>) -> H {
+            reseed(1);
+            fix_timestamp(Some(1));
+            H {
+                els,
+                a: AppState::default(),
+                mem: WrapMemory::default(),
+            }
+        }
+        fn get(&self, id: &str) -> &Element {
+            self.els
+                .iter()
+                .find(|e| e.id == id)
+                .unwrap_or_else(|| panic!("no {id}"))
+        }
+        fn text(&self, id: &str) -> &TextData {
+            self.get(id).text().unwrap()
+        }
+        fn container(&self, id: &str) -> Option<String> {
+            self.text(id).container_id.clone()
+        }
         fn select(&mut self, ids: &[&str]) {
             self.a.selected_element_ids = ids.iter().map(|s| s.to_string()).collect();
             self.mem.observe(&self.a.selected_element_ids);
         }
-        fn selected(&self) -> Vec<String> { self.a.selected_element_ids.iter().cloned().collect() }
+        fn selected(&self) -> Vec<String> {
+            self.a.selected_element_ids.iter().cloned().collect()
+        }
         fn apply(&mut self, r: ActionResult) {
-            if let Some(e) = r.elements { self.els = e; }
-            if let Some(a) = r.app_state { self.a = a; }
+            if let Some(e) = r.elements {
+                self.els = e;
+            }
+            if let Some(a) = r.app_state {
+                self.a = a;
+            }
             self.mem.observe(&self.a.selected_element_ids);
         }
-        fn w(&mut self) { let r = action_toggle_wrap(&self.els, &self.a, &mut self.mem, M, &NO_BINDING_HOOKS); self.apply(r); }
+        fn w(&mut self) {
+            let r = action_toggle_wrap(&self.els, &self.a, &mut self.mem, M, &NO_BINDING_HOOKS);
+            self.apply(r);
+        }
         /// `dragBy`: the element moves (the app's drag; `frame`: where it lands).
         fn drag(&mut self, id: &str, dx: f64, dy: f64, frame: Option<&str>) {
             let e = self.els.iter_mut().find(|e| e.id == id).unwrap();
             (e.x, e.y) = (e.x + dx, e.y + dy);
-            if let Some(f) = frame { e.frame_id = Some(f.into()); }
+            if let Some(f) = frame {
+                e.frame_id = Some(f.into());
+            }
             e.version += 1;
         }
         fn convert(&mut self, next: Option<ConvertibleType>, back: bool, cache: &ConversionCache) {
-            let sel: Vec<Element> = self.els.iter().filter(|e| self.a.selected_element_ids.contains(&e.id)).cloned().collect();
+            let sel: Vec<Element> = self
+                .els
+                .iter()
+                .filter(|e| self.a.selected_element_ids.contains(&e.id))
+                .cloned()
+                .collect();
             let refs: Vec<&Element> = sel.iter().collect();
             let t = get_conversion_type_from_elements(&refs);
-            let r = convert_element_types(&self.els, &self.a, t, next, back, cache, M, &NO_BINDING_HOOKS);
+            let r = convert_element_types(
+                &self.els,
+                &self.a,
+                t,
+                next,
+                back,
+                cache,
+                M,
+                &NO_BINDING_HOOKS,
+            );
             self.apply(r);
         }
     }
 
-    fn opts(id: &str, x: f64, y: f64, w: f64, h: f64) -> ElementOpts { ElementOpts { id: Some(id.into()), x, y, width: w, height: h, seed: Some(1), ..Default::default() } }
+    fn opts(id: &str, x: f64, y: f64, w: f64, h: f64) -> ElementOpts {
+        ElementOpts {
+            id: Some(id.into()),
+            x,
+            y,
+            width: w,
+            height: h,
+            seed: Some(1),
+            ..Default::default()
+        }
+    }
     /// `API.createElement` of a shape (100 × 100 by default).
     fn shape(ty: ElementType, id: &str, x: f64, y: f64, w: f64, h: f64) -> Element {
         match ty {
@@ -74,33 +130,68 @@ mod board {
     }
     fn arrow(id: &str, x: f64, y: f64, points: Vec<[f64; 2]>) -> Element {
         let (w, h) = get_size_from_points(&points);
-        new_arrow_element(opts(id, x, y, w, h), points, None, Some(Arrowhead::Arrow), false, None)
+        new_arrow_element(
+            opts(id, x, y, w, h),
+            points,
+            None,
+            Some(Arrowhead::Arrow),
+            false,
+            None,
+        )
     }
     fn line(id: &str, x: f64, y: f64, points: Vec<[f64; 2]>) -> Element {
         let (w, h) = get_size_from_points(&points);
         new_linear_element(opts(id, x, y, w, h), points, None)
     }
-    fn text(id: &str, x: f64, y: f64, s: &str, f: impl FnOnce(&mut TextOpts, &mut ElementOpts)) -> Element {
-        let mut t = TextOpts { text: s.into(), font_size: Some(20.), font_family: Some(DEFAULT_FONT_FAMILY), ..Default::default() };
+    fn text(
+        id: &str,
+        x: f64,
+        y: f64,
+        s: &str,
+        f: impl FnOnce(&mut TextOpts, &mut ElementOpts),
+    ) -> Element {
+        let mut t = TextOpts {
+            text: s.into(),
+            font_size: Some(20.),
+            font_family: Some(DEFAULT_FONT_FAMILY),
+            ..Default::default()
+        };
         let mut o = opts(id, x, y, 0., 0.);
         f(&mut t, &mut o);
         new_text_element(t, o, M)
     }
-    fn bound(items: &[(&str, BoundType)]) -> Option<Vec<BoundElement>> { Some(items.iter().map(|(id, k)| BoundElement { id: id.to_string(), kind: *k }).collect()) }
+    fn bound(items: &[(&str, BoundType)]) -> Option<Vec<BoundElement>> {
+        Some(
+            items
+                .iter()
+                .map(|(id, k)| BoundElement {
+                    id: id.to_string(),
+                    kind: *k,
+                })
+                .collect(),
+        )
+    }
 
     /// `createLabeled`: a 200 × 100 container with its label.
     fn labeled(ty: ElementType, id: &str, b: Option<Vec<BoundElement>>) -> [Element; 2] {
         let mut c = shape(ty, id, 0., 0., 200., 100.);
         let lid = format!("{id}-label");
         c.bound_elements = b.or_else(|| bound(&[(&lid, BoundType::Text)]));
-        let l = text(&lid, 50., 40., id, |t, _| { t.container_id = Some(id.into()); t.text_align = Some(TextAlign::Center); t.vertical_align = Some(VerticalAlign::Middle); });
+        let l = text(&lid, 50., 40., id, |t, _| {
+            t.container_id = Some(id.into());
+            t.text_align = Some(TextAlign::Center);
+            t.vertical_align = Some(VerticalAlign::Middle);
+        });
         [c, l]
     }
 
     /// `API.createLabeledArrow`.
     fn labeled_arrow() -> [Element; 2] {
         let mut a = arrow("arrow", 0., 0., vec![[0., 0.], [100., 100.]]);
-        let l = text("label", 0., 0., "label", |t, o| { t.container_id = Some("arrow".into()); (o.width, o.height) = (50., 20.); });
+        let l = text("label", 0., 0., "label", |t, o| {
+            t.container_id = Some("arrow".into());
+            (o.width, o.height) = (50., 20.);
+        });
         a.bound_elements = bound(&[("label", BoundType::Text)]);
         [a, l]
     }
@@ -111,7 +202,10 @@ mod board {
 
     #[test]
     fn binds_a_text_to_the_selected_container() {
-        let mut h = H::new(vec![shape(ElementType::Rectangle, "rect", 0., 0., 100., 100.), text("text", 300., 0., "text", |_, _| {})]);
+        let mut h = H::new(vec![
+            shape(ElementType::Rectangle, "rect", 0., 0., 100., 100.),
+            text("text", 300., 0., "text", |_, _| {}),
+        ]);
         h.select(&["rect", "text"]);
         h.w();
         assert_eq!(h.container("text").as_deref(), Some("rect"));
@@ -120,23 +214,40 @@ mod board {
 
     #[test]
     fn binds_a_text_to_the_selected_arrow_selecting_the_arrow_to_edit() {
-        let mut h = H::new(vec![arrow("arrow", 0., 0., vec![[0., 0.], [100., 100.]]), text("text", 300., 0., "text", |_, _| {})]);
+        let mut h = H::new(vec![
+            arrow("arrow", 0., 0., vec![[0., 0.], [100., 100.]]),
+            text("text", 300., 0., "text", |_, _| {}),
+        ]);
         h.select(&["arrow", "text"]);
         h.w();
         assert_eq!(h.container("text").as_deref(), Some("arrow"));
-        assert_eq!(h.a.selected_linear_element.as_ref().map(|s| s.element_id.as_str()), Some("arrow"));
+        assert_eq!(
+            h.a.selected_linear_element
+                .as_ref()
+                .map(|s| s.element_id.as_str()),
+            Some("arrow")
+        );
     }
 
     #[test]
     fn wraps_a_text_in_a_default_rectangle_of_the_texts_color() {
-        let mut h = H::new(vec![text("text", 0., 0., "text", |_, o| o.stroke_color = BLUE.into())]);
+        let mut h = H::new(vec![text("text", 0., 0., "text", |_, o| {
+            o.stroke_color = BLUE.into()
+        })]);
         h.select(&["text"]);
         h.a.current_item_stroke_color = RED.into();
         h.a.current_item_background_color = "#ffec99".into();
         h.a.current_item_stroke_style = StrokeStyle::Dashed;
         h.w();
         let c = h.get(&h.container("text").unwrap());
-        assert_eq!((c.stroke_color.as_str(), c.background_color.as_str(), c.stroke_style), (BLUE, "transparent", StrokeStyle::Solid));
+        assert_eq!(
+            (
+                c.stroke_color.as_str(),
+                c.background_color.as_str(),
+                c.stroke_style
+            ),
+            (BLUE, "transparent", StrokeStyle::Solid)
+        );
     }
 
     #[test]
@@ -159,7 +270,10 @@ mod board {
 
     #[test]
     fn unwraps_a_text_as_it_rendered_at_a_fixed_width() {
-        let mut h = H::new(vec![shape(ElementType::Rectangle, "rect", 0., 0., 120., 100.), text("text", 300., 0., "a label long enough to wrap", |_, _| {})]);
+        let mut h = H::new(vec![
+            shape(ElementType::Rectangle, "rect", 0., 0., 120., 100.),
+            text("text", 300., 0., "a label long enough to wrap", |_, _| {}),
+        ]);
         h.select(&["rect", "text"]);
         h.w();
         let (width, wrapped) = (h.get("text").width, h.text("text").text.clone());
@@ -167,29 +281,68 @@ mod board {
         h.select(&["rect"]);
         h.w();
         let t = h.text("text");
-        assert_eq!((t.container_id.clone(), t.auto_resize, h.get("text").width, t.text.clone()), (None, false, width, wrapped));
+        assert_eq!(
+            (
+                t.container_id.clone(),
+                t.auto_resize,
+                h.get("text").width,
+                t.text.clone()
+            ),
+            (None, false, width, wrapped)
+        );
         h.w();
-        assert_eq!((h.container("text").as_deref(), h.text("text").auto_resize), (Some("rect"), true));
+        assert_eq!(
+            (h.container("text").as_deref(), h.text("text").auto_resize),
+            (Some("rect"), true)
+        );
     }
 
     #[test]
     fn brings_back_the_unwrapped_containers_arrows_included() {
-        let [d, l] = labeled(ElementType::Diamond, "diamond", bound(&[("diamond-label", BoundType::Text), ("arrow", BoundType::Arrow)]));
+        let [d, l] = labeled(
+            ElementType::Diamond,
+            "diamond",
+            bound(&[
+                ("diamond-label", BoundType::Text),
+                ("arrow", BoundType::Arrow),
+            ]),
+        );
         let mut a = arrow("arrow", 100., 400., vec![[0., 0.], [0., -300.]]);
-        let end = FixedPointBinding { element_id: "diamond".into(), fixed_point: [0.5, 1.], mode: BindMode::Orbit };
+        let end = FixedPointBinding {
+            element_id: "diamond".into(),
+            fixed_point: [0.5, 1.],
+            mode: BindMode::Orbit,
+        };
         a.linear_mut().unwrap().end_binding = Some(end.clone());
         let mut h = H::new(vec![d, l, a]);
         h.select(&["diamond"]);
         h.w();
         assert!(h.get("diamond").is_deleted);
-        assert_eq!(h.get("arrow").linear().unwrap().end_binding.as_ref().map(|b| b.element_id.as_str()), Some("diamond-label"));
-        assert_eq!(h.get("diamond-label").bound_elements, bound(&[("arrow", BoundType::Arrow)]));
+        assert_eq!(
+            h.get("arrow")
+                .linear()
+                .unwrap()
+                .end_binding
+                .as_ref()
+                .map(|b| b.element_id.as_str()),
+            Some("diamond-label")
+        );
+        assert_eq!(
+            h.get("diamond-label").bound_elements,
+            bound(&[("arrow", BoundType::Arrow)])
+        );
         assert_eq!(h.selected(), ["diamond-label"]);
         h.w();
         assert!(!h.get("diamond").is_deleted);
         assert_eq!(h.container("diamond-label").as_deref(), Some("diamond"));
         assert_eq!(h.get("arrow").linear().unwrap().end_binding, Some(end));
-        assert_eq!(h.get("diamond").bound_elements, bound(&[("diamond-label", BoundType::Text), ("arrow", BoundType::Arrow)]));
+        assert_eq!(
+            h.get("diamond").bound_elements,
+            bound(&[
+                ("diamond-label", BoundType::Text),
+                ("arrow", BoundType::Arrow)
+            ])
+        );
         assert_eq!(h.get("diamond-label").bound_elements, None);
         assert_eq!(h.selected(), ["diamond"]);
     }
@@ -213,14 +366,20 @@ mod board {
         let [a, l] = labeled_arrow();
         let mut h = H::new(vec![a, l]);
         h.select(&["arrow"]);
-        h.a.selected_linear_element = Some(SelectedLinearElement { element_id: "arrow".into(), is_editing: true });
+        h.a.selected_linear_element = Some(SelectedLinearElement {
+            element_id: "arrow".into(),
+            is_editing: true,
+        });
         h.w();
         assert_eq!(h.a.selected_linear_element, None);
     }
 
     #[test]
     fn brings_a_note_back_with_the_labels_font_size_and_color() {
-        let mut h = H::new(vec![shape(ElementType::StickyNote, "note", 0., 0., 200., 200.), text("text", 0., 0., "note", |_, _| {})]);
+        let mut h = H::new(vec![
+            shape(ElementType::StickyNote, "note", 0., 0., 200., 200.),
+            text("text", 0., 0., "note", |_, _| {}),
+        ]);
         h.select(&["note", "text"]);
         h.w();
         assert_eq!(h.text("text").base_font_size, Some(20.));
@@ -232,7 +391,14 @@ mod board {
         h.apply(r);
         h.w();
         let t = h.text("text");
-        assert_eq!((t.container_id.as_deref(), t.base_font_size, h.get("text").stroke_color.as_str()), (Some("note"), Some(36.), RED));
+        assert_eq!(
+            (
+                t.container_id.as_deref(),
+                t.base_font_size,
+                h.get("text").stroke_color.as_str()
+            ),
+            (Some("note"), Some(36.), RED)
+        );
         assert_eq!(h.get("note").stroke_color, RED);
     }
 
@@ -273,7 +439,11 @@ mod board {
         h.apply(r);
         h.drag("rect-label", 100., 50., None);
         h.w();
-        assert!((h.get("rect").x - 100.).abs() < 0.5 && (h.get("rect").y - 50.).abs() < 0.5, "{:?}", (h.get("rect").x, h.get("rect").y));
+        assert!(
+            (h.get("rect").x - 100.).abs() < 0.5 && (h.get("rect").y - 50.).abs() < 0.5,
+            "{:?}",
+            (h.get("rect").x, h.get("rect").y)
+        );
     }
 
     #[test]
@@ -296,9 +466,15 @@ mod board {
         let mut r = shape(ElementType::Rectangle, "rect", 300., 0., 100., 100.);
         r.bound_elements = bound(&[("arrow", BoundType::Arrow)]);
         let mut a = arrow("arrow", 0., 50., vec![[0., 0.], [295., 0.]]);
-        a.linear_mut().unwrap().end_binding = Some(FixedPointBinding { element_id: "rect".into(), fixed_point: [0., 0.5], mode: BindMode::Orbit });
+        a.linear_mut().unwrap().end_binding = Some(FixedPointBinding {
+            element_id: "rect".into(),
+            fixed_point: [0., 0.5],
+            mode: BindMode::Orbit,
+        });
         a.bound_elements = bound(&[("label", BoundType::Text)]);
-        let l = text("label", 120., 40., "label", |t, _| t.container_id = Some("arrow".into()));
+        let l = text("label", 120., 40., "label", |t, _| {
+            t.container_id = Some("arrow".into())
+        });
         let mut h = H::new(vec![r, a, l]);
         h.select(&["arrow"]);
         h.w();
@@ -307,13 +483,27 @@ mod board {
         let a = h.get("arrow");
         assert_eq!((a.is_deleted, a.x), (false, 0.));
         assert_eq!(h.container("label").as_deref(), Some("arrow"));
-        assert_eq!(h.get("rect").bound_elements, bound(&[("arrow", BoundType::Arrow)]));
+        assert_eq!(
+            h.get("rect").bound_elements,
+            bound(&[("arrow", BoundType::Arrow)])
+        );
     }
 
     /// `createFrameWithChildren`.
     fn frame_with_children() -> H {
         let frame = new_frame_element(opts("frame", 0., 0., 500., 500.), None);
-        let kids = ["a", "b"].iter().enumerate().map(|(i, id)| { let mut e = shape(ElementType::Rectangle, id, 50. + i as f64 * 200., 50., 100., 100.); e.frame_id = Some("frame".into()); e });
+        let kids = ["a", "b"].iter().enumerate().map(|(i, id)| {
+            let mut e = shape(
+                ElementType::Rectangle,
+                id,
+                50. + i as f64 * 200.,
+                50.,
+                100.,
+                100.,
+            );
+            e.frame_id = Some("frame".into());
+            e
+        });
         H::new(kids.chain([frame]).collect())
     }
 
@@ -323,7 +513,10 @@ mod board {
         h.select(&["frame", "a", "b"]);
         h.w();
         assert!(h.get("frame").is_deleted);
-        assert_eq!((h.get("a").frame_id.clone(), h.get("b").frame_id.clone()), (None, None));
+        assert_eq!(
+            (h.get("a").frame_id.clone(), h.get("b").frame_id.clone()),
+            (None, None)
+        );
         assert_eq!(h.selected(), ["a", "b"]);
     }
 
@@ -354,7 +547,10 @@ mod board {
     fn frames_drops_the_point_editor_of_an_arrow_it_frames() {
         let mut h = H::new(vec![arrow("arrow", 0., 0., vec![[0., 0.], [100., 100.]])]);
         h.select(&["arrow"]);
-        h.a.selected_linear_element = Some(SelectedLinearElement { element_id: "arrow".into(), is_editing: false });
+        h.a.selected_linear_element = Some(SelectedLinearElement {
+            element_id: "arrow".into(),
+            is_editing: false,
+        });
         h.w();
         assert!(h.get("arrow").frame_id.is_some());
         assert_eq!(h.a.selected_linear_element, None);
@@ -362,7 +558,10 @@ mod board {
 
     #[test]
     fn frames_leaves_several_frames_be() {
-        let frames = vec![new_frame_element(opts("frame0", 0., 0., 100., 100.), None), new_frame_element(opts("frame1", 600., 0., 100., 100.), None)];
+        let frames = vec![
+            new_frame_element(opts("frame0", 0., 0., 100., 100.), None),
+            new_frame_element(opts("frame1", 600., 0., 100., 100.), None),
+        ];
         let mut h = H::new(frames.clone());
         h.select(&["frame0", "frame1"]);
         h.w();
@@ -371,13 +570,27 @@ mod board {
 
     #[test]
     fn frames_wraps_shapes_with_padding_and_an_image_edge_to_edge() {
-        let mut h = H::new(vec![shape(ElementType::Rectangle, "r", 100., 100., 100., 100.)]);
+        let mut h = H::new(vec![shape(
+            ElementType::Rectangle,
+            "r",
+            100.,
+            100.,
+            100.,
+            100.,
+        )]);
         h.select(&["r"]);
         h.w();
         let f = h.get(&h.get("r").frame_id.clone().unwrap()).clone();
         assert_eq!((f.x, f.y, f.width), (84., 84., 132.));
-        h.els.push(new_image_element(opts("img", 400., 100., 300., 200.), None, None, None, None));
-        h.els.push(shape(ElementType::Rectangle, "mark", 450., 150., 50., 50.));
+        h.els.push(new_image_element(
+            opts("img", 400., 100., 300., 200.),
+            None,
+            None,
+            None,
+            None,
+        ));
+        h.els
+            .push(shape(ElementType::Rectangle, "mark", 450., 150., 50., 50.));
         h.select(&["img", "mark"]);
         h.w();
         let f = h.get(&h.get("img").frame_id.clone().unwrap());
@@ -400,14 +613,23 @@ mod board {
     #[test]
     fn recalculates_roundness_type_when_switching_between_generic_shapes() {
         let mut r = shape(ElementType::Rectangle, "r", 0., 0., 100., 100.);
-        r.roundness = Some(Roundness { kind: roundness::ADAPTIVE_RADIUS, value: None });
+        r.roundness = Some(Roundness {
+            kind: roundness::ADAPTIVE_RADIUS,
+            value: None,
+        });
         let mut h = H::new(vec![r]);
         h.select(&["r"]);
         let cache = ConversionCache::default();
         h.convert(Some(ConvertibleType::Diamond), false, &cache);
-        assert_eq!((h.els[0].ty(), h.els[0].roundness.map(|r| r.kind)), (ElementType::Diamond, Some(roundness::PROPORTIONAL_RADIUS)));
+        assert_eq!(
+            (h.els[0].ty(), h.els[0].roundness.map(|r| r.kind)),
+            (ElementType::Diamond, Some(roundness::PROPORTIONAL_RADIUS))
+        );
         h.convert(Some(ConvertibleType::Rectangle), false, &cache);
-        assert_eq!((h.els[0].ty(), h.els[0].roundness.map(|r| r.kind)), (ElementType::Rectangle, Some(roundness::ADAPTIVE_RADIUS)));
+        assert_eq!(
+            (h.els[0].ty(), h.els[0].roundness.map(|r| r.kind)),
+            (ElementType::Rectangle, Some(roundness::ADAPTIVE_RADIUS))
+        );
     }
 
     #[test]
@@ -416,15 +638,30 @@ mod board {
             (ElementType::Rectangle, ConvertibleType::Diamond, [1., 0.25]),
             (ElementType::Rectangle, ConvertibleType::Ellipse, [1., 0.1]),
             (ElementType::Ellipse, ConvertibleType::Rectangle, [0.9, 0.2]),
-            (ElementType::Diamond, ConvertibleType::Rectangle, [0.75, 0.25]),
+            (
+                ElementType::Diamond,
+                ConvertibleType::Rectangle,
+                [0.75, 0.25],
+            ),
         ];
         for elbowed in [false, true] {
             for (from, to, fixed_point) in cases {
                 let mut s = shape(from, "s", 0., 0., 200., 200.);
                 s.bound_elements = bound(&[("a", BoundType::Arrow)]);
                 let (w, hh) = get_size_from_points(&[[0., 0.], [-200., 0.]]);
-                let mut a = new_arrow_element(opts("a", 400., 50., w, hh), vec![[0., 0.], [-200., 0.]], None, Some(Arrowhead::Arrow), elbowed, None);
-                a.linear_mut().unwrap().end_binding = Some(FixedPointBinding { element_id: "s".into(), fixed_point, mode: BindMode::Orbit });
+                let mut a = new_arrow_element(
+                    opts("a", 400., 50., w, hh),
+                    vec![[0., 0.], [-200., 0.]],
+                    None,
+                    Some(Arrowhead::Arrow),
+                    elbowed,
+                    None,
+                );
+                a.linear_mut().unwrap().end_binding = Some(FixedPointBinding {
+                    element_id: "s".into(),
+                    fixed_point,
+                    mode: BindMode::Orbit,
+                });
                 let mut h = H::new(vec![s, a]);
                 h.select(&["s"]);
                 h.convert(Some(to), false, &ConversionCache::default());
@@ -434,7 +671,10 @@ mod board {
                 let end = [a.x + p[p.len() - 1][0], a.y + p[p.len() - 1][1]];
                 let scene = Scene::new(h.els.clone());
                 let d = distance_to_element(&h.els[0], &scene, end);
-                assert!(d <= get_binding_gap(h.els[0].stroke_width) + 1., "elbowed={elbowed} {from:?} -> {to:?}: {d}");
+                assert!(
+                    d <= get_binding_gap(h.els[0].stroke_width) + 1.,
+                    "elbowed={elbowed} {from:?} -> {to:?}: {d}"
+                );
             }
         }
     }
@@ -445,44 +685,87 @@ mod board {
 
     #[test]
     fn tab_cycles_through_the_family_and_back() {
-        let mut h = H::new(vec![shape(ElementType::Rectangle, "r", 0., 0., 100., 100.), line("l", 0., 200., vec![[0., 0.], [100., 50.]])]);
+        let mut h = H::new(vec![
+            shape(ElementType::Rectangle, "r", 0., 0., 100., 100.),
+            line("l", 0., 200., vec![[0., 0.], [100., 50.]]),
+        ]);
         h.select(&["r", "l"]);
         h.a.active_tool.ty = ToolType::Rectangle;
         let cache = ConversionCache::default();
         // generic wins; the line is left be
-        for ty in [ElementType::Diamond, ElementType::Ellipse, ElementType::Rectangle] { h.convert(None, false, &cache); assert_eq!(h.get("r").ty(), ty); }
+        for ty in [
+            ElementType::Diamond,
+            ElementType::Ellipse,
+            ElementType::Rectangle,
+        ] {
+            h.convert(None, false, &cache);
+            assert_eq!(h.get("r").ty(), ty);
+        }
         assert_eq!(h.get("l").ty(), ElementType::Line);
         assert_eq!(h.a.active_tool.ty, ToolType::Selection);
         h.convert(None, true, &cache);
         assert_eq!(h.get("r").ty(), ElementType::Ellipse);
         // mixed: the first type
-        h.els.push(shape(ElementType::Diamond, "d", 300., 0., 100., 100.));
+        h.els
+            .push(shape(ElementType::Diamond, "d", 300., 0., 100., 100.));
         h.select(&["r", "d"]);
         h.convert(None, false, &cache);
-        assert_eq!((h.get("r").ty(), h.get("d").ty()), (ElementType::Rectangle, ElementType::Rectangle));
+        assert_eq!(
+            (h.get("r").ty(), h.get("d").ty()),
+            (ElementType::Rectangle, ElementType::Rectangle)
+        );
     }
 
     #[test]
     fn lines_go_round_and_come_back_as_they_were() {
-        let mut h = H::new(vec![line("l", 0., 0., vec![[0., 0.], [100., 50.], [200., 40.]])]);
+        let mut h = H::new(vec![line(
+            "l",
+            0.,
+            0.,
+            vec![[0., 0.], [100., 50.], [200., 40.]],
+        )]);
         h.select(&["l"]);
         let mut cache = ConversionCache::default();
-        let remember = |h: &H, c: &mut ConversionCache| { let s: Vec<&Element> = h.els.iter().filter(|e| e.id == "l").collect(); let sc = Scene::new(h.els.clone()); c.remember(&s, &sc); };
+        let remember = |h: &H, c: &mut ConversionCache| {
+            let s: Vec<&Element> = h.els.iter().filter(|e| e.id == "l").collect();
+            let sc = Scene::new(h.els.clone());
+            c.remember(&s, &sc);
+        };
         remember(&h, &mut cache);
         let orig = h.get("l").points().unwrap().to_vec();
-        let subs = [ConvertibleType::SharpArrow, ConvertibleType::CurvedArrow, ConvertibleType::ElbowArrow, ConvertibleType::Line];
+        let subs = [
+            ConvertibleType::SharpArrow,
+            ConvertibleType::CurvedArrow,
+            ConvertibleType::ElbowArrow,
+            ConvertibleType::Line,
+        ];
         for want in subs {
             h.convert(None, false, &cache);
             remember(&h, &mut cache);
             let e = h.get("l");
             assert_eq!(get_linear_element_sub_type(e), want);
-            assert_eq!(h.a.selected_linear_element.as_ref().map(|s| s.element_id.as_str()), Some("l"));
+            assert_eq!(
+                h.a.selected_linear_element
+                    .as_ref()
+                    .map(|s| s.element_id.as_str()),
+                Some("l")
+            );
             match want {
-                ConvertibleType::SharpArrow => assert_eq!((e.roundness, e.linear().unwrap().end_arrowhead), (None, h.a.current_item_end_arrowhead)),
-                ConvertibleType::CurvedArrow => assert_eq!(e.roundness.map(|r| r.kind), Some(roundness::PROPORTIONAL_RADIUS)),
+                ConvertibleType::SharpArrow => assert_eq!(
+                    (e.roundness, e.linear().unwrap().end_arrowhead),
+                    (None, h.a.current_item_end_arrowhead)
+                ),
+                ConvertibleType::CurvedArrow => assert_eq!(
+                    e.roundness.map(|r| r.kind),
+                    Some(roundness::PROPORTIONAL_RADIUS)
+                ),
                 ConvertibleType::ElbowArrow => {
                     let p = e.points().unwrap();
-                    assert!(p.windows(2).all(|w| w[0][0] == w[1][0] || w[0][1] == w[1][1]), "orthogonal: {p:?}");
+                    assert!(
+                        p.windows(2)
+                            .all(|w| w[0][0] == w[1][0] || w[0][1] == w[1][1]),
+                        "orthogonal: {p:?}"
+                    );
                     assert_eq!(e.linear().unwrap().end_arrowhead, Some(Arrowhead::Arrow));
                 }
                 _ => {}
@@ -497,11 +780,18 @@ mod board {
     fn bound_and_labeled_arrows_dont_convert() {
         let mut a = arrow("a", 0., 0., vec![[0., 0.], [100., 0.]]);
         let b = arrow("b", 0., 0., vec![[0., 0.], [100., 0.]]);
-        a.linear_mut().unwrap().start_binding = Some(FixedPointBinding { element_id: "x".into(), fixed_point: [0.5, 0.5], mode: BindMode::Orbit });
+        a.linear_mut().unwrap().start_binding = Some(FixedPointBinding {
+            element_id: "x".into(),
+            fixed_point: [0.5, 0.5],
+            mode: BindMode::Orbit,
+        });
         let [la, ll] = labeled_arrow();
         assert_eq!(get_conversion_type_from_elements(&[&a]), None);
         assert_eq!(get_conversion_type_from_elements(&[&la, &ll]), None);
-        assert_eq!(get_conversion_type_from_elements(&[&a, &b]), Some(ConversionType::Linear));
+        assert_eq!(
+            get_conversion_type_from_elements(&[&a, &b]),
+            Some(ConversionType::Linear)
+        );
         let t = text("t", 0., 0., "t", |_, _| {});
         assert_eq!(get_conversion_type_from_elements(&[&t]), None);
         assert_eq!(get_conversion_type_from_elements(&[]), None);
@@ -513,7 +803,14 @@ mod board {
         let d = shape(ElementType::Diamond, "d", 200., 0., 100., 100.);
         let scene = Scene::new(vec![r.clone(), d.clone()]);
         let p = conversion_panel(&[&r], &scene).unwrap();
-        assert_eq!((p.conversion_type, p.current, p.anchor), (ConversionType::Generic, Some(ConvertibleType::Rectangle), [10., 70.]));
+        assert_eq!(
+            (p.conversion_type, p.current, p.anchor),
+            (
+                ConversionType::Generic,
+                Some(ConvertibleType::Rectangle),
+                [10., 70.]
+            )
+        );
         assert_eq!(p.types, GENERIC_TYPES.to_vec());
         let p = conversion_panel(&[&r, &d], &scene).unwrap();
         assert_eq!((p.current, p.anchor), (None, [10., 100.]));
@@ -542,11 +839,20 @@ mod board {
 
     #[test]
     fn convert_line_to_elbow_routes_orthogonally() {
-        assert_eq!(convert_line_to_elbow(&[[0., 0.], [100., 100.]]), vec![[0., 0.], [0., 100.], [100., 100.]]);
+        assert_eq!(
+            convert_line_to_elbow(&[[0., 0.], [100., 100.]]),
+            vec![[0., 0.], [0., 100.], [100., 100.]]
+        );
         // a small offset snaps onto the axis
-        assert_eq!(convert_line_to_elbow(&[[0., 0.], [100., 10.]]), vec![[0., 0.], [100., 0.]]);
+        assert_eq!(
+            convert_line_to_elbow(&[[0., 0.], [100., 10.]]),
+            vec![[0., 0.], [100., 0.]]
+        );
         // repeated points and colinear middles go
-        assert_eq!(convert_line_to_elbow(&[[0., 0.], [0., 0.], [50., 0.], [100., 0.]]), vec![[0., 0.], [100., 0.]]);
+        assert_eq!(
+            convert_line_to_elbow(&[[0., 0.], [0., 0.], [50., 0.], [100., 0.]]),
+            vec![[0., 0.], [100., 0.]]
+        );
         assert!(convert_line_to_elbow(&[]).is_empty());
     }
 }

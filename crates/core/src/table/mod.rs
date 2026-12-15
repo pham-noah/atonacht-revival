@@ -63,7 +63,16 @@ pub struct TableRef {
 }
 
 impl TableRef {
-    pub fn new(src: impl Into<String>) -> Self { TableRef { doc_id: None, src: src.into(), table: None, view: None, height: DEFAULT_HEIGHT, width: None } }
+    pub fn new(src: impl Into<String>) -> Self {
+        TableRef {
+            doc_id: None,
+            src: src.into(),
+            table: None,
+            view: None,
+            height: DEFAULT_HEIGHT,
+            width: None,
+        }
+    }
 }
 
 /// A table file as the page the store hands out: its title and one 数据表 block showing it.
@@ -94,8 +103,12 @@ pub fn shown<'a>(base: &'a Base, r: &TableRef) -> Option<(&'a Table, &'a View)> 
 
 /// A 数据表 block as a Markdown table (导出): the view it shows, as it is filtered and sorted.
 pub fn block_markdown(root: &std::path::Path, r: &TableRef) -> String {
-    if !sqlite::available() { return String::new() }
-    let Ok(base) = sqlite::load(&root.join(&r.src)) else { return String::new() };
+    if !sqlite::available() {
+        return String::new();
+    }
+    let Ok(base) = sqlite::load(&root.join(&r.src)) else {
+        return String::new();
+    };
     let base = Doc::new(base).base;
     let Some((t, v)) = shown(&base, r) else {
         return String::new();
@@ -105,8 +118,12 @@ pub fn block_markdown(root: &std::path::Path, r: &TableRef) -> String {
 
 /// A 数据表 block's words (搜索): every cell of the file.
 pub fn block_text(root: &std::path::Path, r: &TableRef) -> String {
-    if !sqlite::available() { return String::new() }
-    let Ok(base) = sqlite::load(&root.join(&r.src)) else { return String::new() };
+    if !sqlite::available() {
+        return String::new();
+    }
+    let Ok(base) = sqlite::load(&root.join(&r.src)) else {
+        return String::new();
+    };
     let base = Doc::new(base).base;
     base.tables
         .iter()
@@ -120,29 +137,59 @@ pub fn block_text(root: &std::path::Path, r: &TableRef) -> String {
 /// `rel` is the file's own path from there.
 #[cfg(not(target_family = "wasm"))]
 pub fn note_links(root: &std::path::Path, rel: &str) -> Vec<(String, usize, String)> {
-    let Ok(base) = sqlite::load(&root.join(rel)) else { return vec![] };
+    let Ok(base) = sqlite::load(&root.join(rel)) else {
+        return vec![];
+    };
     let mut out = vec![];
     for t in &base.tables {
-        let notes: Vec<&Field> = t.fields.iter().filter(|f| f.ty == FieldType::Note).collect();
-        if notes.is_empty() { continue }
+        let notes: Vec<&Field> = t
+            .fields
+            .iter()
+            .filter(|f| f.ty == FieldType::Note)
+            .collect();
+        if notes.is_empty() {
+            continue;
+        }
         for (i, r) in t.records.iter().enumerate() {
             for f in &notes {
-                let Value::Text(href) = r.get(f.id) else { continue };
-                let Some(note) = field::note_rel(rel, href) else { continue };
-                let title = t.primary().filter(|p| p.ty != FieldType::Note).map(|p| field::display_in(&base, p, r.get(p.id))).unwrap_or_default();
-                out.push((note, i, if title.trim().is_empty() { format!("#{}", i + 1) } else { title.replace(['\n', '\r'], " ") }));
+                let Value::Text(href) = r.get(f.id) else {
+                    continue;
+                };
+                let Some(note) = field::note_rel(rel, href) else {
+                    continue;
+                };
+                let title = t
+                    .primary()
+                    .filter(|p| p.ty != FieldType::Note)
+                    .map(|p| field::display_in(&base, p, r.get(p.id)))
+                    .unwrap_or_default();
+                out.push((
+                    note,
+                    i,
+                    if title.trim().is_empty() {
+                        format!("#{}", i + 1)
+                    } else {
+                        title.replace(['\n', '\r'], " ")
+                    },
+                ));
             }
         }
     }
     out
 }
 #[cfg(target_family = "wasm")]
-pub fn note_links(_root: &std::path::Path, _rel: &str) -> Vec<(String, usize, String)> { vec![] }
+pub fn note_links(_root: &std::path::Path, _rel: &str) -> Vec<(String, usize, String)> {
+    vec![]
+}
 
 /// A 数据表 file as lines of text, a line per row (版本历史 counts changes on these).
 pub fn diff_text(path: &std::path::Path) -> String {
-    if !sqlite::available() { return String::new() }
-    let Ok(base) = sqlite::load(path) else { return String::new() };
+    if !sqlite::available() {
+        return String::new();
+    }
+    let Ok(base) = sqlite::load(path) else {
+        return String::new();
+    };
     let base = Doc::new(base).base;
     let Some((t, v)) = base
         .tables
@@ -160,8 +207,12 @@ pub fn diff_text(path: &std::path::Path) -> String {
 
 /// A 数据表 block as a grid of text, header first (HTML 导出, printing).
 pub fn block_grid(root: &std::path::Path, r: &TableRef) -> Vec<Vec<String>> {
-    if !sqlite::available() { return vec![] }
-    let Ok(base) = sqlite::load(&root.join(&r.src)) else { return vec![] };
+    if !sqlite::available() {
+        return vec![];
+    }
+    let Ok(base) = sqlite::load(&root.join(&r.src)) else {
+        return vec![];
+    };
     let base = Doc::new(base).base;
     let Some((t, v)) = shown(&base, r) else {
         return vec![];
@@ -302,7 +353,9 @@ impl Still {
 /// A 数据库 block's `Still` (`rows`, `width` as there), read from its file (the web build with no
 /// way to it: the sample's).
 pub fn block_still(root: &std::path::Path, r: &TableRef, rows: usize, width: f32) -> Option<Still> {
-    if !sqlite::available() { return Still::of(&sample::demo(field::now()), r, rows, width) }
+    if !sqlite::available() {
+        return Still::of(&sample::demo(field::now()), r, rows, width);
+    }
     let base = Doc::new(sqlite::load(&root.join(&r.src)).ok()?).base;
     Still::of(&base, r, rows, width)
 }

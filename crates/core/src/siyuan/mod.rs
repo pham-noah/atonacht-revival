@@ -1848,8 +1848,21 @@ impl Conv<'_> {
                 }
             }
         };
-        let width = css(prop(n, "style"), "width").and_then(|w| w.strip_suffix("px")).and_then(|w| w.trim().parse::<f32>().ok());
-        let mut b = Block::new(BlockKind::Image { src_kind: "src".into(), src, width, height: None, caption: Some(title).filter(|t| !t.trim().is_empty()), crop: None, share: None }, RichText::default());
+        let width = css(prop(n, "style"), "width")
+            .and_then(|w| w.strip_suffix("px"))
+            .and_then(|w| w.trim().parse::<f32>().ok());
+        let mut b = Block::new(
+            BlockKind::Image {
+                src_kind: "src".into(),
+                src,
+                width,
+                height: None,
+                caption: Some(title).filter(|t| !t.trim().is_empty()),
+                crop: None,
+                share: None,
+            },
+            RichText::default(),
+        );
         b.align = Align::Center;
         b
     }
@@ -2218,7 +2231,10 @@ fn equation(src: &str) -> Block {
 
 fn code_block(lang: &str, code: &str) -> Block {
     let code = code.strip_suffix('\n').unwrap_or(code);
-    Block::new(BlockKind::code(crate::lang::from_token(lang)), RichText::plain(code))
+    Block::new(
+        BlockKind::code(crate::lang::from_token(lang)),
+        RichText::plain(code),
+    )
 }
 
 /// Line breaks 思源 keeps at a line's ends, which show nothing.

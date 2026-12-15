@@ -57,22 +57,39 @@ pub fn block_changes(old: &Document, new: &Document) -> Vec<(BlockId, Change)> {
     rows(&old.blocks, &mut a);
     rows(&new.blocks, &mut b);
     if a.is_empty() || b.is_empty() || a.len() > MAX_BLOCKS || b.len() > MAX_BLOCKS {
-        return if a.is_empty() { b.iter().map(|r| (r.id, Change::Added)).collect() } else { vec![] };
+        return if a.is_empty() {
+            b.iter().map(|r| (r.id, Change::Added)).collect()
+        } else {
+            vec![]
+        };
     }
-    steps(&a, &b).into_iter().filter_map(|s| match s {
-        Step::Added(j) => Some((b[j].id, Change::Added)),
-        Step::Changed(_, j) => Some((b[j].id, Change::Changed)),
-        _ => None,
-    }).collect()
+    steps(&a, &b)
+        .into_iter()
+        .filter_map(|s| match s {
+            Step::Added(j) => Some((b[j].id, Change::Added)),
+            Step::Changed(_, j) => Some((b[j].id, Change::Changed)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// One text block's fate between two versions (`block_diff`).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(tag = "change", rename_all = "snake_case")]
 pub enum Hunk {
-    Added { kind: String, text: String },
-    Removed { kind: String, text: String },
-    Changed { kind: String, before: String, after: String },
+    Added {
+        kind: String,
+        text: String,
+    },
+    Removed {
+        kind: String,
+        text: String,
+    },
+    Changed {
+        kind: String,
+        before: String,
+        after: String,
+    },
 }
 
 /// What changed from `old` to `new`, block by block in reading order: blocks
@@ -83,43 +100,92 @@ pub fn block_diff(old: &Document, new: &Document) -> Vec<Hunk> {
     rows(&old.blocks, &mut a);
     rows(&new.blocks, &mut b);
     let name = |k: u8| ["text", "heading", "list", "code", "other"][k as usize].to_string();
-    let all = if a.len() > MAX_BLOCKS || b.len() > MAX_BLOCKS { (0..a.len()).map(Step::Removed).chain((0..b.len()).map(Step::Added)).collect() } else { steps(&a, &b) };
-    all.into_iter().filter_map(|s| match s {
-        Step::Same(..) => None,
-        Step::Added(j) => Some(Hunk::Added { kind: name(b[j].kind), text: b[j].text.clone() }),
-        Step::Removed(i) => Some(Hunk::Removed { kind: name(a[i].kind), text: a[i].text.clone() }),
-        Step::Changed(i, j) => Some(Hunk::Changed { kind: name(b[j].kind), before: a[i].text.clone(), after: b[j].text.clone() }),
-    }).collect()
+    let all = if a.len() > MAX_BLOCKS || b.len() > MAX_BLOCKS {
+        (0..a.len())
+            .map(Step::Removed)
+            .chain((0..b.len()).map(Step::Added))
+            .collect()
+    } else {
+        steps(&a, &b)
+    };
+    all.into_iter()
+        .filter_map(|s| match s {
+            Step::Same(..) => None,
+            Step::Added(j) => Some(Hunk::Added {
+                kind: name(b[j].kind),
+                text: b[j].text.clone(),
+            }),
+            Step::Removed(i) => Some(Hunk::Removed {
+                kind: name(a[i].kind),
+                text: a[i].text.clone(),
+            }),
+            Step::Changed(i, j) => Some(Hunk::Changed {
+                kind: name(b[j].kind),
+                before: a[i].text.clone(),
+                after: b[j].text.clone(),
+            }),
+        })
+        .collect()
 }
 
 /// For each text block of the newest of `versions` (oldest first): its text, and the
 /// version it last changed in (a block the same since the first version: 0).
 pub fn blame(versions: &[Document]) -> Vec<(String, usize)> {
-    if versions.is_empty() { return vec![] }
+    if versions.is_empty() {
+        return vec![];
+    }
     let mut rows_of: Vec<Vec<Row>> = vec![];
-    for v in versions { let mut r = vec![]; rows(&v.blocks, &mut r); rows_of.push(r) }
+    for v in versions {
+        let mut r = vec![];
+        rows(&v.blocks, &mut r);
+        rows_of.push(r)
+    }
     let n = rows_of[rows_of.len() - 1].len();
     // Where each of the newest blocks sits in the version being looked at, while it is the same there.
     let mut at: Vec<Option<usize>> = (0..n).map(Some).collect();
     let mut since = vec![versions.len() - 1; n];
     for k in (1..versions.len()).rev() {
         let (a, b) = (&rows_of[k - 1], &rows_of[k]);
-        let back: Vec<Option<usize>> = if a.len() > MAX_BLOCKS || b.len() > MAX_BLOCKS { vec![None; b.len()] } else {
+        let back: Vec<Option<usize>> = if a.len() > MAX_BLOCKS || b.len() > MAX_BLOCKS {
+            vec![None; b.len()]
+        } else {
             let mut m = vec![None; b.len()];
-            for s in steps(a, b) { if let Step::Same(i, j) = s { m[j] = Some(i) } }
+            for s in steps(a, b) {
+                if let Step::Same(i, j) = s {
+                    m[j] = Some(i)
+                }
+            }
             m
         };
         let mut any = false;
         for (r, pos) in at.iter_mut().enumerate() {
             let Some(j) = *pos else { continue };
-            match back[j] { Some(i) => { *pos = Some(i); since[r] = k - 1; any = true } None => *pos = None }
+            match back[j] {
+                Some(i) => {
+                    *pos = Some(i);
+                    since[r] = k - 1;
+                    any = true
+                }
+                None => *pos = None,
+            }
         }
-        if !any { break }
+        if !any {
+            break;
+        }
     }
-    rows_of[rows_of.len() - 1].iter().zip(since).map(|(r, v)| (r.text.clone(), v)).collect()
+    rows_of[rows_of.len() - 1]
+        .iter()
+        .zip(since)
+        .map(|(r, v)| (r.text.clone(), v))
+        .collect()
 }
 
-enum Step { Same(usize, usize), Added(usize), Removed(usize), Changed(usize, usize) }
+enum Step {
+    Same(usize, usize),
+    Added(usize),
+    Removed(usize),
+    Changed(usize, usize),
+}
 
 /// The LCS of `a` and `b` by kind and text; removed and added runs at the same
 /// spot paired by kind, so a rewritten paragraph reads as changed rather than
@@ -131,7 +197,11 @@ fn steps(a: &[Row], b: &[Row]) -> Vec<Step> {
     let same = |i: usize, j: usize| a[i].kind == b[j].kind && a[i].text == b[j].text;
     for i in (0..n).rev() {
         for j in (0..m).rev() {
-            dp[i * w + j] = if same(i, j) { dp[(i + 1) * w + j + 1] + 1 } else { dp[(i + 1) * w + j].max(dp[i * w + j + 1]) };
+            dp[i * w + j] = if same(i, j) {
+                dp[(i + 1) * w + j + 1] + 1
+            } else {
+                dp[(i + 1) * w + j].max(dp[i * w + j + 1])
+            };
         }
     }
     let mut out = vec![];
@@ -140,17 +210,38 @@ fn steps(a: &[Row], b: &[Row]) -> Vec<Step> {
         // The k-th added with the k-th removed, when of the same kind.
         let mut paired = vec![false; removed.len()];
         for (k, &j) in added.iter().enumerate() {
-            match removed.get(k) { Some(&i) if a[i].kind == b[j].kind => { paired[k] = true; out.push(Step::Changed(i, j)) } _ => out.push(Step::Added(j)) }
+            match removed.get(k) {
+                Some(&i) if a[i].kind == b[j].kind => {
+                    paired[k] = true;
+                    out.push(Step::Changed(i, j))
+                }
+                _ => out.push(Step::Added(j)),
+            }
         }
-        out.extend(removed.iter().zip(&paired).filter(|(_, p)| !**p).map(|(&i, _)| Step::Removed(i)));
+        out.extend(
+            removed
+                .iter()
+                .zip(&paired)
+                .filter(|(_, p)| !**p)
+                .map(|(&i, _)| Step::Removed(i)),
+        );
         removed.clear();
         added.clear();
     };
     let (mut i, mut j) = (0, 0);
     while i < n && j < m {
-        if same(i, j) { flush(&mut removed, &mut added, &mut out); out.push(Step::Same(i, j)); i += 1; j += 1 }
-        else if dp[(i + 1) * w + j] >= dp[i * w + j + 1] { removed.push(i); i += 1 }
-        else { added.push(j); j += 1 }
+        if same(i, j) {
+            flush(&mut removed, &mut added, &mut out);
+            out.push(Step::Same(i, j));
+            i += 1;
+            j += 1
+        } else if dp[(i + 1) * w + j] >= dp[i * w + j + 1] {
+            removed.push(i);
+            i += 1
+        } else {
+            added.push(j);
+            j += 1
+        }
     }
     removed.extend(i..n);
     added.extend(j..m);
@@ -168,7 +259,15 @@ mod tests {
         let v1 = doc(&[("a", ""), ("b2", ""), ("c", "")]);
         let v2 = doc(&[("x", ""), ("a", ""), ("b2", ""), ("c", "")]);
         let got = blame(&[v0, v1, v2]);
-        assert_eq!(got, vec![("x".into(), 2), ("a".into(), 0), ("b2".into(), 1), ("c".into(), 1)]);
+        assert_eq!(
+            got,
+            vec![
+                ("x".into(), 2),
+                ("a".into(), 0),
+                ("b2".into(), 1),
+                ("c".into(), 1)
+            ]
+        );
     }
     use crate::model::{Block, BlockKind, RichText};
 
@@ -178,7 +277,10 @@ mod tests {
             .iter()
             .map(|(text, kind)| {
                 let k = match *kind {
-                    "h" => BlockKind::Heading { level: 1, seq_auto: false },
+                    "h" => BlockKind::Heading {
+                        level: 1,
+                        seq_auto: false,
+                    },
                     "c" => BlockKind::code(String::new()),
                     _ => BlockKind::Text,
                 };

@@ -8,18 +8,42 @@ impl Dir {
         std::fs::create_dir_all(d.join(".quiet")).unwrap();
         Dir(d)
     }
-    fn store(&self, device: &str) -> Objects { Objects::at(&self.0, &self.0.join(".quiet"), device, &format!("{device}'s Mac")) }
+    fn store(&self, device: &str) -> Objects {
+        Objects::at(
+            &self.0,
+            &self.0.join(".quiet"),
+            device,
+            &format!("{device}'s Mac"),
+        )
+    }
     #[allow(dead_code)]
-    fn write(&self, rel: &str, s: &str) { let p = self.0.join(rel); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, s).unwrap() }
+    fn write(&self, rel: &str, s: &str) {
+        let p = self.0.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, s).unwrap()
+    }
 }
 impl Objects {
     fn files_at(&self, commit: &str) -> Vec<String> {
         let mut out = vec![];
-        crate::remote::cloud::object::walk(&self.commit(commit).unwrap().tree, "", &|s: &str| self.tree(s).map_err(|e| crate::remote::Error::Other(e.to_string())), &mut out).unwrap();
+        crate::remote::cloud::object::walk(
+            &self.commit(commit).unwrap().tree,
+            "",
+            &|s: &str| {
+                self.tree(s)
+                    .map_err(|e| crate::remote::Error::Other(e.to_string()))
+            },
+            &mut out,
+        )
+        .unwrap();
         out.into_iter().map(|(p, _)| p).collect()
     }
 }
-impl Drop for Dir { fn drop(&mut self) { let _ = std::fs::remove_dir_all(&self.0); } }
+impl Drop for Dir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
 
 const MIN: u64 = 60_000;
 
@@ -34,7 +58,11 @@ fn objects_are_the_clouds_and_checked_when_read() {
     assert_eq!(o.put(Kind::Tree, &t).unwrap(), object_sha(Kind::Tree, &t));
     // A damaged copy reads as missing, not as wrong contents.
     let p = d.0.join(".quiet/objects").join(&sha[..2]).join(&sha[2..]);
-    std::fs::write(&p, miniz_oxide::deflate::compress_to_vec_zlib(b"blob 5\0hellO", 6)).unwrap();
+    std::fs::write(
+        &p,
+        miniz_oxide::deflate::compress_to_vec_zlib(b"blob 5\0hellO", 6),
+    )
+    .unwrap();
     assert_eq!(o.get(&sha), None);
     assert!(o.get("nope").is_none());
 }
@@ -45,7 +73,13 @@ fn saves_of_a_stretch_are_one_commit_and_the_next_stretch_another() {
     let o = d.store("a");
     d.write("a.md", "one");
     d.write("dir/b.md", "bee");
-    o.note(["a.md", "dir/b.md", ".quiet/objects/xx", ".quiet/history/x/1.xml"]).unwrap();
+    o.note([
+        "a.md",
+        "dir/b.md",
+        ".quiet/objects/xx",
+        ".quiet/history/x/1.xml",
+    ])
+    .unwrap();
     assert_eq!(o.head_file(None).pending.len(), 2);
     // No starting point yet: the paths wait.
     assert_eq!(o.commit_pending(&|_| "".into(), 500).unwrap(), None);
@@ -58,7 +92,10 @@ fn saves_of_a_stretch_are_one_commit_and_the_next_stretch_another() {
     // Within the window, the same writer: the commit in progress takes it.
     d.write("a.md", "two");
     o.note(["a.md"]).unwrap();
-    let amended = o.commit_pending(&|_| "".into(), 1000 + MIN).unwrap().unwrap();
+    let amended = o
+        .commit_pending(&|_| "".into(), 1000 + MIN)
+        .unwrap()
+        .unwrap();
     assert_ne!(amended, first);
     let c = o.commit(&amended).unwrap();
     assert_eq!((c.parent.clone(), c.time), (Some(base), 1000));
@@ -66,21 +103,42 @@ fn saves_of_a_stretch_are_one_commit_and_the_next_stretch_another() {
     // Past the window: a commit of its own.
     d.write("a.md", "three");
     o.note(["a.md"]).unwrap();
-    let next = o.commit_pending(&|_| "".into(), 1000 + 10 * MIN).unwrap().unwrap();
-    assert_eq!(o.commit(&next).unwrap().parent.as_deref(), Some(amended.as_str()));
+    let next = o
+        .commit_pending(&|_| "".into(), 1000 + 10 * MIN)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        o.commit(&next).unwrap().parent.as_deref(),
+        Some(amended.as_str())
+    );
     // Another writer (an agent's round) is never folded into yours, nor after a seal.
     d.write("a.md", "four");
     o.note(["a.md"]).unwrap();
-    let agent = o.commit_pending(&|_| "Quiet-By: Codex\tr1\ta.md\n".into(), 1000 + 11 * MIN).unwrap().unwrap();
-    assert_eq!(o.commit(&agent).unwrap().parent.as_deref(), Some(next.as_str()));
+    let agent = o
+        .commit_pending(&|_| "Quiet-By: Codex\tr1\ta.md\n".into(), 1000 + 11 * MIN)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        o.commit(&agent).unwrap().parent.as_deref(),
+        Some(next.as_str())
+    );
     o.seal().unwrap();
     d.write("a.md", "five");
     o.note(["a.md"]).unwrap();
-    let sealed = o.commit_pending(&|_| "Quiet-By: Codex\tr1\ta.md\n".into(), 1000 + 12 * MIN).unwrap().unwrap();
-    assert_eq!(o.commit(&sealed).unwrap().parent.as_deref(), Some(agent.as_str()));
+    let sealed = o
+        .commit_pending(&|_| "Quiet-By: Codex\tr1\ta.md\n".into(), 1000 + 12 * MIN)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        o.commit(&sealed).unwrap().parent.as_deref(),
+        Some(agent.as_str())
+    );
     // Written back as it was: nothing to commit.
     o.note(["a.md"]).unwrap();
-    assert_eq!(o.commit_pending(&|_| "x".into(), 1000 + 30 * MIN).unwrap(), None);
+    assert_eq!(
+        o.commit_pending(&|_| "x".into(), 1000 + 30 * MIN).unwrap(),
+        None
+    );
     assert_eq!(o.log().len(), 5);
 }
 
@@ -108,7 +166,16 @@ fn the_baseline_names_files_by_id_and_keeps_contents_once_they_change() {
     let o = d.store("a");
     d.write("a.md", "old");
     let sha = crate::sync_base::blob_sha(b"old");
-    let base = o.baseline(&[("a.md".into(), sha.clone(), 3), (".quiet/objects/x".into(), "f".repeat(40), 1)], 0).unwrap().unwrap();
+    let base = o
+        .baseline(
+            &[
+                ("a.md".into(), sha.clone(), 3),
+                (".quiet/objects/x".into(), "f".repeat(40), 1),
+            ],
+            0,
+        )
+        .unwrap()
+        .unwrap();
     assert_eq!(o.files_at(&base), ["a.md"]);
     assert!(!o.has(&sha));
     // A save keeps what it replaces, then writes.
@@ -146,8 +213,18 @@ fn removals_folders_and_big_files() {
     let tree = o.commit(&c2).unwrap().tree;
     assert!(o.item_at(&tree, "x/y/z.md").is_none());
     // The emptied folders go, as in git.
-    assert_eq!(o.tree(&tree).unwrap().iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), ["big.bin"]);
-    assert!(o.item_at(&o.commit(&c1).unwrap().tree, "x/y/z.md").is_some());
+    assert_eq!(
+        o.tree(&tree)
+            .unwrap()
+            .iter()
+            .map(|i| i.name.as_str())
+            .collect::<Vec<_>>(),
+        ["big.bin"]
+    );
+    assert!(
+        o.item_at(&o.commit(&c1).unwrap().tree, "x/y/z.md")
+            .is_some()
+    );
 }
 
 #[test]
@@ -166,10 +243,20 @@ fn every_devices_line_reads_as_one_history() {
     assert_eq!(log, [base.clone(), ca.clone(), cb.clone()]);
     assert_eq!(b.names().get(&ca).map(String::as_str), Some("初稿"));
     // Each device writes its own file only.
-    assert_eq!(a.heads().iter().map(|(id, h)| (id.as_str(), h.head.clone())).collect::<Vec<_>>(), [("a", Some(ca)), ("b", Some(cb))]);
+    assert_eq!(
+        a.heads()
+            .iter()
+            .map(|(id, h)| (id.as_str(), h.head.clone()))
+            .collect::<Vec<_>>(),
+        [("a", Some(ca)), ("b", Some(cb))]
+    );
     // A line whose objects haven't synced in yet stops there.
     let missing = "0".repeat(40);
-    std::fs::write(d.0.join(".quiet/objects/heads/c.json"), format!("{{\"head\":\"{missing}\"}}")).unwrap();
+    std::fs::write(
+        d.0.join(".quiet/objects/heads/c.json"),
+        format!("{{\"head\":\"{missing}\"}}"),
+    )
+    .unwrap();
     assert_eq!(a.log().len(), 3);
 }
 
@@ -184,7 +271,10 @@ fn commits_in_one_millisecond_keep_their_order() {
         line.push(o.commit_pending(&|_| "".into(), 0).unwrap().unwrap());
         o.seal().unwrap();
     }
-    assert_eq!(o.log().into_iter().map(|(s, _)| s).collect::<Vec<_>>(), line);
+    assert_eq!(
+        o.log().into_iter().map(|(s, _)| s).collect::<Vec<_>>(),
+        line
+    );
 }
 
 #[test]
@@ -202,19 +292,31 @@ fn the_history_reads_as_a_past() {
     let c2 = o.commit_pending(&|_| "".into(), 10 * MIN).unwrap().unwrap();
     d.write("a.md", "v2");
     o.note(["a.md"]).unwrap();
-    let c3 = o.commit_pending(&|_| "Quiet-By: Claude Code\tr\ta.md\n".into(), 20 * MIN).unwrap().unwrap();
+    let c3 = o
+        .commit_pending(&|_| "Quiet-By: Claude Code\tr\ta.md\n".into(), 20 * MIN)
+        .unwrap()
+        .unwrap();
     std::fs::remove_file(d.0.join("a.md")).unwrap();
     o.note(["a.md"]).unwrap();
     let c4 = o.commit_pending(&|_| "".into(), 30 * MIN).unwrap().unwrap();
     let cs = o.commits().unwrap();
-    assert_eq!(cs.iter().map(|c| c.id.clone()).collect::<Vec<_>>(), [base, c1.clone(), c2.clone(), c3.clone(), c4.clone()]);
+    assert_eq!(
+        cs.iter().map(|c| c.id.clone()).collect::<Vec<_>>(),
+        [base, c1.clone(), c2.clone(), c3.clone(), c4.clone()]
+    );
     assert_eq!(cs[3].author, "Claude Code");
-    assert_eq!(o.files(&c2).unwrap().keys().cloned().collect::<Vec<_>>(), ["a.md", "b.md"]);
+    assert_eq!(
+        o.files(&c2).unwrap().keys().cloned().collect::<Vec<_>>(),
+        ["a.md", "b.md"]
+    );
     assert_eq!(Past::changed(&o, Some(&c2), &c3).unwrap(), ["a.md"]);
     assert_eq!(Past::changed(&o, None, &c2).unwrap(), ["a.md", "b.md"]);
     // A file's versions: the commits that changed it, newest first; b.md's commit isn't one of a.md's.
     let v = o.versions("a.md").unwrap();
-    assert_eq!(v.iter().map(|v| v.commit.clone()).collect::<Vec<_>>(), [c4.clone(), c3.clone(), c1.clone()]);
+    assert_eq!(
+        v.iter().map(|v| v.commit.clone()).collect::<Vec<_>>(),
+        [c4.clone(), c3.clone(), c1.clone()]
+    );
     assert_eq!(v[0].sha, None);
     let v2 = v[1].sha.clone().unwrap();
     assert_eq!(Past::blob(&o, &v2).unwrap().as_deref(), Some(&b"v2"[..]));
@@ -226,7 +328,9 @@ fn the_history_reads_as_a_past() {
 #[test]
 #[ignore]
 fn baseline_of_a_big_folder() {
-    let Ok(root) = std::env::var("QUIET_OBJECTS_BENCH") else { return };
+    let Ok(root) = std::env::var("QUIET_OBJECTS_BENCH") else {
+        return;
+    };
     let root = PathBuf::from(root);
     let d = Dir::new("bench");
     let o = Objects::at(&root, &d.0.join(".quiet"), "bench", "bench");
@@ -235,7 +339,12 @@ fn baseline_of_a_big_folder() {
     let files = super::live::scan(&root, &|| false).unwrap();
     let scanned = t.elapsed();
     o.baseline(&files, 0).unwrap();
-    eprintln!("{} files: scan {scanned:?}, baseline {:?}, store {} bytes", files.len(), t.elapsed() - scanned, usage(&d.0.join(".quiet")));
+    eprintln!(
+        "{} files: scan {scanned:?}, baseline {:?}, store {} bytes",
+        files.len(),
+        t.elapsed() - scanned,
+        usage(&d.0.join(".quiet"))
+    );
 }
 
 /// Two devices writing one object over a sync drive: iCloud keeps both, one as `<name> 2`. Either

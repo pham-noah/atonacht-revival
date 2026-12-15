@@ -329,7 +329,13 @@ pub(super) fn restore(root: &Path) -> Result<RestoreReport> {
     );
     // A FORMAT 4 library: older builds lock `.quiet/.lock`.
     let _new = WriteLock(vec![lock_file(&internal.join(".lock"))?], None);
-    let since = reread::<BackupInfo>(&internal.join(BACKUP_INFO)).map_or(0, |i| if i.done_ms > 0 { i.done_ms } else { i.created as u128 * 1000 });
+    let since = reread::<BackupInfo>(&internal.join(BACKUP_INFO)).map_or(0, |i| {
+        if i.done_ms > 0 {
+            i.done_ms
+        } else {
+            i.created as u128 * 1000
+        }
+    });
     let kept = internal.join(format!("{AFTER}-{}", now()));
     crate::vfs::create_dir_all(&kept)?;
     // What the new layout holds now: changed since the move?

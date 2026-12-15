@@ -200,7 +200,10 @@ pub fn folders(a: &Args, out: &mut String) -> R<()> {
         Some("rename") => {
             let (spec, name) = (pos.next(), pos.next());
             let (Some(spec), Some(name)) = (spec, name) else {
-                return Err(fail("usage", "atonacht-cli folders rename NAME|PATH|KEY NEW"));
+                return Err(fail(
+                    "usage",
+                    "atonacht-cli folders rename NAME|PATH|KEY NEW",
+                ));
             };
             let mut tops = top_folders(true)?;
             let r = one(&tops, spec)?;
@@ -376,7 +379,10 @@ pub fn open(s: &mut Session, a: &Args, out: &mut String) -> R<()> {
     let (target, shown) = match (a.get("folder"), a.pos.first()) {
         _ if a.has("trash") => {
             if a.get("folder").is_some() || !a.pos.is_empty() {
-                return Err(fail("usage", "atonacht-cli open --trash takes nothing else"));
+                return Err(fail(
+                    "usage",
+                    "atonacht-cli open --trash takes nothing else",
+                ));
             }
             (Target::Trash, "the trash".to_string())
         }
@@ -437,8 +443,20 @@ fn doc_target(s: &mut Session, spec: &str) -> R<(Target, String)> {
         ),
         None => None,
     };
-    let shown = match &block { Some(b) => format!("{}{b}", d.path), None => d.path.clone() };
-    Ok((Target::Doc { top: Some(app_key(s, &d.top.clone())?), doc: id, block, comment: None, element: None }, shown))
+    let shown = match &block {
+        Some(b) => format!("{}{b}", d.path),
+        None => d.path.clone(),
+    };
+    Ok((
+        Target::Doc {
+            top: Some(app_key(s, &d.top.clone())?),
+            doc: id,
+            block,
+            comment: None,
+            element: None,
+        },
+        shown,
+    ))
 }
 
 fn folder_target(s: &Session, spec: &str) -> R<(Target, String)> {

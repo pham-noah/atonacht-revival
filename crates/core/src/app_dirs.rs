@@ -12,15 +12,22 @@ pub const MARKER: &str = "portable.txt";
 pub fn portable() -> Option<PathBuf> {
     static DIR: std::sync::OnceLock<Option<PathBuf>> = std::sync::OnceLock::new();
     DIR.get_or_init(|| {
-        if cfg!(test) { return None }
+        if cfg!(test) {
+            return None;
+        }
         let exe = std::env::current_exe().ok()?;
         let dir = exe.parent()?;
         dir.join(MARKER).is_file().then(|| dir.join("data"))
-    }).clone()
+    })
+    .clone()
 }
 
 /// The system's local app data (`dirs::data_local_dir`), or the portable `data`.
-pub fn data_local() -> Option<PathBuf> { portable().or_else(dirs::data_local_dir) }
+pub fn data_local() -> Option<PathBuf> {
+    portable().or_else(dirs::data_local_dir)
+}
 
 /// The system's cache folder (`dirs::cache_dir`), or the portable `data/cache`.
-pub fn cache() -> Option<PathBuf> { portable().map(|d| d.join("cache")).or_else(dirs::cache_dir) }
+pub fn cache() -> Option<PathBuf> {
+    portable().map(|d| d.join("cache")).or_else(dirs::cache_dir)
+}

@@ -320,10 +320,17 @@ impl VimState {
     pub fn format_range(&self, core: &Core) -> Option<Selection> {
         let (a, b) = match self.mode {
             VimMode::Insert => return None,
-            VimMode::Normal => resolve_text_object(core, 'w', true).filter(|(a, b)| core.text_of(a.block).is_some_and(|t| !t.text[a.offset..b.offset].trim().is_empty()))?,
+            VimMode::Normal => resolve_text_object(core, 'w', true).filter(|(a, b)| {
+                core.text_of(a.block)
+                    .is_some_and(|t| !t.text[a.offset..b.offset].trim().is_empty())
+            })?,
             VimMode::VisualChar | VimMode::VisualLine => {
                 let (a, b) = order_pair(core, core.sel.anchor, core.sel.head);
-                if self.mode == VimMode::VisualLine { (line_start_pos(core, a), line_end_pos(core, b)) } else { (a, inclusive_visual_end(core, a, b)) }
+                if self.mode == VimMode::VisualLine {
+                    (line_start_pos(core, a), line_end_pos(core, b))
+                } else {
+                    (a, inclusive_visual_end(core, a, b))
+                }
             }
         };
         (a != b).then_some(Selection { anchor: a, head: b })
@@ -332,9 +339,13 @@ impl VimState {
     /// `f` with the selection on [`format_range`](Self::format_range), which goes back to what it was after: Visual stays
     /// up, so ⌘B then ⌘I make it both. In Insert `f` as it is; with nothing to format, nothing.
     pub fn format(&mut self, core: &mut Core, f: impl FnOnce(&mut Core)) {
-        if self.mode == VimMode::Insert { return f(core) }
+        if self.mode == VimMode::Insert {
+            return f(core);
+        }
         self.clear_pending();
-        let Some(range) = self.format_range(core) else { return };
+        let Some(range) = self.format_range(core) else {
+            return;
+        };
         let was = std::mem::replace(&mut core.sel, range);
         f(core);
         core.sel = was;
@@ -342,8 +353,16 @@ impl VimState {
 
     /// After an undo or redo by ⌘Z / ⌘⇧Z: Normal has no selection, so the caret is where the change starts, as after `u`.
     pub fn after_undo(&self, core: &mut Core) {
-        if self.mode == VimMode::Normal && !core.sel.is_collapsed() && core.block_sel.is_none() && core.cell_sel.is_none() { core.sel = Selection::caret(core.ordered().0); }
-        if self.mode == VimMode::Normal { self.clamp_normal_caret(core); }
+        if self.mode == VimMode::Normal
+            && !core.sel.is_collapsed()
+            && core.block_sel.is_none()
+            && core.cell_sel.is_none()
+        {
+            core.sel = Selection::caret(core.ordered().0);
+        }
+        if self.mode == VimMode::Normal {
+            self.clamp_normal_caret(core);
+        }
     }
 
     pub fn clear_pending(&mut self) {
@@ -2911,11 +2930,19 @@ fn indent_code_lines(core: &mut Core, a: Pos, b: Pos, indent: bool) {
         .split('\n')
         .map(|line| {
             if indent {
-                if line.is_empty() { String::new() } else { format!("{unit}{line}") }
+                if line.is_empty() {
+                    String::new()
+                } else {
+                    format!("{unit}{line}")
+                }
             } else if let Some(rest) = line.strip_prefix('\t') {
                 rest.to_string()
             } else {
-                let n = line.chars().take(if unit == "\t" { 4 } else { w }).take_while(|c| *c == ' ').count();
+                let n = line
+                    .chars()
+                    .take(if unit == "\t" { 4 } else { w })
+                    .take_while(|c| *c == ' ')
+                    .count();
                 line[n..].to_string()
             }
         })
@@ -3192,7 +3219,17 @@ mod tests {
     fn code_block_logical_line_dd_and_o() {
         let mut core = Core::new(Document {
             title: RichText::plain("T"),
-            blocks: vec![Block::new(BlockKind::Code { lang: "rust".into(), caption: None, wrap: false, show_code: false, raw: false, lines: true }, RichText::plain("  let a = 1;\n  let b = 2;"))],
+            blocks: vec![Block::new(
+                BlockKind::Code {
+                    lang: "rust".into(),
+                    caption: None,
+                    wrap: false,
+                    show_code: false,
+                    raw: false,
+                    lines: true,
+                },
+                RichText::plain("  let a = 1;\n  let b = 2;"),
+            )],
             ..Default::default()
         });
         let id = core.doc.blocks[0].id;

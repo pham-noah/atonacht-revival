@@ -189,12 +189,29 @@ pub fn apply(current: &[u8], c: &Conflict, pick: Pick) -> Option<Vec<u8>> {
             };
             let key = |bs: &[Block]| fragment(bs);
             // Where ours is now: where it was, or the nearest run equal to it.
-            let at = if list.get(r.start..r.start + r.len).is_some_and(|bs| key(bs) == r.ours) { Some(r.start) }
-                else if r.len == 0 { Some(r.start.min(list.len())) }
-                else { (0..=list.len().saturating_sub(r.len)).filter(|&i| key(&list[i..i + r.len]) == r.ours).min_by_key(|&i| i.abs_diff(r.start)) };
+            let at = if list
+                .get(r.start..r.start + r.len)
+                .is_some_and(|bs| key(bs) == r.ours)
+            {
+                Some(r.start)
+            } else if r.len == 0 {
+                Some(r.start.min(list.len()))
+            } else {
+                (0..=list.len().saturating_sub(r.len))
+                    .filter(|&i| key(&list[i..i + r.len]) == r.ours)
+                    .min_by_key(|&i| i.abs_diff(r.start))
+            };
             let theirs = blocks_of(&r.theirs);
             // ours edited since and not found: theirs goes where ours was, for either pick (the bar said so)
-            let Some(at) = at else { if theirs.is_empty() { continue } let at = r.start.min(list.len()); list.splice(at..at, theirs); changed = true; continue };
+            let Some(at) = at else {
+                if theirs.is_empty() {
+                    continue;
+                }
+                let at = r.start.min(list.len());
+                list.splice(at..at, theirs);
+                changed = true;
+                continue;
+            };
             match pick {
                 Pick::Theirs => {
                     list.splice(at..at + r.len, theirs);
@@ -288,10 +305,22 @@ fn own_ids(app_data: &Path) -> Vec<String> {
 ///   this one's are one person's one after the other, the later's kept (`engine::Options::other`;
 ///   records made before 0.2.6 said otherwise). The file has this one's.
 fn moot(c: &Conflict, own: &[String]) -> bool {
-    let own_meta = |id: &String| c.path.strip_prefix(".quiet/meta/").and_then(|r| r.strip_prefix(id.as_str())).is_some_and(|r| r.starts_with('/') || r == ".json")
-        || c.path.strip_prefix(".quiet/comments/").and_then(|r| r.strip_prefix(id.as_str())).is_some_and(|r| r.starts_with('/'));
-    crate::remote::engine::merges_itself(&c.path) || own.contains(&c.theirs_device_id) || own.iter().any(own_meta)
-        || (!c.outside && !c.theirs_device.is_empty() && c.theirs_device == crate::store::device().label())
+    let own_meta = |id: &String| {
+        c.path
+            .strip_prefix(".quiet/meta/")
+            .and_then(|r| r.strip_prefix(id.as_str()))
+            .is_some_and(|r| r.starts_with('/') || r == ".json")
+            || c.path
+                .strip_prefix(".quiet/comments/")
+                .and_then(|r| r.strip_prefix(id.as_str()))
+                .is_some_and(|r| r.starts_with('/'))
+    };
+    crate::remote::engine::merges_itself(&c.path)
+        || own.contains(&c.theirs_device_id)
+        || own.iter().any(own_meta)
+        || (!c.outside
+            && !c.theirs_device.is_empty()
+            && c.theirs_device == crate::store::device().label())
 }
 
 fn read_dir_records(d: &Path, own: &[String]) -> Vec<(PathBuf, Conflict)> {
@@ -387,20 +416,50 @@ pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
     use crate::remote::engine::{Dir, Folder};
     let folder = Dir(root.to_path_buf());
     let mut files: Option<Vec<String>> = None;
-    all(app_data, root_key).into_iter().map(|(mut record, c)| {
-        let mut path = c.path.clone();
-        let mut gone = !folder.exists(&path);
-        if gone {
-            let name = path.rsplit('/').next().unwrap_or(&path).to_string();
-            let files = files.get_or_insert_with(|| folder.list().map(|l| l.into_iter().map(|f| f.path).collect()).unwrap_or_default());
-            let same: Vec<&String> = files.iter().filter(|f| !f.starts_with(".quiet/") && f.rsplit('/').next() == Some(name.as_str())).collect();
-            if let [to] = same[..] {
-                let moved = Conflict { path: to.clone(), ..c.clone() };
-                if let Ok(p) = save(app_data, root_key, &moved) { let _ = resolve(&record); record = p; path = to.clone(); gone = false; }
+    all(app_data, root_key)
+        .into_iter()
+        .map(|(mut record, c)| {
+            let mut path = c.path.clone();
+            let mut gone = !folder.exists(&path);
+            if gone {
+                let name = path.rsplit('/').next().unwrap_or(&path).to_string();
+                let files = files.get_or_insert_with(|| {
+                    folder
+                        .list()
+                        .map(|l| l.into_iter().map(|f| f.path).collect())
+                        .unwrap_or_default()
+                });
+                let same: Vec<&String> = files
+                    .iter()
+                    .filter(|f| {
+                        !f.starts_with(".quiet/") && f.rsplit('/').next() == Some(name.as_str())
+                    })
+                    .collect();
+                if let [to] = same[..] {
+                    let moved = Conflict {
+                        path: to.clone(),
+                        ..c.clone()
+                    };
+                    if let Ok(p) = save(app_data, root_key, &moved) {
+                        let _ = resolve(&record);
+                        record = p;
+                        path = to.clone();
+                        gone = false;
+                    }
+                }
             }
-        }
-        Pending { record, path, device: c.theirs_device.clone(), time: c.time, places: c.regions.len().max(1), reverse: c.reverse, outside: c.outside, gone }
-    }).collect()
+            Pending {
+                record,
+                path,
+                device: c.theirs_device.clone(),
+                time: c.time,
+                places: c.regions.len().max(1),
+                reverse: c.reverse,
+                outside: c.outside,
+                gone,
+            }
+        })
+        .collect()
 }
 
 /// A pick made away from the page (the list's buttons, `quiet sync resolve`): applied to the file
@@ -408,14 +467,20 @@ pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
 /// and Mine lets the record go.
 pub fn settle(root: &Path, record: &Path, pick: Pick) -> Result<()> {
     use crate::remote::engine::{Dir, Folder};
-    let bytes = crate::vfs::read(record).map_err(|e| Error::Local(format!("{}: {e}", record.display())))?;
-    let c: Conflict = serde_json::from_slice(&bytes).map_err(|e| Error::Local(format!("{}: {e}", record.display())))?;
+    let bytes =
+        crate::vfs::read(record).map_err(|e| Error::Local(format!("{}: {e}", record.display())))?;
+    let c: Conflict = serde_json::from_slice(&bytes)
+        .map_err(|e| Error::Local(format!("{}: {e}", record.display())))?;
     let folder = Dir(root.to_path_buf());
     if !folder.exists(&c.path) {
-        if pick != Pick::Mine { folder.write(&c.path, &c.theirs)? }
+        if pick != Pick::Mine {
+            folder.write(&c.path, &c.theirs)?
+        }
     } else {
         let current = folder.read(&c.path)?;
-        if let Some(b) = apply(&current, &c, pick) { folder.write(&c.path, &b)? }
+        if let Some(b) = apply(&current, &c, pick) {
+            folder.write(&c.path, &b)?
+        }
     }
     resolve(record)
 }
