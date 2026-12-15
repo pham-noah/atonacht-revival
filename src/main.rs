@@ -11,6 +11,7 @@ mod agent_panel;
 mod big_alloc;
 mod board;
 mod cloud;
+#[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
 mod mirror_settings;
 mod usage;
 #[cfg(unix)]
@@ -85,12 +86,11 @@ mod docinfo;
 mod docmenu;
 mod editor;
 mod emoji_style;
-#[cfg(not(target_family = "wasm"))]
-#[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
 mod folder_page;
 mod folder_table;
 mod highlight;
 mod history;
+#[cfg(not(target_family = "wasm"))]
 mod history_folder;
 mod html;
 mod import_sources;
@@ -130,7 +130,6 @@ mod selftest {
 #[cfg(target_os = "android")]
 mod android;
 mod app;
-#[cfg(windows)]
 mod autostart;
 #[allow(dead_code, unused_imports)]
 mod editor_theme;
@@ -172,7 +171,6 @@ mod sidebar_slide;
 mod single_instance;
 mod table;
 mod tabs;
-#[cfg(any(windows, target_os = "linux", test))]
 mod tasks_page;
 mod templates;
 mod theme;
