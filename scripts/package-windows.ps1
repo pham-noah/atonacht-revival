@@ -50,7 +50,7 @@ try {
     $compilerArgs = @("/DAppVersion=$version", "/DAppSource=$stage", "/O$stage")
     if ($signed) {
         $signScript = Join-Path $PSScriptRoot 'sign-windows-file.ps1'
-        foreach ($exe in 'atonacht.exe', 'atonacht-cli.exe') {
+        foreach ($exe in 'quiet_md.exe', 'atonacht-cli.exe') {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $signScript -FilePath "$stage/$exe" -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl -SignTool $SignTool
             if ($LASTEXITCODE -ne 0) { throw "Signing $exe failed" }
         }
@@ -78,7 +78,7 @@ try {
     $zipName = "quiet-md-$version-windows-x64-portable.zip"
     $zipStage = Join-Path $stage 'portable'
     New-Item -ItemType Directory -Force $zipStage | Out-Null
-    Copy-Item "$stage/quiet_md.exe", "$stage/quiet.exe", "$stage/vcruntime140.dll", LICENSE, THIRD_PARTY.md $zipStage -Force
+    Copy-Item "$stage/quiet_md.exe", "$stage/atonacht-cli.exe", "$stage/vcruntime140.dll", LICENSE, THIRD_PARTY.md $zipStage -Force
     $marker = "Quiet keeps its settings, folder list, logs and caches in the data folder beside this file,`r`nnot in AppData. Delete this file to use AppData instead.`r`n"
     [System.IO.File]::WriteAllText((Join-Path $zipStage 'portable.txt'), $marker, [System.Text.Encoding]::ASCII)
     $zip = Join-Path $output $zipName
