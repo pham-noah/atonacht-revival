@@ -2154,10 +2154,12 @@ fn desk_grab(window: &Window, margin: f64) -> anyhow::Result<(usize, usize, Vec<
 /// The window's pixels as tightly packed BGRA.
 #[cfg(target_os = "macos")]
 fn grab(window: &Window) -> anyhow::Result<(usize, usize, Vec<u8>)> {
+    use core_graphics::geometry::{CGPoint, CGRect, CGSize};
     use core_graphics::window::{
         create_image, kCGWindowImageBoundsIgnoreFraming, kCGWindowListOptionIncludingWindow,
     };
     use objc::{msg_send, sel, sel_impl};
+    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
     let RawWindowHandle::AppKit(h) = HasWindowHandle::window_handle(window)
         .map_err(|e| anyhow::anyhow!("{e:?}"))?
