@@ -5,6 +5,9 @@
 //! state all land in app-private storage), the session store becomes the Android
 //! Keystore's, then the same `main` as everywhere else runs, its window drawn on that
 //! surface.
+// The Google sign-in and QR-scan bridges below are unwired in this fork (their
+// callers lived in the pruned cloud sign-in); kept for the Activity's shape.
+#![allow(dead_code)]
 
 use jni::objects::{GlobalRef, JClass, JObject, JString, JValue};
 use jni::{JNIEnv, JavaVM};
