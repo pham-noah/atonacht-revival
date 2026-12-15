@@ -2,6 +2,8 @@
 //! device's name in other devices' notes) and strings from its Info.plist.
 //!
 //! The classes come from the Objective-C runtime by name, which spares a bindings crate.
+//! Unwired in this fork (the sign-in sheet was cloud's); kept for the shape.
+#![allow(dead_code)]
 
 use objc2::msg_send;
 use objc2::runtime::{AnyClass, AnyObject};

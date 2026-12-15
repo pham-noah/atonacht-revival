@@ -5,6 +5,8 @@
 //! contexts), the same way as when the system Camera app opens one; anything else is let go.
 //!
 //! The classes come from the Objective-C runtime by name, as in `ios_auth`.
+//! Unwired in this fork (pairing was cloud-e2ee's); kept for the shape.
+#![allow(dead_code)]
 
 use objc2::encode::{Encode, Encoding};
 use objc2::rc::Retained;

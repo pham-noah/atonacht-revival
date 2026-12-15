@@ -3,6 +3,8 @@
 //! asks of curl holds here too: HTTPS only (`testing` also allows http, as far
 //! as App Transport Security lets it), 15 s to connect, 30 min in all, an
 //! HTTP error status fails; the system's proxy settings apply by themselves.
+//! Unwired in this fork (sync has no iOS transport); kept for the shape.
+#![allow(dead_code)]
 
 use objc2_foundation::{
     NSError, NSHTTPURLResponse, NSString, NSURL, NSURLResponse, NSURLSession,
