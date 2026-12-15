@@ -3393,8 +3393,9 @@ mod tests {
     /// Rows cut where the board cuts them: the spaces dropped at a break
     /// take no room, so a row is as wide as the board's line.
 
-    #[core::prelude::v1::test]
+    #[test]
     fn rows_break_where_given() {
+        use gpui::{FontId, GlyphId, LineLayout, ShapedGlyph, ShapedRun, WrapBoundary, point, px};
         // "ab  cd e": 10pt a glyph
         let text = "ab  cd e";
         let glyphs = text
