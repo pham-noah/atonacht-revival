@@ -49,7 +49,7 @@ cp "$binary" "$app/Contents/MacOS/"
 # a relative link, so it survives the bundle being moved, and links made to it (设置 › Agent's
 # ~/.local/bin/quiet, Homebrew's) keep working.
 ln -s quiet_md "$app/Contents/MacOS/quiet"
-"$app/Contents/MacOS/quiet" --version | grep -q '^quiet ' || { echo "Contents/MacOS/quiet does not run as the command line" >&2; exit 1; }
+"$app/Contents/MacOS/quiet" --version | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/quiet does not run as the command line" >&2; exit 1; }
 # Kept beside the package, not in it: resolves the addresses a panic logs
 # (`atos -o <dSYM> -l <base> <addresses>`) and crash reports, matched by UUID.
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$binary.dSYM/" "$out/dSYM-atonacht-$version-macos-$arch.zip"
@@ -181,6 +181,6 @@ hdiutil detach -quiet "$mount"; rmdir "$mount"
 if [ "$SIGNING_IDENTITY" != - ] && [ "${SKIP_SYMBOLS:-0}" != 1 ]; then
   # Not $(case …) inline: macOS's bash 3.2 reads the pattern's ) as the substitution's end (0.2.11's first build).
   symbols_arch=$arch; [ "$arch" = arm64 ] && symbols_arch=aarch64
-  scripts/upload-symbols.sh "$version" "macos-$symbols_arch" "$out/dSYM-quiet-md-$version-macos-$arch.zip"
+  scripts/upload-symbols.sh "$version" "macos-$symbols_arch" "$out/dSYM-atonacht-$version-macos-$arch.zip"
 fi
-printf 'Release artifacts: %s (download), %s (in-app update)\nDebug symbols (keep, do not publish): %s\n' "$dmg" "$archive" "$out/dSYM-quiet-md-$version-macos-$arch.zip"
+printf 'Release artifacts: %s (download), %s (in-app update)\nDebug symbols (keep, do not publish): %s\n' "$dmg" "$archive" "$out/dSYM-atonacht-$version-macos-$arch.zip"
