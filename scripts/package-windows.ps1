@@ -37,7 +37,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
     $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
     New-Item -ItemType Directory -Force $stage | Out-Null
-    Copy-Item target/dist/atonacht.exe, target/dist/atonacht-cli.exe $stage -Force
+    Copy-Item target/dist/quiet_md.exe, target/dist/atonacht-cli.exe $stage -Force
     if (!$env:VCToolsRedistDir) { throw 'Run from a Visual Studio developer shell to locate the C++ runtime' }
     $runtime = Get-ChildItem (Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC*.CRT/vcruntime140.dll') | Select-Object -First 1
     if (!$runtime) { throw 'The redistributable x64 vcruntime140.dll was not found' }
@@ -87,7 +87,7 @@ try {
     $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     [System.IO.File]::WriteAllText("$zip.sha256", "$zipHash  $zipName`n", [System.Text.Encoding]::ASCII)
     # Debug symbols for the logged panic addresses; kept, not published.
-    Copy-Item target/dist/atonacht.pdb (Join-Path $output "atonacht-$version-windows-x64.pdb") -Force
+    Copy-Item target/dist/quiet_md.pdb (Join-Path $output "atonacht-$version-windows-x64.pdb") -Force
     Write-Output "$mode installer: $(Join-Path $output $name)"
     Write-Output "$mode portable: $zip"
 } finally { Pop-Location }

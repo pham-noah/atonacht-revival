@@ -16,11 +16,11 @@ for abi in ${abis[@]}; do
     x86_64) target=x86_64-linux-android ;;
     *) echo "unknown ABI $abi" >&2; exit 1 ;;
   esac
-  CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} cargo rustc -p quiet_md --bin atonacht --target $target --profile $profile --locked -- \
+  CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-6} cargo rustc -p quiet_md --bin quiet_md --target $target --profile $profile --locked -- \
     -C link-arg=-shared -C 'link-arg=-Wl,--export-dynamic-symbol=Java_*' -C link-arg=-Wl,-z,max-page-size=16384 -C link-arg=-Wl,-z,common-page-size=16384 -C link-arg=-Wl,-soname,libatonacht.so -C link-arg=-Wno-unused-command-line-argument
   dir=${CARGO_TARGET_DIR:-target}/$target/$profile
-  lib=$dir/atonacht
-  [ -f "$lib" ] || lib=$dir/atonacht.exe
+  lib=$dir/quiet_md
+  [ -f "$lib" ] || lib=$dir/quiet_md.exe
   out=packaging/android/app/src/main/jniLibs/$abi
   mkdir -p $out
   cp $lib $out/libatonacht.so
