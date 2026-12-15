@@ -420,7 +420,11 @@ impl Workspace {
                     .flex()
                     .items_center()
                     .gap(px(8.))
-                    .child(Avatar::new(&r.author).sized(20.))
+                    .child(
+                        Avatar::new(&r.author)
+                            .picture(crate::profile::picture_of(&r.author))
+                            .sized(20.),
+                    )
                     .child(
                         div()
                             .flex_none()
@@ -447,10 +451,9 @@ impl Workspace {
                                     let n = r.replies;
                                     crate::localized_count!(
                                         n,
-                                        "{} 条回复",
-                                        "{} reply",
-                                        "{} replies",
-                                        n
+                                        "{n} 条回复",
+                                        "{n} reply",
+                                        "{n} replies"
                                     )
                                 }),
                         )

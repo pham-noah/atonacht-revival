@@ -96,6 +96,19 @@ pub fn control(
         return e;
     };
     let h = handle(&id, window, cx);
+    control_with(e, h, r, bordered, autofocus, window)
+}
+
+/// `control` with a handle its owner keeps (a group whose arrows move the focus, Radix's
+/// `RovingFocusGroup`: the owner says which member is the tab stop, `FocusHandle::tab_stop`).
+pub fn control_with(
+    e: Stateful<Div>,
+    h: FocusHandle,
+    r: f32,
+    bordered: bool,
+    autofocus: bool,
+    window: &mut Window,
+) -> Stateful<Div> {
     if autofocus {
         self::autofocus(&h);
     }
@@ -622,7 +635,7 @@ pub fn member(
 mod tests {
     use super::pick;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn tab_wraps_round() {
         let s = ["a", "b", "c"];
         assert_eq!(pick(&s, Some(&"a"), true), Some(1));
@@ -639,7 +652,7 @@ mod tests {
         assert_eq!(pick(&s, Some(&"b"), false), Some(0));
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn from_outside_the_first_or_last() {
         let s = ["a", "b", "c"];
         assert_eq!(pick(&s, None, true), Some(0));

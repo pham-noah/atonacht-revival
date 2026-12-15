@@ -12,7 +12,6 @@
 //! Paths start with a top-level folder's name, then the path in it.
 //! `--library DIR` works on that folder alone, paths starting in it.
 
-use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use fdl_core::editor::core::{Core, DropPlace};
@@ -42,7 +41,7 @@ pub struct Session {
     pub history: Vec<Value>,
     /// What each save wrote, by id: the agent's commit records these bytes, not the file read again
     /// later (the app may have merged its own edit in meanwhile, which is the user's, not the agent's).
-    wrote: HashMap<String, Vec<u8>>,
+    wrote: std::collections::HashMap<String, Vec<u8>>,
     /// `--library DIR`: that folder on its own; paths start in it, not with a top-level folder.
     pub(crate) alone: bool,
 }
@@ -142,6 +141,8 @@ pub(crate) enum Pending {
         trash_days: Option<u64>,
         history_limit: Option<u32>,
     },
+    /// Settings › 编辑 (and the like): fields of the app's preferences.json, `quiet settings --set`.
+    Prefs(Vec<(&'static str, Value)>),
     Version {
         id: String,
         what: VersionOp,
@@ -159,6 +160,23 @@ pub(crate) enum Pending {
         refs: Option<bool>,
         outline: Option<bool>,
         info: Option<fdl_core::store::InfoRow>,
+    },
+    /// 转换为 Markdown (`markdown`) / 转换为 Quiet 文档.
+    #[allow(dead_code)] // no CLI op builds it yet; the write path for it is in place
+    Convert {
+        id: String,
+        markdown: bool,
+    },
+    /// 从模板新建: template `id` copied into `folder` of `top`, placeholders filled; renamed `title` if given.
+    FromTemplate {
+        id: String,
+        top: String,
+        folder: Option<String>,
+        title: Option<String>,
+    },
+    /// 存为模板: a copy of `id` in its top-level folder's templates folder.
+    SaveTemplate {
+        id: String,
     },
 }
 
@@ -350,7 +368,7 @@ impl Session {
             sandbox: false,
             alone: library.is_some(),
             history: vec![],
-            wrote: HashMap::new(),
+            wrote: std::collections::HashMap::new(),
         };
         s.refresh();
         Ok(s)
@@ -703,7 +721,9 @@ impl Session {
                 "not_found",
                 format!("no folder {:?}", self.full_path(top, s)),
             )
-            .hint("`atonacht-cli ls -r --kind folder` lists folders; `atonacht-cli mkdir` makes one")),
+            .hint(
+                "`atonacht-cli ls -r --kind folder` lists folders; `atonacht-cli mkdir` makes one",
+            )),
             _ => Err(self.ambiguous("folders", s, &named)),
         }
     }
@@ -978,6 +998,9 @@ impl Session {
             "create" => self.create(a),
             "mkdir" => self.mkdir(a),
             "rename" | "mv" | "trash" | "pin" | "unpin" | "duplicate" => self.entry_op(op, a),
+            "templates" => self.templates(a),
+            "template_new" => self.template_new(a),
+            "template_save" => self.template_save(a),
             "links" => self.links(a),
             "path" => self.disk_path(a),
             "table" => self.table(a),
@@ -1177,15 +1200,27 @@ impl Session {
                     .cmp(&a.meta.created)
                     .then_with(|| a.meta.rel.cmp(&b.meta.rel))
             }),
-            "title" => out.sort_by(|a, b| {
-                fdl_core::natural::cmp(&a.title, &b.title).then_with(|| a.meta.rel.cmp(&b.meta.rel))
-            }),
+            // As a folder page sorted by 标题 lists them: folders first (文件夹优先, on unless turned
+            // off), then the Finder's order in Quiet's language (拼音 in 简体中文).
+            "title" => {
+                let first = self
+                    .tops
+                    .folders
+                    .iter()
+                    .filter_map(|r| r.store.as_ref())
+                    .all(|s| s.settings().page_folders_first != Some(false));
+                out.sort_by(|a, b| {
+                    (first && a.meta.folder.is_none())
+                        .cmp(&(first && b.meta.folder.is_none()))
+                        .then_with(|| fdl_core::natural::cmp(&a.title, &b.title))
+                        .then_with(|| a.meta.rel.cmp(&b.meta.rel))
+                })
+            }
+            // Folders first, then each name of the path in the same order as titles.
             _ => out.sort_by(|a, b| {
-                (order(a), a.meta.folder.is_none(), &a.meta.rel).cmp(&(
-                    order(b),
-                    b.meta.folder.is_none(),
-                    &b.meta.rel,
-                ))
+                (order(a), a.meta.folder.is_none())
+                    .cmp(&(order(b), b.meta.folder.is_none()))
+                    .then_with(|| path_cmp(&a.meta.rel, &b.meta.rel))
             }),
         }
         let mut list = tops;
@@ -1196,7 +1231,7 @@ impl Session {
             v
         }));
         if deep && at.is_none() && sort == "path" {
-            list.sort_by(|a, b| s_of(a, "path").cmp(s_of(b, "path")));
+            list.sort_by(|a, b| path_cmp(s_of(a, "path"), s_of(b, "path")));
         }
         Ok(json!(list))
     }
@@ -1302,7 +1337,7 @@ impl Session {
         let heads: Vec<Value> = all.iter().filter_map(|it| {
             let level = blocks::heading_level(it.block)?;
             let seq_auto = matches!(it.block.kind, BlockKind::Heading { seq_auto: true, .. });
-            let chars: usize = blocks::section(doc, it.block.id).iter().filter_map(|id| blocks::find(doc, *id)).map(sub_chars).sum();
+            let chars: usize = blocks::section_at(doc, &it.path).iter().map(sub_chars).sum();
             Some(json!({ "ref": blocks::pin(it), "level": level, "seq_auto": seq_auto, "text": blocks::text_of(it.block), "chars": chars }))
         }).collect();
         let mut v = self.info(i);
@@ -2172,12 +2207,6 @@ impl Session {
 
     /// Write what changed: documents first, then creations, folders, renames,
     /// moves and trashing in the order asked. `dry`: only say what would happen.
-    /// Write everything held, then record it in Git (docs/design/agent-safety-net.md),
-    /// in each folder this run writes to that keeps a history: the files about to
-    /// be written first, as they are now, if they changed outside the history
-    /// (the user's, 「你」); then this run's files as one commit by the agent.
-    /// Only the files written are read (`commit_paths`); a folder no history was
-    /// asked for gets nothing, not even a `.git`.
     pub fn commit(&mut self, dry: bool) -> R<Value> {
         if dry {
             return self.write_all(true);
@@ -2314,7 +2343,10 @@ impl Session {
                 Pending::Rename { id, .. }
                 | Pending::Trash { id }
                 | Pending::RestoreTable { id, .. }
-                | Pending::Version { id, .. } => {
+                | Pending::Version { id, .. }
+                | Pending::Convert { id, .. }
+                | Pending::FromTemplate { id, .. }
+                | Pending::SaveTemplate { id } => {
                     if let Some(t) = top_of(id) {
                         out.push((t, id.clone()));
                     }
@@ -2343,7 +2375,8 @@ impl Session {
                 | Pending::Pin { .. }
                 | Pending::Purge { .. }
                 | Pending::Settings { .. }
-                | Pending::Props { .. } => {}
+                | Pending::Props { .. }
+                | Pending::Prefs(_) => {}
             }
         }
         // A document made in this run has no id until it is written: `commit` asks again after.
@@ -2587,6 +2620,45 @@ impl Session {
                         json!({ "path": path, "action": if on { "pinned" } else { "unpinned" } }),
                     );
                 }
+                Pending::FromTemplate {
+                    id,
+                    top,
+                    folder,
+                    title,
+                } => {
+                    let from = self
+                        .entry_by_id(&id)
+                        .map(|e| self.label(e))
+                        .unwrap_or_default();
+                    let parent = self.folder_in(&top, folder.as_deref().unwrap_or(""))?;
+                    let zh = std::env::var("LANG").is_ok_and(|l| l.starts_with("zh"));
+                    let lib = self.lib(&top)?;
+                    let made = lib
+                        .from_template(&id, parent.as_deref(), fdl_core::time::now(), zh)
+                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                    if let Some(t) = &title {
+                        lib.rename(&made, t)?;
+                    }
+                    self.refresh();
+                    report.push(json!({ "path": self.entry_by_id(&made).map(|e| self.label(e)).unwrap_or_default(), "action": "made from template", "source": from }));
+                }
+                Pending::SaveTemplate { id } => {
+                    let from = self
+                        .entry_by_id(&id)
+                        .map(|e| self.label(e))
+                        .unwrap_or_default();
+                    let name = if std::env::var("LANG").is_ok_and(|l| l.starts_with("zh")) {
+                        "模板"
+                    } else {
+                        "Templates"
+                    };
+                    let made = self
+                        .lib_of(&id)?
+                        .save_as_template(&id, name)
+                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                    self.refresh();
+                    report.push(json!({ "path": self.entry_by_id(&made).map(|e| self.label(e)).unwrap_or_default(), "action": "saved as template", "source": from }));
+                }
                 Pending::Duplicate { id, title } => {
                     let from = self
                         .entry_by_id(&id)
@@ -2613,12 +2685,12 @@ impl Session {
                 Pending::Import { top, path, folder } => {
                     let parent = self.folder_in(&top, folder.as_deref().unwrap_or(""))?;
                     let dir = self.top_dir(&top);
-                    let (id, more) = crate::library::import_any(
-                        self.lib(&top)?,
-                        &dir,
-                        &path,
-                        parent.as_deref(),
-                    )?;
+                    // One write for the whole import, as the app's: the index once at the end, each file ordered
+                    // before its rename and the drive flushed once (`Store::batch`).
+                    let (id, more) = self
+                        .lib(&top)?
+                        .batch(|s| crate::library::import_any(s, &dir, &path, parent.as_deref()))
+                        .map_err(|e| fail("io", format!("{}: {e:#}", path.display())))??;
                     self.refresh();
                     let mut r = json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": "imported", "source": path.display().to_string() });
                     if let (Some(r), Some(m)) = (r.as_object_mut(), more.as_object()) {
@@ -2643,6 +2715,11 @@ impl Session {
                         .purge(&id)
                         .map_err(|e| fail("io", format!("{title}: {e:#}")))?;
                     report.push(json!({ "path": self.full_path(&top, &title), "action": "deleted for good", "id": id }));
+                }
+                Pending::Prefs(set) => {
+                    crate::library::write_prefs(&set)
+                        .map_err(|e| fail("io", format!("preferences: {e:#}")))?;
+                    report.push(json!({ "path": "preferences", "action": "settings saved", "changes": set.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>() }));
                 }
                 Pending::Settings {
                     top,
@@ -2774,6 +2851,17 @@ impl Session {
                     report
                         .push(json!({ "path": path, "action": "restored version", "to": version }));
                 }
+                Pending::Convert { id, markdown } => {
+                    let from = self
+                        .entry_by_id(&id)
+                        .map(|e| self.label(e))
+                        .unwrap_or_default();
+                    self.lib_of(&id)?
+                        .convert(&id, markdown)
+                        .map_err(|e| fail("io", format!("{from}: {e:#}")))?;
+                    self.refresh();
+                    report.push(json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": if markdown { "converted to Markdown" } else { "converted to a Quiet document" }, "from": from }));
+                }
             }
         }
         Ok(json!(report))
@@ -2834,6 +2922,17 @@ impl Session {
             Pending::Duplicate { id, title } => {
                 json!({ "path": rel(id), "action": "would duplicate", "to": title })
             }
+            Pending::FromTemplate {
+                id,
+                top,
+                folder,
+                title,
+            } => {
+                json!({ "path": rel(id), "action": "would make from template", "to": self.full_path(top, folder.as_deref().unwrap_or("")), "title": title })
+            }
+            Pending::SaveTemplate { id } => {
+                json!({ "path": rel(id), "action": "would save as template" })
+            }
             Pending::Import { top, path, folder } => {
                 json!({ "path": path.display().to_string(), "action": "would import", "to": self.full_path(top, folder.as_deref().unwrap_or("")) })
             }
@@ -2845,6 +2944,12 @@ impl Session {
             }
             Pending::Purge { top, title, .. } => {
                 json!({ "path": self.full_path(top, title), "action": "would delete for good" })
+            }
+            Pending::Convert { markdown, .. } => {
+                json!({ "path": "", "action": if *markdown { "would convert to Markdown" } else { "would convert to a Quiet document" } })
+            }
+            Pending::Prefs(set) => {
+                json!({ "path": "preferences", "action": "would save settings", "changes": set.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>() })
             }
             Pending::Settings {
                 top,
@@ -2875,6 +2980,18 @@ impl Session {
             }
         })
     }
+}
+
+/// Paths a name at a time, each as Quiet lists names (`fdl_core::natural`): a folder before what
+/// is in it, `第2章` before `第10章`, 拼音 in 简体中文.
+fn path_cmp(a: &str, b: &str) -> std::cmp::Ordering {
+    let (x, y) = (a.trim_end_matches('/'), b.trim_end_matches('/'));
+    x.split('/')
+        .zip(y.split('/'))
+        .map(|(p, q)| fdl_core::natural::cmp(p, q))
+        .find(|o| o.is_ne())
+        .unwrap_or_else(|| x.split('/').count().cmp(&y.split('/').count()))
+        .then_with(|| a.cmp(b))
 }
 
 fn s_of<'a>(v: &'a Value, k: &str) -> &'a str {

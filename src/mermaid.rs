@@ -1,16 +1,22 @@
 //! Mermaid diagrams (#23). A code block whose language is Mermaid shows its
 //! diagram unless switched to its code (`show_code`, saved as `view="code"`).
 //! pele-rs (vendor/pele-rs: pure Rust, following Obsidian's Pele 1.13, no
-//! dependencies) parses, lays out and writes the SVG on a background thread,
-//! coloured from the Theme tokens and in the interface font; text is measured
-//! by GPUI's SVG renderer, the resvg that then draws it (`img()`), so labels
-//! fit their boxes. In a browser (no system fonts for resvg, none bundled for
-//! CJK) the browser measures (canvas `measureText`) and draws it (the SVG as
-//! an `<img>`) in the system's own fonts, CJK included, as with the rest of
-//! the page's CJK text (gpui_web's canvas fallback). A diagram that runs across turns to run down when the
-//! text column is too narrow for it. Nothing goes over the network; every
-//! platform draws. Results are kept in memory by source, look and width.
+//! dependencies) parses, lays out and writes the SVG (`fdl_core::diagram`) on a
+//! background thread, coloured from the Theme tokens and in the interface font;
+//! text is measured by GPUI's SVG renderer, the resvg that then draws it
+//! (`img()`), so labels fit their boxes. In a browser the renderer is a module
+//! of its own (crates/web-parts), fetched the first time a page has a diagram,
+//! not with the client; there the browser measures (canvas `measureText`) and
+//! draws it (the SVG as an `<img>`) in the system's own fonts, CJK included, as
+//! with the rest of the page's CJK text (gpui_web's canvas fallback). A diagram
+//! that runs across turns to run down when the text column is too narrow for
+//! it. Nothing goes over the network but that module; every platform draws.
+//! Results are kept in memory by source, look and width.
 
+pub use fdl_core::diagram::Style;
+use fdl_core::diagram::{Failure, Palette};
+#[cfg(test)]
+use fdl_core::diagram::{PIXELS, one_glyph_emoji, pixel_scale, sized};
 use gpui::*;
 use rustc_hash::FxHashMap;
 use std::cell::RefCell;
@@ -23,8 +29,6 @@ pub const LANG: &str = "Mermaid";
 const VERSION: &str = "pele-rs 0.6.0 06674734";
 /// Cached diagrams before the oldest half is dropped.
 const MEMORY: usize = 256;
-/// Label size in points (Pele's own default is 16; the old renderer drew 14).
-const FONT_SIZE: f64 = 14.;
 /// The text column's width is rounded down to this step before it reaches
 /// the layout, so a window being resized doesn't draw at every pixel.
 const WIDTH_STEP: f32 = 40.;
@@ -61,46 +65,6 @@ pub enum Look {
     Failed(String, Option<Diagram>),
 }
 
-/// How diagrams look now, made on the main thread (the Theme tokens follow
-/// its light / dark state): Pele's colours written out as plain values
-/// (resvg reads no CSS variables) and the fonts resvg finds.
-#[derive(Clone, PartialEq, Debug)]
-pub struct Style {
-    pub palette: pele_rs::Palette,
-    /// The series as pastels, for the fills Pele takes from Mermaid's theme
-    /// variables (pie slices, mindmap and timeline sections).
-    pub fills: [String; 8],
-    pub font: String,
-    pub mono: String,
-}
-
-impl Style {
-    /// What the cache key takes from the look.
-    fn config(&self) -> String {
-        let p = &self.palette;
-        let mut s = format!(
-            "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
-            p.bg,
-            p.fg,
-            p.muted,
-            p.line,
-            p.surface,
-            p.surface_alt,
-            p.border,
-            p.accent,
-            p.critical,
-            self.font,
-            self.mono,
-            FONT_SIZE
-        );
-        for c in p.series.iter().chain(&self.fills) {
-            s.push('|');
-            s.push_str(c);
-        }
-        s
-    }
-}
-
 /// What one drawing asks for besides the source.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Frame {
@@ -117,6 +81,15 @@ impl Frame {
         Frame {
             width: (width / WIDTH_STEP).floor().max(1.) * WIDTH_STEP,
             today: (ms / 86_400_000.).floor() * 86_400_000.,
+        }
+    }
+
+    /// As the renderer takes it; `split_emoji` where resvg draws the picture.
+    fn core(self, split_emoji: bool) -> fdl_core::diagram::Frame {
+        fdl_core::diagram::Frame {
+            width: self.width,
+            today: self.today,
+            split_emoji,
         }
     }
 }
@@ -136,57 +109,6 @@ pub fn key(source: &str, style: &Style, frame: Frame) -> u64 {
         h.update([0]);
     }
     u64::from_le_bytes(h.finalize()[..8].try_into().unwrap())
-}
-
-/// Pixels a diagram is rasterized at, at most (64 MB of RGBA).
-const PIXELS: f64 = 4096. * 4096.;
-
-/// Pixels per point for a `w` × `h` diagram in a column `width` wide: two
-/// (sharp on Retina) at the size it shows, which is shrunk to the column,
-/// and fewer for one so big it would pass `PIXELS`. A 1000-node flowchart
-/// was rasterized at twice its own 52908 pt width: 2.5 GB.
-fn pixel_scale((w, h): (f64, f64), width: f64) -> f64 {
-    (2. * (width / w).min(1.)).min((PIXELS / (w * h)).sqrt())
-}
-
-/// Pele's root carries its size as `width` / `height` plus a responsive
-/// `max-width:100%;height:auto` style; here it is sized at `scale` times
-/// that and names its fonts as an attribute too (usvg resolves the root's
-/// own `font-family` from it when the style's shorthand confuses it).
-fn sized(svg: &str, (w, h): (f64, f64), scale: f64, font: &str) -> Option<String> {
-    let start = svg.find("<svg")?;
-    let end = start + svg[start..].find('>')?;
-    let root = &svg[start..end];
-    let attr = |name: &str| -> Option<(usize, usize)> {
-        let i = root.find(&format!(" {name}=\""))?;
-        let close = i + name.len() + 3 + root[i + name.len() + 3..].find('"')?;
-        Some((i, close + 1))
-    };
-    let mut cut: Vec<(usize, usize)> = ["width", "height", "font-family"]
-        .iter()
-        .filter_map(|n| attr(n))
-        .collect();
-    cut.sort();
-    let mut out = String::with_capacity(svg.len() + 80);
-    out.push_str(&svg[..start]);
-    let mut at = 0;
-    for (a, b) in cut {
-        out.push_str(&root[at..a]);
-        at = b;
-    }
-    let root = &root[at..];
-    out.push_str(root.strip_suffix('/').unwrap_or(root));
-    out.push_str(&format!(
-        " width=\"{}\" height=\"{}\" font-family=\"{}\"",
-        scale * w,
-        scale * h,
-        font.replace('&', "&amp;").replace('"', "&quot;")
-    ));
-    if root.ends_with('/') {
-        out.push('/');
-    }
-    out.push_str(&svg[end..]);
-    Some(out)
 }
 
 /// `c` as an opaque `#rrggbb`, laid over `under` when translucent.
@@ -292,7 +214,7 @@ pub fn style() -> Style {
     .map(x);
     let fills = series.map(x);
     Style {
-        palette: pele_rs::Palette {
+        palette: Palette {
             bg: x(page),
             fg: x(Theme::text()),
             muted: caption.clone(),
@@ -379,10 +301,23 @@ pub fn look(block: u64, source: &str, width: f32, cx: &mut App) -> Look {
     match start {
         Err(look) => look,
         Ok(last) => {
-            let (source, renderer) = (source.to_string(), cx.svg_renderer());
-            let task = cx
-                .background_executor()
-                .spawn(async move { draw(&source, &style, frame, &renderer) });
+            #[cfg(not(target_family = "wasm"))]
+            let task = {
+                let (source, renderer) = (source.to_string(), cx.svg_renderer());
+                cx.background_executor()
+                    .spawn(async move { draw(&source, &style, frame, &renderer) })
+            };
+            // the web: the renderer's own module, fetched with the first diagram (crate::web_parts)
+            #[cfg(target_family = "wasm")]
+            let task = {
+                let source = source.to_string();
+                async move {
+                    crate::web_parts::mermaid(&source, &style, frame.core(false))
+                        .await
+                        .map(drawn)
+                        .map_err(message)
+                }
+            };
             cx.spawn(async move |cx| {
                 let done = match task.await {
                     #[cfg(target_family = "wasm")]
@@ -415,149 +350,49 @@ pub fn look(block: u64, source: &str, width: f32, cx: &mut App) -> Look {
     }
 }
 
-/// Text measured per diagram, in bytes, before it gives up (a pasted novel).
-const TEXT_BUDGET: usize = 1 << 20;
-
-/// Pele's text measured by the resvg that draws it, in the same fonts.
-struct Measurer {
-    renderer: SvgRenderer,
-    font: String,
-    mono: String,
-    spent: std::rc::Rc<std::cell::Cell<usize>>,
-}
-
-impl pele_rs::TextMeasurer for Measurer {
-    fn width(&self, text: &str, size: f64, style: pele_rs::Style) -> f64 {
-        use pele_rs::Style as S;
-        let spent = self.spent.get() + 64 + text.len();
-        self.spent.set(spent);
-        if spent > TEXT_BUDGET || text.is_empty() {
-            return 0.;
-        }
-        let font = SvgTextFont {
-            family: if style.has(S::MONO) {
-                &self.mono
-            } else {
-                &self.font
-            },
-            size: size as f32,
-            weight: if style.has(S::BOLD) { "bold" } else { "normal" },
-            style: if style.has(S::ITALIC) {
-                "italic"
-            } else {
-                "normal"
-            },
-        };
-        #[cfg(target_family = "wasm")]
-        if let Some(w) = browser::width(text, &font) {
-            return w;
-        }
-        self.renderer
-            .measure_text_width(text, &font)
-            .map(f64::from)
-            .unwrap_or(0.)
-    }
-}
-
-/// `source` as a diagram (any thread).
+/// `source` as a diagram (any thread), Pele's text measured by the resvg
+/// that draws it, in the same fonts.
+#[cfg(not(target_family = "wasm"))]
 pub fn draw(
     source: &str,
     style: &Style,
     frame: Frame,
     renderer: &SvgRenderer,
 ) -> Result<Diagram, String> {
-    let spent = std::rc::Rc::new(std::cell::Cell::new(0));
-    let measurer = pele_rs::CachingMeasurer::new(
-        Measurer {
-            renderer: renderer.clone(),
-            font: style.font.clone(),
-            mono: style.mono.clone(),
-            spent: spent.clone(),
-        },
-        4096,
-    );
-    let mut options = pele_rs::RenderOptions {
-        font_family: Some(style.font.clone()),
-        font_family_mono: Some(style.mono.clone()),
-        font_size: Some(FONT_SIZE),
-        max_width: Some(frame.width as f64),
-        // Links would open nothing (the picture is an image); no images
-        // are fetched either.
-        links: false,
-        images: false,
-        now: Some(frame.today),
-        palette: Some(style.palette.clone()),
-        config: Some(series_config(&style.fills, &style.palette.series)),
-        measurer: Some(Box::new(measurer)),
-        ..Default::default()
-    };
-    // (a browser draws emoji sequences as one glyph)
-    let source = if cfg!(target_family = "wasm") {
-        source.into()
-    } else {
-        one_glyph_emoji(source)
-    };
-    let parsed = pele_rs::parse(
-        &source,
-        &pele_rs::ParseOptions {
-            limits: options.limits,
-            config: options.config.clone(),
-        },
-    );
-    // A header alone would draw an empty frame (or fail on the end of text).
-    if !matches!(&parsed, Err(e) if e.code == pele_rs::ErrorCode::Unsupported)
-        && only_header(&source)
-    {
-        return Err(crate::settings::tr("图表还是空的", "The diagram is empty").into());
-    }
-    let parsed = parsed.map_err(message)?;
-    let mut r = parsed.render(&options).map_err(message)?;
-    // Pele turns a flowchart, class diagram or git graph that runs across to
-    // run down only below a 640 pt column; Quiet's column is wider than that,
-    // so turn whenever across would shrink its text under 80 %.
-    if r.width > 1.25 * frame.width as f64
-        && matches!(
-            parsed.kind(),
-            pele_rs::DiagramKind::Flowchart
-                | pele_rs::DiagramKind::Class
-                | pele_rs::DiagramKind::GitGraph
-        )
-    {
-        options.direction_breakpoint = Some(f64::MAX);
-        if let Ok(down) = parsed.render(&options)
-            && down.width < r.width
-        {
-            r = down;
-        }
-    }
-    if spent.get() > TEXT_BUDGET {
-        return Err(crate::settings::tr("图表文字太多", "The diagram has too much text").into());
-    }
-    let no_size = || crate::settings::tr("图表没有尺寸", "The diagram has no size").to_string();
-    if !(r.width.is_finite() && r.height.is_finite() && r.width > 0. && r.height > 0.) {
-        return Err(no_size());
-    }
-    let svg = sized(
-        &r.svg,
-        (r.width, r.height),
-        pixel_scale((r.width, r.height), frame.width as f64),
-        &style.font,
-    )
-    .ok_or_else(no_size)?;
-    Ok(Diagram {
-        image: Arc::new(Image::from_bytes(ImageFormat::Svg, svg.into_bytes())),
-        size: (r.width as f32, r.height as f32),
-        #[cfg(target_family = "wasm")]
-        raster: None,
-    })
+    let renderer = renderer.clone();
+    let measure: fdl_core::diagram::Measure =
+        std::rc::Rc::new(move |text: &str, f: &fdl_core::diagram::TextFont| {
+            let font = SvgTextFont {
+                family: f.family,
+                size: f.size as f32,
+                weight: if f.bold { "bold" } else { "normal" },
+                style: if f.italic { "italic" } else { "normal" },
+            };
+            renderer
+                .measure_text_width(text, &font)
+                .map(f64::from)
+                .unwrap_or(0.)
+        });
+    fdl_core::diagram::draw(source, style, frame.core(true), measure)
+        .map(drawn)
+        .map_err(message)
 }
 
-/// The browser's text stack, for a diagram's text in the system's fonts: the
-/// page's own text gets CJK the same way (gpui_web's canvas fallback).
+/// A drawing as the block shows it.
+fn drawn(d: fdl_core::diagram::Drawn) -> Diagram {
+    Diagram {
+        image: Arc::new(Image::from_bytes(ImageFormat::Svg, d.svg.into_bytes())),
+        size: (d.width as f32, d.height as f32),
+        #[cfg(target_family = "wasm")]
+        raster: None,
+    }
+}
+
+/// The browser's drawing of the SVG, in the system's fonts: the page's own text gets CJK
+/// the same way (gpui_web's canvas fallback). Its text is measured alike (crates/web-parts).
 #[cfg(target_family = "wasm")]
 mod browser {
-    use gpui::{RenderImage, SvgTextFont};
-    use std::sync::Arc;
+    use gpui::RenderImage;
     use wasm_bindgen::JsCast;
     use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
 
@@ -568,22 +403,6 @@ mod browser {
             .ok()??
             .dyn_into()
             .ok()
-    }
-
-    thread_local! {
-        static MEASURE: Option<OffscreenCanvasRenderingContext2d> = context(1, 1);
-    }
-
-    /// `text`'s advance as the browser lays it out (the SVG image draws it alike).
-    pub fn width(text: &str, f: &SvgTextFont<'_>) -> Option<f64> {
-        MEASURE.with(|c| {
-            let c = c.as_ref()?;
-            c.set_font(&format!(
-                "{} {} {}px {}",
-                f.style, f.weight, f.size, f.family
-            ));
-            c.measure_text(text).ok().map(|m| m.width())
-        })
     }
 
     /// The SVG drawn by the browser at its own pixel size, as GPUI's BGRA.
@@ -620,107 +439,44 @@ mod browser {
     }
 }
 
-/// Nothing but the diagram's type line (`flowchart TD`, `pie showData`),
-/// past front matter, directives and comments.
-fn only_header(source: &str) -> bool {
-    let mut lines = source
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with("%%"))
-        .peekable();
-    if lines.peek() == Some(&"---") {
-        lines.next();
-        for l in lines.by_ref() {
-            if l == "---" {
-                break;
-            }
-        }
-    }
-    let rest: Vec<&str> = lines.collect();
-    rest.len() <= 1
-        && rest
-            .first()
-            .is_none_or(|l| !l.contains(';') && l.split_whitespace().count() <= 2)
-}
-
-/// Emoji sequences that a colour emoji font draws as one glyph, taken
-/// apart: resvg's font fallback gives up on the rest of a line when the
-/// fallback font makes fewer glyphs than the code points it replaces, so
-/// `🖥️ 服务器` drew as five boxes. Variation selectors, skin tones, keycaps
-/// and tags go, a ZWJ family shows its people side by side and a flag its
-/// two letters (🇨🇳 → CN). Nothing else changes.
-fn one_glyph_emoji(source: &str) -> std::borrow::Cow<'_, str> {
-    let joined = |c: char| matches!(c, '\u{FE0E}' | '\u{FE0F}' | '\u{200D}' | '\u{20E3}' | '\u{1F3FB}'..='\u{1F3FF}' | '\u{E0020}'..='\u{E007F}' | '\u{1F1E6}'..='\u{1F1FF}');
-    if !source.chars().any(joined) {
-        return source.into();
-    }
-    let mut out = String::with_capacity(source.len());
-    let mut prev = ' ';
-    for c in source.chars() {
-        match c {
-            '\u{1F1E6}'..='\u{1F1FF}' => out.push((b'A' + (c as u32 - 0x1F1E6) as u8) as char),
-            // A ZWJ only between pictographs: Indic scripts use it in words.
-            '\u{200D}' if !pictograph(prev) => out.push(c),
-            '\u{20E3}' if !matches!(prev, '0'..='9' | '#' | '*') => out.push(c),
-            c if joined(c) => {}
-            c => out.push(c),
-        }
-        if !matches!(c, '\u{FE0E}' | '\u{FE0F}' | '\u{1F3FB}'..='\u{1F3FF}') {
-            prev = c;
-        }
-    }
-    out.into()
-}
-
-/// Pictographs as emoji sequences build on them (roughly Extended_Pictographic).
-fn pictograph(c: char) -> bool {
-    matches!(c, '\u{2190}'..='\u{2BFF}' | '\u{1F000}'..='\u{1FAFF}' | '\u{00A9}' | '\u{00AE}' | '\u{203C}' | '\u{2049}' | '\u{2122}' | '\u{2139}' | '\u{3030}' | '\u{303D}' | '\u{3297}' | '\u{3299}')
-}
-
-/// The series colours once more as Mermaid's theme variables: only for
-/// colours named there does Pele pick black or white text from the colour
-/// (pie slices, timeline sections, git branch labels); git graphs and xy
-/// charts take the mid tones.
-fn series_config(series: &[String; 8], lines: &[String; 8]) -> String {
-    let mut vars = serde_json::Map::new();
-    for (i, (c, l)) in series.iter().zip(lines).enumerate() {
-        vars.insert(format!("pie{}", i + 1), c.as_str().into());
-        vars.insert(format!("git{i}"), l.as_str().into());
-        vars.insert(format!("cScale{i}"), c.as_str().into());
-    }
-    vars.insert(
-        "xyChart".into(),
-        serde_json::json!({ "plotColorPalette": lines.join(",") }),
-    );
-    serde_json::json!({ "themeVariables": vars }).to_string()
-}
-
-/// A Pele error as the block shows it: where (line:column), what, and the line with a
-/// caret under the spot.
-fn message(e: pele_rs::Error) -> String {
-    // The first line is all an unknown type has to point at.
-    let what = match e.code {
-        pele_rs::ErrorCode::Unsupported if e.kind.is_some() => {
-            return crate::settings::tr(
+/// Why a source draws nothing, as the block shows it: where (line:column), what, and the
+/// line with a caret under the spot.
+fn message(f: Failure) -> String {
+    use crate::settings::tr;
+    let (syntax, line, column, raw, snippet) = match f {
+        Failure::Empty => return tr("图表还是空的", "The diagram is empty").into(),
+        Failure::TooMuchText => return tr("图表文字太多", "The diagram has too much text").into(),
+        Failure::NoSize => return tr("图表没有尺寸", "The diagram has no size").into(),
+        // The first line is all an unknown type has to point at.
+        Failure::Unsupported => {
+            return tr(
                 "暂不支持这种图表",
                 "This kind of diagram isn't supported yet",
             )
-            .to_string();
+            .into();
         }
-        pele_rs::ErrorCode::Unsupported => {
-            return crate::settings::tr("不是 Mermaid 图表", "Not a Mermaid diagram").to_string();
-        }
-        pele_rs::ErrorCode::Syntax => plain_syntax(&e),
-        _ => e.message.clone(),
+        Failure::NotMermaid => return tr("不是 Mermaid 图表", "Not a Mermaid diagram").into(),
+        Failure::Error {
+            syntax,
+            line,
+            column,
+            message,
+            snippet,
+        } => (syntax, line, column, message, snippet),
     };
-    let mut m = if e.line > 0 {
-        format!("{}:{}: {what}", e.line, e.column)
+    let what = if syntax {
+        plain_syntax(&raw, &snippet, column)
+    } else {
+        raw
+    };
+    let mut m = if line > 0 {
+        format!("{line}:{column}: {what}")
     } else {
         what
     };
-    if !e.snippet.is_empty() {
+    if !snippet.is_empty() {
         m.push('\n');
-        m.push_str(&e.snippet);
+        m.push_str(&snippet);
     }
     m
 }
@@ -728,8 +484,8 @@ fn message(e: pele_rs::Error) -> String {
 /// A parser's token talk (`Expecting 'end', got '$end'`, `… got 'SQS'`) in
 /// plain words: what is missing at the end, or the text it stopped at.
 /// Anything else stays as Pele put it.
-fn plain_syntax(e: &pele_rs::Error) -> String {
-    let m = e.message.as_str();
+fn plain_syntax(m: &str, snippet: &str, column: u32) -> String {
+    use crate::settings::tr;
     let (wanted, got) = if let Some((w, g)) = m
         .strip_prefix("Expecting ")
         .and_then(|r| r.rsplit_once(", got "))
@@ -743,15 +499,14 @@ fn plain_syntax(e: &pele_rs::Error) -> String {
     } else if m.contains("Unrecognized text") {
         ("", "")
     } else {
-        return e.message.clone();
+        return m.to_string();
     };
-    let at: String = e
-        .snippet
+    let at: String = snippet
         .lines()
         .next()
         .unwrap_or("")
         .chars()
-        .skip(e.column.saturating_sub(1) as usize)
+        .skip(column.saturating_sub(1) as usize)
         .skip_while(|c| c.is_whitespace())
         .enumerate()
         .take_while(|&(i, c)| {
@@ -767,7 +522,6 @@ fn plain_syntax(e: &pele_rs::Error) -> String {
         "EOF" | "$end" | "EOF_IN_STRUCT" | "NEWLINE" | "NL" | "SPACELINE"
     ) || (got.is_empty() && !wanted.is_empty())
         || at.is_empty();
-    use crate::settings::tr;
     if ended && wanted.contains("'STRUCT_STOP'") {
         tr("缺少 }", "Missing }").into()
     } else if ended && wanted.contains("'end'") {
@@ -794,7 +548,7 @@ mod tests {
         }
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn keys_follow_source_look_and_frame() {
         let (light, dark) = (
             crate::theme::with_dark(false, super::style),
@@ -836,7 +590,7 @@ mod tests {
         assert_eq!(Frame::new(500.).today % 86_400_000., 0.);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn roots_are_sized_in_pixels() {
         let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" class="pele" viewBox="0 0 180.5 87" width="180.5" height="87" style="max-width:100%"><g/></svg>"#;
         let d = sized(svg, (180.5, 87.), 2., "\"Helvetica Neue\", sans-serif").unwrap();
@@ -856,7 +610,7 @@ mod tests {
     }
 
     /// One of each supported type: parsed, laid out, drawable by resvg, in both looks.
-    #[test]
+    #[core::prelude::v1::test]
     fn every_type_draws() {
         let r = renderer();
         for (name, src) in SAMPLES {
@@ -886,7 +640,7 @@ mod tests {
 
     /// Every sample cut at each line and with a line dropped: an error or a
     /// drawing, never a panic (the app aborts on one).
-    #[test]
+    #[core::prelude::v1::test]
     fn broken_sources_never_panic() {
         let r = renderer();
         let style = super::style();
@@ -921,7 +675,7 @@ mod tests {
     }
 
     /// Colours come from the Theme tokens, so light and dark differ.
-    #[test]
+    #[core::prelude::v1::test]
     fn styles_follow_the_theme() {
         let (light, dark) = (
             crate::theme::with_dark(false, super::style),
@@ -944,7 +698,7 @@ mod tests {
     }
 
     /// A flowchart running across turns to run down in a narrow column.
-    #[test]
+    #[core::prelude::v1::test]
     fn narrow_columns_turn_wide_flowcharts() {
         let r = renderer();
         let style = super::style();
@@ -989,7 +743,7 @@ mod tests {
         assert!(d.size.0 > d.size.1, "{:?}", d.size);
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn emoji_sequences_come_apart() {
         use super::one_glyph_emoji as o;
         assert!(matches!(
@@ -1003,7 +757,7 @@ mod tests {
         assert_eq!(o("क्‍ष a⃣"), "क्‍ष a⃣");
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn syntax_errors_say_where() {
         let r = renderer();
         let style = super::style();
@@ -1081,7 +835,7 @@ mod tests {
     /// `FDL_MERMAID_DUMP=<dir> cargo test --release mermaid::tests::dump -- --ignored`:
     /// every sample and fixture in both looks as PNG, drawn by resvg at 2× as
     /// `img()` does (a fixture that fails leaves its message as .txt).
-    #[test]
+    #[core::prelude::v1::test]
     #[ignore]
     fn dump() {
         let Some(dir) = std::env::var_os("FDL_MERMAID_DUMP") else {
@@ -1163,7 +917,7 @@ mod tests {
     /// `error-*` (mermaid.js 12.2 rejects them) must fail with a message,
     /// the rest draw in both looks; none may panic or take over 5 s.
     /// `FDL_MERMAID_REPORT=<file>` writes one row per case and look.
-    #[test]
+    #[core::prelude::v1::test]
     fn fixtures_conform() {
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/mermaid");
         let mut files: Vec<_> = std::fs::read_dir(&dir)
@@ -1403,7 +1157,7 @@ mod tests {
     /// Big diagrams (a few hundred parts each type) draw, in reasonable time.
     /// `FDL_MERMAID_BIG=<kind>:<n>` draws just that one and prints its time
     /// (run under `/usr/bin/time -l` for memory).
-    #[test]
+    #[core::prelude::v1::test]
     fn big_diagrams_draw() {
         let style = super::style();
         let one = std::env::var("FDL_MERMAID_BIG").ok();
@@ -1458,7 +1212,7 @@ mod tests {
     }
 
     /// `FDL_MERMAID_TIMES=1 cargo test --release mermaid::tests::timing -- --nocapture`
-    #[test]
+    #[core::prelude::v1::test]
     fn timing() {
         let r = renderer();
         let style = super::style();

@@ -356,6 +356,10 @@ pub trait Folder {
     fn write(&self, path: &str, bytes: &[u8]) -> Result<()>;
     fn remove(&self, path: &str) -> Result<()>;
     fn exists(&self, path: &str) -> bool;
+    /// Where it is on disk, if it is a folder there (`writers` names who wrote its files).
+    fn root(&self) -> Option<&Path> {
+        None
+    }
     /// [`write`](Self::write) of contents that come in pieces: `fill` hands each to the
     /// writer it gets. A folder on disk writes them as they come (a large download).
     /// [`write`](Self::write) as one of a batch: whole or not at all, but not yet pushed to the
@@ -413,6 +417,9 @@ impl Dir {
 }
 
 impl Folder for Dir {
+    fn root(&self) -> Option<&Path> {
+        Some(&self.0)
+    }
     fn list(&self) -> Result<Vec<Local>> {
         fn walk(root: &Path, rel: &str, out: &mut Vec<Local>) -> Result<()> {
             let dir = if rel.is_empty() {
@@ -647,6 +654,14 @@ pub struct State {
     /// counts as pushed, so this device's own version never comes back to it as another's.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub sending: Vec<Sending>,
+    /// Since when rounds have failed for want of a network (ms; 0 while they go through): what was
+    /// changed here meanwhile was changed offline ([`OFFLINE_MS`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub offline_since: u64,
+}
+
+fn is_zero(n: &u64) -> bool {
+    *n == 0
 }
 
 /// A push that went out without an answer ([`State::sending`]).
@@ -869,6 +884,69 @@ pub struct Options<'a> {
     /// This device's id: its own metadata (`.quiet/meta/<id>/`), which no other device writes,
     /// always goes up as it is here, never as a conflict with itself.
     pub own: Option<&'a str>,
+    /// Set (cloud sync, cloud-sync.md §6.5.1): who made the remote's head (by its commit), and a clash
+    /// made online, or by two apps on one computer, goes to the later write with no one asked — the
+    /// other version kept in the folder's history ([`crate::objects`]). Only one made apart, offline,
+    /// both sides changing much ([`OFFLINE_MS`], [`MANY_BLOCKS`]), is recorded for the person.
+    pub other: Option<&'a dyn Fn(Option<&str>) -> Option<Other>>,
+    /// Set: on the first sync of a folder put together with a library ([`First::Merge`]), a file both had apart (no
+    /// common version), differently, isn't merged or settled by the later write: the library's stays where it is and
+    /// this one goes beside it, under the name this gives (`周报 (Windows).md`), so the two are there to compare.
+    pub both_kept: Option<&'a dyn Fn(&str) -> String>,
+}
+
+/// The remote head's maker, for [`Options::other`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Other {
+    /// When it was made (ms since 1970).
+    pub time: u64,
+    /// By another app on this computer (the same device name: a preview beside the installed app, the CLI).
+    pub same_machine: bool,
+}
+
+/// Changes waiting here this long (rounds failing for want of a network, or the oldest file changed
+/// here since the last sync) were made offline: a clash with them may be the person's to settle.
+pub const OFFLINE_MS: u64 = 5 * 60_000;
+/// …when each side changed at least this many of the document's blocks; fewer go to the later write.
+pub const MANY_BLOCKS: usize = 3;
+
+/// Which side a clash went to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Side {
+    Ours,
+    Theirs,
+}
+
+/// A clash's settling (`Options::other`): the later write's, or None, the person's (made apart,
+/// offline, each side changing much).
+fn later(
+    other: Option<Other>,
+    ours_ms: u64,
+    offline: bool,
+    many: impl FnOnce() -> bool,
+) -> Option<Side> {
+    let other = other.unwrap_or_default();
+    if !other.same_machine && offline && many() {
+        return None;
+    }
+    Some(if ours_ms >= other.time {
+        Side::Ours
+    } else {
+        Side::Theirs
+    })
+}
+
+/// Whether both sides changed many blocks of a document since the base (anything else: yes).
+fn both_many(path: &str, base: Option<&[u8]>, ours: &[u8], theirs: &[u8]) -> bool {
+    let kind = Kind::of_name(path);
+    let parse = |b: &[u8]| crate::merge_file::parse_doc(b, kind);
+    match (base.and_then(parse), parse(ours), parse(theirs)) {
+        (Some(b), Some(o), Some(t)) => {
+            crate::merge::changed(&b, &o) >= MANY_BLOCKS
+                && crate::merge::changed(&b, &t) >= MANY_BLOCKS
+        }
+        _ => true,
+    }
 }
 
 impl<'a> Options<'a> {
@@ -891,6 +969,8 @@ impl<'a> Options<'a> {
             stop: None,
             on_sent: None,
             own: None,
+            other: None,
+            both_kept: None,
         }
     }
 }
@@ -928,13 +1008,37 @@ pub fn sync(
     dir: &Path,
     o: &Options,
 ) -> Result<Outcome> {
+    // What sync writes is another device's: no one here wrote it (`writers`).
+    crate::writers::unrecorded(|| sync_inner(folder, remote, dir, o))
+}
+
+fn sync_inner(
+    folder: &dyn Folder,
+    remote: &dyn SyncRemote,
+    dir: &Path,
+    o: &Options,
+) -> Result<Outcome> {
     let mut state = State::load(dir)?;
     let mut out = Outcome::default();
     for _ in 0..=o.retries {
         match round(folder, remote, dir, &mut state, o, &mut out) {
             Err(Error::Rejected) => continue,
+            Err(Error::Offline(m)) => {
+                // Offline from the first round that failed for it (`State::offline_since`).
+                if let Ok(mut s) = State::load(dir)
+                    && s.offline_since == 0
+                {
+                    s.offline_since = crate::time::now_ms();
+                    let _ = s.save(dir);
+                }
+                return Err(Error::Offline(m));
+            }
             r => {
                 r?;
+                if state.offline_since != 0 {
+                    state.offline_since = 0;
+                    state.save(dir)?;
+                }
                 for list in [&mut out.uploaded, &mut out.downloaded, &mut out.merged] {
                     list.sort();
                     list.dedup()
@@ -961,7 +1065,9 @@ fn round(
     o: &Options,
     out: &mut Outcome,
 ) -> Result<()> {
-    let mut ours = scan(folder, state)?;
+    let started = crate::time::now_ms();
+    let mut times = HashMap::new();
+    let mut ours = scan_timed(folder, state, &mut times)?;
     // A batch a power cut may have left unsettled: as if not here yet, so it comes again.
     for p in &state.writing {
         ours.remove(p);
@@ -1104,6 +1210,7 @@ fn round(
     let remote_files = theirs.clone();
     let remote_moves = follow_moves(folder, &mut base, &mut ours, &mut theirs, out)?;
 
+    let first = state.commit.is_none();
     let paths: BTreeSet<&String> = base
         .keys()
         .chain(ours.keys())
@@ -1153,6 +1260,17 @@ fn round(
     // Empty folders' marks after everything: a removal tidying away the folder it left empty
     // doesn't take one that is to stay.
     acts.sort_by_key(|(p, _)| take_order(p));
+    // Changes made here offline (`OFFLINE_MS`): rounds failing for want of a network since long
+    // enough, or the oldest file changed here since the last sync waiting that long.
+    let waited = |since: u64| since != 0 && started.saturating_sub(since) >= OFFLINE_MS;
+    let offline = waited(state.offline_since)
+        || ours
+            .iter()
+            .filter(|(p, s)| base.get(*p) != Some(*s))
+            .filter_map(|(p, _)| times.get(p))
+            .min()
+            .is_some_and(|&t| waited(t));
+    let maker = std::cell::OnceCell::new();
 
     // A first download takes small files in batches, each written as soon as its batch is
     // here, and large ones a piece at a time: the folder is never in memory at once (a phone
@@ -1259,6 +1377,15 @@ fn round(
                 }
                 let batched = known.contains_key(&sha) && state.writing.contains(&p);
                 let bytes = fetch(&sha, &mut known)?;
+                // What it replaces here is a version of the folder's history first (one saved here a moment ago, not yet a commit).
+                if let Some(root) = folder.root()
+                    && o.merger.mergeable(&p)
+                    && crate::objects::recording(root)
+                    && let Ok(here) = folder.read(&p)
+                    && here != bytes
+                {
+                    crate::objects::before_sync(root, &p, &here)
+                }
                 if batched {
                     folder.write_batched(&p, &bytes)?;
                     keep_base_batched(dir, o, &p, &sha, &bytes)
@@ -1314,6 +1441,21 @@ fn round(
                 let mine = folder.read(&p)?;
                 let other = fetch(&sha, &mut known)?;
                 keep_base(dir, o, &p, &sha, &other);
+                // Two folders put together: one file each, made apart. Both kept, the library's in its place.
+                if let Some(name) = o.both_kept
+                    && first
+                    && !base.contains_key(&p)
+                    && !p.starts_with(".quiet/")
+                    && !merges_itself(&p)
+                {
+                    let copy = free_name(folder, &name(&p), &taken_copies);
+                    folder.write(&copy, &mine)?;
+                    folder.write(&p, &other)?;
+                    taken_copies.insert(copy.clone());
+                    push.insert(copy.clone(), Some(mine));
+                    out.merged.push(p);
+                    continue;
+                }
                 if merges_itself(&p) {
                     let m = merge_format(&mine, &other);
                     if m != mine {
@@ -1331,6 +1473,46 @@ fn round(
                 };
                 match o.merger.merge(&p, b.as_deref(), &mine, &other) {
                     Merged::Clean(m) => {
+                        if m != mine {
+                            folder.write(&p, &m)?
+                        }
+                        if m != other {
+                            push.insert(p.clone(), Some(m));
+                        }
+                        out.merged.push(p);
+                    }
+                    Merged::Conflict {
+                        merged: m,
+                        theirs: t,
+                        regions,
+                        places,
+                    } if let Some(f) = o.other
+                        && let Some(side) = later(
+                            *maker.get_or_init(|| f(head.as_deref())),
+                            times.get(&p).copied().unwrap_or(started),
+                            offline,
+                            || both_many(&p, b.as_deref(), &mine, &other),
+                        ) =>
+                    {
+                        let _ = (regions, places);
+                        // The later write's where both changed the same blocks; the other kept in the history.
+                        let m = match side {
+                            Side::Ours => {
+                                if let Some(root) = folder.root() {
+                                    crate::objects::lost_to_sync(root, &p, &t, &mine)
+                                }
+                                m
+                            }
+                            Side::Theirs => {
+                                if let Some(root) = folder.root() {
+                                    crate::objects::before_sync(root, &p, &mine)
+                                }
+                                match o.merger.merge(&p, b.as_deref(), &other, &mine) {
+                                    Merged::Clean(x) => x,
+                                    Merged::Conflict { merged, .. } => merged,
+                                }
+                            }
+                        };
                         if m != mine {
                             folder.write(&p, &m)?
                         }
@@ -1452,6 +1634,14 @@ fn round(
             message += &format!("\n{KEPT_MINE}{k}")
         }
     }
+    // Who wrote what (an agent's files): `Quiet-By:` lines.
+    let by = folder
+        .root()
+        .map(|r| crate::writers::trailer_for(r, &paths))
+        .unwrap_or_default();
+    if !by.is_empty() {
+        message = format!("{}\n\n{}", message.trim_end(), by.trim_end());
+    }
     let sent = match o.on_sent {
         Some(f) => remote.commit_sent(&state.branch, head.as_deref(), &changes, &message, f),
         None => remote.commit(&state.branch, head.as_deref(), &changes, &message),
@@ -1490,6 +1680,11 @@ fn round(
     }
     state.commit = Some(commit.clone());
     out.commit = Some(commit);
+    if !by.is_empty()
+        && let Some(r) = folder.root()
+    {
+        crate::writers::committed(r, &paths, started);
+    }
     out.uploaded.extend(paths);
     finish(dir, state)
 }
@@ -1694,6 +1889,15 @@ fn follow_moves(
 
 /// The folder's synced files by id, reading only those whose size or time changed.
 fn scan(folder: &dyn Folder, state: &mut State) -> Result<BTreeMap<String, Sha>> {
+    scan_timed(folder, state, &mut HashMap::new())
+}
+
+/// [`scan`], with each file's time (ms since 1970) where known.
+fn scan_timed(
+    folder: &dyn Folder,
+    state: &mut State,
+    times: &mut HashMap<String, u64>,
+) -> Result<BTreeMap<String, Sha>> {
     let files = folder.list()?;
     let present: HashSet<&str> = files.iter().map(|f| f.path.as_str()).collect();
     // A conflict copy the person removed is dealt with.
@@ -1734,6 +1938,9 @@ fn scan(folder: &dyn Folder, state: &mut State) -> Result<BTreeMap<String, Sha>>
                     sha: sha.clone(),
                 },
             );
+        }
+        if f.modified != 0 {
+            times.insert(f.path.clone(), (f.modified / 1_000_000) as u64);
         }
         out.insert(f.path, sha);
     }

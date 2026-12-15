@@ -226,6 +226,8 @@ impl Gen<'_> {
                     caption: rng.chance(20).then(|| words(rng, 2)),
                     wrap: rng.chance(30),
                     show_code: rng.chance(20),
+                    raw: rng.chance(10),
+                    lines: !rng.chance(5),
                 },
                 rich(rng, true),
             ),
@@ -244,6 +246,9 @@ impl Gen<'_> {
                     height: rng.chance(30).then(|| (10 + rng.below(600)) as f32),
                     caption: rng.chance(30).then(|| words(rng, 3)),
                     crop: rng.chance(20).then_some([0.1, 0.2, 0.9, 0.75]),
+                    share: rng
+                        .chance(20)
+                        .then(|| [0.25f32, 0.5, 0.75, 1.][rng.below(4)]),
                 },
                 RichText::default(),
             ),

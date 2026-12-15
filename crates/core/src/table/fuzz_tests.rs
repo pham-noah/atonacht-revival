@@ -76,7 +76,7 @@ fn step(d: &mut Doc, r: &mut Rng) -> bool {
             .filter_map(|_| r.pick(&recs).copied())
             .collect()
     };
-    match r.below(23) {
+    match r.below(24) {
         0..=2 => {
             let (Some(rid), Some(fid)) = (r.pick(&recs).copied(), r.pick(&fids).copied()) else {
                 return false;
@@ -293,6 +293,23 @@ fn step(d: &mut Doc, r: &mut Rng) -> bool {
             if let Some(f) = r.pick(&fids) {
                 d.set_unique(tid, *f, r.below(3) != 0);
             }
+        }
+        22 => {
+            // 填充柄: a run of rows carried on over others, down or up, as a series or copied
+            let (src, dst) = (some_recs(r), some_recs(r));
+            let mode = if r.below(2) == 0 {
+                crate::table::fill::Fill::Series
+            } else {
+                crate::table::fill::Fill::Copy
+            };
+            d.fill_series(
+                tid,
+                &src,
+                &dst,
+                &fids[r.below(fids.len())..],
+                r.below(2) == 0,
+                mode,
+            );
         }
         _ => {
             if r.below(2) == 0 {

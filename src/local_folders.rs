@@ -31,6 +31,19 @@ pub(crate) fn show_in_files() -> &'static str {
     }
 }
 
+/// The dialog for a library that couldn't be made at `at` (#660).
+pub(crate) fn library_failed(at: PathBuf, err: &anyhow::Error) -> crate::app::Confirm {
+    let denied = err.chain().any(|e| {
+        e.downcast_ref::<std::io::Error>()
+            .is_some_and(|e| e.kind() == std::io::ErrorKind::PermissionDenied)
+    });
+    crate::app::Confirm::LibraryFailed {
+        at,
+        why: crate::settings::diagnostic(&format!("{err:#}")),
+        denied,
+    }
+}
+
 /// Folders to open: the system open panel, or a scripted answer.
 fn pick(cx: &mut App) -> impl std::future::Future<Output = Option<Vec<PathBuf>>> + use<> {
     let picked = crate::devtools::take_pick();
@@ -70,9 +83,78 @@ impl Workspace {
         .detach();
     }
 
-    /// The label of 添加文件夹….
-    pub(crate) fn add_folder_label() -> &'static str {
-        tr("添加文件夹…", "Add folder…")
+    /// #660's 选择其他位置…: the library goes in the folder picked (in a `Quiet Notes` of its own there
+    /// unless that folder is empty or a library already), gets the guides and is used from now on
+    /// (`remember_dir`). Refused there too, the dialog says so again.
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) fn pick_library(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let picked = crate::devtools::take_pick();
+        let prompt = picked.is_none().then(|| {
+            cx.prompt_for_paths(PathPromptOptions {
+                files: false,
+                directories: true,
+                multiple: false,
+                prompt: Some(tr("在这里创建文档库", "Create Library Here").into()),
+                extensions: None,
+            })
+        });
+        let chinese = crate::settings::prefs().lang() == crate::settings::Lang::Zh;
+        cx.spawn_in(window, async move |this, cx| {
+            let picked = match prompt {
+                Some(p) => p.await.ok().and_then(Result::ok).flatten(),
+                None => picked,
+            };
+            let Some(dir) = picked.and_then(|d| d.into_iter().next()) else {
+                return;
+            };
+            let empty = std::fs::read_dir(&dir)
+                .map(|mut r| r.next().is_none())
+                .unwrap_or(false);
+            let lib = if empty
+                || crate::store::Store::is_library(&dir)
+                || dir
+                    .file_name()
+                    .is_some_and(|n| n == crate::store::DEFAULT_NAME)
+            {
+                dir
+            } else {
+                dir.join(crate::store::DEFAULT_NAME)
+            };
+            let at = lib.clone();
+            let made = cx
+                .background_spawn(async move {
+                    crate::guides::initialize(&at, chinese)
+                        .and_then(|_| crate::store::Store::remember_dir(at))
+                })
+                .await;
+            let _ = this.update_in(cx, |w, window, cx| match made {
+                Ok(()) => w.add_folders(&[lib], window, cx),
+                Err(err) => {
+                    w.confirm = Some(library_failed(lib, &err));
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+    }
+    #[cfg(target_family = "wasm")]
+    pub(crate) fn pick_library(&mut self, _: &mut Window, _: &mut Context<Self>) {}
+
+    /// The web's 新建文件夹: its name asked for in the confirmation dialog (↩ makes it, Esc cancels).
+    fn new_folder_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let field = cx.new(|cx| crate::input::TextField::new(tr("文件夹名称", "Folder name"), cx));
+        cx.subscribe_in(
+            &field,
+            window,
+            |w, _, ev: &crate::input::TextFieldEvent, window, cx| match ev {
+                crate::input::TextFieldEvent::Submit => w.confirm_ok(window, cx),
+                crate::input::TextFieldEvent::Cancel => w.dismiss_confirm(cx),
+                _ => {}
+            },
+        )
+        .detach();
+        self.confirm = Some(crate::app::Confirm::NewFolder(field));
+        cx.notify();
     }
 
     /// Add `dirs` as top-level folders; the sidebar shows the last one. A folder
@@ -253,7 +335,51 @@ impl Workspace {
         }) {
             return;
         }
-        let _ = window;
+        match self.store.remove_folder(key) {
+            // Its sync goes with it, the cloud's copy as it is: the link left behind kept the cloud folder off
+            // 云端的其他文件夹 (synced here already), and the folder added again went up as a second one (#613).
+            Ok(()) => {
+                if !crate::cloud::web_client()
+                    && cx.try_global::<crate::cloud::Cloud>().is_some()
+                    && crate::cloud::Cloud::folder(key, cx).is_some_and(|f| f.library.is_some())
+                {
+                    crate::cloud::Cloud::set_folder(key, false, cx)
+                }
+            }
+            Err(e) => self.show_toast_kind(
+                ToastKind::Error,
+                &crate::settings::diagnostic(&e.to_string()),
+                cx,
+            ),
+        }
+        cx.defer(crate::settings::top_switched);
+        self.entries.set(self.store.list());
+        self.trash = self.store.list_trash();
+        self.sort();
+        cx.notify();
+    }
+
+    /// 从云端删除 on a phone: only once everything in the folder is up (the cloud's copy is the one
+    /// kept 30 days); otherwise it syncs now and a toast says to wait.
+    pub(crate) fn remove_from_cloud(&mut self, key: &str, cx: &mut Context<Self>) {
+        let synced = crate::cloud::Cloud::folder(key, cx).is_some_and(|f| {
+            matches!(
+                f.state,
+                fdl_core::remote::cloud::status::SyncState::Synced { .. }
+            )
+        });
+        if crate::cloud::sync_first() && !synced {
+            crate::cloud::Cloud::sync_now(Some(key), cx);
+            self.show_toast_kind(
+                ToastKind::Error,
+                tr(
+                    "这个文件夹还有改动没同步完，等同步好了再删除",
+                    "This folder still has changes to sync; remove it once they’re up",
+                ),
+                cx,
+            );
+            return;
+        }
         if let Err(e) = self.store.remove_folder(key) {
             self.show_toast_kind(
                 ToastKind::Error,
@@ -451,6 +577,8 @@ impl Workspace {
             m.id.clone(),
             m.id.clone(),
         );
+        let k4 = key.to_string();
+        let k5 = key.to_string();
         // from its page's header "…": 批量管理 over that page, as its header's own button did
         let page = m.from.as_deref() == Some(crate::folder_page::header::TB_MORE);
         let sub = crate::folder_page::row_sort_sub();
@@ -524,7 +652,7 @@ impl Workspace {
                     ),
                 )
                 // as a folder's: its page in a window of its own
-                .when(!cfg!(target_family = "wasm"), |m| {
+                .when(!cfg!(any(target_family = "wasm", mobile)), |m| {
                     m.child(
                         row("rr-window", "copy", crate::settings::text("在新窗口中打开")).on_click(
                             cx.listener(move |w, _, window, cx| {
@@ -541,6 +669,25 @@ impl Workspace {
                         }),
                     ),
                 )
+                // its pictures and attachments, the documents using them and what nothing uses (#586)
+                .child(
+                    row("rr-assets", "image", tr("图片与附件", "Pictures & files")).on_click(
+                        cx.listener(move |w, _, window, cx| {
+                            w.open_assets_page(k5.clone(), window, cx)
+                        }),
+                    ),
+                )
+                // the folder's 版本历史: its changes, who made them, undone or put back (history_folder)
+                .when(crate::history::folder_history_offered(key, cx), |m| {
+                    m.child(
+                        row("rr-history", "restore", tr("版本历史", "Version history")).on_click(
+                            cx.listener(move |w, _, window, cx| {
+                                w.row_menu = None;
+                                w.folder_history(&k4, window, cx)
+                            }),
+                        ),
+                    )
+                })
                 // A top-level folder is the folder on disk, not a name for it (#561).
                 .when(self.store.can_rename_folder_top(key), |m| {
                     m.child(
@@ -560,14 +707,17 @@ impl Workspace {
                             .description(tr("这个文件夹保持原名", "This folder keeps its name")),
                     )
                 })
-                // 文件夹级排序: how its top level sorts, as a folder's row has it
-                .child(self.folder_sort_row(
-                    "rr-sort",
-                    crate::settings::text("排序"),
-                    m.sub && !missing,
-                    sub.clone(),
-                    cx,
-                ))
+                // 文件夹级排序: how its top level sorts, as a folder's row has it; not in its page's "…",
+                // where 显示 › 仅此文件夹 is the same thing
+                .when(!page, |d| {
+                    d.child(self.folder_sort_row(
+                        "rr-sort",
+                        crate::settings::text("排序"),
+                        m.sub && !missing,
+                        sub.clone(),
+                        cx,
+                    ))
+                })
                 .when(can_reveal(), |m| {
                     m.child(
                         row("rr-reveal", "folder", show_in_files()).on_click(cx.listener(
@@ -582,22 +732,82 @@ impl Workspace {
                 // the top-level folder itself: no path from it to copy
                 .children(crate::copy_path::items(&m.id, false, cx))
                 .child(crate::design::MenuSeparator::new());
+            // cloud sync: on, off (the files stay), or the cloud's copy removed (asked first)
+            if let Some(synced) = cx
+                .try_global::<crate::cloud::Cloud>()
+                .map(|_| crate::cloud::Cloud::folder(key, cx).is_some())
+            {
+                use crate::cloud::ui::Act;
+                let (k, n) = (key.to_string(), name.clone());
+                let on = self.cloud_on(cx);
+                menu = if synced && crate::cloud::sync_first() {
+                    // A phone keeps every folder of the account: removing one removes it from the cloud, for every device.
+                    menu.child(
+                        row(
+                            "rr-sync-remove",
+                            "bin",
+                            tr("从云端删除…", "Remove from the cloud…"),
+                        )
+                        .destructive(true)
+                        .on_click(crate::cloud::ui::send(on, Act::RemoveFromCloud(k, n))),
+                    )
+                } else if synced {
+                    menu.child(
+                        row(
+                            "rr-sync-off",
+                            "cloud-slash",
+                            tr(
+                                "停止同步（本机文件保留）",
+                                "Stop syncing (files stay on this computer)",
+                            ),
+                        )
+                        .on_click(crate::cloud::ui::send(on, Act::Toggle(k.clone(), false))),
+                    )
+                    .child(
+                        row(
+                            "rr-sync-remove",
+                            "bin",
+                            tr("从云端删除…", "Remove from the cloud…"),
+                        )
+                        .destructive(true)
+                        .on_click(crate::cloud::ui::send(on, Act::RemoveFromCloud(k, n))),
+                    )
+                } else {
+                    menu.child(
+                        row("rr-sync-on", "cloud", tr("同步到云端", "Sync to the cloud"))
+                            .on_click(crate::cloud::ui::send(on, Act::Toggle(k, true))),
+                    )
+                };
+            }
         }
-        menu = menu.child(
-            row("rr-remove", "x", tr("从侧栏移除", "Remove from sidebar")).on_click(cx.listener(
-                move |w, _, _, cx| {
-                    w.row_menu = None;
-                    w.confirm = Some(crate::app::Confirm::RemoveFolder(k2.clone(), name.clone()));
-                    cx.notify();
-                },
-            )),
-        );
+        // A phone's synced folder leaves only by 从云端删除 (above): out of the sidebar alone it would be a copy nothing syncs.
+        let held = crate::cloud::sync_first()
+            && cx
+                .try_global::<crate::cloud::Cloud>()
+                .is_some_and(|_| crate::cloud::Cloud::folder(key, cx).is_some());
+        // the rule above 从侧栏移除, none under the menu's last row when it isn't there (a phone's synced folder)
+        let synced_rows = !missing && cx.try_global::<crate::cloud::Cloud>().is_some();
+        menu = menu.when(synced_rows && !held, |m| {
+            m.child(crate::design::MenuSeparator::new())
+        });
+        menu = menu.when(!held, |menu| {
+            menu.child(
+                row("rr-remove", "x", tr("从侧栏移除", "Remove from sidebar")).on_click(
+                    cx.listener(move |w, _, _, cx| {
+                        w.row_menu = None;
+                        w.confirm =
+                            Some(crate::app::Confirm::RemoveFolder(k2.clone(), name.clone()));
+                        cx.notify();
+                    }),
+                ),
+            )
+        });
         let mut out = vec![
             deferred(
                 anchored()
                     .anchor(m.corner)
                     .position(pos)
-                    .snap_to_window_with_margin(px(8.))
+                    .snap_to_window_with_margin(crate::design::menu::margin())
                     .child(menu.fit(crate::design::room(pos, m.corner))),
             )
             .with_priority(2)
@@ -637,6 +847,24 @@ impl Workspace {
 
     /// The main area with no top-level folder open (2.8), centred: what to do first.
     pub(crate) fn empty_main(&self, cx: &mut Context<Self>) -> Div {
+        // waiting to be let into the account's encrypted folders (a browser above all): say so first, and where
+        let waiting = crate::cloud::ui::e2ee::waiting_note(&crate::cloud::Cloud::status(cx).e2ee)
+            .map(|n| {
+                div().w(px(440.)).max_w_full().mb(px(32.)).child(
+                    n.child(
+                        crate::design::Button::outline("empty-e2ee-sync")
+                            .sized(crate::design::ButtonSize::Sm)
+                            .label(if crate::cloud::web_client() {
+                                tr("让这个浏览器加入", "Let This Browser In")
+                            } else {
+                                tr("打开同步设置", "Open Sync Settings")
+                            })
+                            .on_click(cx.listener(|w, _, _, cx| {
+                                w.open_settings(crate::settings::Page::Sync, cx)
+                            })),
+                    ),
+                )
+            });
         div()
             .flex_1()
             .flex()
@@ -644,6 +872,8 @@ impl Workspace {
             .items_center()
             .justify_center()
             .pb(px(64.))
+            .px(px(16.))
+            .children(waiting)
             .child(img(crate::trash::illus_for("illus/empty-list.svg")).size(px(120.)))
             .child(
                 div()
@@ -665,8 +895,53 @@ impl Workspace {
             )
     }
 
+    /// Whether this folder syncs with the cloud: never on this fork (the
+    /// hosted runtime is gone; GitHub sync is `crate::sync`'s).
+    pub(crate) fn cloud_on(&self, _cx: &mut Context<Self>) -> bool {
+        false
+    }
+
+    /// The sidebar mark beside a folder's name: nothing, with no cloud folders.
+    pub(crate) fn cloud_mark(&self, _key: &str, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+
+    /// The cloud mark beside a synced folder's ⋯: nothing, with no cloud folders.
+    pub(crate) fn cloud_hover(
+        &self,
+        _key: &str,
+        _alpha: f32,
+        _cx: &mut Context<Self>,
+    ) -> Option<gpui::Stateful<gpui::Div>> {
+        None
+    }
+
+    /// A cloud act from the Sync page: nothing to do without the runtime.
+    pub(crate) fn cloud_act(
+        &mut self,
+        _act: crate::cloud::ui::Act,
+        _window: &mut Window,
+        _cx: &mut Context<Self>,
+    ) {
+    }
+
+    /// The end-to-end-encryption banner over a folder page: no encrypted folders here.
+    pub(crate) fn e2ee_banner(&self, _pad: f32, _cx: &mut Context<Self>) -> Option<AnyElement> {
+        None
+    }
+
+    /// Whether this folder is still coming down from the cloud: never here.
+    pub(crate) fn first_downloading(&self, _folder: &str, _cx: &Context<Self>) -> bool {
+        false
+    }
+
     /// What the top of the tree is called where nothing names a top-level folder: the
     /// one top-level folder's folder name, else the top-level folder in front's.
+    /// The label of 添加文件夹… (its New panel button makes the folder).
+    pub(crate) fn add_folder_label() -> &'static str {
+        crate::settings::tr("添加文件夹…", "Add folder…")
+    }
+
     pub(crate) fn front_top_name(&self) -> String {
         let tops = self.store.top_folders();
         let key = if tops.len() == 1 {
@@ -803,7 +1078,7 @@ mod tests {
         "添加",
     ];
 
-    #[test]
+    #[core::prelude::v1::test]
     fn every_language_asks_before_adding_a_big_folder() {
         for l in crate::settings::Lang::ALL
             .into_iter()

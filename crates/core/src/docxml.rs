@@ -679,6 +679,7 @@ fn parse_block_inner(e: &Element, out: &mut Vec<Block>) {
             .filter(|w| w.is_finite() && *w > 0.);
         let mut b = Block::new(
             BlockKind::DataTable(crate::table::TableRef {
+                doc_id: named("doc-id"),
                 src: src.to_string(),
                 table: named("table"),
                 view: named("view"),
@@ -779,6 +780,8 @@ fn parse_block_inner(e: &Element, out: &mut Vec<Block>) {
                     caption: caption_of(e),
                     wrap: e.attr("wrap") == Some("true"),
                     show_code: e.attr("view") == Some("code"),
+                    raw: e.attr("md-raw") == Some("true"),
+                    lines: e.attr("line-numbers") != Some("false"),
                 },
                 RichText::plain(text),
             )
@@ -802,6 +805,10 @@ fn parse_block_inner(e: &Element, out: &mut Vec<Block>) {
                         .map(|h| scaled(e, h)),
                     caption: caption_of(e).filter(|c| !c.is_empty()),
                     crop: e.attr("crop").and_then(parse_crop),
+                    share: e
+                        .attr("width-ratio")
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .filter(|r| *r > 0. && *r <= 1.),
                 },
                 RichText::default(),
             )
@@ -1608,6 +1615,8 @@ fn write_block(b: &Block, s: &mut String, depth: usize) {
             caption,
             wrap,
             show_code,
+            raw,
+            lines,
         } => {
             s.push_str(&format!(
                 "<pre lang=\"{}\"",
@@ -1621,6 +1630,12 @@ fn write_block(b: &Block, s: &mut String, depth: usize) {
             }
             if *show_code {
                 s.push_str(" view=\"code\"");
+            }
+            if *raw {
+                s.push_str(" md-raw=\"true\"");
+            }
+            if !*lines {
+                s.push_str(" line-numbers=\"false\"");
             }
             s.push_str(fo);
             s.push_str(&cm_attr(b));
@@ -1705,6 +1720,7 @@ fn write_block(b: &Block, s: &mut String, depth: usize) {
             height,
             caption,
             crop,
+            share,
         } => {
             s.push_str(&format!("<img {}=\"{}\"", src_kind, esc_attr(src)));
             if let Some(w) = width {
@@ -1712,6 +1728,12 @@ fn write_block(b: &Block, s: &mut String, depth: usize) {
             }
             if let Some(h) = height {
                 s.push_str(&format!(" height=\"{}\"", fmt_num(*h)));
+            }
+            if let Some(r) = share {
+                s.push_str(&format!(
+                    " width-ratio=\"{}\"",
+                    (r * 10000.).round() / 10000.
+                ));
             }
             if let Some(c) = caption.as_ref().filter(|c| !c.is_empty()) {
                 s.push_str(&format!(" caption=\"{}\"", esc_attr(c)));
@@ -1775,7 +1797,11 @@ fn write_block(b: &Block, s: &mut String, depth: usize) {
             s.push_str("</whiteboard>\n");
         }
         BlockKind::DataTable(t) => {
-            s.push_str(&format!("<datatable src=\"{}\"", esc_attr(&t.src)));
+            s.push_str("<datatable");
+            if let Some(id) = &t.doc_id {
+                s.push_str(&format!(" doc-id=\"{}\"", esc_attr(id)));
+            }
+            s.push_str(&format!(" src=\"{}\"", esc_attr(&t.src)));
             if let Some(n) = &t.table {
                 s.push_str(&format!(" table=\"{}\"", esc_attr(n)));
             }
@@ -1985,6 +2011,46 @@ fn serialize_el(e: &Element) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 属性 whose words need care in XML come back as they were.
+    #[test]
+    fn properties_keep_awkward_words() {
+        use crate::props::{self, Value};
+        let mut yaml = String::new();
+        for (k, v) in [
+            ("多行", "a\nb"),
+            ("空格", "  pad  "),
+            ("符号", "<&>\"'"),
+            ("制表", "a\tb"),
+            ("空", ""),
+            ("链接", "[[某篇]]"),
+        ] {
+            yaml = props::set(&yaml, k, &Value::Text(v.into()));
+        }
+        yaml = props::set(
+            &yaml,
+            "tags",
+            &Value::List(vec!["a, b".into(), " c ".into()]),
+        );
+        yaml.push_str("nested:\n  x: 1\n\n  y: 2\n");
+        let doc = Document {
+            props: Some(yaml.clone()),
+            ..Default::default()
+        };
+        let back = parse(&serialize(&doc)).unwrap();
+        let values = |y: &str| {
+            props::parse(y)
+                .into_iter()
+                .map(|p| (p.key, p.value))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            values(back.props.as_deref().unwrap()),
+            values(&yaml),
+            "{}",
+            serialize(&doc)
+        );
+    }
 
     const SAMPLE: &str = r#"<title>示例 <b>文档</b></title>
 <h1 seq="auto">一级标题</h1>
@@ -2282,6 +2348,26 @@ mod tests {
             Some(doc.blocks[0].id)
         );
         assert_eq!(serialize(&doc), x);
+    }
+
+    #[test]
+    fn code_line_numbers_round_trip() {
+        let x = "<title>T</title>\n<pre lang=\"rust\" line-numbers=\"false\"><code>a</code></pre>\n<pre lang=\"rust\"><code>b</code></pre>\n";
+        let doc = parse(x).unwrap();
+        let lines: Vec<bool> = doc
+            .blocks
+            .iter()
+            .map(|b| matches!(b.kind, BlockKind::Code { lines: true, .. }))
+            .collect();
+        assert_eq!(lines, vec![false, true]);
+        assert_eq!(
+            serialize(&parse(&serialize(&doc)).unwrap()),
+            serialize(&doc)
+        );
+        assert!(
+            serialize(&doc)
+                .contains("<pre lang=\"rust\" line-numbers=\"false\"><code>a</code></pre>")
+        );
     }
 
     #[test]

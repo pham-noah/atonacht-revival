@@ -13,8 +13,17 @@ use crate::model::{Align, Block, BlockId, BlockKind, InlineKind, Marks, RichText
 use gpui::prelude::FluentBuilder;
 use gpui::*;
 
-/// The name a new code block gets.
+/// The name a code block of no known language shows until it is named.
 pub const CODE_CAPTION: &str = "代码块";
+
+/// What a code block's header shows: its name, else its language (Python), else 代码块.
+pub fn code_name(caption: Option<&str>, lang: &str) -> String {
+    match caption {
+        Some(c) => c.to_string(),
+        None if !lang.trim().is_empty() && lang != fdl_core::lang::PLAIN => lang.to_string(),
+        None => crate::settings::text(CODE_CAPTION).into(),
+    }
+}
 
 /// Which block a caption field belongs to; the kinds differ only in how the
 /// field is styled and where Enter and Esc send the caret.
@@ -33,12 +42,9 @@ pub(super) fn table_caption_placeholder() -> &'static str {
 /// The text a caption field shows for a block, if the block has one.
 fn caption_text(b: &Block) -> Option<(CaptionKind, String)> {
     match &b.kind {
-        BlockKind::Code { caption, .. } => Some((
-            CaptionKind::Code,
-            caption
-                .clone()
-                .unwrap_or_else(|| crate::settings::text(CODE_CAPTION).into()),
-        )),
+        BlockKind::Code { caption, lang, .. } => {
+            Some((CaptionKind::Code, code_name(caption.as_deref(), lang)))
+        }
         BlockKind::Image { caption, .. } => {
             Some((CaptionKind::Image, caption.clone().unwrap_or_default()))
         }
@@ -182,6 +188,7 @@ fn caption_label(id: BlockId, text: &str) -> RichTextElement {
         scroll: None,
         fit_content: false,
         inert: false,
+        glide: None,
     }
 }
 
@@ -452,7 +459,7 @@ mod tests {
     use super::{CaptionKind, CaptionPart, caption_parts, caption_rich, captions_in};
     use crate::model::*;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn captions_split_text_and_inline_formulas() {
         assert_eq!(
             caption_parts("图 1 $x^2$ 示意"),
@@ -475,7 +482,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn only_single_line_inline_dollars_are_formulas() {
         assert_eq!(
             caption_parts("a $$b$$ c"),
@@ -497,7 +504,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn rich_caption_keeps_text_and_equation_sources() {
         let rich = caption_rich("图 1 $x^2$ 示意");
         let inlines: Vec<_> = rich
@@ -516,7 +523,7 @@ mod tests {
         assert!(super::math::valid("x^2"));
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn captions_cover_tables_and_their_cells() {
         let image = Block::new(
             BlockKind::Image {
@@ -526,6 +533,7 @@ mod tests {
                 height: None,
                 caption: Some("图注".into()),
                 crop: None,
+                share: None,
             },
             RichText::default(),
         );

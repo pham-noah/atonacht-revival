@@ -1,25 +1,18 @@
 //! `quiet table …`: 数据表 read through views and conditions, and their
 //! fields, views and tables changed, against libraries in temporary folders.
 
+use fdl_core::vfs::TestDir;
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output, Stdio};
-use std::sync::atomic::{AtomicU32, Ordering};
 
 use fdl_core::store::Store;
 use fdl_core::table::{field, sqlite};
 use serde_json::Value;
 
-static N: AtomicU32 = AtomicU32::new(0);
-
-fn library() -> PathBuf {
-    let dir = std::env::temp_dir().join(format!(
-        "quiet-tables-test-{}-{}",
-        std::process::id(),
-        N.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = std::fs::remove_dir_all(&dir);
-    Store::open_at(dir.clone()).unwrap();
+fn library() -> TestDir {
+    let dir = TestDir::inside("quiet-tables-test", "lib");
+    Store::open_at(dir.to_path_buf()).unwrap();
     dir
 }
 
@@ -73,7 +66,7 @@ fn col(t: &Value, name: &str) -> Vec<String> {
 const BOOKS: &str = "书名,作者,状态,页数,评分,读完\n三体,刘慈欣,在读,302,9.5,2026-11-20\n活着,余华,读完,191,9.1,2026-10-01\n百年孤独,马尔克斯,想读,360,9.3,\n围城,钱锺书,读完,359,8.9,2026-11-25\n红楼梦,曹雪芹,想读,1600,9.6,\n平凡的世界,路遥,在读,1200,9.0,\n";
 
 /// 书单: six books, 状态 a 单选.
-fn books() -> PathBuf {
+fn books() -> TestDir {
     let lib = library();
     ok(&lib, &["new", "书单", "--kind", "table", "--csv", BOOKS]);
     ok(
@@ -280,6 +273,8 @@ fn dates_filter_by_days_relative_to_today() {
     assert_eq!(rows("日期 = today"), ["今天的"]);
     assert_eq!(rows("日期 = 昨天"), ["昨天的"]);
     assert_eq!(rows("日期 = past_7"), ["今天的", "昨天的"]);
+    assert_eq!(rows("日期 = past_1"), ["今天的", "昨天的"]);
+    assert_eq!(rows("日期 = 过去 0 天内"), ["今天的"]);
     assert_eq!(rows("日期 = 过去 30 天内"), ["今天的", "昨天的"]);
     assert_eq!(rows("日期 before today"), ["昨天的", "上月的"]);
     assert_eq!(rows("日期 < yesterday"), ["上月的"]);

@@ -18,8 +18,12 @@ The root crate is a binary; rustc won't also make a cdylib of it, so `build-rust
 
 ## 2. Platform behaviour
 
-- **Library**: `<files>/Documents/<folder>`, in the app's private storage. It isn't visible to other apps, and it's removed with the app. Nothing syncs it off the device, so uninstalling loses it: the export and the share sheet are the way out.
-- **Session**: none. The base kept an account token in SharedPreferences encrypted by a Keystore key; the revival has no token to keep. `allowBackup` stays off.
+- **Library**: the top-level folders live in `<files>/Documents/<folder>`, the app's own storage (`LibraryPlace.kt`). At start `QuietActivity.documentsDir` names it, and `src/android.rs` writes it into the XDG pointer (`~/.config/user-dirs.dirs`) that `dirs::document_dir` reads.
+  - **Files app**: other apps can't open that path directly, but `QuietDocumentsProvider` shows it as 「Quiet」 in the system's Files app and in every app's document picker (Storage Access Framework). From there, people and apps can browse, open, edit, copy in and out, rename, move and delete. Picking the whole folder (`ACTION_OPEN_DOCUMENT_TREE`) is supported too. Hidden entries (`.quiet`) aren't shown.
+  - **Changes from other apps**: Quiet notices them the way it notices any change on disk (polling).
+  - **Shown paths**: 文档信息 and Settings › 同步 never show `/data/user/0/…`. They show 「文件」› Quiet › … (`android::shown`).
+  - **Uninstalling**: a phone holds the account's cloud folders (sync-first, as on iOS), so nothing is lost by uninstalling, because the cloud has everything.
+- **Session**: the token is in SharedPreferences encrypted by a Keystore key (`keyring-default.xml`), never in the config file. `allowBackup` is off, so it doesn't leave the device.
 - **Back**: handled in this order:
   1. the keyboard is hidden;
   2. what Esc closes is closed (the editor's menus and selections first, then the window's);
@@ -32,8 +36,9 @@ The root crate is a binary; rustc won't also make a cdylib of it, so `build-rust
   - **Open**: picked documents (or a folder, recursively) are copied into the cache and handed to the app as paths.
   - **Save**: the save target is a cache file whose finished writes are copied to the chosen document.
   - **Share**: 分享… sends the document's file to the share sheet through a FileProvider.
-- **Sync**: *(base only, removed in the revival)* the network callback that woke a sync when the device came back online went with the sync engine.
-- **Links**: `quietmd://` is registered on QuietActivity (`VIEW`, `BROWSABLE`). The link of an `ACTION_VIEW` intent, at launch or through `onNewIntent` while running, goes to GPUI's `on_open_urls` (`GpuiNative.openUrl`, held until GPUI has started), then to the same `open_link` as on the desktop and iOS.
+- **Sync**: as on the desktop. In addition, the network callback syncs at once when the device comes back online.
+- **Links**: `quietmd://` is registered on QuietActivity (`VIEW`, `BROWSABLE`). The link of an `ACTION_VIEW` intent, at launch or through `onNewIntent` while running, goes to GPUI's `on_open_urls` (`GpuiNative.openUrl`, held until GPUI has started), then to the same `open_link` as on the desktop and iOS. A scanned 添加设备 QR code (`quietmd://open?view=sync&connect=…`) is asked about on the sign-in page (cloud-self-host.md §1.2).
+- **Launcher long press** (`src/home_shortcuts.rs`): a dynamic shortcut 新建文档 (`QuietActivity.setHomeShortcuts`, set at launch and when the language changes, so it follows the app's language). It opens QuietActivity with `ACTION_VIEW` and the data `quiet-shortcut:new`, which takes the links' way in; `open_link` makes a new document where ⌘N would and asks for the keyboard. `quiet-shortcut:` is no registered scheme, so no link can name it.
 
 ## 3. Google OAuth clients *(base only)*
 

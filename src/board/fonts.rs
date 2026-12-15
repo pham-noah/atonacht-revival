@@ -277,7 +277,7 @@ pub fn runs(text: &str, family: u32) -> Vec<(usize, Font)> {
 mod tests {
     use super::*;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn bundled_fonts_parse_and_cover() {
         for (f, name, _) in BUNDLED {
             let b = bytes(f).unwrap_or_else(|| panic!("{name} missing"));
@@ -296,7 +296,7 @@ mod tests {
 
     /// Fonts register with GPUI and measure as the font files say,
     /// CJK takes Xiaolai's full-width glyphs.
-    #[test]
+    #[core::prelude::v1::test]
     fn fonts_register_and_measure() {
         let ts = std::rc::Rc::new(gpui::WindowTextSystem::new(Arc::new(
             gpui::TextSystem::new(Arc::new(gpui_apple::AppleTextSystem::new())),

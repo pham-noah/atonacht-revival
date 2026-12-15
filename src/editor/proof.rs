@@ -412,7 +412,7 @@ mod tests {
     use super::ignore_key;
     use crate::spelling::Kind;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn grammar_and_spelling_are_ignored_apart() {
         assert_ne!(
             ignore_key(Kind::Grammar, "a apple"),

@@ -20,8 +20,9 @@ pub struct UreqHttp {
     good: Arc<Mutex<Option<Option<String>>>>,
 }
 
-/// The largest body read back: one object or batch is at most 32 MB.
-const MAX_BODY: u64 = 40 * 1024 * 1024;
+/// The largest body read back: one object or batch is at most 32 MB, the panel's web build (`quiet`'s
+/// panel/web.rs) about 35.
+const MAX_BODY: u64 = 64 * 1024 * 1024;
 
 impl UreqHttp {
     /// `proxy`: that proxy alone (`http://host:port`, `socks5h://…`); None follows the
@@ -102,6 +103,7 @@ impl UreqHttp {
         route: &Route,
         req: &Request,
         sent: &dyn Fn(u64),
+        got: &dyn Fn(u64),
         stop: Option<&AtomicBool>,
     ) -> std::result::Result<Response, (Error, bool)> {
         let mut ways = route.ways();
@@ -121,12 +123,12 @@ impl UreqHttp {
                 }
             };
             let stale = |r: &std::result::Result<Response, (Error, bool)>| matches!(r, Err((Error::Offline(m), _)) if m.contains("end of file") || m.contains("reset") || m.contains("broken pipe"));
-            let mut r = once(&agent, req.clone(), sent, stop);
+            let mut r = once(&agent, req.clone(), sent, got, stop);
             for _ in 0..2 {
                 if !stale(&r) {
                     break;
                 }
-                r = once(&agent, req.clone(), sent, stop)
+                r = once(&agent, req.clone(), sent, got, stop)
             }
             match r {
                 Ok(x) => {
@@ -165,7 +167,7 @@ impl Http for UreqHttp {
     /// started, stopped or switched mode since) and, if they changed, tried once more.
     /// An error says which host couldn't be reached (`oauth2.googleapis.com: …`).
     fn send_counted(&self, req: Request, sent: &dyn Fn(u64)) -> Result<Response> {
-        self.send_maybe(req, sent, None)
+        self.send_maybe(req, sent, &|_| {}, None)
     }
 
     /// On a thread of its own, so a pause answers at once: bytes already handed to the system
@@ -191,6 +193,7 @@ impl Http for UreqHttp {
                     &|n| {
                         let _ = went_tx.send(n);
                     },
+                    &|_| {},
                     Some(&*flag),
                 );
                 let _ = done_tx.send(r);
@@ -216,10 +219,27 @@ impl Http for UreqHttp {
 }
 
 impl UreqHttp {
+    /// A GET told how much of the body has come as it comes (`got`: the bytes so far), for a long
+    /// download that says how far it has got (the panel's web build, `quiet`'s panel/web.rs).
+    pub fn get_counted(&self, url: &str, got: &dyn Fn(u64)) -> Result<Response> {
+        self.send_maybe(
+            Request {
+                method: "GET".into(),
+                url: url.into(),
+                headers: vec![],
+                body: None,
+            },
+            &|_| {},
+            got,
+            None,
+        )
+    }
+
     fn send_maybe(
         &self,
         req: Request,
         sent: &dyn Fn(u64),
+        got: &dyn Fn(u64),
         stop: Option<&AtomicBool>,
     ) -> Result<Response> {
         let (method, path) = (
@@ -236,13 +256,13 @@ impl UreqHttp {
             .to_string();
         let t = web_time::Instant::now();
         let route = self.fixed.clone().unwrap_or_else(proxy::route);
-        let mut r = self.via(&route, &req, sent, stop);
+        let mut r = self.via(&route, &req, sent, got, stop);
         if self.fixed.is_none()
             && !stop.is_some_and(|s| s.load(Ordering::SeqCst))
             && matches!(r, Err((Error::Offline(_), true)))
             && let (again, true) = proxy::refresh()
         {
-            r = self.via(&again, &req, sent, stop)
+            r = self.via(&again, &req, sent, got, stop)
         }
         let paused = || stop.is_some_and(|s| s.load(Ordering::SeqCst));
         let r = r.map_err(|(e, _)| match e {
@@ -272,6 +292,7 @@ fn once(
     agent: &ureq::Agent,
     req: Request,
     counted: &dyn Fn(u64),
+    got: &dyn Fn(u64),
     stop: Option<&AtomicBool>,
 ) -> std::result::Result<Response, (Error, bool)> {
     let halt = || stop.is_some_and(|s| s.load(Ordering::SeqCst));
@@ -328,7 +349,10 @@ fn once(
         }
         match std::io::Read::read(&mut from, &mut buf) {
             Ok(0) => break,
-            Ok(n) => body.extend_from_slice(&buf[..n]),
+            Ok(n) => {
+                body.extend_from_slice(&buf[..n]);
+                got(body.len() as u64)
+            }
             Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
             Err(e) => return Err((Error::Offline(e.to_string()), false)),
         }

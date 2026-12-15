@@ -91,13 +91,13 @@ impl Workspace {
 }
 
 /// The two menu items, for a row menu (`relative`: whether 复制相对路径 is offered).
-/// None on the web: its paths are the browser's own, nothing another program can open.
+/// None on the web, nor on a phone: their paths are the browser's or the app's own, nothing another program can open.
 pub(crate) fn items(
     id: &str,
     relative: bool,
     cx: &Context<Workspace>,
 ) -> Vec<crate::design::MenuItem> {
-    if cfg!(target_family = "wasm") {
+    if cfg!(any(target_family = "wasm", mobile)) {
         return vec![];
     }
     let item = |key: &'static str, label: &'static str| {

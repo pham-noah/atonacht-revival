@@ -55,7 +55,6 @@
 - **数据表：** `table`（按视图、条件、排序、分组读，统计，导出 csv/md），`table add|update|delete|import`，字段 `table field …`，视图 `table view …`，多表 `table new|rename|remove`。见下面「数据表」一节。
 - **画板：** `board`，以及 `board add|rm`（Excalidraw 骨架；箭头写两端 id 就能自动连线），`board set`（位置、颜色、透明度、链接）和选中菜单的动作（复制、图层、组合、对齐、分布、翻转、锁定，都走 core 的 `board::actions`）。
 - **撤销和导入：** `history`（含 `save|label|delete|copy`）、`restore`、`trash`（含 `purge`、`empty`）、`untrash`、`import`（文件、整个文件夹、思源笔记）、`settings`（回收站天数、保留版本数）、`assets`（未使用的图片和附件，`clean` 清理）。
-- **Git 历史（Agent 安全网，docs/design/agent-safety-net.md）：** 文件夹开了 Git 历史时，每条写入命令、每次 `quiet run` 在写入后提交一次，作者是 Agent 名（按环境变量认出 Claude Code、Codex 等，认不出写「命令行」）；写入前先把文件夹里没记录的改动以「你」提交。`quiet git on|off|always on|off|status` 开关，`quiet log [DOC]` 看历史，`quiet revert COMMIT` 撤回一次（之后又改过的文件合并保留后来的改动）。没开历史的文件夹照常写入，输出里提示 `quiet git on`。只写 `refs/quiet/history/<库 id>`，不碰用户的分支和暂存区；云盘里的文件夹仓库放本机。
 - **批量：** `quiet batch` 一次提交一串操作，一个失败就都不写。
 - **和应用联动：** `folders`（列出、`add`、`remove` 顶层文件夹）、`open`（在应用里打开文档并定位到块，或打开文件夹页、回收站），`new --open`。见下一节。
 - **脚本：**
@@ -158,6 +157,7 @@
 | 文档菜单 | 页宽、阅读模式、显示引用列表、目录、文档信息栏 | `quiet props DOC --width/--reading/--refs/--outline/--info-row` | 有 |
 | 文档菜单 | 打字机、段落聚焦、专注、置顶窗口、快捷键 | — | 只属于界面（窗口和视图状态，不存进文档库） |
 | 文档 | 文档图标、封面（含位置） | `quiet props DOC --icon/--cover/--cover-x/--cover-y` | 有（应用里的预设封面图要在应用里选） |
+| 属性栏 | 属性的值、类型、列表项、重命名、删除、源码 | `quiet props DOC --set/--type/--add/--remove/--rename/--unset/--yaml`，`quiet props DOC` 列出 | 有 |
 | 文档 | 编辑正文：插入、转换、移动、缩进块、待办 | `insert`/`replace`/`delete`/`move`（`--into` 即缩进）/`set` | 有 |
 | 文档 | 块菜单 › 对齐、背景色、文字颜色、高亮 | `quiet set DOC#REF --align/--bg/--color/--highlight` | 有 |
 | 文档 | 行内格式（粗体、链接、行内颜色…） | `replace`/`set --text` 写行内 Markdown | 部分（行内的颜色要用 `--as xml` 读出后整块 `replace` 不了；只有整块的颜色和高亮有参数） |
@@ -176,7 +176,7 @@
 | 评论 | 选中文字 › 评论（⌘⌥M）、块菜单 › 评论 | `quiet comment DOC#REF TEXT [--quote P [--occurrence N]]` | 有（CLI 一次只能选一个块里的文字，跨块的选区要在应用里） |
 | 评论 | 全文评论 | `quiet comment DOC --page TEXT` | 有 |
 | 评论 | 回复、编辑、删除回复、解决、重新打开、删除评论 | `quiet comment reply\|edit\|solve\|reopen\|delete DOC ID …` | 有 |
-| 评论 | 设置 › 编辑 › 评论署名 | `--author NAME`、`QUIET_AUTHOR` | 部分（CLI 不读应用的署名设置，默认用系统账户名） |
+| 评论 | 设置 › 通用 › 你的资料 › 昵称 | `--author NAME`、`QUIET_AUTHOR` | 部分（CLI 不读应用的署名设置，默认用系统账户名） |
 | 导入 | 导入 Markdown / TXT / DocxXML / CSV / Excalidraw | `quiet import FILE…` | 有 |
 | 导入 | 导入文件夹、Obsidian 导入副本、Typora、其他 Markdown 文件夹 | `quiet import DIR`（层级、front matter 和文件时间、`![[嵌入]]`） | 有（实现见下面「导入」） |
 | 导入 | 思源笔记 | `quiet import <工作空间\|data\|笔记本\|.sy.zip>`（core `siyuan::import`），报告在 JSON 的 `siyuan` 里 | 部分（应用另建一篇「导入报告」文档，CLI 只输出报告，不建文档） |
@@ -186,6 +186,7 @@
 | 回收站 / 设置 › 编辑 | 回收站自动删除天数、每篇保留的版本数 | `quiet settings [--trash-days N] [--history-limit N]` | 有 |
 | 文件夹的 ⋯ | 检查未使用资源 | `quiet assets`、`quiet assets clean [NAME…]` | 有 |
 | 设置 › 编辑 | 快速笔记存到哪个文件夹 | `quiet settings` 显示 | 部分（只读：它是应用的偏好，不在文档库里） |
+| 设置 › 编辑 | 退格回到标题、中英空格、Markdown 快捷输入、自动配对、智能标点、插入菜单、Vim、快捷新建、代码块自动换行和缩进、页码、粘贴方式、平滑光标、打字机和段落聚焦、图片宽度和对齐、评论栏、拼写和语法 | `quiet settings` 显示，`--set KEY=VALUE` 修改（写应用的 preferences.json，应用回到前台时读到） | 有 |
 | 设置 › 同步 | 迁移旧版布局 | — | 只属于界面（要用户在应用里同意；CLI 打开旧布局时照样能读写） |
 | 设置 › 同步 | 登录、退出、设备列表、文件夹同步开关、立即同步、云端文件夹、版本历史、导出 | `quiet sync login\|logout\|devices\|status\|on\|off\|now\|list-remote\|clone\|history\|restore\|export` | 有 |
 | 设置 › 关于 | 导入最新的开始指南 | `quiet guide import` | 有 |
@@ -274,7 +275,7 @@ CLI 能做应用里数据表的大部分事：读视图、按条件查、改字�
 
 设计取舍：
 
-- **名字跟着飞书和界面走。** 字段类型用 `FieldType::key()`（`single_select`），也接受界面上的中文名（`单选`）；视图类型 `grid|kanban|calendar|gantt|form`（也接受 表格/看板…）；筛选运算符 `= != ~ !~ > >= < <= empty notempty before after`，也接受 等于、包含、为空、早于…；相对日期 `today`、`this_week`、`past_7`…（`DateRef`），也接受 今天、本周、过去 7 天内。
+- **名字跟着飞书和界面走。** 字段类型用 `FieldType::key()`（`single_select`），也接受界面上的中文名（`单选`）；视图类型 `grid|kanban|calendar|gantt|form`（也接受 表格/看板…）；筛选运算符 `= != ~ !~ > >= < <= empty notempty before after`，也接受 等于、包含、为空、早于…；相对日期 `today`、`this_week`、`past_7`…（`DateRef`），天数可以换成任意数（`past_14`），也接受 今天、本周、过去 7 天内。
 - **条件先校验再用。** 应用里没填完的条件会被忽略；CLI 不这样：字段不存在报 `not_found`，运算符不适用于该字段类型报 `bad_args` 并列出可用的（`query::ops_for`），日期、数字、选项名读不出来也报错。日期字段上的 `<`/`>` 当作 早于/晚于。
 - **临时条件叠在视图上。** `--where` 和视图自己的筛选同时成立；视图是「或」时先按视图筛一遍，再按给的条件筛（输出 `where` 写成 `(A or B) and C`）。`--sort`、`--group` 排在视图自己的前面。不带 `--view` 时是整张表，按表里的顺序。分组折叠是界面状态，CLI 读出全部行。
 - **值是文字。** 读出的就是应用显示的文字（`field::display_in`）；写入按粘贴解析，单选缺的选项自动加上。关联字段写对方表主字段的文字或 `r12`，找不到报 `not_found`，重名报 `ambiguous`。

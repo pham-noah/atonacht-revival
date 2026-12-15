@@ -407,12 +407,14 @@ fn is_default<T: Default + PartialEq>(v: &T) -> bool {
     *v == T::default()
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Field {
     pub id: FieldId,
     pub name: String,
     pub ty: FieldType,
+    #[serde(default)]
     pub opts: FieldOpts,
+    #[serde(default)]
     pub desc: String,
 }
 
@@ -440,12 +442,12 @@ pub struct Attachment {
 }
 
 /// One cell.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
 pub enum Value {
     #[default]
     Empty,
     Text(String),
-    Number(f64),
+    Number(#[serde(with = "super::wire::number")] f64),
     Bool(bool),
     /// Wall-clock milliseconds since 1970 (no time zone: what was typed is what shows).
     Date(i64),
@@ -486,7 +488,8 @@ impl Value {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Record {
     pub id: RecId,
     pub cells: HashMap<FieldId, Value>,
@@ -709,6 +712,22 @@ pub struct Cond {
     pub date: DateRef,
 }
 
+impl Cond {
+    /// A span of days whose number is still to be typed.
+    pub const NO_DAYS: &'static str = "-";
+
+    /// 过去 / 未来 N 天内 (#610): the number of days as typed, where it is not the 7 the choice itself says. It is
+    /// kept in `value` of `past7` / `next7`, so a version before it reads the file and shows 7. (A day left there
+    /// from 具体日期 is none; `1.5` is a number that isn't whole, not the 5th of January.)
+    pub fn days(&self) -> Option<&str> {
+        let v = self.value.trim();
+        (matches!(self.date, DateRef::Past7 | DateRef::Next7)
+            && !v.is_empty()
+            && (v.parse::<f64>().is_ok() || crate::table::field::parse_date(v).is_none()))
+        .then_some(v)
+    }
+}
+
 /// 筛选: conditions joined by 且 (`all`) or 或.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -812,7 +831,8 @@ pub struct ViewOpts {
     pub folded: HashSet<String>,
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct View {
     pub id: ViewId,
     pub name: String,
@@ -824,7 +844,8 @@ pub const DEFAULT_WIDTH: f32 = 180.;
 pub const PRIMARY_WIDTH: f32 = 240.;
 pub const MIN_WIDTH: f32 = 60.;
 
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Table {
     pub id: TableId,
     pub name: String,
@@ -1130,7 +1151,7 @@ impl std::fmt::Debug for IdGen {
 
 /// Who edits (`Record::created_by` / `updated_by`): `user` in the app; an
 /// agent writing through the app's interface gives its name (`agent:<name>`).
-#[derive(Clone)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct Writer(pub String);
 
 impl Default for Writer {
@@ -1151,12 +1172,18 @@ impl std::fmt::Debug for Writer {
 }
 
 /// One file: its tables, in tab order.
-#[derive(Clone, Debug, PartialEq, Default)]
+#[derive(Clone, Debug, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Base {
     pub tables: Vec<Table>,
+    /// Not sent over the wire (`wire::decode` gives the reader one that knows the ids in use).
+    #[serde(skip)]
     pub ids: IdGen,
     /// Who the edits made now are by: not saved as such, stamped on the records they touch.
     pub writer: Writer,
+    /// Cells shown as they were read and never changed (a 文件夹表's values its column's type
+    /// can't hold: a word among numbers, nested YAML). Not saved.
+    pub locked: HashSet<(RecId, FieldId)>,
 }
 
 impl Base {

@@ -385,7 +385,7 @@ mod tests {
         })
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn the_thumb_reaches_the_end_with_the_page() {
         let (view, track) = (px(600.), px(600.));
         // At the end of the page the thumb is at the end of the track, whatever the length.
@@ -407,7 +407,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn a_held_thumb_takes_the_page_with_it() {
         let view = px(600.);
         // The end of the track is the real end, which the estimate may put short of it.
@@ -429,7 +429,7 @@ mod tests {
 
     /// Aiming again lays out rows nobody sees: a moving pointer's own moves
     /// aim the page, so only a resting pointer, or a thumb let go, aims again.
-    #[test]
+    #[core::prelude::v1::test]
     fn the_page_is_aimed_again_only_at_rest() {
         let view = px(600.);
         let g = held(0.5).unwrap();

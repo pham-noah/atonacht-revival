@@ -173,7 +173,7 @@ impl Workspace {
 mod tests {
     use super::tree_step;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn arrows_walk_the_tree() {
         // a/ (open) ▸ a1, a2/ (shut) ; b
         let d = [0, 1, 1, 0];

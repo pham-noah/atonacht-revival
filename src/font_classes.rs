@@ -520,7 +520,7 @@ mod tests {
     }
 
     /// Known faces from the repository land where they belong.
-    #[test]
+    #[core::prelude::v1::test]
     fn faces_are_classified_from_their_files() {
         let cascadia = of(
             "assets/fonts/excalidraw/CascadiaCode-Regular.ttf",
@@ -566,7 +566,7 @@ mod tests {
         );
     }
 
-    #[test]
+    #[core::prelude::v1::test]
     fn names_fill_in() {
         assert_eq!(known("pingfang sc"), Some(Class::Hei));
         assert_eq!(known("Kaiti SC"), Some(Class::Kai));

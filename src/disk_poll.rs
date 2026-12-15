@@ -42,7 +42,7 @@ pub struct Changes {
 }
 
 /// Every external change, once for the app, after the windows took it in. The hook for what
-/// follows a change made outside (`timeline`'s 用 Git 记录？ is to go here).
+/// follows a change made outside.
 pub fn on_external_change(_cx: &mut App, changes: &Changes) {
     #[cfg(feature = "devtools")]
     eprintln!(
@@ -203,12 +203,6 @@ async fn run(cx: &mut AsyncApp) {
                 })
             });
         }
-        // each window's 用 Git 记录？ (`timeline`) after what an agent asked for meanwhile
-        cx.update(|cx| {
-            for w in &entities {
-                w.update(cx, |w, cx| w.history_maybe_ask(cx));
-            }
-        });
         let (next, now) = shape(folders, dirs(cx)).await;
         folders = next;
         match (paths.as_mut(), watch.take_paths()) {
@@ -313,6 +307,14 @@ async fn run(cx: &mut AsyncApp) {
         if settled_writes {
             last_writes = writes(cx);
         }
+        if changes.folders.is_empty() && changes.open_files.is_empty() {
+            continue;
+        }
+        if settled_writes {
+            last_writes = writes(cx);
+        }
+        // a 文件夹表 follows its pages' contents too, which change no folder's shape
+        cx.update(|cx| crate::table::follow_folders(cx, &mut paths));
         if changes.folders.is_empty() && changes.open_files.is_empty() {
             continue;
         }

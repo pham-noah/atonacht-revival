@@ -1859,6 +1859,7 @@ impl Conv<'_> {
                 height: None,
                 caption: Some(title).filter(|t| !t.trim().is_empty()),
                 crop: None,
+                share: None,
             },
             RichText::default(),
         );
@@ -2231,12 +2232,7 @@ fn equation(src: &str) -> Block {
 fn code_block(lang: &str, code: &str) -> Block {
     let code = code.strip_suffix('\n').unwrap_or(code);
     Block::new(
-        BlockKind::Code {
-            lang: crate::lang::from_token(lang),
-            caption: None,
-            wrap: false,
-            show_code: false,
-        },
+        BlockKind::code(crate::lang::from_token(lang)),
         RichText::plain(code),
     )
 }

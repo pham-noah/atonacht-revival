@@ -181,7 +181,7 @@ impl Workspace {
 mod tests {
     use super::page_step;
 
-    #[test]
+    #[core::prelude::v1::test]
     fn arrows_walk_the_grid() {
         // 7 cards, 3 to a row
         assert_eq!(page_step(7, 3, Some(1), "down"), Some(4));

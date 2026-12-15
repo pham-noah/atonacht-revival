@@ -57,10 +57,10 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
     unsafe { DefWindowProcW(h, m, w, l) }
 }
 
-fn show(title: &str, body: &str, note: Option<String>) {
+pub(crate) fn show(title: &str, body: &str, note: Option<String>) -> Result<(), String> {
     unsafe {
         let Ok(hinst) = GetModuleHandleW(None) else {
-            return;
+            return Ok(());
         };
         let class = wide("AtonachtNotify", 64);
         let wc = WNDCLASSW {
@@ -84,7 +84,7 @@ fn show(title: &str, body: &str, note: Option<String>) {
             Some(hinst.into()),
             None,
         ) else {
-            return;
+            return Ok(());
         };
         if let Ok(mut o) = OFFERED.lock() {
             *o = note
@@ -108,7 +108,7 @@ fn show(title: &str, body: &str, note: Option<String>) {
         if !Shell_NotifyIconW(NIM_ADD, &nid).as_bool() {
             eprintln!("notification: the notification area refused an icon");
             let _ = DestroyWindow(hwnd);
-            return;
+            return Ok(());
         }
         // the balloon needs the window's messages handled while it is on screen
         let until = Instant::now() + Duration::from_secs(10);
@@ -124,4 +124,5 @@ fn show(title: &str, body: &str, note: Option<String>) {
         let _ = Shell_NotifyIconW(NIM_DELETE, &nid);
         let _ = DestroyWindow(hwnd);
     }
+    Ok(())
 }

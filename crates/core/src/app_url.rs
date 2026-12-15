@@ -1,6 +1,6 @@
 //! `quietmd://` links: how another program (the `quiet` CLI's `quiet open`) asks the
-//! app to show something. They only navigate: open a document (at one block) or a
-//! folder's page. Nothing in one writes, runs or reaches outside what is already
+//! app to show something. They only navigate: open a document (at one block, or at
+//! an element of one of its boards: `board::element_link`) or a folder's page. Nothing in one writes, runs or reaches outside what is already
 //! open, and anything else in one (another action, an unknown or repeated
 //! parameter, a value that is not an id) is refused whole.
 
@@ -13,17 +13,23 @@ pub const SCHEME: &str = "quietmd";
 pub enum Target {
     /// Document `doc`, at the block pinned ref `block` names (`#3.1~k7f2`) when given;
     /// `top`: the top-level folder it is in, when the sender knew it; `comment`: a thread in
-    /// it to pick (评论's 复制链接).
+    /// it to pick (评论's 复制链接). `element`: an element (or group) id of a board in it, the
+    /// board block `block` names, else the board that has it (a standalone board file has one).
     Doc {
         top: Option<String>,
         doc: String,
         block: Option<String>,
         comment: Option<String>,
+        element: Option<String>,
     },
     /// Folder `folder`'s page in top-level folder `top`; None: that top-level folder's own.
     Folder { top: String, folder: Option<String> },
     /// 回收站 (every top-level folder's).
     Trash,
+    /// Settings › Sync; with `connect`, a server of the person's own to connect to
+    /// (`https://<server>/pair#<secret>`, the QR code 添加设备 shows), which the page offers and connects
+    /// to only once the person says so (cloud-self-host.md §1.3).
+    Sync { connect: Option<String> },
     /// Nothing more than the app itself (`quietmd://open`): it comes forward as it is. The
     /// website's 打开 Quiet after the desktop signs in.
     App,
@@ -35,6 +41,14 @@ fn is_id(s: &str) -> bool {
         && s.len() <= 200
         && s.bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"._:-".contains(&c))
+}
+
+/// A board element or group id (Excalidraw's nanoids: letters, digits, `_`, `-`).
+fn is_element_id(s: &str) -> bool {
+    !s.is_empty()
+        && s.len() <= 200
+        && s.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || b"_-".contains(&c))
 }
 
 fn encode(s: &str) -> String {
@@ -50,7 +64,7 @@ fn encode(s: &str) -> String {
 }
 
 /// `%xx` undone; a stray `%` or bytes that are not UTF-8 refuse the link.
-fn decode(s: &str) -> Option<String> {
+pub(crate) fn decode(s: &str) -> Option<String> {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -82,6 +96,7 @@ impl Target {
                 doc,
                 block,
                 comment,
+                element,
             } => {
                 if let Some(t) = top {
                     q.push(("top", t));
@@ -93,6 +108,9 @@ impl Target {
                 if let Some(c) = comment {
                     q.push(("comment", c));
                 }
+                if let Some(e) = element {
+                    q.push(("element", e));
+                }
             }
             Target::Folder { top, folder } => {
                 q.push(("top", top));
@@ -101,6 +119,12 @@ impl Target {
                 }
             }
             Target::Trash => q.push(("view", "trash")),
+            Target::Sync { connect } => {
+                q.push(("view", "sync"));
+                if let Some(c) = connect {
+                    q.push(("connect", c));
+                }
+            }
             Target::App => return format!("{SCHEME}://open"),
         }
         format!(
@@ -132,8 +156,16 @@ impl Target {
         if !rest.contains(['?', '#']) {
             return Ok(Target::App);
         }
-        let (mut top, mut doc, mut block, mut folder, mut view, mut comment) =
-            (None, None, None, None, None, None);
+        let (
+            mut top,
+            mut doc,
+            mut block,
+            mut folder,
+            mut view,
+            mut connect,
+            mut comment,
+            mut element,
+        ) = (None, None, None, None, None, None, None, None);
         for pair in query.split('&').filter(|p| !p.is_empty()) {
             let (k, v) = pair.split_once('=').unwrap_or((pair, ""));
             let v = decode(v).ok_or_else(|| format!("{k}: not a valid value"))?;
@@ -143,7 +175,9 @@ impl Target {
                 "block" => &mut block,
                 "folder" => &mut folder,
                 "view" => &mut view,
+                "connect" => &mut connect,
                 "comment" => &mut comment,
+                "element" => &mut element,
                 _ => return Err(format!("unknown parameter {k:?}")),
             };
             if slot.is_some() {
@@ -163,6 +197,11 @@ impl Target {
                 return Err(format!("{k}: {v:?} is not an id"));
             }
         }
+        if let Some(e) = &element
+            && !is_element_id(e)
+        {
+            return Err(format!("element: {e:?} is not an element id"));
+        }
         if let Some(b) = &block
             && block_ref::parse(b).is_none()
         {
@@ -171,11 +210,25 @@ impl Target {
         if comment.is_some() && doc.is_none() {
             return Err("comment needs doc".into());
         }
+        let others = top.is_some()
+            || doc.is_some()
+            || block.is_some()
+            || folder.is_some()
+            || element.is_some();
+        if view.as_deref() == Some("sync") {
+            if others {
+                return Err("view=sync takes nothing but connect".into());
+            }
+            return Ok(Target::Sync { connect });
+        }
+        if connect.is_some() {
+            return Err("connect needs view=sync".into());
+        }
         if let Some(v) = view {
             if v != "trash" {
                 return Err(format!("view: {v:?} is not a page a link opens"));
             }
-            if top.is_some() || doc.is_some() || block.is_some() || folder.is_some() {
+            if others || comment.is_some() || element.is_some() {
                 return Err("view=trash takes nothing else".into());
             }
             return Ok(Target::Trash);
@@ -187,8 +240,10 @@ impl Target {
                 doc,
                 block,
                 comment,
+                element,
             }),
             (None, _) if block.is_some() => Err("block needs doc".into()),
+            (None, _) if element.is_some() => Err("element needs doc".into()),
             (None, folder) => Ok(Target::Folder {
                 top: top.ok_or("nothing to open: give doc, folder or top")?,
                 folder,
@@ -209,18 +264,35 @@ mod tests {
                 doc: "a1b2c3d4-0000-4000-8000-123456789abc".into(),
                 block: Some("#3.1~k7f2".into()),
                 comment: None,
+                element: None,
             },
             Target::Doc {
                 top: None,
                 doc: "local:abc".into(),
                 block: None,
                 comment: None,
+                element: None,
             },
             Target::Doc {
                 top: None,
                 doc: "d".into(),
                 block: None,
                 comment: Some("c0a1b2c3d4e5f".into()),
+                element: None,
+            },
+            Target::Doc {
+                top: None,
+                doc: "d".into(),
+                block: Some("#2~abcd".into()),
+                comment: None,
+                element: Some("Xk_9-aB".into()),
+            },
+            Target::Doc {
+                top: None,
+                doc: "d".into(),
+                block: None,
+                comment: None,
+                element: Some("g1".into()),
             },
             Target::Folder {
                 top: "0123456789abcdef".into(),
@@ -231,6 +303,12 @@ mod tests {
                 folder: None,
             },
             Target::Trash,
+            Target::Sync { connect: None },
+            Target::Sync {
+                connect: Some(
+                    "https://quiet-sync.han.workers.dev/pair#qp_5k2m7q3x9w4z6v8t2r5n7p3c4d".into(),
+                ),
+            },
             Target::App,
         ] {
             let url = t.to_url();
@@ -247,7 +325,8 @@ mod tests {
                 top: None,
                 doc: "d".into(),
                 block: Some("#2".into()),
-                comment: None
+                comment: None,
+                element: None
             })
         );
     }
@@ -270,9 +349,14 @@ mod tests {
             "quietmd://open?view=settings",
             "quietmd://open?view=trash&doc=d",
             "quietmd://open?doc=%E4",
+            "quietmd://open?view=sync&doc=d",
             "http://open?doc=d",
             "file:///tmp/a.md",
             "quietmd:open?doc=d",
+            "quietmd://open?element=x",
+            "quietmd://open?doc=d&element=a%20b",
+            "quietmd://open?doc=d&element=",
+            "quietmd://open?view=trash&element=x",
         ] {
             assert!(Target::parse(bad).is_err(), "{bad}");
         }
