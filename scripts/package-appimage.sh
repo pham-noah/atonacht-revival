@@ -40,7 +40,7 @@ convert assets/branding/app-icon.png -resize 512x512 "$stage/com.s1dashu.quietmd
 export APPIMAGE_EXTRACT_AND_RUN=1
 export OUTPUT="$out/atonacht-$version-x86_64.AppImage"
 export VERSION="$version"
-"$tool" --appdir "$appdir" --executable "${CARGO_TARGET_DIR:-target}/dist/atonacht" --executable "${CARGO_TARGET_DIR:-target}/dist/atonacht-cli" \
+"$tool" --appdir "$appdir" --executable "${CARGO_TARGET_DIR:-target}/dist/quiet_md" --executable "${CARGO_TARGET_DIR:-target}/dist/atonacht-cli" \
   --desktop-file packaging/linux/com.s1dashu.quietmd.desktop \
   --icon-file "$stage/com.s1dashu.quietmd.png" --custom-apprun packaging/linux/AppRun --output appimage
 chmod +x "$OUTPUT"

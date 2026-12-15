@@ -17,7 +17,7 @@ $Installer = (Resolve-Path $Installer).Path
 # script without a BOM in the ANSI code page.
 $cjk = -join ([char]0x81EA, [char]0x68C0, ' ', [char]0x5B89, [char]0x88C5)
 $place = Join-Path ([IO.Path]::GetTempPath()) "quiet-md $cjk $([guid]::NewGuid().ToString('N').Substring(0, 8))"
-$exe = Join-Path $place 'atonacht.exe'
+$exe = Join-Path $place 'quiet_md.exe'
 
 $install = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
     '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/NOICONS', "/DIR=`"$place`"", "/LOG=`"$Output\install.log`"")
