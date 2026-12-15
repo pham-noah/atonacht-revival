@@ -2775,10 +2775,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "段落、列表项之间的距离，所有文档统一生效。",
         "Espacio entre párrafos y elementos de lista, en todas las notas.",
     ),
-    (
-        "原位使用电脑上的文件夹，直接编辑里面的文件，显示在侧栏里；要新的文件夹，在选择窗口里新建。",
-        "Usa una carpeta de tu ordenador donde está, editando sus archivos directamente, y la muestra en la barra lateral; para una nueva, créala en la ventana de selección.",
-    ),
     ("标记阅读位置", "Marcar posición de lectura"),
     (
         "滚到别处后，点右下角的「回到标记」回来",
@@ -2805,7 +2801,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Quiet 的授权。这台设备上的文件仍在「文件」App 里。",
         "La cuenta {} y todas las carpetas y versiones de la nube se eliminan al instante y no se pueden restaurar; si iniciaste sesión con Apple, también se revoca el acceso de Quiet. Los archivos de este dispositivo siguen en la app Archivos.",
     ),
-    ("退出登录", "Cerrar sesión"),
     ("这个版本打不开", "No se puede abrir esta versión"),
     ("云端 · {}", "Nube · {}"),
     (
@@ -3184,9 +3179,7 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，别的电脑不再收到它的改动；这台电脑上的文件都会保留。30 天内可以在 设置 › 同步 里找回。",
         "La carpeta se elimina de la nube y tus otros ordenadores dejan de recibir sus cambios; los archivos de este ordenador se quedan. Puedes restaurarla en Ajustes › Sincronización durante 30 días.",
     ),
-    ("账号", "Cuenta"),
     ("还没有文件夹", "Aún no hay carpetas"),
-    ("登录", "Iniciar sesión"),
     (
         "这个文件夹还有改动没同步完，等同步好了再删除",
         "Esta carpeta aún tiene cambios por sincronizar; elimínala cuando se hayan subido",
@@ -3199,7 +3192,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，所有设备都不再同步它，这个浏览器里的副本也会移除；其他设备上已有的文件会保留。30 天内可以在 设置 › 同步 里找回。",
         "La carpeta se elimina de la nube y deja de sincronizarse en todos tus dispositivos; también se quita la copia de este navegador, y los archivos que ya están en tus otros dispositivos se conservan. Puedes restaurarla en Ajustes › Sincronización durante 30 días.",
     ),
-    ("文件夹名称", "Nombre de la carpeta"),
     (
         "文件夹在云端，登录这个账号的设备都会同步它。",
         "La carpeta está en la nube; todos los dispositivos con esta cuenta la sincronizan.",

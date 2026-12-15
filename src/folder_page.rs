@@ -551,7 +551,7 @@ fn thumb_block_in(
     th: &ThumbContent,
 ) -> AnyElement {
     // The note's colours are the document theme's, as in the editor, not the window chrome's.
-    use crate::editor_theme::{self as theme, Theme, craft};
+    use crate::editor_theme::{self as theme, Theme};
     let s = bs::scale();
     let metrics = bs::typography(&b.kind);
     let (font_size, line_height) =
@@ -2286,7 +2286,6 @@ impl Workspace {
         let _s = crate::devtools::span("thumb-miss");
         // The derived rows exist only in this preview tree and never enter the editor/store.
         fn subpages(blocks: &mut [crate::model::Block], entries: &[&Entry], budget: &mut usize) {
-            use std::hash::{Hash, Hasher};
             for b in blocks {
                 if matches!(b.kind, BlockKind::SubPageList) {
                     b.children = entries

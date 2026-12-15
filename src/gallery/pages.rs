@@ -9,8 +9,6 @@ use crate::design::{
     Slider, Switch, Textarea, Toast, ToastTone, Toggle, Toolbar, geo,
 };
 
-type Cx<'a> = Context<'a, Gallery>;
-
 const TYPES: [(&str, &str); 6] = [
     ("ft-text", "文本"),
     ("ft-select", "单选"),

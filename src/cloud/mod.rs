@@ -1,4 +1,5 @@
 //! Hosted cloud sync, stubbed out.
+#![allow(dead_code)]
 //!
 //! The fork deleted the hosted-cloud runtime (m1: `92b2277f`) — GitHub sync is
 //! the sync this app offers. The app files that carry upstream's Settings ›
@@ -15,7 +16,6 @@ use gpui::{App, Context, Task};
 pub mod editor;
 pub mod ui;
 pub mod web;
-pub use editor::sync_bar_el;
 
 pub fn web_client() -> bool {
     cfg!(target_family = "wasm")

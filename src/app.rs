@@ -9,7 +9,6 @@ use crate::editor::keymap as k;
 use crate::editor::view::{Editor, EditorEvent};
 use crate::input::{TextField, TextFieldEvent};
 use crate::settings::display_title;
-use crate::settings::tr;
 use crate::shared_store::SharedStore;
 use crate::theme::{self, Theme, craft};
 use crate::ui::{TipExt, TipSide, TitleBarExt, ToastKind, icon, ui_text};
@@ -498,6 +497,7 @@ pub enum View {
 
 /// A confirmation dialog and the pages it is about.
 #[derive(Clone, Debug)]
+#[allow(dead_code)]
 pub enum Confirm {
     /// 删除 (to the 回收站); `batch` for the 批量操作 selection.
     Delete { ids: Vec<String>, batch: bool },
@@ -670,6 +670,7 @@ pub struct Workspace {
     pub sync_repo_field: Entity<TextField>,
     pub sync_branch_field: Entity<TextField>,
     pub sync_token_field: Entity<TextField>,
+    #[allow(dead_code)]
     pub comment_author_field: Entity<crate::input::TextField>,
     pub remind_time_field: Entity<TextField>,
     pub remind_quiet_from_field: Entity<TextField>,
@@ -744,6 +745,7 @@ pub struct Workspace {
     pub(crate) nav: crate::nav_history::NavHistory,
     /// Last-frame bounds of each row's "…" button, to hang its menu from.
     pub more_bounds: Rc<RefCell<HashMap<String, Bounds<Pixels>>>>,
+    #[allow(dead_code)]
     pub account_menu: Option<Bounds<Pixels>>,
     pub for_files: bool,
     /// Header "…" menu and its open submenu.
@@ -759,6 +761,7 @@ pub struct Workspace {
     /// 所有评论 (`comments_page.rs`).
     pub comments_page: Option<crate::comments_page::CommentsPage>,
     /// 改动记录 (`timeline.rs`).
+    #[allow(dead_code)]
     pub timeline: crate::timeline::State,
     /// 图片与附件 of a top-level folder (`assets_page.rs`, #586).
     pub assets_page: Option<crate::assets_page::AssetsPage>,
@@ -5025,7 +5028,7 @@ impl Render for Workspace {
             w.shortcuts = !w.shortcuts;
             cx.notify();
         }))
-        .on_key_down(cx.listener(|w, ev: &KeyDownEvent, window, cx| {
+        .on_key_down(cx.listener(|w, ev: &KeyDownEvent, _window, cx| {
             // The theme dropdown: ↑ ↓ preview, ↩ applies, Esc closes it (not 设置).
             if (w.theme_menu.is_some() && w.theme_menu_key(&ev.keystroke.key, cx))
                 || (w.lang_menu.is_some() && w.lang_menu_key(&ev.keystroke.key, cx))
@@ -5034,7 +5037,6 @@ impl Render for Workspace {
                 // ↩ picked a row: its release doesn't click the focused trigger open again
                 crate::design::focus::eat_key_up();
                 cx.stop_propagation();
-                return;
             }
         }))
         .relative()

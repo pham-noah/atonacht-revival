@@ -1091,8 +1091,8 @@ impl Workspace {
 
 #[cfg(test)]
 mod tests {
+    use super::Entry;
     use super::Tree;
-    use super::{Entry, shown_row};
     use crate::editor::links::Glyph;
     use std::collections::{HashMap, HashSet};
 

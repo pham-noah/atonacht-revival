@@ -1,4 +1,5 @@
 //! The editor's cloud rows, stubbed inert: no cloud, so nothing to show.
+#![allow(dead_code)]
 
 use gpui::{AnyElement, Context, Window};
 

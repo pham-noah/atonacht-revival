@@ -2142,8 +2142,6 @@ mod tests {
         assert_ne!(st.font("pre.font"), "Georgia");
     }
 
-    use super::*;
-
     #[core::prelude::v1::test]
     fn bundled_themes_are_complete_and_clean() {
         for (id, css) in BUNDLED {

@@ -504,6 +504,9 @@ mod os {
 
 #[cfg(not(any(target_os = "macos", windows)))]
 mod os {
+    use super::{Signal, Target};
+    use std::sync::Arc;
+
     pub struct Streams;
     impl Streams {
         pub fn start(_: &[Target], _: Arc<Signal>) -> (Option<Self>, bool) {

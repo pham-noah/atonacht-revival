@@ -345,7 +345,7 @@ pub struct Preferences {
     pub outline_right: bool,
     /// 你的资料 › 昵称 (`profile`): the name comments and the version history from this computer
     /// carry; empty: the cloud account's, else the system account's. Read from the old 评论署名 too.
-    #[serde(default, alias = "comment_author")]
+    #[serde(default)]
     pub profile_name: String,
     /// 你的资料 › 头像: the picture's file in the settings folder (`profile::save_avatar`); empty: none.
     #[serde(default)]
@@ -1068,30 +1068,6 @@ pub fn spell_lang() -> String {
     SPELL_LANG.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
-/// What the reminder loop plans with: the saved switches, as core reads them.
-pub fn reminder_settings() -> fdl_core::task_reminders::Settings {
-    let p = prefs();
-    fdl_core::task_reminders::Settings {
-        enabled: p.remind,
-        time: if p.remind_time.is_empty() {
-            "09:00".into()
-        } else {
-            p.remind_time.clone()
-        },
-        days_before: p.remind_days_before,
-        quiet_from: if p.remind_quiet_from.is_empty() {
-            "22:00".into()
-        } else {
-            p.remind_quiet_from.clone()
-        },
-        quiet_to: if p.remind_quiet_to.is_empty() {
-            "07:00".into()
-        } else {
-            p.remind_quiet_to.clone()
-        },
-    }
-}
-
 pub fn prefs() -> Preferences {
     if PREFS.read().unwrap().is_none() {
         load();
@@ -1312,10 +1288,11 @@ impl Page {
 /// The sidebar list, one evenly spaced run (ten rows need no unlabelled
 /// groups); `None` is 回收站 (its own view, shown with this sidebar). 更新日志
 /// sits by 关于, which says where updates stand.
-const NAV: [Option<Page>; 10] = [
+const NAV: [Option<Page>; 11] = [
     Some(Page::General),
     Some(Page::Appearance),
     Some(Page::Editing),
+    Some(Page::Reminders),
     Some(Page::Agents),
     Some(Page::Shortcuts),
     Some(Page::Sync),
@@ -1352,14 +1329,6 @@ pub(crate) fn group(
         .gap(px(crate::design::geo().label_gap))
         .children(title.map(caption))
         .child(card)
-}
-
-/// A pressable row of a `group` card rounds its outer corners as the card does, so its hover
-/// fill stays inside the card (a clip here is square: the card's own corners don't trim it).
-pub(crate) fn card_edges<E: Styled>(e: E, first: bool, last: bool) -> E {
-    let r = px(crate::design::geo().card_r);
-    let e = if first { e.rounded_t(r) } else { e };
-    if last { e.rounded_b(r) } else { e }
 }
 
 pub(crate) fn caption(t: &'static str) -> Div {
@@ -1486,27 +1455,7 @@ pub struct PrefMenu {
     on: std::rc::Rc<dyn Fn(&mut Workspace, usize, &mut Context<Workspace>)>,
 }
 
-impl PrefMenu {
-    /// A list of actions (a ⋯), `danger` in red; `on` gets the index picked.
-    pub(crate) fn actions(
-        id: SharedString,
-        labels: Vec<SharedString>,
-        danger: Option<usize>,
-        on: std::rc::Rc<dyn Fn(&mut Workspace, usize, &mut Context<Workspace>)>,
-    ) -> Self {
-        PrefMenu {
-            id,
-            labels,
-            actions: Some(danger),
-            selected: usize::MAX,
-            focused: 0,
-            on,
-        }
-    }
-    pub(crate) fn id(&self) -> &SharedString {
-        &self.id
-    }
-}
+impl PrefMenu {}
 
 /// Which family a font list picks: the note's text, its code (#495) or the interface's.
 #[derive(Clone, Copy, PartialEq, Debug)]
@@ -5200,68 +5149,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// 设置 › 同步's part that only this computer has: each top-level folder's place and 添加文件夹. Every top-level folder alike, each with
-    /// its own 回收站 and history.
-    pub(crate) fn local_folders(&self, cx: &mut Context<Self>) -> crate::cloud::ui::page::Local {
-        let short = |root: &std::path::Path| {
-            if cfg!(target_os = "windows") {
-                root.display().to_string()
-            } else if cfg!(target_os = "android") {
-                crate::ui::tilde(root)
-            } else {
-                dirs::home_dir()
-                    .and_then(|h| {
-                        root.strip_prefix(h)
-                            .ok()
-                            .map(|r| format!("~/{}", r.display()))
-                    })
-                    .unwrap_or_else(|| root.display().to_string())
-            }
-        };
-        let mut drives = std::collections::HashMap::new();
-        let rows = self
-            .store
-            .top_folders()
-            .into_iter()
-            .map(|(key, _, path, error)| {
-                if let Some(d) = fdl_core::store::sync_drive(&path) {
-                    drives.insert(key.clone(), d);
-                }
-                let place = match &error {
-                    Some(e) => format!("{} · {}", short(&path), diagnostic(e)),
-                    None => short(&path),
-                };
-                (key, place)
-            })
-            .collect();
-        // A new folder is made in the system's own open panel (its 新建文件夹 button), not here.
-        // one light row at the list's foot; what it does is its hover text
-        let g = crate::design::geo();
-        let add = div().w_full().px(px(g.item_px - 8.)).py(px(g.item_py - 6.)).flex()
-            .child(Button::ghost("open-folder").icon("plus").label(tr("添加文件夹", "Add a folder"))
-                .tip(tr("原位使用电脑上的文件夹，直接编辑里面的文件，显示在侧栏里；要新的文件夹，在选择窗口里新建。", "Uses a folder on your computer where it is, editing its files directly, and shows it in the sidebar; for a new one, make it in the picker."), None)
-                .on_click(cx.listener(|w, _, window, cx| w.open_folder_dialog(window, cx))))
-            .into_any_element();
-        #[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
-        let under = self.mirror_rows(cx);
-        #[cfg(any(target_family = "wasm", target_os = "ios", target_os = "android"))]
-        let under = Default::default();
-        crate::cloud::ui::page::Local {
-            rows,
-            add,
-            drives,
-            under,
-        }
-    }
-
-    /// A synced folder's ⋯ › 镜像到 Git 仓库… in Settings › Sync (`Act::Mirror`).
-    pub(crate) fn open_mirror(&mut self, key: &str, cx: &mut Context<Self>) {
-        #[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
-        self.open_mirror_form(key, cx);
-        #[cfg(any(target_family = "wasm", target_os = "ios", target_os = "android"))]
-        let _ = (key, cx);
-    }
-
     /// #237: the files in `root`'s asset folder no document (the Trash included) mentions; any, and
     /// a confirm offers to move them out.
     pub(crate) fn check_unused(&mut self, root: PathBuf, cx: &mut Context<Self>) {
@@ -6604,8 +6491,6 @@ fn diagnostic_for(message: &str, english: bool) -> String {
 
 #[cfg(test)]
 mod localization_tests {
-    use super::Lang;
-    use super::Preferences;
     use super::{diagnostic_for, display_title, localize};
     use fdl_core::vfs::PathExt as _;
 
@@ -6783,9 +6668,7 @@ mod preference_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::tr;
     use super::{Choice, Lang, Preferences, arrange};
-    use fdl_core::vfs::PathExt as _;
 
     fn fonts(list: &[Choice]) -> Vec<String> {
         list.iter()
@@ -6806,9 +6689,6 @@ mod tests {
             })
             .collect()
     }
-
-    /// Spell checking is off until turned on, also for settings from 0.2.4–0.2.10, which wrote
-    /// `spell_check: true` on every save; turned on, it stays on.
 
     /// Spell checking is off until turned on, also for settings from 0.2.4–0.2.10, which wrote
     /// `spell_check: true` on every save; turned on, it stays on.
@@ -6966,7 +6846,6 @@ mod tests {
 
 #[cfg(test)]
 mod prefs_tests {
-    use super::Lang;
     use super::Preferences;
 
     /// 快捷新建默认类型 decides what ⌘N and a folder's right-click 新建文档 make, after a restart too.

@@ -140,23 +140,6 @@ impl Workspace {
     #[cfg(target_family = "wasm")]
     pub(crate) fn pick_library(&mut self, _: &mut Window, _: &mut Context<Self>) {}
 
-    /// The web's 新建文件夹: its name asked for in the confirmation dialog (↩ makes it, Esc cancels).
-    fn new_folder_dialog(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let field = cx.new(|cx| crate::input::TextField::new(tr("文件夹名称", "Folder name"), cx));
-        cx.subscribe_in(
-            &field,
-            window,
-            |w, _, ev: &crate::input::TextFieldEvent, window, cx| match ev {
-                crate::input::TextFieldEvent::Submit => w.confirm_ok(window, cx),
-                crate::input::TextFieldEvent::Cancel => w.dismiss_confirm(cx),
-                _ => {}
-            },
-        )
-        .detach();
-        self.confirm = Some(crate::app::Confirm::NewFolder(field));
-        cx.notify();
-    }
-
     /// Add `dirs` as top-level folders; the sidebar shows the last one. A folder
     /// added for the first time is looked at first, off the main thread: a very
     /// big one is added only once the user says so (`Confirm::AddFolder`).
@@ -328,7 +311,12 @@ impl Workspace {
     }
 
     /// 从侧栏移除: the top-level folder leaves the sidebar; its folder stays as it is.
-    pub(crate) fn remove_folder(&mut self, key: &str, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn remove_folder(
+        &mut self,
+        key: &str,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let retry = key.to_string();
         if !self.leave_folder(key, cx, move |w, window, cx| {
             w.remove_folder(&retry, window, cx)

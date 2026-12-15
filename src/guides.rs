@@ -32,6 +32,7 @@ pub(crate) fn seeded(root: &Path) -> std::io::Result<bool> {
 /// on this system, and `.quiet/trash` holds nothing. A guide deleted doesn't count against it, a
 /// file added or edited does; so do the app's own caches not (`.assets/thumbs/`, `.DS_Store`).
 /// `.quiet/`'s records are the guides' order and pins, not anything written.
+#[cfg(test)]
 pub(crate) fn pristine(root: &Path) -> bool {
     let mut bundle: std::collections::HashMap<&str, Vec<std::borrow::Cow<'static, [u8]>>> =
         Default::default();
@@ -78,86 +79,6 @@ pub(crate) fn pristine(root: &Path) -> bool {
             .get(rel.as_str())
             .is_some_and(|v| fs::read(path).is_ok_and(|b| v.iter().any(|g| **g == *b)))
     })
-}
-
-/// Puts the folder `pristine` found (or one the cloud's copy holds all of, `cloud::twins`) out of
-/// the way, where it can be had back, for a cloud folder of its name to come in its place: the
-/// Trash on the Mac, elsewhere the app's own `removed/<date> <time> <name>` beside its settings (on
-/// a phone the Files app doesn't reach it, nor another app). An error leaves it where it was.
-/// `QUIET_REMOVED_DIR` (test runs) names another folder to put it in, the Trash left alone.
-pub(crate) fn put_away(root: &Path) -> std::io::Result<()> {
-    // A watch's handle on it would stop the move on Windows (`disk_watch::let_go`).
-    crate::disk_watch::let_go(root);
-    let moved = put_away_now(root);
-    crate::disk_watch::look_again();
-    moved
-}
-
-fn put_away_now(root: &Path) -> std::io::Result<()> {
-    #[cfg(not(target_family = "wasm"))]
-    if let Some(dir) = std::env::var_os("QUIET_REMOVED_DIR").filter(|d| !d.is_empty()) {
-        return move_into(root, Path::new(&dir));
-    }
-    #[cfg(target_os = "macos")]
-    {
-        use objc::runtime::{BOOL, NO, Object};
-        use objc::{class, msg_send, sel, sel_impl};
-        let path = root.to_string_lossy().into_owned();
-        let ok: BOOL = unsafe {
-            let ns: *mut Object = msg_send![class!(NSString), alloc];
-            let ns: *mut Object =
-                msg_send![ns, initWithBytes:path.as_ptr() length:path.len() encoding:4usize];
-            let url: *mut Object = msg_send![class!(NSURL), fileURLWithPath:ns];
-            let fm: *mut Object = msg_send![class!(NSFileManager), defaultManager];
-            let ok: BOOL = msg_send![fm, trashItemAtURL:url resultingItemURL:std::ptr::null_mut::<*mut Object>() error:std::ptr::null_mut::<*mut Object>()];
-            let _: () = msg_send![ns, release];
-            ok
-        };
-        if ok == NO || root.fs_exists() {
-            return Err(std::io::Error::other("not moved to the Trash"));
-        }
-        Ok(())
-    }
-    #[cfg(not(any(target_os = "macos", target_family = "wasm")))]
-    {
-        move_into(
-            root,
-            &fdl_core::app_dirs::data_local()
-                .unwrap_or_else(fs::temp_dir)
-                .join("quiet-md")
-                .join("removed"),
-        )
-    }
-    #[cfg(target_family = "wasm")]
-    {
-        let _ = root;
-        Err(std::io::Error::new(
-            std::io::ErrorKind::Unsupported,
-            "no Trash to put it in",
-        ))
-    }
-}
-
-/// `root` moved into `dir` as `<date> <time> <name>`.
-#[cfg(not(target_family = "wasm"))]
-fn move_into(root: &Path, dir: &Path) -> std::io::Result<()> {
-    let (y, mo, d, h, mi) = fdl_core::time::civil(fdl_core::time::now());
-    let name = root
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    fs::create_dir_all(dir)?;
-    let to = (1..)
-        .map(|n| {
-            dir.join(if n == 1 {
-                format!("{y:04}-{mo:02}-{d:02} {h:02}{mi:02} {name}")
-            } else {
-                format!("{y:04}-{mo:02}-{d:02} {h:02}{mi:02} {name} ({n})")
-            })
-        })
-        .find(|p| !p.exists())
-        .unwrap();
-    fs::rename(root, to)
 }
 
 /// The device folder build.py writes the guides' metadata under (its
@@ -509,7 +430,6 @@ mod tests {
     /// Guides go only into an empty folder: an existing library, even one whose
     /// documents were all deleted, is never refilled or overwritten.
     /// The guide documents under `root`, folders included.
-
     fn docs(root: &std::path::Path) -> Vec<std::path::PathBuf> {
         let mut out = vec![];
         for e in fdl_core::vfs::read_dir(root).unwrap() {

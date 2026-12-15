@@ -1587,9 +1587,6 @@ mod tests {
 
     /// A note this view made, then renamed in the sidebar: the cell still says the old path, and
     /// the note is known by its id all the same, so the undo of something else leaves it alone.
-
-    /// A note this view made, then renamed in the sidebar: the cell still says the old path, and
-    /// the note is known by its id all the same, so the undo of something else leaves it alone.
     #[core::prelude::v1::test]
     fn a_renamed_note_is_still_pointed_at() {
         let cell: CellId = (1, 2);

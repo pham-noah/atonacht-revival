@@ -499,6 +499,7 @@ impl EventEmitter<EditorEvent> for Editor {}
 /// Where the conflict bars sit: over (or, `true`, under) a block, or over the title; worked out
 /// again when the document or the bars change (the key).
 #[derive(Default)]
+#[allow(dead_code)]
 pub struct ConflictPlace {
     pub key: Option<(u64, u64)>,
     pub at: rustc_hash::FxHashMap<BlockId, Vec<(usize, bool)>>,
@@ -520,6 +521,7 @@ impl Editor {
     }
 
     /// The first conflict bar brought into view (待确认的改动's 打开): over its blocks, or the title's.
+    #[allow(dead_code)]
     pub fn reveal_first_conflict_bar(&mut self, cx: &mut Context<Self>) {
         let Some(b) = self.conflict_bars.first() else {
             return;
@@ -3609,14 +3611,16 @@ impl Editor {
         // VS Code style: a line copy (⌃C/⌃X above, ours) pastes as its own
         // line above the caret's, instead of merging into the caret's words.
         // Plain paste (⌃⇧V) and a selection paste the ordinary way.
-        if !plain && self.line_copied && self.core.sel.is_collapsed() && !over_blocks {
-            if let Some(b) = internal.clone() {
-                if self.core.paste_line(b) {
-                    self.slash = None;
-                    self.changed(window, cx);
-                    return;
-                }
-            }
+        if !plain
+            && self.line_copied
+            && self.core.sel.is_collapsed()
+            && !over_blocks
+            && let Some(b) = internal.clone()
+            && self.core.paste_line(b)
+        {
+            self.slash = None;
+            self.changed(window, cx);
+            return;
         }
         let plain = plain
             || (text_only

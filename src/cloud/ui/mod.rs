@@ -1,6 +1,5 @@
 //! The cloud pages' shared vocabulary, stubbed inert (see `crate::cloud`).
-
-use gpui::{AnyElement, Context, Div};
+#![allow(dead_code)]
 
 pub mod e2ee;
 pub mod mobile;

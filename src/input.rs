@@ -1314,9 +1314,6 @@ mod tests {
 
     /// Typing is one step until the caret moves or something else changes the text; undo and redo
     /// go back and forth through the steps; a new step drops what was undone.
-
-    /// Typing is one step until the caret moves or something else changes the text; undo and redo
-    /// go back and forth through the steps; a new step drops what was undone.
     #[core::prelude::v1::test]
     fn typing_joins_one_step() {
         let mut h = History::default();

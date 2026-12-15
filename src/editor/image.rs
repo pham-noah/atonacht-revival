@@ -14,7 +14,6 @@ use crate::editor_ui::{ROW_RADIUS, TipExt, ToastKind, icon};
 use crate::model::*;
 use crate::store::Store;
 use crate::store::image_path;
-use base64::Engine as _;
 use fdl_core::vfs::PathExt as _;
 use gpui::{prelude::FluentBuilder, *};
 use std::cell::{Cell, RefCell};

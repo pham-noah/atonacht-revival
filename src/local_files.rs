@@ -116,34 +116,6 @@ impl Workspace {
         cx.notify();
     }
 
-    /// An attachment Quiet edits (`opens_here`): opened where it is like 打开文件…, in a new tab
-    /// here, or the tab already showing it brought forward.
-    pub(crate) fn open_attachment(
-        &mut self,
-        path: &std::path::Path,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        match self.store.open_local(path) {
-            Ok(id) => {
-                self.entries.set(self.store.list());
-                self.sort();
-                // This window is being updated: the others are looked through once it is done.
-                let here = window.window_handle();
-                cx.defer(move |cx| show_opened(id, here, cx));
-            }
-            Err(e) => self.show_toast_with(
-                crate::design::Toast::new(
-                    ToastKind::Error,
-                    tr("打开文件失败", "Opening the file failed"),
-                )
-                .description(crate::settings::diagnostic(&e.to_string())),
-                cx,
-            ),
-        }
-        cx.notify();
-    }
-
     /// The window a locally opened file shows in: this window (inert stub —
     /// the fork shows opened files in the current window).
     pub(crate) fn local_opener(&self, _window: &Window) -> Option<crate::quick_note::Opener> {
@@ -764,8 +736,6 @@ fn next_arrival() -> impl std::future::Future<Output = ()> {
 
 #[cfg(test)]
 mod tests {
-
-    use super::*;
     #[core::prelude::v1::test]
     fn programs_only_show() {
         for p in ["a/报告.pdf", "幻灯片.PPTX", "页.html", "表.xlsx"] {

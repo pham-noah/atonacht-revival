@@ -2829,10 +2829,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "段落、列表项之间的距离，所有文档统一生效。",
         "Espace entre les paragraphes et les éléments de liste, dans toutes les notes.",
     ),
-    (
-        "原位使用电脑上的文件夹，直接编辑里面的文件，显示在侧栏里；要新的文件夹，在选择窗口里新建。",
-        "Utilise un dossier de votre ordinateur sur place, en modifiant directement ses fichiers, et l’affiche dans la barre latérale ; pour un nouveau, créez-le dans la fenêtre de sélection.",
-    ),
     ("标记阅读位置", "Marquer la position de lecture"),
     (
         "滚到别处后，点右下角的「回到标记」回来",
@@ -2859,7 +2855,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Quiet 的授权。这台设备上的文件仍在「文件」App 里。",
         "Le compte {} ainsi que tous les dossiers et versions du cloud sont supprimés immédiatement et ne peuvent pas être restaurés ; si vous vous êtes connecté avec Apple, l’accès de Quiet est aussi révoqué. Les fichiers de cet appareil restent dans l’app Fichiers.",
     ),
-    ("退出登录", "Se déconnecter"),
     ("这个版本打不开", "Impossible d’ouvrir cette version"),
     ("云端 · {}", "Cloud · {}"),
     (
@@ -3250,9 +3245,7 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，别的电脑不再收到它的改动；这台电脑上的文件都会保留。30 天内可以在 设置 › 同步 里找回。",
         "Le dossier est supprimé du cloud et vos autres ordinateurs ne reçoivent plus ses modifications ; les fichiers de cet ordinateur restent. Vous pouvez le restaurer dans Réglages › Synchronisation pendant 30 jours.",
     ),
-    ("账号", "Compte"),
     ("还没有文件夹", "Aucun dossier pour l’instant"),
-    ("登录", "Se connecter"),
     (
         "这个文件夹还有改动没同步完，等同步好了再删除",
         "Ce dossier a encore des modifications à synchroniser ; supprimez-le une fois qu’elles sont envoyées",
@@ -3265,7 +3258,6 @@ pub(super) const STRINGS: &[(&str, &str)] = &[
         "云端的这个文件夹会删除，所有设备都不再同步它，这个浏览器里的副本也会移除；其他设备上已有的文件会保留。30 天内可以在 设置 › 同步 里找回。",
         "Le dossier est supprimé du cloud et n’est plus synchronisé sur aucun de vos appareils ; la copie de ce navigateur est retirée aussi, et les fichiers déjà présents sur vos autres appareils restent. Vous pouvez le restaurer dans Réglages › Synchronisation pendant 30 jours.",
     ),
-    ("文件夹名称", "Nom du dossier"),
     (
         "文件夹在云端，登录这个账号的设备都会同步它。",
         "Le dossier est dans le cloud ; tous les appareils connectés à ce compte le synchronisent.",
