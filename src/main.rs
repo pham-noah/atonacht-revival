@@ -518,7 +518,7 @@ fn main() {
             || selftest::active()
             || (cfg!(feature = "devtools") && std::env::var_os("FDL_SEED").is_some()));
     let first = local && !existed && !scripted && !fixed;
-    let chinese = seed && settings::prefs().lang() == settings::Lang::Zh;
+    let chinese = false;
     let opening = std::thread::spawn(move || {
         let mut failed = None;
         if seed && let Err(err) = guides::initialize(&root, chinese) {

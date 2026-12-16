@@ -339,11 +339,11 @@ extern "C-unwind" fn present_now(_this: &AnyObject, _sel: Sel) {
 /// `QuietScanDelegate`: the metadata output's delegate, the ✕'s target, and where the camera's
 /// permission answer comes back to the main thread.
 fn delegate_class() -> &'static AnyClass {
-    if let Some(c) = AnyClass::get(c"QuietScanDelegate") {
+    if let Some(c) = AnyClass::get(c"AtonachtScanDelegate") {
         return c;
     }
     let mut b =
-        ClassBuilder::new(c"QuietScanDelegate", NSObject::class()).expect("QuietScanDelegate");
+        ClassBuilder::new(c"AtonachtScanDelegate", NSObject::class()).expect("QuietScanDelegate");
     if let Some(p) = AnyProtocol::get(c"AVCaptureMetadataOutputObjectsDelegate") {
         b.add_protocol(p);
     }

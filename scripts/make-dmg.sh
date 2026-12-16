@@ -19,7 +19,7 @@ cp packaging/macos/dmg-background.tiff "$stage/.background/background.tiff"
 # Window geometry matches the background: 740×460 pt of content under a 32 pt title bar, icons
 # centred on the arrow's ends.
 layout() {
-  # Laid out under a name of its own: Finder finds disks by name, and another "Quiet" may be
+  # Laid out under a name of its own: Finder finds disks by name, and another "Atonacht" may be
   # mounted (an earlier download). Renamed afterwards; the window keeps its background.
   local rw="$work/rw.dmg" name="Quiet layout $$" mount dev
   hdiutil create -quiet -volname "$name" -srcfolder "$stage" -fs HFS+ -format UDRW "$rw"
@@ -58,7 +58,7 @@ APPLESCRIPT
   [ -f "$mount/.DS_Store" ] || ok=1
   rm -rf "$mount/.fseventsd" "$mount/.Trashes"
   dev=$(df "$mount" | awk 'NR==2 {print $1}')
-  diskutil rename "$dev" "Quiet" >/dev/null || ok=1
+  diskutil rename "$dev" "Atonacht" >/dev/null || ok=1
   mount=$(df "$dev" | awk 'NR==2 {for (i=9; i<=NF; i++) printf "%s%s", $i, (i<NF ? " " : "")}')
   sync
   hdiutil detach -quiet "$mount" || { sleep 2; hdiutil detach -quiet -force "$mount"; }
@@ -74,7 +74,7 @@ else
   # hdiutil now and then fails with "Resource busy" on CI runners; a retry gets through.
   for try in 1 2 3; do
     rm -f "$dmg"
-    hdiutil create -quiet -volname "Quiet" -srcfolder "$stage" -fs HFS+ -format ULMO "$dmg" && break
+    hdiutil create -quiet -volname "Atonacht" -srcfolder "$stage" -fs HFS+ -format ULMO "$dmg" && break
     [ $try = 3 ] && exit 1; sleep 5
   done
 fi

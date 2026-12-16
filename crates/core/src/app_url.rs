@@ -31,7 +31,7 @@ pub enum Target {
     /// to only once the person says so (cloud-self-host.md §1.3).
     Sync { connect: Option<String> },
     /// Nothing more than the app itself (`quietmd://open`): it comes forward as it is. The
-    /// website's 打开 Quiet after the desktop signs in.
+    /// website's 打开 Atonacht after the desktop signs in.
     App,
 }
 

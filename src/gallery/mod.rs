@@ -32,7 +32,7 @@ pub fn run() {
     app.run(|cx: &mut App| {
         cx.set_cursor_hide_mode(CursorHideMode::Never);
         crate::input::bind_keys(cx);
-        crate::settings::show_lang(crate::settings::Lang::Zh);
+        crate::settings::show_lang(crate::settings::Lang::En);
         crate::themes::load(&crate::settings::prefs().theme_id(), false, || {
             cx.text_system().all_font_names()
         });

@@ -360,7 +360,7 @@ fn cloud_main() {
                 log::warn!("{e}")
             }
             if let Err(e) =
-                crate::cloud::web::seed_guides(settings::prefs().lang() == settings::Lang::Zh)
+                crate::cloud::web::seed_guides(false)
             {
                 log::warn!("guides: {e}")
             }
