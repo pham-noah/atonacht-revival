@@ -388,12 +388,7 @@ const TEXTS: [&str; 5] = [
 
 /// 3,214 with the language's thousands mark.
 pub fn grouped(n: usize) -> String {
-    use crate::settings::Lang;
-    let mark = match crate::settings::lang() {
-        Lang::Fr => "\u{202f}",
-        Lang::Es => ".",
-        _ => ",",
-    };
+    let mark = ",";
     let s = n.to_string();
     let mut out = String::new();
     for (i, c) in s.chars().enumerate() {
@@ -760,28 +755,5 @@ mod tests {
         Store::set_active_dir(&active);
         let _ = std::fs::remove_dir_all(&dir);
         let _ = std::fs::remove_dir_all(&outside);
-    }
-
-    /// Every language says it in its own words, the counts carried over.
-    #[core::prelude::v1::test]
-    fn every_language_has_the_loading_words() {
-        for l in Lang::ALL
-            .into_iter()
-            .filter(|l| !matches!(l, Lang::Zh | Lang::En))
-        {
-            for k in TEXTS {
-                assert!(crate::l10n::get(l, k).is_some(), "{l:?}: {k}");
-            }
-            let line = crate::settings::localized(
-                l,
-                "正在载入 {} / {} 篇",
-                || "正在载入 3,214 / 15,000 篇".into(),
-                || "en".into(),
-            );
-            assert!(
-                line.contains("3,214") && line.contains("15,000") && line != "en",
-                "{l:?}: {line}"
-            );
-        }
     }
 }

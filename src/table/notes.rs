@@ -1494,14 +1494,7 @@ pub(crate) fn ask(
             many.len()
         ),
     };
-    let gap = if matches!(
-        crate::settings::lang(),
-        crate::settings::Lang::Zh | crate::settings::Lang::ZhTw | crate::settings::Lang::Ja
-    ) {
-        ""
-    } else {
-        " "
-    };
+    let gap = " ";
     let body = data.map_or(then.clone(), |d| format!("{d}{gap}{then}"));
     let (records, fields) = (a.records.clone(), a.fields.clone());
     let (r2, f2) = (records.clone(), fields.clone());

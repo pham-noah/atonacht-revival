@@ -4,33 +4,6 @@
 use std::fmt::Write;
 use std::path::Path;
 
-// The interface's other languages (src/l10n/): compiled in everywhere but the web, where each is a
-// file of its own beside the page, fetched for the language in use (src/l10n.rs `load`).
-#[allow(dead_code)]
-#[path = "src/l10n/ar.rs"]
-mod ar;
-#[allow(dead_code)]
-#[path = "src/l10n/es.rs"]
-mod es;
-#[allow(dead_code)]
-#[path = "src/l10n/fr.rs"]
-mod fr;
-#[allow(dead_code)]
-#[path = "src/l10n/ja.rs"]
-mod ja;
-#[allow(dead_code)]
-#[path = "src/l10n/ko.rs"]
-mod ko;
-#[allow(dead_code)]
-#[path = "src/l10n/tr.rs"]
-mod tr;
-#[allow(dead_code)]
-#[path = "src/l10n/vi.rs"]
-mod vi;
-#[allow(dead_code)]
-#[path = "src/l10n/zh_tw.rs"]
-mod zh_tw;
-
 fn main() {
     // `cfg(mobile)`: a phone or tablet build (iOS, Android), for what both have in common.
     println!("cargo::rustc-check-cfg=cfg(mobile)");
@@ -102,19 +75,6 @@ fn main() {
         guides_bundle(words, &pictures);
     }
     embed("assets", "assets.rs", &skip, late, pictures);
-    println!("cargo:rerun-if-changed=src/l10n");
-    if web {
-        languages(&[
-            ("zh-TW", zh_tw::STRINGS),
-            ("ja", ja::STRINGS),
-            ("ko", ko::STRINGS),
-            ("fr", fr::STRINGS),
-            ("es", es::STRINGS),
-            ("ar", ar::STRINGS),
-            ("tr", tr::STRINGS),
-            ("vi", vi::STRINGS),
-        ]);
-    }
     // rc.exe comes with the MSVC toolchain; the windows-gnu target is only type-checked (CI's quick job), never shipped.
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
         && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")
@@ -167,8 +127,8 @@ BEGIN
 END
 "#
     );
-    let source = out.join("quiet-md.rc");
-    let resource = out.join("quiet-md.res");
+    let source = out.join("atonacht.rc");
+    let resource = out.join("atonacht.res");
     std::fs::write(&source, rc).unwrap();
     let status = std::process::Command::new("rc.exe")
         .arg("/nologo")
@@ -331,25 +291,6 @@ fn pixel_size(b: &[u8]) -> Option<(u32, u32)> {
         i += 2 + len;
     }
     None
-}
-
-/// `l10n-<code>.bin` beside the binary (web/build.sh copies them), as src/l10n.rs reads them.
-fn languages(tables: &[(&str, &[(&str, &str)])]) {
-    let Some(dir) = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap())
-        .ancestors()
-        .nth(3)
-        .map(Path::to_path_buf)
-    else {
-        return;
-    };
-    for (code, strings) in tables {
-        let mut b = vec![];
-        for s in strings.iter().flat_map(|(k, v)| [k, v]) {
-            b.extend((s.len() as u32).to_le_bytes());
-            b.extend(s.as_bytes());
-        }
-        std::fs::write(dir.join(format!("l10n-{code}.bin")), b).unwrap();
-    }
 }
 
 fn collect(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) {

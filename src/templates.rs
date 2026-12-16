@@ -16,10 +16,7 @@ pub(crate) fn folder_name() -> &'static str {
 
 /// Weekdays in Chinese for a Chinese interface.
 fn zh() -> bool {
-    matches!(
-        crate::settings::lang(),
-        crate::settings::Lang::Zh | crate::settings::Lang::ZhTw
-    )
+    false
 }
 
 impl Workspace {

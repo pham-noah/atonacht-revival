@@ -754,24 +754,6 @@ mod tests {
     }
 
     /// What `open_link` says, by its Chinese key.
-    #[core::prelude::v1::test]
-    fn every_language_says_why_a_link_did_not_open() {
-        const TEXTS: [&str; 5] = [
-            "无法打开链接：{}",
-            "找不到这篇文档：它可能已被移走或删除，或者所在的文件夹不在侧栏里",
-            "已打开文档，但找不到那个块：文档可能已经改过",
-            "找不到这个文件夹：它不在侧栏里",
-            "找不到这个文件夹：它可能已被移走或删除",
-        ];
-        for l in crate::settings::Lang::ALL
-            .into_iter()
-            .filter(|l| !matches!(l, crate::settings::Lang::Zh | crate::settings::Lang::En))
-        {
-            for k in TEXTS {
-                assert!(crate::l10n::get(l, k).is_some(), "{l:?}: {k}");
-            }
-        }
-    }
 
     /// Only Markdown is edited where it is; the list is `shown::LIBRARY_FILES`.
     #[core::prelude::v1::test]

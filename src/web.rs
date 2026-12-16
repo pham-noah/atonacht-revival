@@ -359,9 +359,7 @@ fn cloud_main() {
             if let Err(e) = guides.await {
                 log::warn!("{e}")
             }
-            if let Err(e) =
-                crate::cloud::web::seed_guides(settings::prefs().lang() == settings::Lang::Zh)
-            {
+            if let Err(e) = crate::cloud::web::seed_guides(false) {
                 log::warn!("guides: {e}")
             }
         }
