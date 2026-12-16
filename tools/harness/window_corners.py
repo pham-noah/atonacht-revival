@@ -37,7 +37,7 @@ script = (f"resize {W} {H}\nwait 300\nmove {W - 10} {H - 10}\nwait 2500\nclick 2
 out = work / "out"
 r = subprocess.run([sys.executable, str(here / "run.py"), str(work / "s.txt"), str(src), str(out)], env=dict(os.environ, FDL_NOBLINK="1"), timeout=180)
 assert r.returncode == 0, f"the run failed; see {out / 'log'}"
-left = subprocess.run(["pgrep", "-fl", "quiet_md"], capture_output=True, text=True).stdout
+left = subprocess.run(["pgrep", "-fl", "atonacht"], capture_output=True, text=True).stdout
 assert str(out / "lib") not in left, f"still running: {left}"
 
 lum = lambda p: sum(p[:3]) / 3

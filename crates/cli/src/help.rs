@@ -502,7 +502,7 @@ Shows the document in Atonacht, scrolled to the block REF names and with that
 block selected (REF as `atonacht-cli read` takes it: #3~k7f2, #2.1 or a heading's
 text), a folder's page (a top-level folder's name opens its own), or the
 trash (after `atonacht-cli rm`, say). `atonacht-cli new … --open` opens what it made. Atonacht
-is launched if it isn't running. It goes through a quietmd:// link, which only
+is launched if it isn't running. It goes through a atonacht:// link, which only
 navigates: it prints the link; --dry-run prints it without opening it. The
 link goes to the installed Atonacht (a development preview does not take them). With
 --library DIR, that folder must be open in Atonacht (`atonacht-cli folders add`).

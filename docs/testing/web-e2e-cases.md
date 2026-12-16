@@ -212,7 +212,7 @@
 - `webreal@example.com`（第一轮留下的 Han Meimei + Quiet Notes，726 个文件 / 434 MB）：只读用例、退出登录（A5/A6）、H1。
 - `e2e-web-r2-1@example.com`：全新账号，在网页上用「新建文件夹…」建了云端文件夹「E2E 网页二轮」，D、E 组都在这里做。
 - `e2e-web-r2-2@example.com`：桌面端先建库再在网页全新下载，验 F4；再从桌面「全部退出」验 A9。
-- 桌面端用 merge-022 编的 `quiet` CLI 代替（临时 `QUIET_MD_HOME` + `QUIET_MD_FOLDERS`，`QUIET_CLOUD_API=https://staging.api.quiet.md`，`QUIET_CLOUD_TEST_SECRET`/`QUIET_CLOUD_TEST_EMAIL` 测试登录，不碰钥匙串）。
+- 桌面端用 merge-022 编的 `quiet` CLI 代替（临时 `ATONACHT_HOME` + `ATONACHT_FOLDERS`，`QUIET_CLOUD_API=https://staging.api.quiet.md`，`QUIET_CLOUD_TEST_SECRET`/`QUIET_CLOUD_TEST_EMAIL` 测试登录，不碰钥匙串）。
 - 测试登录的 token 格式是 `test:<密钥>:<邮箱>`（密钥在前；写成 `test:<邮箱>:<密钥>` 会跳到 `/?error=google`）。
 - 图片/附件：选择器用 `waitForFileChooser`；粘贴和拖入用页面里合成的 `paste` / `drop` 事件（带 `DataTransfer` 里的 `File`），不是真人操作，位置相关的结论要真人再确认一次。
 
@@ -314,7 +314,7 @@
 8. 文件夹卡片缩略图里的画板图片总是灰块（C8）；webreal 顶层「Han Meimei」库缺三张画板图（测试数据，不用修）。
 9. 提示条现在在标题栏下方（第一轮的问题已改），但仍可能盖住内容区第一张卡片。
 10. 导出 zip 里文件的时间是 UTC（F6）。
-11. 网页以外顺带看到的：CLI 在测试 home 下 `quiet sync now`（不带文件夹）报 `error[not_found]: no such library`，带上文件夹名就正常（cli2）；CLI 的设备目录（49793897）name 是空的，而且设了 QUIET_MD_HOME 仍用本机真实设备 id。webreal 的设备列表里还挂着第一轮留下的旧网页会话。
+11. 网页以外顺带看到的：CLI 在测试 home 下 `quiet sync now`（不带文件夹）报 `error[not_found]: no such library`，带上文件夹名就正常（cli2）；CLI 的设备目录（49793897）name 是空的，而且设了 ATONACHT_HOME 仍用本机真实设备 id。webreal 的设备列表里还挂着第一轮留下的旧网页会话。
 
 ### 待决策
 - 网页上要不要隐藏：编辑 › 快速笔记一整组、「复制路径 / 复制相对路径」、「停止同步（本机文件保留）」、⌘O「打开 Markdown 文件」、⇧⌘I「导入文档」；外观预览里的「⌘ N」要不要按平台换成 ⌥⌘N。
@@ -331,7 +331,7 @@
 - `webreal@example.com`：只读用例（C 组、B4）、A4/A6/A8/A10、H1。
 - `e2e-web-r3-1@example.com`：全新账号，网页上建云端文件夹「E2E 网页三轮」，D、E 组和 I 组在这里做；CLI 克隆到临时目录。
 - `e2e-web-r3-2@example.com`：CLI 先建库「h2」再在网页全新下载（F4），再 `quiet sync logout --everywhere`（A9），F7 也在这个账号上做。
-- 桌面端用 merge-022 编的 `quiet` CLI（临时 `QUIET_MD_HOME` / `QUIET_CLOUD_HOME` / `QUIET_MD_FOLDERS`，`QUIET_CLOUD_API=https://staging.api.quiet.md`，测试登录）；B1 用同一提交的 devtools 版 `quiet_md` 走 harness（临时库，窗口停在屏幕外缘，脚本以 quit 结束，跑完无残留进程）。
+- 桌面端用 merge-022 编的 `quiet` CLI（临时 `ATONACHT_HOME` / `QUIET_CLOUD_HOME` / `ATONACHT_FOLDERS`，`QUIET_CLOUD_API=https://staging.api.quiet.md`，测试登录）；B1 用同一提交的 devtools 版 `quiet_md` 走 harness（临时库，窗口停在屏幕外缘，脚本以 quit 结束，跑完无残留进程）。
 - **离线和 5xx 的做法（D8、I1、I3）**：ego 的网络模拟和 CDP 会话都管不到同步 worker，所以在 worker 自己的 realm 里用 `Runtime.evaluate` 替换 `XMLHttpRequest` / `WebSocket`：离线时 XHR 抛 `NetworkError`、WebSocket 连不上；5xx 时 XHR 不发出、直接返回假的 503/500。I1 在 `Page.reload` 后抢在新 worker 发出第一个 `/v1` 请求前注入（约 43 ms 内，worker 的 resource timing 为空可证）。页面本身同时设 `Network.emulateNetworkConditions` 离线。
 - 拖入用 CDP `Input.dispatchDragEvent`（带真实文件路径），落点准确；第二轮的合成 `drop` 事件 offsetX 会减半，结论不可靠。
 
@@ -450,7 +450,7 @@
 **账号和做法**
 - 开始时浏览器里还登着修复会话的 `e2e-r3-fix-1`，「R3 测试」显示「1 处改动待确认」。退出前先读了 OPFS 里的记录（见文末「冲突调查」）。
 - `e2e-web-r4-1@example.com`：CLI 先建库「E2E 网页四轮」（美人鱼.xml：中文、日文、混排的流程图和时序图；段落.xml 带一张 CLI 图；子文件夹/子文档.xml）并上传，网页全新登录后自动下载打开。D、E、F 组和冲突调查都在这里做。另建「R4 删除天数」测 F7。
-- CLI：merge-022 的 `quiet`（`nice -n 10`，`CARGO_BUILD_JOBS=4`），临时 `QUIET_MD_HOME` / `QUIET_CLOUD_HOME` / `QUIET_MD_FOLDERS`，staging 测试登录。
+- CLI：merge-022 的 `quiet`（`nice -n 10`，`CARGO_BUILD_JOBS=4`），临时 `ATONACHT_HOME` / `QUIET_CLOUD_HOME` / `ATONACHT_FOLDERS`，staging 测试登录。
 - **5xx 和断网用 CDP Fetch**：页面 target 上的 `Fetch.enable` 拦得到它的专用 sync worker 发的请求（第三轮以为管不到，其实只是 `Network.emulateNetworkConditions` 管不到）。三种注入：请求阶段 `Fetch.fulfillRequest` 502（不发到服务器）；响应阶段（`requestStage: Response`）先放行，再把服务器的 200 换成 502；请求阶段 `Fetch.failRequest InternetDisconnected`（断网）。脚本在 `scratchpad/r4tools/`（fault.mjs、exp.mjs、exp4.mjs）。
 - 同一个浏览器里还有修复会话（taskSpace 37）留下的 staging 标签页，它的 sync worker 和本轮共用 OPFS 和 cookie。第一次注入离线时误把它也设成了离线（约 1 分钟），已恢复；做冲突实验时确认只剩本轮的一个 worker。
 
@@ -581,7 +581,7 @@
 - `e2e-web-r5-1@example.com`：CLI 先建库「E2E 网页五轮」（段落.xml、美人鱼.xml、子文件夹/子文档.xml）上传，网页全新登录后下载。D、E、F 组和假冲突实验在这里做；另在网页上新建「R5 云端新建」测 D1–D4、D6、D9、D10。
 - `webreal`（staging 上 734 个文件、454.7 MB 的真实规模库）测 H1–H3、A4、A6、B4、C1–C4、C7–C11。
 - 旧的假冲突记录用第四轮的 `e2e-web-r4-1` 测（往 OPFS 里放记录）。
-- CLI：merge-022 @64379561 编的 `quiet`（`nice -n 10`，`CARGO_BUILD_JOBS=4`），临时 `QUIET_MD_HOME` / `QUIET_CLOUD_HOME`，staging 测试登录。
+- CLI：merge-022 @64379561 编的 `quiet`（`nice -n 10`，`CARGO_BUILD_JOBS=4`），临时 `ATONACHT_HOME` / `QUIET_CLOUD_HOME`，staging 测试登录。
 - 注入前关掉了浏览器里另外 3 个 staging 标签页（7E7FF9D3、BAA72E26、FCEC74E9），注入期间只有本轮一个 sync worker。正式环境的标签页没动。
 
 **汇总**：61 条全部跑过。**通过 59**（其中 8 条带附注），**失败 1**（A6，偶发 1/4），**需用户本人 1**（A2，Google 登录）。第四轮的修复项里，**只有「旧的自己和自己冲突的记录会被丢掉」在网页上没生效**（见「失败与复现」1），其余都确认修好。假冲突实验 X1–X6 全部没有冲突、没有「改动待确认」，CLI 拉到的内容正确。
@@ -757,7 +757,7 @@
 
 ### 空文件夹、PDF 标签页、顶层文件夹改名（2026-12-08，staging e3ba455e）
 
-ego lite，`/auth/test` 测试登录一个新账号；另一端是同一账号的 `quiet` CLI（临时 `QUIET_CLOUD_HOME` / `QUIET_MD_HOME`）。CLI 先建云端文件夹「网页测试」（Page.md、说明.md、说明书.pdf、空文件夹「空的」），后加一篇带 PDF 附件卡片的「附件」。
+ego lite，`/auth/test` 测试登录一个新账号；另一端是同一账号的 `quiet` CLI（临时 `QUIET_CLOUD_HOME` / `ATONACHT_HOME`）。CLI 先建云端文件夹「网页测试」（Page.md、说明.md、说明书.pdf、空文件夹「空的」），后加一篇带 PDF 附件卡片的「附件」。
 
 | 项 | 结果 | 说明 |
 |---|---|---|

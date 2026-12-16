@@ -29,7 +29,7 @@ if not secret: sys.exit("QUIET_CLOUD_TEST_SECRET is needed (staging's test sign-
 API = os.environ.get("QUIET_CLOUD_API", "https://staging.api.quiet.md")
 work = scratch_dir("quiet-cloud-rename-")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
-app = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "quiet_md")
+app = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "atonacht")
 cli = str(Path(app).with_name("quiet"))
 email = f"rename-{uuid.uuid4().hex[:10]}@test.quiet.md"
 
@@ -41,7 +41,7 @@ folders = work / "folders.json"
 folders.write_text(json.dumps({"v": 1, "folders": [{"key": "k-notes", "path": str(lib), "added": 1}]}))
 (work / "home").mkdir()
 base = {"HOME": str(work / "home"), "PATH": "/usr/bin:/bin", "QUIET_CLOUD_API": API, "QUIET_CLOUD_HOME": str(work / "cloud"),
-        "QUIET_MD_HOME": str(lib), "QUIET_MD_FOLDERS": str(folders), "QUIET_CLOUD_TEST_SECRET": secret, "QUIET_CLOUD_TEST_EMAIL": email}
+        "ATONACHT_HOME": str(lib), "ATONACHT_FOLDERS": str(folders), "QUIET_CLOUD_TEST_SECRET": secret, "QUIET_CLOUD_TEST_EMAIL": email}
 if "TMPDIR" in os.environ: base["TMPDIR"] = os.environ["TMPDIR"]
 
 
@@ -71,7 +71,7 @@ code = subprocess.run(app, env=env, cwd=work, stdout=open(work / "log", "w"), st
 log = (work / "log").read_text(errors="replace")
 assert code == 0, f"exit {code}: {log[-1500:]}"
 renamed = work / "lib" / "工作"
-# (the run's own settings go to QUIET_MD_HOME, the old place, at quit: nothing of the folder's)
+# (the run's own settings go to ATONACHT_HOME, the old place, at quit: nothing of the folder's)
 left = [p.relative_to(lib).as_posix() for p in lib.rglob("*") if p.is_file()] if lib.exists() else []
 assert renamed.is_dir() and left in ([], [".quiet/settings.json"]), f"not renamed on disk: {left}"
 assert "typed after the rename" in (renamed / "Page.md").read_text(), (renamed / "Page.md").read_text()
@@ -81,7 +81,7 @@ links = json.loads(next((work / "cloud").rglob("config.json")).read_text())["fol
 assert [(Path(l["path"]).resolve(), l.get("paused", False)) for l in links if l["library"] == library] == [(renamed.resolve(), False)], links
 
 # A second device: what the cloud has.
-other = dict(base, QUIET_CLOUD_HOME=str(work / "cloud2"), QUIET_MD_HOME=str(work / "other"), QUIET_MD_FOLDERS=str(work / "folders2.json"))
+other = dict(base, QUIET_CLOUD_HOME=str(work / "cloud2"), ATONACHT_HOME=str(work / "other"), ATONACHT_FOLDERS=str(work / "folders2.json"))
 (work / "other").mkdir()
 (work / "folders2.json").write_text(json.dumps({"v": 1, "folders": []}))
 quiet("sync", "login", env=other)

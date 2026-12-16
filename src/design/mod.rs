@@ -7,7 +7,7 @@
 //! shadow.
 //!
 //! Tokens live here; the components built from them in the submodules (docs/design/COMPONENTS.md),
-//! all of them live in the 组件库 panel (`crate::gallery`, `quiet_md --components`). Every token reads `theme::dark()` when called.
+//! all of them live in the 组件库 panel (`crate::gallery`, `atonacht --components`). Every token reads `theme::dark()` when called.
 //! shadcn's colours are OKLCH; the hex here is their sRGB.
 
 // A token set: the whole of it is kept, ahead of the components that will use each token.

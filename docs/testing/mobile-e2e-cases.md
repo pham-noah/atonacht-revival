@@ -6,7 +6,7 @@
 
 - 模拟器只用 iPhone 17 Pro 和 iPad Pro 13 寸，覆盖安装（`packaging/ios/simulator.sh <UDID>`），不 uninstall、不 erase、不重置钥匙串。
 - 真机用 iPhone 17 Pro Max，装 TestFlight 包或 `device.sh` 开发包，覆盖安装。
-- 会新建、编辑、删除的自动化用例：staging，用 `test:` 测试登录，不碰真实云端文件夹。编译时设 `QUIET_CLOUD_API=https://staging.api.quiet.md`，启动时带上 `QUIET_CLOUD_TEST_SECRET` 和 `QUIET_CLOUD_TEST_EMAIL`，再用临时的 `QUIET_MD_HOME`。
+- 会新建、编辑、删除的自动化用例：staging，用 `test:` 测试登录，不碰真实云端文件夹。编译时设 `QUIET_CLOUD_API=https://staging.api.quiet.md`，启动时带上 `QUIET_CLOUD_TEST_SECRET` 和 `QUIET_CLOUD_TEST_EMAIL`，再用临时的 `ATONACHT_HOME`。
 - 只看不改的手测：正式环境，用你的账号。
 - 跨端用例：正式环境，只在专门建的「E2E 测试」云端文件夹里做，测完删掉。
 - 不碰 `~/Documents/Quiet.md`。

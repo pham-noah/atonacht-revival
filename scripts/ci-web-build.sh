@@ -14,5 +14,5 @@ done
 [ -n "$id" ] || { echo "no web build after 30 minutes" >&2; exit 1; }
 gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/web-panel.zip"
 rm -rf "$RUNNER_TEMP/web-panel" && mkdir -p "$RUNNER_TEMP/web-panel" && unzip -q "$RUNNER_TEMP/web-panel.zip" -d "$RUNNER_TEMP/web-panel"
-test -f "$RUNNER_TEMP/web-panel/quiet_md_bg.wasm"
+test -f "$RUNNER_TEMP/web-panel/atonacht_bg.wasm"
 echo "QUIET_WEB_BUILD=$RUNNER_TEMP/web-panel" >> "$GITHUB_ENV"

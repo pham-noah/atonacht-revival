@@ -6,10 +6,10 @@ Writes into the library:
   Gallery/Many photos.md         the first 30 of Gallery's photos in one note
   Gallery/Photo board.excalidraw the same 30 on a 画板
 and <work dir>/big.csv, 30,000 records of 30 columns. The 数据库 is made from it with the CLI (built with
-`cargo build --release -p quiet_cli`), in a library of its own, then copied in:
-  QUIET_MD_HOME=<work>/t quiet import <work>/big.csv
-  QUIET_MD_HOME=<work>/t quiet table field add big Photo --type attachment
-  for i in 0..9: QUIET_MD_HOME=<work>/t quiet table update big --where "Score = $i" --set "Photo=<a Gallery photo>"
+`cargo build --release -p atonacht_cli`), in a library of its own, then copied in:
+  ATONACHT_HOME=<work>/t quiet import <work>/big.csv
+  ATONACHT_HOME=<work>/t quiet table field add big Photo --type attachment
+  for i in 0..9: ATONACHT_HOME=<work>/t quiet table update big --where "Score = $i" --set "Photo=<a Gallery photo>"
   cp <work>/t/big.sqlite "<library>/Data/Big table.sqlite"
 """
 import csv, json, os, random, sys

@@ -924,7 +924,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
 }
 
 /// The command line after the program's name: `atonacht-cli` itself (src/main.rs), or the app's binary
-/// run as `atonacht-cli` (`quiet_md --cli` from atonacht.exe on Windows).
+/// run as `atonacht-cli` (`atonacht --cli` from atonacht.exe on Windows).
 pub fn main(mut raw: Vec<String>) -> ! {
     if raw.first().map(String::as_str) == Some("--cli") {
         raw.remove(0);

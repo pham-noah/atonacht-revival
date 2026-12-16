@@ -13,7 +13,7 @@
 # (default: target/ios-device/console.log).
 set -e
 cd "$(git rev-parse --show-toplevel)"
-bundle_id=com.s1dashu.quietmd
+bundle_id=com.phamnoah.atonacht
 dev=${1:-$(xcrun devicectl list devices 2>/dev/null | grep -v simulated | grep -iE 'paired|connected' | grep -oE '[0-9A-F]{8}-[0-9A-F]{16}' | head -1)}
 [[ -n $dev ]] || { echo "no paired device: connect it, trust this Mac and turn Developer Mode on" >&2; exit 1 }
 profile=${PROFILE:-release}
@@ -51,10 +51,10 @@ if [[ -z $gid && -z $QUIET_GOOGLE_DESKTOP_SECRET ]]; then
 fi
 [[ -n $gid ]] && unset QUIET_GOOGLE_DESKTOP_SECRET
 # Only the app: the workspace's quiet CLI embeds QuickJS, which has no iOS bindings.
-IPHONEOS_DEPLOYMENT_TARGET=17.0 nice -n 10 cargo build -p quiet_md --target aarch64-apple-ios $flag
+IPHONEOS_DEPLOYMENT_TARGET=17.0 nice -n 10 cargo build -p atonacht --target aarch64-apple-ios $flag
 app=$out/Quiet.md.app
 rm -rf $app && mkdir -p $app
-cp target/aarch64-apple-ios/$profile/quiet_md $app/quiet_md
+cp target/aarch64-apple-ios/$profile/atonacht $app/atonacht
 sed -e "s/\$(MARKETING_VERSION)/$(xc MARKETING_VERSION)/" -e "s/\$(CURRENT_PROJECT_VERSION)/${BUILD:-1}/" -e "s/\$(GOOGLE_IOS_CLIENT_ID)/$gid/" packaging/ios/Info.plist > $app/Info.plist
 cp packaging/ios/PrivacyInfo.xcprivacy $app/
 packaging/ios/icons.sh $app

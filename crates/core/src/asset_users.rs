@@ -225,14 +225,14 @@ mod tests {
         let r = d.path();
         std::fs::create_dir_all(r.join(".assets/files/abc123")).unwrap();
         std::fs::create_dir_all(r.join("方案")).unwrap();
-        std::fs::create_dir_all(r.join(".quiet/trash")).unwrap();
+        std::fs::create_dir_all(r.join(".atonacht/trash")).unwrap();
         std::fs::write(r.join("a.md"), "![](.assets/6191bdf9-atlas%20map.png)").unwrap();
         std::fs::write(
             r.join("方案/b.xml"),
             "<img src=\"../.assets/files/abc123/r&amp;d.pdf\"/>",
         )
         .unwrap();
-        std::fs::write(r.join(".quiet/trash/c.md"), "6191bdf9-atlas map.png").unwrap();
+        std::fs::write(r.join(".atonacht/trash/c.md"), "6191bdf9-atlas map.png").unwrap();
         std::fs::write(r.join("notes.txt"), "6191bdf9-atlas map.png").unwrap();
         let got = asset_users(
             r,

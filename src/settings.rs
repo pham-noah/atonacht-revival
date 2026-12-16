@@ -707,7 +707,7 @@ pub fn load() {
         p.sync_folder.clear();
     }
     // Tests read the interface in English, whatever the machine's language or
-    // the preferences a `QUIET_MD_HOME` holds; one that needs another language says so.
+    // the preferences a `ATONACHT_HOME` holds; one that needs another language says so.
     #[cfg(test)]
     p.set_lang(Lang::En);
     apply(p);
@@ -1538,16 +1538,8 @@ fn folded(i: &crate::font_classes::Info, lang: Lang) -> bool {
 }
 
 /// Within a section, what suits the interface language first.
-fn rank(i: &crate::font_classes::Info, lang: Lang) -> u8 {
-    match lang {
-        _ => {
-            if i.latin {
-                0
-            } else {
-                1
-            }
-        }
-    }
+fn rank(i: &crate::font_classes::Info, _lang: Lang) -> u8 {
+    if i.latin { 0 } else { 1 }
 }
 
 /// 外观's font list. Without a search: the reset, 收藏, 最近使用 (5 at most),
@@ -4024,7 +4016,7 @@ impl Workspace {
                 // macOS keeps running after the last window closes anyway
                 crate::tray::SUPPORTED.then(|| row(tr("关闭窗口后在系统托盘中继续运行", "Keep running in the system tray when windows close"), desc(tr("同步、检查更新照常进行；从托盘菜单或按 Ctrl+Q 退出。", "Sync and update checks go on; quit from the tray menu or with Ctrl+Q.")),
                     switch("pref-tray", p.close_to_tray).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.close_to_tray = !p.close_to_tray, cx)))).into_any_element()),
-                (!cfg!(target_family = "wasm") && crate::autostart::supported()).then(|| row(tr("登录时启动 Quiet", "Open Quiet at login"),
+                (!cfg!(target_family = "wasm") && crate::autostart::supported()).then(|| row(tr("登录时启动 Atonacht", "Open Atonacht at login"),
                     desc(if cfg!(target_os = "macos") { tr("登录后在后台运行，不打开窗口。", "It runs in the background after you log in, with no window open.") }
                         else { tr("登录后在系统托盘中运行，不打开窗口。", "It runs in the system tray after you log in, with no window open.") }),
                     switch("pref-autostart", crate::autostart::enabled()).on_click(cx.listener(|w, _, _, cx| {
@@ -4478,10 +4470,10 @@ impl Workspace {
                 // the web is always the latest build
                 (!cfg!(target_family = "wasm")).then(|| row(tr("自动检查更新", "Check for updates automatically"), desc(tr("只读取一份版本信息，不发送任何数据；新版本由你决定何时下载安装。", "Reads a version file and sends nothing about you; you decide when to download and install.")),
                     switch("pref-update", p.auto_update).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.auto_update = !p.auto_update, cx)))).into_any_element()),
-                Some(row(tr("匿名使用统计", "Anonymous usage statistics"), desc(tr("Quiet 和命令行工具 quiet 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。", "Quiet and the quiet command line tool send anonymous usage counts once a day, such as how often the app was opened and each command ran. Only counts: no personal information, documents or file names.")),
+                Some(row(tr("匿名使用统计", "Anonymous usage statistics"), desc(tr("Atonacht 和命令行工具 atonacht-cli 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。", "Atonacht and the atonacht command line tool send anonymous usage counts once a day, such as how often the app was opened and each command ran. Only counts: no personal information, documents or file names.")),
                     switch("pref-usage-stats", p.usage_stats.unwrap_or(p.auto_update)).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.usage_stats = Some(!p.usage_stats.unwrap_or(p.auto_update)), cx)))).into_any_element()),
                 // the web reports nothing (crash.rs)
-                (!cfg!(target_family = "wasm")).then(|| row(tr("发送崩溃报告", "Send crash reports"), desc(tr("Quiet 出错退出后，下次打开时发送一份报告，只包含出错位置和版本，不含文档内容。", "After Quiet quits on an error, it sends a report the next time it opens: only where it went wrong and the version, never your documents.")),
+                (!cfg!(target_family = "wasm")).then(|| row(tr("发送崩溃报告", "Send crash reports"), desc(tr("Atonacht 出错退出后，下次打开时发送一份报告，只包含出错位置和版本，不含文档内容。", "After Atonacht quits on an error, it sends a report the next time it opens: only where it went wrong and the version, never your documents.")),
                     switch("pref-crash-reports", p.crash_reports).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.crash_reports = !p.crash_reports, cx)))).into_any_element()),
             ].into_iter().flatten().collect()))
             .into_any_element()
@@ -4553,7 +4545,7 @@ impl Workspace {
                         |w, i, cx| w.set_pref(|p| p.code_indent = ["", "2", "tab"][i].into(), cx), cx)).into_any_element(),
             ]))
             .child(group("group-paste", Some(tr("粘贴", "Paste")), vec![
-                row(tr("粘贴其他应用的内容", "Pasting from other apps"), desc(tr("从网页和其他应用复制的内容，保留标题、列表、粗体等格式，或只粘贴文字。从 Quiet 复制的和图片照原样粘贴。", "Content copied from web pages and other apps keeps its headings, lists, bold and so on, or comes in as text only. Copies from Quiet and pictures paste as they are.")),
+                row(tr("粘贴其他应用的内容", "Pasting from other apps"), desc(tr("从网页和其他应用复制的内容，保留标题、列表、粗体等格式，或只粘贴文字。从 Quiet 复制的和图片照原样粘贴。", "Content copied from web pages and other apps keeps its headings, lists, bold and so on, or comes in as text only. Copies from Atonacht and pictures paste as they are.")),
                     segmented("pref-paste-plain", &[tr("保留格式", "Keep formatting"), tr("只粘贴文字", "Text only")], usize::from(p.paste_plain),
                         |w, i, cx| w.set_pref(|p| p.paste_plain = i == 1, cx), cx)).into_any_element(),
             ]))
@@ -5096,7 +5088,7 @@ impl Workspace {
 /// 关于 › 项目主页: the source repository, opened in the 打开链接 browser.
 const REPO: &str = "https://github.com/pham-noah/atonacht-revival";
 /// The project website (settings row link).
-pub(crate) const SITE: &str = "https://quiet-md.com";
+pub(crate) const SITE: &str = "https://github.com/pham-noah/atonacht-revival";
 
 /// The header's update button, only once a new version has downloaded and
 /// verified in the background (update.rs): a small green disc with a white
@@ -5182,7 +5174,7 @@ fn update_row(cx: &mut Context<Workspace>) -> Div {
             )),
         ),
         State::Checking => (tr("正在检查更新…", "Checking for updates…").into(), None),
-        State::Current => (tr("已是最新版本", "Quiet is up to date").into(), None),
+        State::Current => (tr("已是最新版本", "Atonacht is up to date").into(), None),
         State::Available(m) => (
             crate::localized_format!("新版本 {} 可用", "Version {} is available", m.version).into(),
             None,
@@ -5197,20 +5189,20 @@ fn update_row(cx: &mut Context<Workspace>) -> Div {
             .into(),
             desc(tr(
                 "下载完成后会提示你重启。",
-                "Quiet asks you to restart once it has downloaded.",
+                "Atonacht asks you to restart once it has downloaded.",
             )),
         ),
         State::Ready(m, _) => (
             crate::localized_format!("{} 已准备好", "{} is ready to install", m.version).into(),
             desc(tr(
                 "重启后完成更新，打开的文档会先保存。",
-                "Quiet restarts to finish; open documents are saved first.",
+                "Atonacht restarts to finish; open documents are saved first.",
             )),
         ),
         State::Installing(m) => (
             crate::localized_format!(
                 "{} 将在退出后安装",
-                "{} installs when Quiet quits",
+                "{} installs when Atonacht quits",
                 m.version
             )
             .into(),

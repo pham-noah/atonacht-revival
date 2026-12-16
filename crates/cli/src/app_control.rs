@@ -1,7 +1,7 @@
 //! What the CLI asks of the app rather than of the library: which folders the
 //! sidebar lists (`atonacht-cli folders`, the same `folders.json` and the same
 //! `TopFolders` code as 添加文件夹 / 从侧栏移除; a running app follows the file), and
-//! showing a document or folder there (`atonacht-cli open`, a `quietmd://` link the
+//! showing a document or folder there (`atonacht-cli open`, a `atonacht://` link the
 //! system hands to the app, launching it if need be).
 
 use std::path::{Path, PathBuf};
@@ -27,9 +27,9 @@ fn top_folders(writing: bool) -> R<TopFolders> {
     if fixed && writing {
         return Err(fail(
             "fixed",
-            "this run's folder list is fixed (QUIET_MD_HOME is set)",
+            "this run's folder list is fixed (ATONACHT_HOME is set)",
         )
-        .hint("unset QUIET_MD_HOME to change the folders Atonacht lists on this computer"));
+        .hint("unset ATONACHT_HOME to change the folders Atonacht lists on this computer"));
     }
     Ok(TopFolders::open_with(
         entries,
@@ -479,7 +479,7 @@ fn folder_target(s: &Session, spec: &str) -> R<(Target, String)> {
 /// Hand `url` to the system, which passes it to Atonacht (launching it when it isn't running).
 fn launch(url: &str) -> R<()> {
     // Tests: the link is written down in that file instead of handed over.
-    if let Some(p) = std::env::var_os("QUIET_MD_OPEN_LOG") {
+    if let Some(p) = fdl_core::app_dirs::env_var_os("OPEN_LOG") {
         use std::io::Write;
         let mut f = std::fs::OpenOptions::new()
             .create(true)
@@ -513,7 +513,7 @@ fn launch(url: &str) -> R<()> {
                 String::from_utf8_lossy(&o.stderr).trim()
             ),
         )
-        .hint("is Atonacht installed? Its installer registers quietmd:// links"));
+        .hint("is Atonacht installed? Its installer registers atonacht:// links"));
     }
     Ok(())
 }

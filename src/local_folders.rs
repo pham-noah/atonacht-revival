@@ -956,7 +956,7 @@ impl Workspace {
 /// The sidebar follows `folders.json`: a top-level folder another program (`quiet folders
 /// add` / `remove`) put on the list or took off it comes into every window or leaves it
 /// within a couple of seconds, as if added or removed here. The list is read off the main
-/// thread; a test run's fixed list (`QUIET_MD_HOME`) follows nothing.
+/// thread; a test run's fixed list (`ATONACHT_HOME`) follows nothing.
 pub(crate) fn follow_folder_list(cx: &mut App) {
     if cfg!(target_family = "wasm") && !fdl_core::top_folders::web_listed() {
         return;
@@ -1058,11 +1058,5 @@ pub(crate) fn follow_folder_list(cx: &mut App) {
 
 #[cfg(test)]
 mod tests {
-    /// What `Confirm::AddFolder` says, by its Chinese key.
-    const TEXTS: [&str; 4] = [
-        "添加「{}」？",
-        "这个文件夹里有 {} 多个文件。",
-        "Atonacht 只显示其中的 Markdown 文件和 Atonacht 文档，不进入依赖、构建产物和 .gitignore 忽略的文件夹；添加后，文件夹里会多一个隐藏的 .quiet 文件夹。",
-        "添加",
-    ];
+    // (The AddFolder strings are inline `tr(...)` calls now; no key table.)
 }

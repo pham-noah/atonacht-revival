@@ -16,7 +16,7 @@ The standing performance lane's first measurement: the same harness, the same ma
 | Runs | 5 per scenario (3 for the 100 MB file). Warm scenarios add one launch before them that is not counted. All of 0.1.14's runs first, then all of 0.2.1's. |
 | Load | The machine was in normal use (load average 2–8: other sessions, the user's apps). Medians are reported with the range of the runs. Repeated batches of the same scenario moved by up to about 10% (0.2.1 on 1,000 notes: medians 437–544 ms across three batches). |
 
-Every run starts the app with its own copy of a library under `$TMPDIR` (`QUIET_MD_HOME`), lets it run for the scenario's seconds, then sends SIGTERM. Times are in ms from the process's exec, as the kernel records it, to:
+Every run starts the app with its own copy of a library under `$TMPDIR` (`ATONACHT_HOME`), lets it run for the scenario's seconds, then sends SIGTERM. Times are in ms from the process's exec, as the kernel records it, to:
 
 A launch is counted from exec, not from a click in the Finder, which adds the system's own launch work.
 

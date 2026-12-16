@@ -17,11 +17,7 @@ pub(crate) fn author(a: &Value) -> String {
     arg(a, "author")
         .map(str::to_string)
         .filter(|s| !s.trim().is_empty())
-        .or_else(|| {
-            std::env::var("QUIET_AUTHOR")
-                .ok()
-                .filter(|s| !s.trim().is_empty())
-        })
+        .or_else(|| fdl_core::app_dirs::env_var("AUTHOR").filter(|s| !s.trim().is_empty()))
         .unwrap_or_else(comments::system_author)
 }
 

@@ -20,7 +20,7 @@ Settings › Appearance › Document font and Interface font share one list (`se
 
 ## Trial fonts
 
-Entries marked `trial` are being tried out. Release builds leave them out of the list (`TRIAL_FONTS` in `src/font_downloads.rs`); preview builds (`scripts/preview.sh`) and `QUIET_MD_TRIAL_FONTS=1` list them. Chinese fonts in the catalog cover simplified Chinese in full (see below). `"group"` is `cjk`, `latin` (labelled 西文; CJK falls back to the system font) or `mono` (等宽).
+Entries marked `trial` are being tried out. Release builds leave them out of the list (`TRIAL_FONTS` in `src/font_downloads.rs`); preview builds (`scripts/preview.sh`) and `ATONACHT_TRIAL_FONTS=1` list them. Chinese fonts in the catalog cover simplified Chinese in full (see below). `"group"` is `cjk`, `latin` (labelled 西文; CJK falls back to the system font) or `mono` (等宽).
 
 ## Adding or updating a font
 
@@ -35,6 +35,6 @@ Entries marked `trial` are being tried out. Release builds leave them out of the
 
 ## Testing
 
-- `QUIET_MD_FONT_URL` points at another folder (http allowed; a compiled-in Xiaolai is then ignored), `QUIET_MD_FONT_DIR` replaces the cache folder. `--features embed-xiaolai` (on with `devtools`) compiles Xiaolai in, for tests and harness screenshots.
-- `python3 tools/fonts/stage.py --serve 8766` builds every file into `/tmp/quiet-md-fonts` and serves it, for a build started with `QUIET_MD_FONT_URL=http://127.0.0.1:8766/`.
+- `ATONACHT_FONT_URL` points at another folder (http allowed; a compiled-in Xiaolai is then ignored), `ATONACHT_FONT_DIR` replaces the cache folder. `--features embed-xiaolai` (on with `devtools`) compiles Xiaolai in, for tests and harness screenshots.
+- `python3 tools/fonts/stage.py --serve 8766` builds every file into `/tmp/quiet-md-fonts` and serves it, for a build started with `ATONACHT_FONT_URL=http://127.0.0.1:8766/`.
 - `python3 tools/harness/board_font.py` and `python3 tools/harness/doc_fonts.py` check the board and document fonts end to end; `doc_fonts.py --compare` shoots an article in every catalog font.

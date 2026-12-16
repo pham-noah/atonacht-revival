@@ -15,7 +15,7 @@ fn only_quiet_mds_files_are_synced() {
         ".gitignore",
         ".assets/a1b2.png",
         ".assets/x/y.pdf",
-        ".quiet/format.json",
+        ".atonacht/format.json",
         ".quiet/meta/device-1.json",
         ".quiet/meta/device-1/device.json",
         ".quiet/meta/device-1/3f.json",
@@ -707,7 +707,7 @@ fn quiet_files_alone_never_need_a_choice() {
         Device::new("Chrome"),
         Device::new("MacBook"),
     );
-    web.write(".quiet/format.json", "{\"format\":6,\"id\":\"web\"}");
+    web.write(".atonacht/format.json", "{\"format\":6,\"id\":\"web\"}");
     web.write(".quiet/meta/web/device.json", "{}");
     let o = web.sync(&r);
     assert!(o.commit.is_none() && o.uploaded.is_empty());
@@ -718,13 +718,13 @@ fn quiet_files_alone_never_need_a_choice() {
             "main",
             None,
             &[(
-                ".quiet/format.json".into(),
+                ".atonacht/format.json".into(),
                 Some(b"{\"format\":6,\"id\":\"web\"}".to_vec()),
             )],
             "m",
         )
         .unwrap();
-    mac.write(".quiet/format.json", "{\"format\":6,\"id\":\"mac\"}");
+    mac.write(".atonacht/format.json", "{\"format\":6,\"id\":\"mac\"}");
     mac.write("周报.xml", "1");
     mac.write("a/提案.md", "2");
     let o = mac.sync_with(&r, |o| o.first = First::Ask).unwrap();
@@ -808,18 +808,18 @@ fn joining_takes_the_librarys_marker() {
         Device::new("MacBook"),
         Device::new("iPhone"),
     );
-    a.write(".quiet/format.json", "{\"format\":6,\"id\":\"lib\"}");
+    a.write(".atonacht/format.json", "{\"format\":6,\"id\":\"lib\"}");
     a.write("周报.xml", "a");
     a.sync(&r);
-    b.write(".quiet/format.json", "{\"format\":6,\"id\":\"new\"}");
+    b.write(".atonacht/format.json", "{\"format\":6,\"id\":\"new\"}");
     let o = b.sync(&r);
     assert!(o.conflicts.is_empty(), "{:?}", o.conflicts);
     assert_eq!(
-        b.read(".quiet/format.json").as_deref(),
+        b.read(".atonacht/format.json").as_deref(),
         Some("{\"format\":6,\"id\":\"lib\"}")
     );
     assert_eq!(
-        remote_text(&r)[".quiet/format.json"],
+        remote_text(&r)[".atonacht/format.json"],
         "{\"format\":6,\"id\":\"lib\"}"
     );
     assert_eq!(b.read("周报.xml").as_deref(), Some("a"));
@@ -834,7 +834,7 @@ fn metadata_shards_sync_and_the_conversions_leftovers_stay() {
         Device::new("MacBook"),
         Device::new("iPad"),
     );
-    a.write(".quiet/format.json", "{\"format\":6}");
+    a.write(".atonacht/format.json", "{\"format\":6}");
     a.write(".quiet/meta/aaaa/device.json", "{\"id\":\"aaaa\"}");
     a.write(".quiet/meta/aaaa/07.json", "{\"v\":1}");
     a.write(".quiet/meta/aaaa/07.json.bak", "old");
@@ -847,7 +847,7 @@ fn metadata_shards_sync_and_the_conversions_leftovers_stay() {
     a.sync(&r);
     let want = map(&[
         ("周报.xml", "1"),
-        (".quiet/format.json", "{\"format\":6}"),
+        (".atonacht/format.json", "{\"format\":6}"),
         (".quiet/meta/aaaa/device.json", "{\"id\":\"aaaa\"}"),
         (".quiet/meta/aaaa/07.json", "{\"v\":1}"),
         (".quiet/meta/bbbb/3f.json", "{\"v\":1}"),
@@ -1380,11 +1380,11 @@ fn the_marker_is_the_librarys_and_never_a_conflict() {
         Device::new("MacBook"),
         Device::new("Chrome"),
     );
-    a.write(".quiet/format.json", "{\"format\":6,\"id\":\"lib-a\"}");
+    a.write(".atonacht/format.json", "{\"format\":6,\"id\":\"lib-a\"}");
     a.write("周报.xml", "1");
     a.sync(&r);
     // Quiet opened b's folder before the library came and made a marker of its own.
-    b.write(".quiet/format.json", "{\"format\":6,\"id\":\"new-b\"}");
+    b.write(".atonacht/format.json", "{\"format\":6,\"id\":\"new-b\"}");
     let found = RefCell::new(vec![]);
     let record = |f: &Found| {
         found.borrow_mut().push(f.path.to_string());
@@ -1396,28 +1396,28 @@ fn the_marker_is_the_librarys_and_never_a_conflict() {
         "{o:?}"
     );
     assert_eq!(
-        b.read(".quiet/format.json").as_deref(),
+        b.read(".atonacht/format.json").as_deref(),
         Some("{\"format\":6,\"id\":\"lib-a\"}")
     );
     assert_eq!(
-        remote_text(&r)[".quiet/format.json"],
+        remote_text(&r)[".atonacht/format.json"],
         "{\"format\":6,\"id\":\"lib-a\"}"
     );
     // Later both change it: the library's id, the newer layout.
-    a.write(".quiet/format.json", "{\"format\":6,\"id\":\"renewed\"}");
+    a.write(".atonacht/format.json", "{\"format\":6,\"id\":\"renewed\"}");
     a.sync(&r);
-    b.write(".quiet/format.json", "{\"format\":7,\"id\":\"lib-a\"}");
+    b.write(".atonacht/format.json", "{\"format\":7,\"id\":\"lib-a\"}");
     let o = b.sync_heard(&r, Some(&record), None, None).unwrap();
     assert!(found.borrow().is_empty() && o.conflicts.is_empty(), "{o:?}");
     let m: serde_json::Value =
-        serde_json::from_str(&b.read(".quiet/format.json").unwrap()).unwrap();
+        serde_json::from_str(&b.read(".atonacht/format.json").unwrap()).unwrap();
     assert_eq!(
         (m["format"].as_u64(), m["id"].as_str()),
         (Some(7), Some("renewed"))
     );
     assert_eq!(
-        remote_text(&r)[".quiet/format.json"],
-        b.read(".quiet/format.json").unwrap()
+        remote_text(&r)[".atonacht/format.json"],
+        b.read(".atonacht/format.json").unwrap()
     );
 }
 
@@ -1433,7 +1433,7 @@ fn a_first_download_brings_the_librarys_records_first() {
     for i in 0..2 {
         a.write(&format!(".assets/{i}.png"), &big);
     }
-    a.write(".quiet/format.json", "{\"format\":6,\"id\":\"lib\"}");
+    a.write(".atonacht/format.json", "{\"format\":6,\"id\":\"lib\"}");
     a.write(".quiet/meta/aaaa/device.json", "{\"id\":\"aaaa\"}");
     a.sync(&r);
     let taken = std::cell::Cell::new(0u64);
@@ -1442,7 +1442,8 @@ fn a_first_download_brings_the_librarys_records_first() {
     let o = b.sync_heard(&r, None, Some(&on), Some(&stop)).unwrap();
     assert!(o.stopped);
     assert!(
-        b.read(".quiet/format.json").is_some() && b.read(".quiet/meta/aaaa/device.json").is_some(),
+        b.read(".atonacht/format.json").is_some()
+            && b.read(".quiet/meta/aaaa/device.json").is_some(),
         "{:?}",
         b.files()
     );
@@ -1800,7 +1801,7 @@ fn an_agents_files_are_named_in_the_commit() {
     let (r, a) = (FakeRemote::new(), Device::new("MacBook"));
     let lib = format!("lib-{}", uuid::Uuid::new_v4().simple());
     a.write(
-        ".quiet/format.json",
+        ".atonacht/format.json",
         &format!("{{\"format\":6,\"id\":\"{lib}\"}}"),
     );
     a.sync(&r);

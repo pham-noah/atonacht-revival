@@ -133,8 +133,8 @@ def run_locked(name, script, src, locked):
     shutil.rmtree(lib, ignore_errors=True)
     shutil.copytree(src, lib)
     (out / "s.txt").write_text("resize 1300 850\nwait 300\nmove 700 500\nwait 1200\n" + script + "\nquit\n")
-    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "quiet_md")
-    env = {"HOME": os.path.expanduser("~"), "QUIET_MD_HOME": str(lib), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out), "PATH": "/usr/bin:/bin", "FDL_NOBLINK": "1", "FDL_TREE_WRITE_DELAY": DELAY}
+    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "atonacht")
+    env = {"HOME": os.path.expanduser("~"), "ATONACHT_HOME": str(lib), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out), "PATH": "/usr/bin:/bin", "FDL_NOBLINK": "1", "FDL_TREE_WRITE_DELAY": DELAY}
     os.chmod(lib / locked, 0o555)
     try:
         code = subprocess.run(binary, env=env, cwd=out, stdout=open(out / "log", "w"), stderr=subprocess.STDOUT, timeout=180).returncode
@@ -201,7 +201,7 @@ def top_taken():
     folders = work / "folders.json"
     folders.write_text(json.dumps({"v": 1, "folders": [{"key": "k-one", "path": str(lib / "One"), "added": 1}, {"key": "k-two", "path": str(lib / "Two"), "added": 2}]}))
     script = RENAME.format("One", "Two") + "wait 600\nshot back\nkey right\ntype 2\nkey enter\nwait 1500\nrow Two2\nshot renamed\n"
-    code, lib, log = run("top_taken", script, src, {"QUIET_MD_FOLDERS": str(folders)})
+    code, lib, log = run("top_taken", script, src, {"ATONACHT_FOLDERS": str(folders)})
     assert code == 0, log[-600:]
     assert (lib / "Two2" / "In One.xml").is_file() and (lib / "Two" / "In Two.xml").is_file() and not (lib / "One").exists(), sorted(p.name for p in lib.iterdir())
 
@@ -216,7 +216,7 @@ def top_open():
     folders = work / "folders-open.json"
     folders.write_text(json.dumps({"v": 1, "folders": [{"key": "k-one", "path": str(lib / "One"), "added": 1}, {"key": "k-two", "path": str(lib / "Two"), "added": 2}]}))
     script = "row In One\nwait 800\n" + RENAME.format("One", "Uno") + "wait 1500\nshowing In One\nclick 900 400\nkey cmd-down\ntype  typed\nwait 2500\nshot renamed\n"
-    code, lib, log = run("top_open", script, src, {"QUIET_MD_FOLDERS": str(folders)})
+    code, lib, log = run("top_open", script, src, {"ATONACHT_FOLDERS": str(folders)})
     assert code == 0, log[-600:]
     assert not (lib / "One").exists() and "typed" in (lib / "Uno" / "In One.xml").read_text(), sorted(p.name for p in lib.iterdir())
     assert str(lib / "Uno") in folders.read_text(), folders.read_text()

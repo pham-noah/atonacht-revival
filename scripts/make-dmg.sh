@@ -9,7 +9,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 app=$1 dmg=$2
-work=$(mktemp -d "${TMPDIR:-/tmp}/quiet-md-dmg.XXXXXX")
+work=$(mktemp -d "${TMPDIR:-/tmp}/atonacht-dmg.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 stage="$work/root"
 mkdir -p "$stage/.background"

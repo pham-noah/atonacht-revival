@@ -1,6 +1,6 @@
 # 桌面端云同步：两台电脑端到端（2026-12-05）
 
-两个桌面实例（harness，`--features devtools`），各用临时 `QUIET_MD_HOME` / `QUIET_CLOUD_HOME`，同一个 staging 测试账号（`QUIET_CLOUD_TEST_EMAIL`），模拟两台电脑。A 的库是 `tools/harness/lib_clean`（8 个文件，含图片）。
+两个桌面实例（harness，`--features devtools`），各用临时 `ATONACHT_HOME` / `QUIET_CLOUD_HOME`，同一个 staging 测试账号（`QUIET_CLOUD_TEST_EMAIL`），模拟两台电脑。A 的库是 `tools/harness/lib_clean`（8 个文件，含图片）。
 
 | # | 用例 | 结果 |
 |---|---|---|

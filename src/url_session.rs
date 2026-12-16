@@ -179,7 +179,7 @@ impl fdl_core::remote::Http for NsHttp {
                 .unwrap_or_else(|_| Err(Error::Other("the request ended without an answer".into())))
         });
         // `QUIET_CLOUD_TRACE=1`: each request and how long it took, as on the desktop.
-        if std::env::var_os("QUIET_CLOUD_TRACE").is_some() {
+        if fdl_core::app_dirs::env_var_os("CLOUD_TRACE").is_some() {
             let what = match &r {
                 Ok(x) => x.status.to_string(),
                 Err(e) => e.to_string(),

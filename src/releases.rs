@@ -561,7 +561,8 @@ impl Workspace {
                 .into_any_element();
         }
         if !crate::update::can_replace_itself() {
-            let url = format!("https://github.com/s1dashu/quiet-md/releases/tag/v{version}");
+            let url =
+                format!("https://github.com/pham-noah/atonacht-revival/releases/tag/v{version}");
             return Button::outline(id)
                 .sized(ButtonSize::Sm)
                 .label(tr("下载此版本", "Download this version"))

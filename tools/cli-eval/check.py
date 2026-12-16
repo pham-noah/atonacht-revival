@@ -6,7 +6,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 Q = os.environ.get("QUIET_BIN", os.path.join(ROOT, "target", "release", "quiet"))
 
 def q(lib, *args):
-    r = subprocess.run([Q, "--json", *args], capture_output=True, text=True, env={**os.environ, "QUIET_MD_HOME": lib})
+    r = subprocess.run([Q, "--json", *args], capture_output=True, text=True, env={**os.environ, "ATONACHT_HOME": lib})
     return json.loads(r.stdout) if r.returncode == 0 and r.stdout.strip() else None
 
 def check(lib):

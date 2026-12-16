@@ -59,7 +59,7 @@ GitHub 同步用它来实现「登录 GitHub」：用户在浏览器里确认一
 
 ### 准备（一次）
 
-1. 开发者后台建 iCloud 容器 `iCloud.com.s1dashu.quietmd`、给 iOS App ID 打开 iCloud Documents，并在 iPad 上装好**把默认库放在 iCloud 容器里的 Quiet iOS 版**：步骤见移动端的真机清单 `docs/design/mobile-device.md`（分支 `claude/ios-device-checklist`）第一节，两份清单写的是同一件事，做一次就行。
+1. 开发者后台建 iCloud 容器 `iCloud.com.phamnoah.atonacht`、给 iOS App ID 打开 iCloud Documents，并在 iPad 上装好**把默认库放在 iCloud 容器里的 Quiet iOS 版**：步骤见移动端的真机清单 `docs/design/mobile-device.md`（分支 `claude/ios-device-checklist`）第一节，两份清单写的是同一件事，做一次就行。
 2. 下面"在 iPad 上新建文档"都是在 iPad 上的 Quiet 里做；Quiet 只显示 `.xml` 和 `.md`，所以 Mac 这边写的测试文件用 `.md`。
 3. iPad（或 iPhone）和 Mac 登录**同一个 Apple ID**，都打开了 iCloud 云盘。
 4. Mac 上**不要装任何带这个容器权限的 app**（现在发布的 Quiet 是 Developer ID 签名、没有 iCloud 权限，正好）。

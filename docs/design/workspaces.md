@@ -17,7 +17,7 @@
 | 事实 | 位置 | 和本方案的关系 |
 |---|---|---|
 | 整个应用只有一个 `Store`，包在全局的 `SharedStore` 里；启动时打不开就直接退出 | `src/shared_store.rs`、`src/main.rs:163`、`src/app.rs:445` | 要变成「一组」，而且一组可以是空的 |
-| 库在哪：`QUIET_MD_HOME` → 本机 `library.json`（`store::Location { path }`）→ `~/Documents/Quiet Notes`（已有 `~/Documents/Quiet.md` 时用它，2026-11-26）| `store.rs:477`、`Store::root_dir` | 被顶层文件夹列表取代（2.9） |
+| 库在哪：`ATONACHT_HOME` → 本机 `library.json`（`store::Location { path }`）→ `~/Documents/Quiet Notes`（已有 `~/Documents/Quiet.md` 时用它，2026-11-26）| `store.rs:477`、`Store::root_dir` | 被顶层文件夹列表取代（2.9） |
 | **已经有「本机文件夹」**（56f67656，0.1.13 起）：`打开文件夹…`、⌘⇧O、拖到「本机文件」、系统「打开方式」。文件夹在原地编辑，显示在侧栏「本机文件」下；只记文件夹本身（本机的 `Local.files`），内容每次 `list` 时从磁盘读，id 由路径哈希得到 | `crates/core/src/mounts.rs`、`src/local_folders.rs` | 这就是一个简化版的多个顶层文件夹。新模型把它升级成和文档库同等的顶层文件夹，`mounts.rs` 的单独代码路径删掉 |
 | 本机文件夹里能新建 Markdown 和文件夹、改名、在同一个文件夹内拖动；删除进系统废纸篓（新模型改用各顶层文件夹的应用回收站）；和「我的文档」之间只能复制。**不写 `.quiet/`**，没有置顶、星标、手动排序、历史版本，不能新建 XML 文档、画板、数据表 | 同上 | 新模型补齐这些 |
 | 单个本机文件（`Meta.path`，文档库外的 md 原地编辑）也在「本机文件」下 | `src/local_files.rs` | 保留 |
@@ -179,7 +179,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 | 原来依赖默认文件夹的地方 | 改法 |
 |---|---|
 | `library.json` / `store::Location` 决定「库在哪」 | 改由本机 `folders.json` 决定全部顶层文件夹（W13）。升级那一次从 `library.json`（或缺省位置，存在且是 Quiet 库时）和 `Local.files` 里的本机文件夹生成 `folders.json`。之后新版本不再读 `library.json`，但仍然把它写成**侧栏里第一个可用的顶层文件夹**，供降级后的旧版本找到一个库；一个顶层文件夹都没有就删掉它，旧版本退回缺省位置 |
-| `QUIET_MD_HOME` | 测试和脚本用：设置了就是「只有这一个顶层文件夹」的主页，不读写 `folders.json`，设置目录也放在它旁边的临时位置，保证测试不碰本机的真实设置 |
+| `ATONACHT_HOME` | 测试和脚本用：设置了就是「只有这一个顶层文件夹」的主页，不读写 `folders.json`，设置目录也放在它旁边的临时位置，保证测试不碰本机的真实设置 |
 | `Store::open()` 里的静默迁移 | 见 2.7：只对「从旧版带过来的那个库」做一次，之后一律征得同意 |
 | `Store::internal_dir()`（设置、主题、快捷键、表情） | 应用级改成和顶层文件夹无关的 `settings_dir()`；文件夹级走各自 `Store` 的 `.quiet/`（2.1） |
 | `Store::settings()`（主页视图、侧栏宽度……） | 拆成 `AppSettings`（本机）和 `RootSettings`（`.quiet/settings.json`），按 2.1 的表 |
@@ -283,7 +283,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 - `store.rs`
   - `open_at(root)` 改成：不 `create_dir_all`，根目录不存在就返回「不可用」错误；有 `.quiet/format.json` 就用它；没有就建 `.quiet/` 并写 `format.json`（现状），同时告诉调用方「这是第一次」，界面据此显示 2.5 的提示；旧格式返回「需要同意迁移」（升级那一次的旧库除外，见 2.7）。另加 `create_folder_root(path)`：建目录、写 `.quiet/`。
   - `Store::open()`、`root_dir()`、`set_root_dir()`、`Location` 退役：只在升级那一次读 `library.json`，之后只负责按 2.9 的规则写它。
-  - `internal_dir()` 改成 `settings_dir()`（`quiet-md/settings/`，`QUIET_MD_HOME` 下放临时位置），加升级时从旧库 `.quiet/` 复制的逻辑。
+  - `internal_dir()` 改成 `settings_dir()`（`quiet-md/settings/`，`ATONACHT_HOME` 下放临时位置），加升级时从旧库 `.quiet/` 复制的逻辑。
   - `Settings` 拆成本机的应用设置和每个顶层文件夹的 `RootSettings`（只剩 `scroll_top`）。
   - 文件夹 key：`folders.json` 每一项一个随机 UUID（2.11）。`local_file_for`、恢复目录、解析缓存原来用 `library_key(root)`，改成用文件夹 key；升级时把已有的本机数据按新 key 改名一次。
   - 迁移：`Local.files` 里文件夹形态的条目（`mounted() && parent.is_none()`）转进 `folders.json` 后从 `Local.files` 删掉。降级到旧版本后这些文件夹要重新打开一次，在更新日志里写一句。

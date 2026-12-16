@@ -27,7 +27,7 @@ secret = os.environ.get("QUIET_CLOUD_TEST_SECRET")
 if not secret: sys.exit("QUIET_CLOUD_TEST_SECRET is needed (staging's test sign-in)")
 API = os.environ.get("QUIET_CLOUD_API", "https://staging.api.quiet.md")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
-app = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "quiet_md")
+app = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "atonacht")
 cli = str(Path(app).with_name("quiet"))
 PNG = bytes([0x89, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
 
@@ -50,7 +50,7 @@ def case(name):
     (first / ".assets" / "p.png").write_bytes(PNG)
     (work / "first-folders.json").write_text(json.dumps({"v": 1, "folders": [{"key": "k-first", "path": str(first), "added": 1}]}))
     (work / "first-home").mkdir()
-    a = dict(common, HOME=str(work / "first-home"), QUIET_CLOUD_HOME=str(work / "first-cloud"), QUIET_MD_HOME=str(first), QUIET_MD_FOLDERS=str(work / "first-folders.json"))
+    a = dict(common, HOME=str(work / "first-home"), QUIET_CLOUD_HOME=str(work / "first-cloud"), ATONACHT_HOME=str(first), ATONACHT_FOLDERS=str(work / "first-folders.json"))
     quiet(a, "sync", "login")
     library = json.loads(quiet(a, "sync", "on", str(first), "--json").strip().splitlines()[-1])["library"]
     # The second: its own 「Quiet Notes」 (the same page as the cloud's; one more file when they differ), never synced.
@@ -63,7 +63,7 @@ def case(name):
     folders = work / "folders.json"
     folders.write_text(json.dumps({"v": 1, "folders": [{"key": "k-mine", "path": str(mine), "added": 1}]}))
     (work / "home").mkdir()
-    b = dict(common, HOME=str(work / "home"), QUIET_CLOUD_HOME=str(work / "cloud"), QUIET_MD_HOME=str(mine), QUIET_MD_FOLDERS=str(folders))
+    b = dict(common, HOME=str(work / "home"), QUIET_CLOUD_HOME=str(work / "cloud"), ATONACHT_HOME=str(mine), ATONACHT_FOLDERS=str(folders))
     quiet(b, "sync", "login")
     twin = docs / "Quiet Notes (2)"
     quiet(b, "sync", "clone", library, str(twin))

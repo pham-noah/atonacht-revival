@@ -207,8 +207,8 @@ iOS 本身不需要新的同步机制：**iCloud 云盘把文件夹同步过来�
 
 ### 6.3 分发
 
-- 签名团队用现有的 `9UXM7M6CX5`。Bundle id 建议和 Mac 共用 `com.s1dashu.quietmd`，以后可以做 Mac App Store 的通用购买；如果担心和现有 Developer ID 版冲突，iOS 用 `com.s1dashu.quietmd.ios` 也行（见决策 M8）。`CFBundleDisplayName` 定为「Quiet」，和 Mac 的 `scripts/release.sh` 保持一致。iCloud 容器在文件 App 和访达里的名字、主页里这个顶层文件夹的显示名（workspaces.md W20），都取自这个值。
-- 要在开发者后台建：App ID（iCloud Documents 能力）、iCloud 容器 `iCloud.com.s1dashu.quietmd`、App Store Connect 的 App 记录。
+- 签名团队用现有的 `9UXM7M6CX5`。Bundle id 建议和 Mac 共用 `com.phamnoah.atonacht`，以后可以做 Mac App Store 的通用购买；如果担心和现有 Developer ID 版冲突，iOS 用 `com.phamnoah.atonacht.ios` 也行（见决策 M8）。`CFBundleDisplayName` 定为「Quiet」，和 Mac 的 `scripts/release.sh` 保持一致。iCloud 容器在文件 App 和访达里的名字、主页里这个顶层文件夹的显示名（workspaces.md W20），都取自这个值。
+- 要在开发者后台建：App ID（iCloud Documents 能力）、iCloud 容器 `iCloud.com.phamnoah.atonacht`、App Store Connect 的 App 记录。
 - 先内部测试（TestFlight 内部测试员，不需要审核），稳定后开外部测试（要过 Beta 审核）。
 - 工程：`packaging/ios/`，XcodeGen 生成工程，`build-rust.sh` 编 `aarch64-apple-ios` 和 `aarch64-apple-ios-sim` 的 staticlib；最低系统版本建议 iOS 17（feinotes 同样是 17，`gpui_ios` 代码里也照顾到了 15/16）。
 - 要准备：隐私清单 `PrivacyInfo.xcprivacy`、出口合规（不含自定义加密）、App 图标各尺寸、截图。
@@ -218,7 +218,7 @@ iOS 本身不需要新的同步机制：**iCloud 云盘把文件夹同步过来�
 
 > 第 1–2 天已完成（2026-11-22），M1 确认可行。结果、截图、新增的三个 vendor 补丁和更新后的适配清单见 [mobile-spike.md](mobile-spike.md)。
 
-目标：用最小代价回答"A′ 走不走得通"。每一项都有明确的通过标准；任何一项失败，就停下来重新评估路线。全部在本 worktree 的分支上做，用临时文档库（`QUIET_MD_HOME`），不影响 main，结束时写一份结果记录。
+目标：用最小代价回答"A′ 走不走得通"。每一项都有明确的通过标准；任何一项失败，就停下来重新评估路线。全部在本 worktree 的分支上做，用临时文档库（`ATONACHT_HOME`），不影响 main，结束时写一份结果记录。
 
 ### 第 1 天：跑起来
 
@@ -265,7 +265,7 @@ iOS 本身不需要新的同步机制：**iCloud 云盘把文件夹同步过来�
 | M5 | 文档库位置 | iCloud 容器 / 沙盒 / 用户选文件夹 | **默认 iCloud 容器，未登录用沙盒**，用户选文件夹放第二版 |
 | M6 | 和同步的先后 | 等 sync 1a+1c(+1d) 做完再发测试版 / 先发不同步的单机版 | **开发并行，TestFlight 等 1a+1c+1d 的 Apple 部分**；在那之前只做内部单机测试 |
 | M7 | 硬件键盘快捷键 | 第一版必须 / 以后 | **第一版必须**（iPad 先做的前提） |
-| M8 | Bundle id | 和 Mac 共用 `com.s1dashu.quietmd` / 单独 `…quietmd.ios` | **共用**，以后方便通用购买；要先确认对现有 Developer ID 版和自动更新没有影响。显示名两端都用「Quiet」 |
+| M8 | Bundle id | 和 Mac 共用 `com.phamnoah.atonacht` / 单独 `…quietmd.ios` | **共用**，以后方便通用购买；要先确认对现有 Developer ID 版和自动更新没有影响。显示名两端都用「Quiet」 |
 | M9 | 最低系统 | iOS 17 / iOS 18 | **iOS 17**，spike 时确认 `gpui_ios` 没用到 18 才有的接口 |
 | M10 | iOS 工程放哪 | 本仓库 `packaging/ios/` / 单独私有仓库 | **本仓库**，签名材料不进仓库 |
 | M11 | 是否先跑 1–3 天验证 | 先验证 / 直接开工 | **先验证**，第 1–2 天的结果足以决定 M1 |
@@ -276,7 +276,7 @@ iOS 改为只用官方云同步（cloud-sync.md），不再走第 6 节的 iClou
 
 - **先登录**：首次打开是整屏登录页（`src/cloud/ui/mobile.rs` 的 `render_sign_in`）。登录后才进入应用。登录方式列在 `PROVIDERS` 里，目前只有 Google，Sign in with Apple 以后加一项即可。
 - **主屏幕长按图标**（`src/home_shortcuts.rs`）：Quick Actions 里的「新建文档」，启动时和换语言时由应用设置（`UIApplication.shortcutItems`，跟应用自己的界面语言走），图标是资源目录里的 Nucleo 钢笔模板图。点了以后，场景代理把条目的类型 `quiet-shortcut:new` 交给 `on_open_urls`（vendor 补丁 0066，冷启动从 connectionOptions 取），`open_link` 在 ⌘N 的位置新建文档、标题获得焦点、弹出键盘。没登录（没有文件夹）时只打开应用。
-- **Google 登录**：和桌面版共用一套流程（`signin`：PKCE、本机回环端口、桌面 OAuth 客户端），只是页面开在 ASWebAuthenticationSession 弹层里（`src/ios_auth.rs`）。换取令牌后，端口把弹层带到 `quietmd://signed-in`，弹层自动关闭。不需要单独的 iOS OAuth 客户端。
+- **Google 登录**：和桌面版共用一套流程（`signin`：PKCE、本机回环端口、桌面 OAuth 客户端），只是页面开在 ASWebAuthenticationSession 弹层里（`src/ios_auth.rs`）。换取令牌后，端口把弹层带到 `atonacht://signed-in`，弹层自动关闭。不需要单独的 iOS OAuth 客户端。
 - **没有凌驾在顶层文件夹之上的页面**（2026-12-03 去掉了「文件夹」总览页，和桌面一致）：启动直接进一个顶层文件夹的页面（`folders.rs` 的 `start_top`）：上次打开的那个，没有就进第一个同步中的，再没有就进默认/第一个。顶层文件夹页是根，没有「‹」；切换顶层文件夹只走侧栏（手机是抽屉）。
   - 登录后自动同步账户里的全部文件夹，不用点下载（`desktop::join_all`）。以后云端新出现、本机还没有的文件夹，也自动同步下来。
   - 首次下载中的文件夹：页面内容区显示和宫格同形状的骨架卡（`folder_card::folder_skeleton`，一道微光扫过，不写 loading 文字），已经到的卡片排在前面；侧栏里它的名字微光闪烁，右边转圈。正在加入、还没连上云端的文件夹也算首次下载。

@@ -27,7 +27,7 @@
 
 ## 现状
 
-- **文档库在哪：** 和应用一样，是这台电脑上应用打开的全部顶层文件夹，也就是主页（唯一的根）下的文件夹，见 [workspaces.md](workspaces.md)。CLI 用 core 的 `TopFolders::entries()` 读同一份 `folders.json`（设了 `QUIET_MD_HOME` 就只有那一个文件夹，测试用 `QUIET_MD_FOLDERS` 指向临时的列表），顺序也一样；只有 `quiet folders add|remove` 写它（见下面「和应用联动」）。每个顶层文件夹用 `Store::open_for_tools` 打开：文件夹不在了就标为不可用，不会新建；崩溃留下的副本留给应用恢复。
+- **文档库在哪：** 和应用一样，是这台电脑上应用打开的全部顶层文件夹，也就是主页（唯一的根）下的文件夹，见 [workspaces.md](workspaces.md)。CLI 用 core 的 `TopFolders::entries()` 读同一份 `folders.json`（设了 `ATONACHT_HOME` 就只有那一个文件夹，测试用 `ATONACHT_FOLDERS` 指向临时的列表），顺序也一样；只有 `quiet folders add|remove` 写它（见下面「和应用联动」）。每个顶层文件夹用 `Store::open_for_tools` 打开：文件夹不在了就标为不可用，不会新建；崩溃留下的副本留给应用恢复。
 - **路径从主页算起**（用户 2026-11-24 定：只有主页是根，顶层文件夹就是普通文件夹，所以没有专门挑顶层文件夹的参数）：
   - 路径第一段是顶层文件夹名（不分大小写），如 `Quiet.md/工作/周报`；也接受磁盘上的绝对路径。CLI 输出的所有路径都是这种从主页算起的路径。
   - `quiet ls` 不带参数列出主页下的顶层文件夹：名字、磁盘位置、key、文档数，或打不开的原因（`--json` 里 `top: true`）。`quiet ls -r` 列出全部。增删顶层文件夹用 `quiet folders add|remove`。
@@ -97,32 +97,32 @@
 - 不带参数列出顶层文件夹：名字、磁盘路径、key，新建默认落到的那个标 `default`，打不开的写原因。
 - `add PATH`：等同侧栏的「添加文件夹」，用 core 同一份 `TopFolders::check` / `TopFolders::add` 写 `folders.json`：原位打开、不复制，在里面建 `.quiet/`。已经打开的报 `already_open`；磁盘根和主目录和应用一样拒绝（错误码 `too_broad`，提示分别添加文稿、桌面等文件夹）。在已打开的文件夹里面、或包含已打开的文件夹都可以添加（嵌套，见 workspaces.md 2.6）。应用遇到文件很多的文件夹（不算依赖和构建产物）会先问（`shown::survey`），CLI 报 `confirm`，加 `--force` 才添加。系统文件夹（/System、/Library、/usr 等）也和应用一样拒绝（`AddError::System`，同样报 `too_broad`，提示添加存放笔记的文件夹）。
 - `remove NAME|PATH|KEY`：等同「从侧栏移除」，只改列表，磁盘上的文件和 `.quiet/` 原样保留。
-- 两者都支持 `--dry-run`。设了 `QUIET_MD_HOME`（列表固定）时报 `fixed`。
+- 两者都支持 `--dry-run`。设了 `ATONACHT_HOME`（列表固定）时报 `fixed`。
 - **应用跟着变：** `local_folders::follow_folder_list` 每 2 秒在后台读一次 `folders.json`，和内存里的列表按 key 比较（`TopFolders::changed_elsewhere`）。多出来的按文件里的 key 打开（`TopFolders::adopt`，不重写列表）；少了的，每个窗口先放下里面打开的文档（未保存的先存，没存完就等下一轮），再从列表移除。新加的按「添加文件夹」同样的方式在后台列出。应用自己写的列表和内存一致，不会触发。选文件轮询而不是 URL 通知：应用没开时 CLI 照样能改，下次启动读到；应用开着时不依赖系统转发。
 - 已知限制：CLI 和应用在同一个 2 秒窗口里各自改列表，后写的一方会覆盖先写的一方（应用没有合并文件里的改动）。
 
 **`quiet open`**
-- `quiet open DOC[#REF]`：CLI 先在磁盘上解析文档和块（REF 和 `read` 的一样：`#3~k7f2`、`#2.1`、标题文字），把块换成带指纹的位置 ref，拼成 `quietmd://open?top=<key>&doc=<id>&block=%233~k7f2`，交给系统打开（macOS `open`，Windows `rundll32 url.dll,FileProtocolHandler`（`start` 是 cmd 内建命令，链接里的 `&` 会被当成命令分隔符），Linux `xdg-open`）；应用没开就会被启动。`--dry-run` 只打印链接。
-- `quiet open --folder FOLDER`：`quietmd://open?top=<key>&folder=<id>`，打开文件夹页；只给顶层文件夹时打开它自己的页（`quiet open 工作` 不是文档时也按文件夹处理）。`quiet open --trash`：`quietmd://open?view=trash`。`quiet new … --open` 写完后打开新文档。
+- `quiet open DOC[#REF]`：CLI 先在磁盘上解析文档和块（REF 和 `read` 的一样：`#3~k7f2`、`#2.1`、标题文字），把块换成带指纹的位置 ref，拼成 `atonacht://open?top=<key>&doc=<id>&block=%233~k7f2`，交给系统打开（macOS `open`，Windows `rundll32 url.dll,FileProtocolHandler`（`start` 是 cmd 内建命令，链接里的 `&` 会被当成命令分隔符），Linux `xdg-open`）；应用没开就会被启动。`--dry-run` 只打印链接。
+- `quiet open --folder FOLDER`：`atonacht://open?top=<key>&folder=<id>`，打开文件夹页；只给顶层文件夹时打开它自己的页（`quiet open 工作` 不是文档时也按文件夹处理）。`quiet open --trash`：`atonacht://open?view=trash`。`quiet new … --open` 写完后打开新文档。
 - `--library DIR` 时，那个文件夹要在应用的列表里（按路径找应用用的 key），否则报 `not_open`。
-- 测试设 `QUIET_MD_OPEN_LOG=<文件>`：链接追加写进这个文件，不交给系统（各平台一样）。
+- 测试设 `ATONACHT_OPEN_LOG=<文件>`：链接追加写进这个文件，不交给系统（各平台一样）。
 - **链接格式和安全**（`fdl_core::app_url`）：只有 `open` 一种动作，只做导航，不写、不执行任何东西。参数只认 `top`、`doc`、`block`、`folder`、`view`，每个最多一次；`top`、`doc`、`folder` 只能是 id 字符（字母数字和 `._:-`，最长 200）；`block` 必须是 ref 格式；`view` 只认 `trash`；链接最长 2048。有任何一项不对，整条拒绝，应用提示「无法打开链接」。找不到文档或文件夹（被移走、文件夹不在侧栏）给出提示，不崩。
 - **应用端**（`local_files.rs`）：macOS 的 `on_open_urls`，Windows / Linux 的命令行参数，都进 `Incoming`；等窗口列完文件夹再处理链接（`Workspace::open_link`）。文档按 id 找（跨文件夹唯一），`try_open` 打开后用 `block_ref::locate` 找块：位置上的块指纹对得上就用它，否则用全文唯一同指纹的块（块被挪过），再找不到就打开文档并提示「找不到那个块」。找到的块滚到可见（`scroll_to_block`）并进入块选中（`select_block`），和反向链接跳转同一套。块的 ref 规则从 CLI 挪进了 core 的 `block_ref.rs`，两边共用。
 - **注册 scheme：**
   - macOS：只有 `scripts/release.sh` 生成的正式包在 Info.plist 里声明 `CFBundleURLTypes`（`quietmd`）。`scripts/preview.sh` 的预览包不声明（2026-11-27 定）：预览包和正式包同时存在时，链接只会交给正式版，`quiet open` 不会把用户带到一个开发版上。实测（LaunchServices 里注册两个按这两份 Info.plist 做的空壳包，问 `NSWorkspace URLsForApplicationsToOpenURL`）：候选只有正式包；换成改之前的预览 plist，两个都是候选。旧的预览包重新跑一次 `preview.sh` 就会被重新注册，不再认领 `quietmd`。
-  - Windows：`packaging/windows/quiet-md.iss` 在 `HKA\Software\Classes\quietmd` 下注册 `URL Protocol`，命令是 `"quiet_md.exe" "%1"`，卸载时删除。验证：装好后在 PowerShell 跑 `Start-Process 'quietmd://open?view=trash'`，或 `quiet open --trash`，应用应打开回收站；`reg query HKCU\Software\Classes\quietmd\shell\open\command`（全局安装时是 HKLM）能看到命令。
-  - Linux：`.desktop` 的 `MimeType` 加 `x-scheme-handler/quietmd`，`Exec` 改成 `%U`（文件以 `file://` 链接传入，`Incoming::from_args` 也接受）。验证：装好 .desktop 后 `xdg-mime query default x-scheme-handler/quietmd` 应返回 `com.s1dashu.quietmd.desktop`（没有就 `xdg-mime default com.s1dashu.quietmd.desktop x-scheme-handler/quietmd`），再 `xdg-open 'quietmd://open?view=trash'`。AppImage 要由 appimaged 之类的工具把 .desktop 装进系统才会注册。
+  - Windows：`packaging/windows/quiet-md.iss` 在 `HKA\Software\Classes\quietmd` 下注册 `URL Protocol`，命令是 `"quiet_md.exe" "%1"`，卸载时删除。验证：装好后在 PowerShell 跑 `Start-Process 'atonacht://open?view=trash'`，或 `quiet open --trash`，应用应打开回收站；`reg query HKCU\Software\Classes\quietmd\shell\open\command`（全局安装时是 HKLM）能看到命令。
+  - Linux：`.desktop` 的 `MimeType` 加 `x-scheme-handler/quietmd`，`Exec` 改成 `%U`（文件以 `file://` 链接传入，`Incoming::from_args` 也接受）。验证：装好 .desktop 后 `xdg-mime query default x-scheme-handler/quietmd` 应返回 `com.phamnoah.atonacht.desktop`（没有就 `xdg-mime default com.phamnoah.atonacht.desktop x-scheme-handler/quietmd`），再 `xdg-open 'atonacht://open?view=trash'`。AppImage 要由 appimaged 之类的工具把 .desktop 装进系统才会注册。
   - **开发时在 macOS 上手动测 URL scheme：**
-    - 只测应用怎么处理链接、不经过系统：harness 脚本里的 `url quietmd://…` 步骤（`tools/harness/README.md`），和系统转交走同一个 `Workspace::open_link`。`quiet open … --dry-run` 打印出 CLI 生成的链接。
-    - 连系统转交一起测（推荐，用测试文档库）：`QUIET_MD_HOME=<临时目录> scripts/preview.sh` 起预览包，然后临时给它加上 scheme 并注册：
+    - 只测应用怎么处理链接、不经过系统：harness 脚本里的 `url atonacht://…` 步骤（`tools/harness/README.md`），和系统转交走同一个 `Workspace::open_link`。`quiet open … --dry-run` 打印出 CLI 生成的链接。
+    - 连系统转交一起测（推荐，用测试文档库）：`ATONACHT_HOME=<临时目录> scripts/preview.sh` 起预览包，然后临时给它加上 scheme 并注册：
       ```sh
       app="dist-preview/Quiet.md Preview.app"; pb=/usr/libexec/PlistBuddy; ls=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
       $pb -c 'Add :CFBundleURLTypes array' -c 'Add :CFBundleURLTypes:0 dict' -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string quietmd' "$app/Contents/Info.plist"
       codesign --force --sign - "$app"; $ls -f "$app"
-      quiet open --trash        # 或 open 'quietmd://open?view=trash'
+      quiet open --trash        # 或 open 'atonacht://open?view=trash'
       ```
       测完重新跑一次 `scripts/preview.sh`（重写 Info.plist 并重新注册），预览包就不再认领 `quietmd`。同一台机器上还装着正式版时，两个都声明了 `quietmd`，系统挑哪个不固定（和是否在运行无关），在没装正式版的机器上测最确定。
-    - 用正式包测：`SIGNING_IDENTITY=- scripts/release.sh` 生成一个 ad-hoc 签名、不公证的正式包（`dist-release.*/Quiet.app`），`lsregister -f` 注册后再 `quiet open …`。注意它就是正式版：从系统启动时没有 `QUIET_MD_HOME`，打开的是默认文档库。测完 `lsregister -u` 并删掉这个目录，链接回到装好的 Quiet。装着正式版时同样有两个候选。
+    - 用正式包测：`SIGNING_IDENTITY=- scripts/release.sh` 生成一个 ad-hoc 签名、不公证的正式包（`dist-release.*/Quiet.app`），`lsregister -f` 注册后再 `quiet open …`。注意它就是正式版：从系统启动时没有 `ATONACHT_HOME`，打开的是默认文档库。测完 `lsregister -u` 并删掉这个目录，链接回到装好的 Quiet。装着正式版时同样有两个候选。
   - 应用没有单实例：Windows 和 Linux 上，应用开着时再打开链接会另起一个进程（macOS 由系统交给正在运行的那个）。做单实例转发之前，这两个平台上的 `quiet open` 会多开一个窗口。
 
 ## GUI 操作 → CLI 命令
@@ -203,7 +203,7 @@
 
 - `--json`（或 `--format json`）时，正常结果写到 stdout，是一个 JSON；出错写到 stderr：`{"error":{"code","message","hint"}}`，`hint` 可能没有。字段只增不改名，新字段都是可选的。
 - 退出码（`fail.rs` 的 `exit`）：0 成功；2 `usage`、`bad_args`、`bad_formula`；3 `not_found`、`bad_ref`、`stale_ref`、`ambiguous`、`ambiguous_ref`；4 `stale_rev`、`conflict`；其余都是 1（`io`、`confirm`、`exists`、`bad_kind`、`bad_place`、`sandbox`、`parse` 等）。
-- 常用错误码：`usage`（命令写错）、`bad_args`（参数值不对）、`not_found`、`ambiguous`（多个匹配，message 里列出候选）、`stale_rev`（`--expect-rev` 对不上）、`confirm`（会删掉或丢内容，加 `--force`）、`exists`（目标文件已存在）、`top_folder`（顶层文件夹请用 `quiet folders`）、`bad_kind`（这种块或文件不能这样改）、`bad_place`（放不到那里）、`sandbox`（脚本里不能读写库外的文件）、`fixed`（`QUIET_MD_HOME` 固定了文件夹列表）。
+- 常用错误码：`usage`（命令写错）、`bad_args`（参数值不对）、`not_found`、`ambiguous`（多个匹配，message 里列出候选）、`stale_rev`（`--expect-rev` 对不上）、`confirm`（会删掉或丢内容，加 `--force`）、`exists`（目标文件已存在）、`top_folder`（顶层文件夹请用 `quiet folders`）、`bad_kind`（这种块或文件不能这样改）、`bad_place`（放不到那里）、`sandbox`（脚本里不能读写库外的文件）、`fixed`（`ATONACHT_HOME` 固定了文件夹列表）。
 - 写操作的输出：`{"results": [每个操作的结果], "changes": [{"path", "action", …}], "committed": true|false}`；`--dry-run` 时 `committed` 是 false，`changes` 里的 action 以 `would` 开头。单个操作时 `results` 的那一项也直接合并在最外层。
 - 各命令的结果字段（`results` 里的那一项）：
 

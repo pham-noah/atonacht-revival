@@ -4170,7 +4170,7 @@ pub fn md_inline(s: &str) -> RichText {
                 out.push(
                     label,
                     Marks {
-                        link: Some(format!("quiet-wiki:{inside}")),
+                        link: Some(format!("atonacht-wiki:{inside}")),
                         ..Default::default()
                     },
                 );

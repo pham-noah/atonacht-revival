@@ -2100,10 +2100,22 @@ pub fn retarget_embeds(blocks: &mut [Block], to: &mut dyn FnMut(&str) -> Option<
     })
 }
 
-/// `[[…]]` links (`quiet-wiki:` as read) whose page moved or was renamed (#522): `to` gives a link's
+/// `[[…]]` links (`atonacht-wiki:` as read) whose page moved or was renamed (#522): `to` gives a link's
 /// new target (the page and its path, as written before any `#heading` or `|alias`), or None to leave
 /// it. The heading and alias stay; a link shown as written (no alias) shows the new target too, so it
 /// writes back as `[[new]]`. Code never holds one (it isn't read as a link). True if any changed.
+/// The wiki-link prefix as written (`atonacht-wiki:`), plus the legacy
+/// `quiet-wiki:` accepted on read. Returns the raw target after the prefix.
+pub fn wiki_raw(link: &str) -> Option<&str> {
+    link.strip_prefix("atonacht-wiki:")
+        .or_else(|| link.strip_prefix("quiet-wiki:"))
+}
+
+/// Whether `link` is a wiki link in either spelling.
+pub fn is_wiki_link(link: &str) -> bool {
+    wiki_raw(link).is_some()
+}
+
 pub fn retarget_wiki(blocks: &mut [Block], to: &mut dyn FnMut(&str) -> Option<String>) -> bool {
     let mut changed = false;
     for b in blocks.iter_mut() {
@@ -2113,29 +2125,25 @@ pub fn retarget_wiki(blocks: &mut [Block], to: &mut dyn FnMut(&str) -> Option<St
                 changed |= retarget_wiki(&mut cell.blocks, to);
             }
         }
-        if !b.text.spans().any(|(_, m)| {
-            m.link
-                .as_deref()
-                .is_some_and(|l| l.starts_with("quiet-wiki:"))
-        }) {
+        if !b
+            .text
+            .spans()
+            .any(|(_, m)| m.link.as_deref().is_some_and(is_wiki_link))
+        {
             continue;
         }
         let mut fresh = RichText::default();
         for (r, m) in b.text.spans() {
             let shown = &b.text.text[r];
-            let new = m
-                .link
-                .as_deref()
-                .and_then(|l| l.strip_prefix("quiet-wiki:"))
-                .and_then(|raw| {
-                    let cut = raw.find(['#', '|']).unwrap_or(raw.len());
-                    to(&raw[..cut]).map(|target| (format!("{target}{}", &raw[cut..]), raw))
-                });
+            let new = m.link.as_deref().and_then(|l| wiki_raw(l)).and_then(|raw| {
+                let cut = raw.find(['#', '|']).unwrap_or(raw.len());
+                to(&raw[..cut]).map(|target| (format!("{target}{}", &raw[cut..]), raw))
+            });
             match new {
                 Some((raw2, raw)) => {
                     changed = true;
                     let mut m = m.clone();
-                    m.link = Some(format!("quiet-wiki:{raw2}"));
+                    m.link = Some(format!("atonacht-wiki:{raw2}"));
                     fresh.push(
                         if !raw.contains('|') && shown == raw {
                             &raw2
@@ -2153,7 +2161,7 @@ pub fn retarget_wiki(blocks: &mut [Block], to: &mut dyn FnMut(&str) -> Option<St
     changed
 }
 
-/// A `quiet-wiki:` link (`[[page#heading|alias]]` as read) split into the
+/// A `atonacht-wiki:` link (`[[page#heading|alias]]` as read) split into the
 /// page and the heading: the last of nested `#a#b`, none for a `#^block`.
 pub fn wiki_parts(raw: &str) -> (&str, &str) {
     let target = raw.split('|').next().unwrap_or(raw);
@@ -2327,7 +2335,14 @@ fn hidden_names(vault: &Path) -> std::sync::Arc<Names> {
 
 /// Folders that hold an app's own files, never a vault's attachments: the
 /// editor's configuration and local trash, a repository's, this app's library.
-const INTERNAL_FOLDERS: [&str; 5] = [".obsidian", ".trash", ".git", ".quiet", ".assets"];
+const INTERNAL_FOLDERS: [&str; 6] = [
+    ".obsidian",
+    ".trash",
+    ".git",
+    ".atonacht",
+    ".quiet",
+    ".assets",
+];
 
 /// `vault` by name. `hidden`: go into the dot-folders the first pass skips,
 /// an app's own ones aside. A file whose own name starts with `.` is not a
@@ -3489,7 +3504,7 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
                 m.link.clone().filter(|url| {
                     crate::paste::link_ok(url)
                         || crate::paste::relative_link(url)
-                        || url.starts_with("quiet-wiki:")
+                        || is_wiki_link(url)
                         || crate::paste::outside_link(url)
                 })
             }),
@@ -3533,11 +3548,7 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
                 out.insert(out.len() - 1, '\\')
             }
         };
-        if let Some(raw) = m
-            .link
-            .as_deref()
-            .and_then(|l| l.strip_prefix("quiet-wiki:"))
-        {
+        if let Some(raw) = m.link.as_deref().and_then(|l| wiki_raw(l)) {
             bang(&mut out);
             let (target, label) = raw.split_once('|').unwrap_or((raw, raw));
             if s == label {
@@ -5960,7 +5971,7 @@ mod tests {
         t.push(
             "页",
             Marks {
-                link: Some("quiet-wiki:页".into()),
+                link: Some("atonacht-wiki:页".into()),
                 ..Default::default()
             },
         );
@@ -6151,7 +6162,7 @@ mod tests {
         t.push(
             "页",
             Marks {
-                link: Some("quiet-wiki:页".into()),
+                link: Some("atonacht-wiki:页".into()),
                 ..Default::default()
             },
         );
@@ -7121,7 +7132,7 @@ mod tests {
                 ("alias", "Page|alias"),
                 ("Plain", "Plain")
             ]
-            .map(|(t, l)| (t.to_string(), format!("quiet-wiki:{l}")))
+            .map(|(t, l)| (t.to_string(), format!("atonacht-wiki:{l}")))
         );
         assert_eq!(write_file(&doc, "", None), src);
         // Re-labelled in the editor: the target stays, the new text is the alias.

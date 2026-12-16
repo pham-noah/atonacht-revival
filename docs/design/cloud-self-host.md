@@ -4,7 +4,7 @@
 
 用户原话：「完全不依赖我们的账号体系，然后直接能够一键自己部署到 CF 上面去，完全基于自己的账号……它不需要注册账号了，它只需要有自己的 CF 账号」，并且全世界都要快。
 
-> **状态（2026-12-11）**：随 0.2.8 发布，入口默认显示（设置 › 同步 的「自己的服务器」、手机登录页的「使用自己的服务器」、扫码或 `quietmd://…&connect=` 连接、「添加设备」）；`QUIET_SELFHOST=0` 可以藏起来（网页端地址后加一次 `?selfhost=0`，记在 localStorage，`?selfhost=1` 恢复）。端到端加密在自部署服务器上默认是 `opt-in`：跟着设备走，每个文件夹由设备决定加不加密；Worker 里设 `E2EE=off` 关掉、`E2EE=default` 让新文件夹默认加密。
+> **状态（2026-12-11）**：随 0.2.8 发布，入口默认显示（设置 › 同步 的「自己的服务器」、手机登录页的「使用自己的服务器」、扫码或 `atonacht://…&connect=` 连接、「添加设备」）；`QUIET_SELFHOST=0` 可以藏起来（网页端地址后加一次 `?selfhost=0`，记在 localStorage，`?selfhost=1` 恢复）。端到端加密在自部署服务器上默认是 `opt-in`：跟着设备走，每个文件夹由设备决定加不加密；Worker 里设 `E2EE=off` 关掉、`E2EE=default` 让新文件夹默认加密。
 
 ## 0. 一句话
 
@@ -41,7 +41,7 @@
 
 ### 1.2 iPhone / iPad
 
-登录页（`ui::mobile`）的登录按钮下面多一行「使用自己的服务器」：点了读剪贴板里拷贝好的连接链接直接连接；剪贴板里没有就说怎么拿到一个。电脑上「添加设备」的二维码本身就是 `quietmd://open?view=sync&connect=<配对链接>`（iOS 的 Info.plist、安卓的 AndroidManifest 都注册了 `quietmd`），系统相机提示「在 Quiet 中打开」；Quiet 收到后在登录页（或 设置 › 同步）问「连接到 <主机>？」，用户点「连接」才连（`Setup::Offer`；手机上断开自己的服务器后回到官方服务器，登录页的 Google/Apple 按钮登官方账号，「使用自己的服务器」再连回去；`quietmd://` 只导航，不替用户做决定，网页上的链接也没法让应用悄悄连到别的服务器）。连上以后和官方账号一样，云端的文件夹自己下来。
+登录页（`ui::mobile`）的登录按钮下面多一行「使用自己的服务器」：点了读剪贴板里拷贝好的连接链接直接连接；剪贴板里没有就说怎么拿到一个。电脑上「添加设备」的二维码本身就是 `atonacht://open?view=sync&connect=<配对链接>`（iOS 的 Info.plist、安卓的 AndroidManifest 都注册了 `quietmd`），系统相机提示「在 Quiet 中打开」；Quiet 收到后在登录页（或 设置 › 同步）问「连接到 <主机>？」，用户点「连接」才连（`Setup::Offer`；手机上断开自己的服务器后回到官方服务器，登录页的 Google/Apple 按钮登官方账号，「使用自己的服务器」再连回去；`atonacht://` 只导航，不替用户做决定，网页上的链接也没法让应用悄悄连到别的服务器）。连上以后和官方账号一样，云端的文件夹自己下来。
 
 ### 1.3 网页
 
@@ -115,7 +115,7 @@ pair_codes(hash TEXT PRIMARY KEY, created_at, expires_at, used_at, by_session)
 两种链接各有用处：
 
 - 文字链接（给电脑粘贴、给 CLI）用 `https://<服务器>/pair#…`；
-- 二维码（给手机扫）编码成 `quietmd://open?view=sync&connect=<URL 编码的 https 链接>`：iOS 相机直接提示「在 Quiet 中打开」，Quiet 打开 设置 › 同步 并填好链接，用户点「连接」才连。
+- 二维码（给手机扫）编码成 `atonacht://open?view=sync&connect=<URL 编码的 https 链接>`：iOS 相机直接提示「在 Quiet 中打开」，Quiet 打开 设置 › 同步 并填好链接，用户点「连接」才连。
 
 ## 3. 部署
 
@@ -224,7 +224,7 @@ https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/quiet-md/t
 
 ## 9. 实测记录（2026-12-05）
 
-在我们自己的 Cloudflare 账号（免费套餐的用法，资源名带 `selfhost-test`）上从零部署：`quiet sync deploy` 一次 19 秒（账号已开 R2，自动选 R2；区域 apac）；另部署了 DO 存储、weur 区域的两台，以及绑自定义域名的一台。两台临时 `QUIET_MD_HOME` 的设备：配对码连上第二台、双向同步、3 MB 附件（`.assets/` 下）走 DO 存储、更换密钥后旧链接被拒而已连的设备照常同步、`upgrade-server` 都正常。
+在我们自己的 Cloudflare 账号（免费套餐的用法，资源名带 `selfhost-test`）上从零部署：`quiet sync deploy` 一次 19 秒（账号已开 R2，自动选 R2；区域 apac）；另部署了 DO 存储、weur 区域的两台，以及绑自定义域名的一台。两台临时 `ATONACHT_HOME` 的设备：配对码连上第二台、双向同步、3 MB 附件（`.assets/` 下）走 DO 存储、更换密钥后旧链接被拒而已连的设备照常同步、`upgrade-server` 都正常。
 
 延迟用 [Globalping](https://globalping.io) 公开探针测，每个地区 2 个探针，单位毫秒，是一次 HTTPS 请求的全部时间（DNS + TCP + TLS + 首字节 + 读完），探针机房到 Cloudflare 的距离也算在里面。`/v1/status` 不需要登录，最轻；`/v1/me` 带会话，一次要走 D1 和几个 DO，和官方服务完全相同的代码。
 

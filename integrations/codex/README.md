@@ -49,7 +49,7 @@ How it works: [PANEL.md](PANEL.md).
 2. The `quiet` command: Quiet's 设置 › 连接 Agent installs it in `~/.local/bin`, or `cargo build
    --release -p quiet_cli` and set `QUIET_BIN`.
 3. To use a build folder or a test library, add an `env` to the server in `plugins/quiet/.mcp.json`
-   before installing: `"env": {"QUIET_WEB_DIR": "<dir>", "QUIET_MD_HOME": "<test library>"}` (the
+   before installing: `"env": {"QUIET_WEB_DIR": "<dir>", "ATONACHT_HOME": "<test library>"}` (the
    plugin is copied into `~/.codex/plugins/cache`).
 4. ```sh
    codex plugin marketplace add <this folder>
@@ -65,7 +65,7 @@ Uninstall: `codex plugin remove quiet@quiet-local`, `codex plugin marketplace re
 Testing a build: give the server an `env` in `plugins/quiet/.mcp.json` before installing from a local
 checkout (`codex plugin marketplace add <checkout>`): `QUIET_BIN` (a built `quiet`), `QUIET_WEB_DIR` (a
 `web/build.sh` folder; or `QUIET_WEB_URL`, a server laid out as `scripts/publish-downloads.sh --web` does),
-`QUIET_MD_HOME` (a test library). The plugin is copied into `~/.codex/plugins/cache`: after changing it,
+`ATONACHT_HOME` (a test library). The plugin is copied into `~/.codex/plugins/cache`: after changing it,
 remove and add it again, end the old `quiet mcp --app` processes, start a new thread.
 
 ## What the panel allows (measured 2026-11-29, ChatGPT app 26.1120)

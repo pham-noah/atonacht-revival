@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
-# Point the AUR package quiet-md-bin at a release and, with --push, publish it.
+# Point the AUR package atonacht-bin at a release and, with --push, publish it.
 #
 #   packaging/aur/update.sh <version> [--pkgrel N] [--push]
 #
 # Downloads the release's AppImage, checks it against the release's .sha256 and
 # its minisign signature (packaging/update-key.pub), writes pkgver, pkgrel and
-# sha256sums into packaging/aur/quiet-md-bin/PKGBUILD and regenerates .SRCINFO.
+# sha256sums into packaging/aur/atonacht-bin/PKGBUILD and regenerates .SRCINFO.
 # Needs Arch (makepkg) and minisign; .github/workflows/aur.yml runs it in an
 # archlinux container on every published release. --push clones
-# ssh://aur@aur.archlinux.org/quiet-md-bin.git and pushes the two files; the key
+# ssh://aur@aur.archlinux.org/atonacht-bin.git and pushes the two files; the key
 # comes from ~/.ssh/config or AUR_SSH_KEY_FILE.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
-pkg="$here/quiet-md-bin"
+pkg="$here/atonacht-bin"
 key="$here/../update-key.pub"
 version= pkgrel=1 push=
 while [ $# -gt 0 ]; do
@@ -29,8 +29,8 @@ done
 command -v makepkg >/dev/null || { echo "makepkg not found: run this on Arch (or let aur.yml do it)" >&2; exit 1; }
 command -v minisign >/dev/null || { echo "minisign not found" >&2; exit 1; }
 
-image="quiet-md-$version-x86_64.AppImage"
-base="https://github.com/s1dashu/quiet-md/releases/download/v$version"
+image="atonacht-$version-x86_64.AppImage"
+base="https://github.com/pham-noah/atonacht-revival/releases/download/v$version"
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 # A release's assets can land a little after it is published: retry for ~10 minutes.
 for i in $(seq 1 20); do
@@ -55,11 +55,11 @@ grep -q "pkgver = $version\$" "$pkg/.SRCINFO" && grep -q "sha256sums = $sum\$" "
 if [ -n "${AUR_SSH_KEY_FILE:-}" ]; then
   export GIT_SSH_COMMAND="ssh -i $AUR_SSH_KEY_FILE -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 fi
-git clone -q ssh://aur@aur.archlinux.org/quiet-md-bin.git "$work/aur"
+git clone -q ssh://aur@aur.archlinux.org/atonacht-bin.git "$work/aur"
 cp "$pkg/PKGBUILD" "$pkg/.SRCINFO" "$work/aur/"
 cd "$work/aur"
 git add PKGBUILD .SRCINFO
 if git diff --cached --quiet; then echo "AUR already has $version-$pkgrel"; exit 0; fi
 git -c user.name=Quiet -c user.email=atonacht@users.noreply.github.com commit -qm "Update to $version-$pkgrel"
 git push -q origin HEAD:master
-echo "pushed quiet-md-bin $version-$pkgrel to the AUR"
+echo "pushed atonacht-bin $version-$pkgrel to the AUR"

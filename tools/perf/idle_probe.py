@@ -1,6 +1,6 @@
 """macOS process CPU, physical footprint, window launch and disk-change latency.
 
-Example: python3 tools/perf/idle_probe.py target/release/quiet_md stress multi --warmup 60 --seconds 75
+Example: python3 tools/perf/idle_probe.py target/release/atonacht stress multi --warmup 60 --seconds 75
 Each scene gets a fresh synthetic library. Output is JSON lines. CPU 100% is one core.
 No script driver runs while measuring idle. Window visibility/activation is observed.
 """
@@ -98,8 +98,8 @@ def wait_for(check, timeout, description):
 
 def run(args, scene, work, helper, usage):
     library, paths = fixture(work, scene)
-    env = dict(os.environ, QUIET_MD_HOME=str(library), QUIET_NO_TELEMETRY='1')
-    for key in ('QUIET_MD_FOLDERS', 'FDL_SCRIPT', 'FDL_FRAMES', 'FDL_NOBLINK', 'FDL_ANIMATE'):
+    env = dict(os.environ, ATONACHT_HOME=str(library), QUIET_NO_TELEMETRY='1')
+    for key in ('ATONACHT_FOLDERS', 'FDL_SCRIPT', 'FDL_FRAMES', 'FDL_NOBLINK', 'FDL_ANIMATE'):
         env.pop(key, None)
     start = time.monotonic()
     with (work / 'app.log').open('w') as log:

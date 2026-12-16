@@ -86,7 +86,7 @@ QUIET_CLOUD_TEST_SECRET="$(security find-generic-password -s quiet-cloud-test-se
 
 ## 发版前同步验收（用发布包本身）
 
-每个最终的包（macOS arm64 / x86_64、Windows、AppImage），各用临时 `QUIET_MD_HOME` 和 `QUIET_CLOUD_HOME`，连 **staging**（测试登录）或 prod（真实 Google 登录，用测试账号，不碰用户数据）：
+每个最终的包（macOS arm64 / x86_64、Windows、AppImage），各用临时 `ATONACHT_HOME` 和 `QUIET_CLOUD_HOME`，连 **staging**（测试登录）或 prod（真实 Google 登录，用测试账号，不碰用户数据）：
 
 1. **Google secret 编进去了**：`quiet sync login` 往回调口送假 code，回 `invalid_grant` 才对（`invalid_request` = 没编进去，不能发）。x86_64 要分段查。
 2. **登录**：在应用里用 Google 登录，设置 › 同步显示账号。
