@@ -6504,6 +6504,12 @@ impl Store {
     /// changed outside), as a version first: `force`, whatever the interval; the same text as
     /// the newest adds nothing. Best-effort, as every snapshot. `budget`: the library's history
     /// is put back under its budget now, else by the caller once after many (`versions::fit_budget`).
+    /// `previous`, the text of `id` that a sync is about to write over (another device's change taken
+    /// in, or a clash the other side kept), as a version first: what the desktop's sync does in the
+    /// engine (`objects::before_sync`), for a client that writes the synced files itself (the web's
+    /// library worker, before it seeds them). As every snapshot: only with 本机版本历史 on.
+    pub fn keep_replaced(&self, id: &str, previous: &str) { self.keep_version(id, previous, true, true) }
+
     pub(crate) fn keep_version(&self, id: &str, previous: &str, force: bool, budget: bool) {
         // As a save keeps them: not a 本机文件's, a 数据表 its own way.
         if self.index.get(id).is_none_or(Meta::local)
@@ -9477,6 +9483,21 @@ mod tests {
         s.remember_scroll(&id, None);
         drop(s);
         assert_eq!(lib.open().scroll_top(&id), None);
+    }
+
+    #[test]
+    fn what_a_sync_replaces_is_kept_as_a_version() {
+        crate::objects::snapshots(|| {
+            let lib = Lib::new("keep-replaced");
+            let mut s = lib.open();
+            let id = s.create_from(&doc_with("first", "mine")).unwrap();
+            let before = s.versions(&id).len();
+            let mine = String::from_utf8(crate::vfs::read(s.path(&id)).unwrap()).unwrap();
+            s.keep_replaced(&id, &mine);
+            let v = s.versions(&id);
+            assert_eq!(v.len(), before + 1);
+            assert!(s.version_text(&id, &v[0].name).unwrap().contains("mine"));
+        });
     }
 
     #[test]
