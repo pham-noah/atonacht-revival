@@ -756,8 +756,6 @@ mod tests {
         assert_eq!(find("工作/没有"), None);
     }
 
-    
-
     #[core::prelude::v1::test]
     fn what_the_composer_gets() {
         let doc = Doc {
@@ -773,8 +771,9 @@ mod tests {
             ask,
             vec![Block {
                 title: Some("Atonacht · 周报 #3".into()),
-                text: "This passage of “周报”:\n\n> 第一行\n>\n> 第二行\n\nLocation: 工作/周报#3~k7f2"
-                    .into()
+                text:
+                    "This passage of “周报”:\n\n> 第一行\n>\n> 第二行\n\nLocation: 工作/周报#3~k7f2"
+                        .into()
             }]
         );
         let two = Picked {
@@ -797,8 +796,6 @@ mod tests {
         );
         assert_eq!(cut(&"字".repeat(5), 3), "字字字…");
     }
-
-    
 
     #[core::prelude::v1::test]
     fn a_table_quote() {
@@ -829,12 +826,14 @@ mod tests {
         };
         let b = table_in(Lang::En, &doc, None, &many);
         assert_eq!(b[0].title.as_deref(), Some("Atonacht · 书单 · 80 rows"));
-        assert!(b[0].text.contains("(80 rows; only the first 50 are quoted)")
-            && b[0].text.ends_with("r49")
-            && !b[0].text.contains("r50"));
+        assert!(
+            b[0].text
+                .contains("(80 rows; only the first 50 are quoted)")
+                && b[0].text.ends_with("r49")
+                && !b[0].text.contains("r50")
+        );
     }
 
-    
     #[core::prelude::v1::test]
     fn a_board_quote() {
         let doc = Doc {
@@ -865,5 +864,4 @@ mod tests {
             "These elements of the board in “草图”:\n\n> 第一\n> 第二\n>\n> 流程\n\n- text `a1`: 第一 第二\n- rectangle `b2`\n- frame `f3`: 流程\nLocation: 工作/草图 · elements a1, b2, f3"
         );
     }
-
 }

@@ -1494,7 +1494,7 @@ pub(crate) fn ask(
             many.len()
         ),
     };
-    let gap = " "; 
+    let gap = " ";
     let body = data.map_or(then.clone(), |d| format!("{d}{gap}{then}"));
     let (records, fields) = (a.records.clone(), a.fields.clone());
     let (r2, f2) = (records.clone(), fields.clone());

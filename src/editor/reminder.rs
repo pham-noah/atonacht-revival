@@ -1014,8 +1014,6 @@ mod tests {
         time_string_for(expire, timed, now, Lang::En)
     }
 
-    
-
     #[core::prelude::v1::test]
     fn english_chip_text() {
         let now = t(2026, 10, 22, 10, 0);
@@ -1048,18 +1046,6 @@ mod tests {
             "2027-01-03 09:00"
         );
     }
-
-    
-
-    
-
-    
-
-    
-
-    
-
-    
 
     #[core::prelude::v1::test]
     fn statuses() {

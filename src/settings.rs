@@ -2777,7 +2777,6 @@ impl Workspace {
             )
             .relative()
             .on_click(cx.listener(move |w, _, _, cx| {
-
                 w.pref_menu = (!open).then(|| PrefMenu {
                     id: id.into(),
                     labels: labels.clone(),
@@ -6344,10 +6343,6 @@ mod preference_tests {
         }
     }
 
-    
-
-    
-
     #[core::prelude::v1::test]
     fn language_is_english_from_any_saved_preference() {
         use super::Lang;
@@ -6374,7 +6369,14 @@ mod preference_tests {
     #[core::prelude::v1::test]
     fn system_locale_never_picks_a_language() {
         use super::lang_for_locale;
-        for tag in ["zh-TW", "zh-CN", "fr_FR.UTF-8", "tr-TR", "C.UTF-8", "en_US.UTF-8"] {
+        for tag in [
+            "zh-TW",
+            "zh-CN",
+            "fr_FR.UTF-8",
+            "tr-TR",
+            "C.UTF-8",
+            "en_US.UTF-8",
+        ] {
             assert_eq!(lang_for_locale(tag), None, "{tag}");
         }
     }

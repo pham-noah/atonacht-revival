@@ -1272,9 +1272,7 @@ impl Editor {
                     .text_size(px(14.))
                     .font_weight(FontWeight::MEDIUM)
                     .text_color(color::foreground())
-                    .child(
-                        format!("{} ({n})", tr("评论", "Comments")),
-                    ),
+                    .child(format!("{} ({n})", tr("评论", "Comments"))),
             )
             .child(
                 icon_btn("cm-fold", "chevrons-right", 0.)
@@ -1496,9 +1494,7 @@ impl Editor {
                 div()
                     .text_size(px(15.))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .child(
-                        format!("{} ({n})", tr("评论", "Comments")),
-                    ),
+                    .child(format!("{} ({n})", tr("评论", "Comments"))),
             )
             .child(
                 Button::ghost("cm-sheet-close")
