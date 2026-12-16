@@ -754,7 +754,6 @@ mod tests {
     }
 
     /// What `open_link` says, by its Chinese key.
-    
 
     /// Only Markdown is edited where it is; the list is `shown::LIBRARY_FILES`.
     #[core::prelude::v1::test]

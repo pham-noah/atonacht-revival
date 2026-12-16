@@ -1065,6 +1065,4 @@ mod tests {
         "Atonacht 只显示其中的 Markdown 文件和 Atonacht 文档，不进入依赖、构建产物和 .gitignore 忽略的文件夹；添加后，文件夹里会多一个隐藏的 .quiet 文件夹。",
         "添加",
     ];
-
-    
 }
