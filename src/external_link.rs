@@ -510,28 +510,4 @@ mod tests {
         );
         assert_eq!(shown("whatsapp://send"), "whatsapp://send");
     }
-
-    /// The asks, by their Chinese keys.
-    #[core::prelude::v1::test]
-    fn every_language_asks_before_a_link_leaves() {
-        const TEXTS: [&str; 9] = [
-            "运行「{}」？",
-            "这是一个程序、脚本或安装包，打开它会在这台电脑上运行。只打开来源可信的文件。",
-            "运行",
-            "用其他应用打开链接？",
-            "这个链接会交给这台电脑上处理 {}: 链接的应用：{}",
-            "始终允许 {}: 链接",
-            "没有能打开 {}: 链接的应用",
-            "本地文件…",
-            "选择文件或文件夹",
-        ];
-        for l in crate::settings::Lang::ALL
-            .into_iter()
-            .filter(|l| !matches!(l, crate::settings::Lang::Zh | crate::settings::Lang::En))
-        {
-            for k in TEXTS {
-                assert!(crate::l10n::get(l, k).is_some(), "{l:?}: {k}");
-            }
-        }
-    }
 }

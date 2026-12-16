@@ -85,8 +85,8 @@ Name: "{userdesktop}\Quiet"; Filename: "{app}\quiet_md.exe"; WorkingDir: "{app}"
 
 ; "Open with" for Markdown files and folders (not the default app): they are edited in place.
 [Registry]
-; 设置 › 通用's 登录时启动 Quiet (src/autostart.rs) writes this; uninstalling takes it away (none: never written here).
-Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Quiet"; Flags: uninsdeletevalue dontcreatekey; Check: not IsStage
+; 设置 › 通用's 登录时启动 Atonacht (src/autostart.rs) writes this; uninstalling takes it away (none: never written here).
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "Atonacht"; Flags: uninsdeletevalue dontcreatekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown"; ValueType: string; ValueName: ""; ValueData: "Markdown"; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\quiet_md.exe,0"; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\quiet_md.exe"" ""%1"""; Check: not IsStage

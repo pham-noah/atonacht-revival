@@ -90,10 +90,7 @@ pub fn to_html(doc: &Document, opts: &Options) -> String {
 }
 
 fn html_lang(lang: crate::settings::Lang) -> &'static str {
-    match lang {
-        crate::settings::Lang::Zh => "zh-CN",
-        l => l.code(),
-    }
+    lang.code()
 }
 
 fn first_line_rtl(text: &str) -> bool {
@@ -1313,8 +1310,6 @@ mod tests {
             "<html lang=\"{}\">",
             html_lang(crate::settings::lang())
         )));
-        assert_eq!(html_lang(crate::settings::Lang::Zh), "zh-CN");
-        assert_eq!(html_lang(crate::settings::Lang::Ar), "ar");
         assert!(h.contains("border-inline-start:"));
         assert!(h.contains("padding-inline-start:"));
         assert!(h.contains("margin-inline-end:"));

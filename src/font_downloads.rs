@@ -93,14 +93,7 @@ impl Entry {
         self.files.iter().map(|f| f.size).sum()
     }
     pub fn name(&self) -> &str {
-        if matches!(
-            crate::settings::lang(),
-            crate::settings::Lang::Zh | crate::settings::Lang::ZhTw
-        ) {
-            &self.zh
-        } else {
-            &self.en
-        }
+        &self.en
     }
 }
 

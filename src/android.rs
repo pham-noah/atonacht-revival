@@ -93,7 +93,7 @@ fn documents(env: &mut JNIEnv, activity: &JObject) {
 static DOCUMENTS: Mutex<Option<PathBuf>> = Mutex::new(None);
 
 /// `path` as someone finds it on the phone: 「文件」 › Quiet › … for the app's own storage,
-/// 内部存储 › Documents › Quiet › … for the shared folder; None for a path elsewhere.
+/// 内部存储 › Documents › Atonacht › … for the shared folder; None for a path elsewhere.
 pub fn shown(path: &std::path::Path) -> Option<String> {
     use crate::settings::tr;
     let docs = DOCUMENTS
@@ -103,11 +103,11 @@ pub fn shown(path: &std::path::Path) -> Option<String> {
     let rest = path.strip_prefix(&docs).ok()?;
     let start = if docs.starts_with("/storage/") || docs.starts_with("/sdcard") {
         tr(
-            "内部存储 › Documents › Quiet",
-            "Internal storage › Documents › Quiet",
+            "内部存储 › Documents › Atonacht",
+            "Internal storage › Documents › Atonacht",
         )
     } else {
-        tr("「文件」› Quiet", "Files › Quiet")
+        tr("「文件」› Atonacht", "Files › Atonacht")
     };
     Some(rest.components().fold(start.to_string(), |s, c| {
         format!("{s} › {}", c.as_os_str().to_string_lossy())

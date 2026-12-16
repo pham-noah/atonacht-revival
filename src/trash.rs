@@ -1204,9 +1204,9 @@ impl Workspace {
                 true,
             ),
             Confirm::Rollback(v) => (
-                crate::localized_format!("回滚到 Quiet {}？", "Roll back to Quiet {}?", v),
+                crate::localized_format!("回滚到 Atonacht {}？", "Roll back to Atonacht {}?", v),
                 format!("{} {} {}",
-                    crate::localized_format!("Quiet 会下载 {} 并重启进入这个版本，打开的文档会先保存。", "Quiet downloads {}, saves your open documents and restarts into it.", v),
+                    crate::localized_format!("Atonacht 会下载 {} 并重启进入这个版本，打开的文档会先保存。", "Atonacht downloads {}, saves your open documents and restarts into it.", v),
                     crate::settings::tr("文档、文件夹和设置都不会丢；这个版本之后才有的功能用不了，用它们记下的内容会留着。", "Your documents, folders and settings stay. Features added after it won't be there, but what you made with them stays."),
                     crate::settings::tr("自动检查更新会关闭，免得马上又升回来；想再更新时，到「设置 › 关于」打开它。", "Automatic updates are turned off so it doesn't update straight back. To update again, turn them on in Settings › About.")),
                 crate::settings::tr("回滚并重启", "Roll back and restart"),
@@ -1287,7 +1287,7 @@ impl Workspace {
             }
             Confirm::DeleteAccount(email) if crate::cloud::sync_first() => (
                 crate::settings::tr("注销账号？", "Delete your account?").to_string(),
-                crate::localized_format!("{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Quiet 的授权。这台设备上的文件仍在「文件」App 里。", "The account {} and every folder and version in the cloud are deleted right away and can’t be restored; if you signed in with Apple, Quiet’s access is revoked too. Files on this device stay in the Files app.", email),
+                crate::localized_format!("{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Atonacht 的授权。这台设备上的文件仍在「文件」App 里。", "The account {} and every folder and version in the cloud are deleted right away and can’t be restored; if you signed in with Apple, Quiet’s access is revoked too. Files on this device stay in the Files app.", email),
                 crate::settings::tr("注销账号", "Delete Account"),
                 true,
             ),
@@ -1304,7 +1304,7 @@ impl Workspace {
                 false,
             ),
             Confirm::Convert { markdown, losses, .. } => (
-                if *markdown { crate::settings::tr("转换为 Markdown？", "Convert to Markdown?") } else { crate::settings::tr("转换为 Quiet 文档？", "Convert to a Quiet document?") }.to_string(),
+                if *markdown { crate::settings::tr("转换为 Markdown？", "Convert to Markdown?") } else { crate::settings::tr("转换为 Atonacht 文档？", "Convert to a Atonacht document?") }.to_string(),
                 crate::localized_format!("转换后会丢失：{}。原文件会移到回收站，可以从那里恢复。", "Converting drops {}. The original file goes to the Trash, where you can restore it.",
                     losses.iter().map(|l| crate::docmenu::loss_label(*l)).collect::<Vec<_>>().join(crate::settings::tr("、", ", "))),
                 crate::settings::tr("转换", "Convert"),
@@ -1343,10 +1343,10 @@ impl Workspace {
             ),
             Confirm::LibraryFailed { at, why, denied } => (
                 crate::settings::tr("无法创建文档库", "Couldn't create your library").to_string(),
-                crate::localized_format!("Quiet 无法在 {} 创建文件夹（{}）。", "Quiet couldn't create a folder at {} ({}). ", at.display(), why)
+                crate::localized_format!("Atonacht 无法在 {} 创建文件夹（{}）。", "Atonacht couldn't create a folder at {} ({}). ", at.display(), why)
                     + if *denied && cfg!(target_os = "windows") { crate::settings::tr(
-                        "Windows 拒绝了写入，常见原因是 Windows 安全中心的「受控文件夹访问」（病毒和威胁防护 › 勒索软件防护）或杀毒软件。可以在那里允许 Quiet 后重新打开它，或者把文档库放到别的位置。",
-                        "Windows refused the write. This is usually Controlled folder access (Windows Security › Virus & threat protection › Ransomware protection) or an antivirus. Allow Quiet there and open it again, or keep your library somewhere else.") }
+                        "Windows 拒绝了写入，常见原因是 Windows 安全中心的「受控文件夹访问」（病毒和威胁防护 › 勒索软件防护）或杀毒软件。可以在那里允许 Atonacht 后重新打开它，或者把文档库放到别的位置。",
+                        "Windows refused the write. This is usually Controlled folder access (Windows Security › Virus & threat protection › Ransomware protection) or an antivirus. Allow Atonacht there and open it again, or keep your library somewhere else.") }
                     else if *denied { crate::settings::tr("没有写入权限。可以把文档库放到别的位置。", "There's no permission to write there. You can keep your library somewhere else.") }
                     else { crate::settings::tr("可以把文档库放到别的位置。", "You can keep your library somewhere else.") },
                 crate::settings::tr("选择其他位置…", "Choose Another Location…"),

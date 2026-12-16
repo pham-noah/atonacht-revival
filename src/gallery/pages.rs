@@ -1686,7 +1686,7 @@ fn sample(which: usize) -> Toast {
             .description("原文件夹保持原样"),
         4 => Toast::new(ToastTone::Success, "已删除「周报」").action("撤销", |_, _| {}),
         5 => Toast::new(ToastTone::Info, LONG),
-        7 => Toast::new(ToastTone::Info, "Quiet 0.2.7 已准备好，重启即可更新")
+        7 => Toast::new(ToastTone::Info, "Atonacht 0.2.7 已准备好，重启即可更新")
             .action("立即重启", |_, _| {})
             .cancel("稍后", |_, _| {})
             .lasting(),
