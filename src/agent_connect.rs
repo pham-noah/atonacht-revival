@@ -97,7 +97,7 @@ pub fn prefetch_panel_web() {
     let web = fdl_core::store::local_data_dir()
         .join("web")
         .join(env!("CARGO_PKG_VERSION"));
-    if web.join("quiet_md_bg.wasm").is_file() {
+    if web.join("atonacht_bg.wasm").is_file() {
         return;
     }
     let Some(cli) = std::env::current_exe()

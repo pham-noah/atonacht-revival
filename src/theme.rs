@@ -1031,7 +1031,7 @@ pub const SIDEBAR_MIN_CONTENT: f32 = 540.0;
 /// Left inset of the header controls that sit beside the macOS traffic lights.
 // On PC, 12pt padding + 4pt margin + half the 28pt button aligns with the sidebar icon at 30pt.
 // The web demo is framed as a macOS window, its traffic lights drawn by the page; the web client
-// (app.quiet.md) fills the browser tab and an agent's side panel (`window.QUIET_MD_EMBED`) frames
+// (app.quiet.md) fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
 // none, so there its controls sit at the left as on Windows.
 /// Whether the window has traffic lights at its top left (macOS, and the web demo's drawn ones).
 pub fn traffic_lights() -> bool {

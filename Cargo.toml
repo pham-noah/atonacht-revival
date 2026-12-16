@@ -1,5 +1,5 @@
 [package]
-name = "quiet_md"
+name = "atonacht"
 version = "0.1.4"
 edition = "2024"
 description = "A fast, local-first rich text notes app for macOS and Windows, drawn with GPUI and compatible with Feishu DocxXML"
@@ -92,7 +92,7 @@ ksni = { version = "0.3", default-features = false, features = ["async-io", "blo
 # The `quiet` command line, run from the app's own binary (src/main.rs `cli_args`): one binary in
 # the package instead of two. Linux packages still ship crates/cli's own.
 [target.'cfg(any(target_os = "macos", target_os = "windows"))'.dependencies]
-quiet_cli = { path = "crates/cli" }
+atonacht_cli = { path = "crates/cli" }
 
 [target.'cfg(target_os = "android")'.dependencies]
 gpui_android = { path = "vendor/gpui_android" }
@@ -163,7 +163,7 @@ xim-ctext = { path = "vendor/xim-ctext" }
 # with `--profile dist` into target/dist: whole-program LTO and no symbol table,
 # a third smaller than `release`. `release` stays the quick everyday build that
 # tests, the harness and the preview use. Line tables go to a separate file
-# (quiet_md.dSYM, .pdb, .dwp) that release.sh keeps beside the package, so
+# (atonacht.dSYM, .pdb, .dwp) that release.sh keeps beside the package, so
 # the raw addresses a panic logs can still be resolved (src/logging.rs).
 [profile.dist]
 inherits = "release"

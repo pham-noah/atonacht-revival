@@ -12,7 +12,7 @@ static OPENED: OnceLock<PathBuf> = OnceLock::new();
 /// `~/Library/Logs/Atonacht` on macOS, `%LOCALAPPDATA%\Atonacht\logs` on
 /// Windows; independent of where the program itself lives.
 pub fn dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("QUIET_MD_LOG_DIR") {
+    if let Some(d) = fdl_core::app_dirs::env_var_os("LOG_DIR") {
         return PathBuf::from(d);
     }
     #[cfg(target_os = "macos")]

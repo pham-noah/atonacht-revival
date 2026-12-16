@@ -47,7 +47,10 @@ pub(super) fn step(
                 .iter()
                 .flat_map(|b| &b.text.runs)
                 .filter_map(|r| r.marks.link.as_deref())
-                .find(|s| s.starts_with("quiet-wiki:") == (phase == "wiki"))
+                .find(|s| {
+                    (s.starts_with("atonacht-wiki:") || s.starts_with("quiet-wiki:"))
+                        == (phase == "wiki")
+                })
                 .unwrap()
                 .to_owned();
             // Dispatch the editor's internal navigation event. No system URL handler.

@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def main():
-    repository = os.environ.get('GITHUB_REPOSITORY', 's1dashu/quiet-md')
+    repository = os.environ.get('GITHUB_REPOSITORY', 'pham-noah/atonacht-revival')
     pages = json.loads(subprocess.check_output([
         'gh', 'api', '--paginate', '--slurp',
         f'repos/{repository}/contributors?per_page=100',
@@ -34,7 +34,7 @@ def main():
         query = dict(parse_qsl(url.query))
         query['s'] = '128'
         avatar_url = urlunsplit(url._replace(query=urlencode(query)))
-        with urlopen(Request(avatar_url, headers={'User-Agent': 'quiet-md-contributors'}), timeout=30) as response:
+        with urlopen(Request(avatar_url, headers={'User-Agent': 'atonacht-contributors'}), timeout=30) as response:
             content_type = response.headers.get_content_type()
             if content_type not in ('image/png', 'image/jpeg', 'image/webp'):
                 raise ValueError(f'Unexpected avatar content type: {content_type}')

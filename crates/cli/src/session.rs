@@ -323,7 +323,7 @@ fn lib_in<'a>(tops: &'a mut TopFolders, key: &str) -> R<&'a mut Store> {
 
 impl Session {
     /// `library`: that folder alone; else the top-level folders the app has
-    /// open here (`QUIET_MD_HOME`: that folder alone). Paths start with a top-level folder's name:
+    /// open here (`ATONACHT_HOME`: that folder alone). Paths start with a top-level folder's name:
     /// the top-level folder's name first.
     pub fn open(library: Option<&str>) -> R<Session> {
         let tops = match library {
@@ -2860,7 +2860,7 @@ impl Session {
                         .convert(&id, markdown)
                         .map_err(|e| fail("io", format!("{from}: {e:#}")))?;
                     self.refresh();
-                    report.push(json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": if markdown { "converted to Markdown" } else { "converted to a Quiet document" }, "from": from }));
+                    report.push(json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": if markdown { "converted to Markdown" } else { "converted to an Atonacht document" }, "from": from }));
                 }
             }
         }
@@ -2946,7 +2946,7 @@ impl Session {
                 json!({ "path": self.full_path(top, title), "action": "would delete for good" })
             }
             Pending::Convert { markdown, .. } => {
-                json!({ "path": "", "action": if *markdown { "would convert to Markdown" } else { "would convert to a Quiet document" } })
+                json!({ "path": "", "action": if *markdown { "would convert to Markdown" } else { "would convert to an Atonacht document" } })
             }
             Pending::Prefs(set) => {
                 json!({ "path": "preferences", "action": "would save settings", "changes": set.iter().map(|(k, v)| format!("{k} {v}")).collect::<Vec<_>>() })

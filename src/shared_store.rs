@@ -1676,7 +1676,7 @@ mod tests {
         let (ka, kb) = (tops.add(&a).unwrap(), tops.add(&b).unwrap());
         // The second's library sorts first: by itself it would keep the id.
         for (top, id) in [(&a, "ffffffff-sorts-last"), (&b, "00000000-sorts-first")] {
-            let f = top.join(".quiet").join("format.json");
+            let f = top.join(fdl_core::store::INTERNAL).join("format.json");
             let mut v: serde_json::Value =
                 serde_json::from_slice(&fdl_core::vfs::read(&f).unwrap()).unwrap();
             v["id"] = id.into();

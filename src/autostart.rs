@@ -184,7 +184,7 @@ mod imp {
         Some(
             dirs::config_dir()?
                 .join("autostart")
-                .join("com.s1dashu.quietmd.desktop"),
+                .join("com.phamnoah.atonacht.desktop"),
         )
     }
 
@@ -228,7 +228,7 @@ mod imp {
             })
             .collect();
         let text = format!(
-            "[Desktop Entry]\nType=Application\nName=Quiet\nExec=\"{quoted}\" {}\nIcon=com.s1dashu.quietmd\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
+            "[Desktop Entry]\nType=Application\nName=Atonacht\nExec=\"{quoted}\" {}\nIcon=com.phamnoah.atonacht\nTerminal=false\nX-GNOME-Autostart-enabled=true\n",
             super::BACKGROUND
         );
         std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;

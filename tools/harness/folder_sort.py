@@ -69,8 +69,8 @@ def run(name, script):
     (work / "home").mkdir(exist_ok=True)
     s = work / f"{name}.txt"
     s.write_text("resize 1300 850\nwait 400\nmove 700 500\nwait 1500\n" + script + PROBE, encoding="utf-8")
-    exe = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / ("quiet_md.exe" if os.name == "nt" else "quiet_md"))
-    env = dict(os.environ, HOME=str(work / "home"), QUIET_MD_HOME=str(work / "lib"), FDL_SCRIPT=str(s),
+    exe = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / ("atonacht.exe" if os.name == "nt" else "atonacht"))
+    env = dict(os.environ, HOME=str(work / "home"), ATONACHT_HOME=str(work / "lib"), FDL_SCRIPT=str(s),
                FDL_SHOTS=str(out), FDL_NOBLINK="1", FDL_ANIMATE="1")
     code = subprocess.run([exe], env=env, cwd=out, stdout=open(out / "log", "w"), stderr=subprocess.STDOUT, timeout=300).returncode
     log = (out / "log").read_text(errors="replace")

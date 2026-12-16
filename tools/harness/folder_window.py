@@ -35,8 +35,8 @@ def run(name, script, lang="en", look="light"):
     (lib / "Beta.xml").write_text("<title>Beta</title>\n<p>Beta text</p>\n")
     (out / "home").mkdir()
     (out / "s.txt").write_text("resize 1100 760\nwait 300\nmove 1050 700\nwait 1200\n" + script + "\nquit\n")
-    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "quiet_md")
-    env = {"HOME": str(out / "home"), "QUIET_MD_HOME": str(lib), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out),
+    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "atonacht")
+    env = {"HOME": str(out / "home"), "ATONACHT_HOME": str(lib), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out),
            "PATH": "/usr/bin:/bin", "FDL_NOBLINK": "1"}
     if "TMPDIR" in os.environ: env["TMPDIR"] = os.environ["TMPDIR"]
     code = subprocess.run(binary, env=env, cwd=out, stdout=open(out / "log", "w"), stderr=subprocess.STDOUT, timeout=180).returncode

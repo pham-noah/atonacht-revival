@@ -376,16 +376,6 @@ fn finish(
     entries
 }
 
-/// What this module says, by its Chinese key (each language's table has them).
-#[cfg(test)]
-const TEXTS: [&str; 5] = [
-    "马上就好…",
-    "正在载入文档库",
-    "正在载入 {} / {} 篇",
-    "已读取 {} 篇",
-    "文档库还在载入，稍后再试",
-];
-
 /// 3,214 with the language's thousands mark.
 pub fn grouped(n: usize) -> String {
     let mark = ",";
@@ -625,9 +615,8 @@ static GRAIN: std::sync::LazyLock<std::sync::Arc<RenderImage>> = std::sync::Lazy
 
 #[cfg(test)]
 mod tests {
-    use crate::settings::Lang;
     // Not `super::*`: gpui's `test` attribute would stand in for the standard one.
-    use super::{FADE_OUT, Phase, SHOW_AFTER, Store, TEXTS, grouped, progress_line};
+    use super::{FADE_OUT, Phase, SHOW_AFTER, Store, grouped, progress_line};
     use std::time::Duration;
     use web_time::Instant;
 

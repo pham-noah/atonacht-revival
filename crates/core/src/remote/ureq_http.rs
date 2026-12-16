@@ -271,7 +271,7 @@ impl UreqHttp {
             e => e,
         });
         // `QUIET_CLOUD_TRACE=1`: each request and how long it took, on stderr.
-        if std::env::var_os("QUIET_CLOUD_TRACE").is_some() {
+        if crate::app_dirs::env_var_os("CLOUD_TRACE").is_some() {
             let what = match &r {
                 Ok(x) => x.status.to_string(),
                 Err(e) => e.to_string(),

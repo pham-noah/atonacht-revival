@@ -99,19 +99,24 @@ pub fn synced(path: &str) -> bool {
     {
         return false;
     }
+    // The internal folder was `.quiet` before the Atonacht rename; match either spelling.
+    let parts: Vec<&str> = parts
+        .iter()
+        .map(|p| if *p == ".quiet" { ".atonacht" } else { p })
+        .collect();
     match parts[..] {
         [".gitignore"] => true,
-        [".quiet", "format.json"] => true,
+        [".atonacht", "format.json"] => true,
         // FORMAT 5's whole file per device; FORMAT 6's shards in a folder per
         // device. Not a conversion's `<id>.tmp/` or the `<id>.json.single` it keeps.
-        [".quiet", "meta", file] => file.ends_with(".json"),
-        [".quiet", "meta", dev, file] => !dev.ends_with(".tmp") && file.ends_with(".json"),
+        [".atonacht", "meta", file] => file.ends_with(".json"),
+        [".atonacht", "meta", dev, file] => !dev.ends_with(".tmp") && file.ends_with(".json"),
         // Markdown pages' 评论, a folder per device (comments.md 3).
-        [".quiet", "comments", dev, file] => !dev.ends_with(".tmp") && file.ends_with(".json"),
+        [".atonacht", "comments", dev, file] => !dev.ends_with(".tmp") && file.ends_with(".json"),
         // FORMAT 5's shared trash index and the copy FORMAT 6 keeps of it are this computer's.
-        [".quiet", "trash", "index.json" | "index.json.v5"] => false,
-        [".quiet", "trash" | "themes", _, ..] => true,
-        [".quiet", ..] => false,
+        [".atonacht", "trash", "index.json" | "index.json.v5"] => false,
+        [".atonacht", "trash" | "themes", _, ..] => true,
+        [".atonacht", ..] => false,
         [".assets", "thumbs", ..] => false,
         [".assets", _, ..] => true,
         [.., ".obsidian", "app.json"] => !parts[..parts.len() - 2]
@@ -131,7 +136,9 @@ pub fn synced(path: &str) -> bool {
 /// no such file ([`Dir`] lists one for each empty folder, writing it makes the folder, removing it
 /// takes the folder away if it is still empty); builds before it skip the name (a dot), leaving
 /// the remote's as it is.
-pub const FOLDER_MARK: &str = ".quiet-folder";
+pub const FOLDER_MARK: &str = ".atonacht-folder";
+/// The empty-folder mark before the Atonacht rename; recognised on read.
+pub const LEGACY_FOLDER_MARK: &str = ".quiet-folder";
 
 /// Where `path` comes in a first download (`round`'s order, which the browser's fetching ahead
 /// follows): the library's own records first, then pages and tables, pictures and attachments
@@ -139,14 +146,15 @@ pub const FOLDER_MARK: &str = ".quiet-folder";
 pub fn take_order(path: &str) -> (bool, bool, bool) {
     (
         marked_folder(path).is_some(),
-        !path.starts_with(".quiet/"),
+        !path.starts_with(".atonacht/") && !path.starts_with(".quiet/"),
         attachment(path),
     )
 }
 
 /// The folder `path` marks ([`FOLDER_MARK`]), if it is one's mark.
 pub fn marked_folder(path: &str) -> Option<&str> {
-    path.strip_suffix(FOLDER_MARK)?
+    path.strip_suffix(FOLDER_MARK)
+        .or_else(|| path.strip_suffix(LEGACY_FOLDER_MARK))?
         .strip_suffix('/')
         .filter(|d| !d.is_empty())
 }
@@ -159,17 +167,22 @@ fn litter(name: &str) -> bool {
 /// Quiet's own bookkeeping, there as soon as a device opens a library: its marker and the
 /// devices' metadata (not the trash, nor themes: someone put those there).
 fn own_only(path: &str) -> bool {
-    path == FORMAT_FILE || path.starts_with(".quiet/meta/")
+    path == FORMAT_FILE
+        || path == LEGACY_FORMAT_FILE
+        || path.starts_with(".atonacht/meta/")
+        || path.starts_with(".quiet/meta/")
 }
 
 /// The library's marker: its layout version and its id, one library-wide value each; the one file
 /// of `.quiet/` every device has.
-pub const FORMAT_FILE: &str = ".quiet/format.json";
+pub const FORMAT_FILE: &str = ".atonacht/format.json";
+/// The marker path before the Atonacht rename; recognised on read.
+pub const LEGACY_FORMAT_FILE: &str = ".quiet/format.json";
 
 /// Whether two sides' `path` come together on their own, never as a conflict: the marker
 /// ([`merge_format`]). Records of one from builds before that are dropped (`conflict`).
 pub fn merges_itself(path: &str) -> bool {
-    path == FORMAT_FILE
+    path == FORMAT_FILE || path == LEGACY_FORMAT_FILE
 }
 
 /// The marker both sides changed: always the library's id (a folder Quiet opened while it was
@@ -203,11 +216,20 @@ fn merge_format(ours: &[u8], theirs: &[u8]) -> Vec<u8> {
 /// A folder nothing under which is synced, so a scan need not go in.
 fn skipped_dir(path: &str) -> bool {
     let parts: Vec<&str> = path.split('/').collect();
+    let first = parts.first().copied().unwrap_or("");
+    let internal = first == ".quiet" || first == ".atonacht";
+    if internal
+        && parts.get(2).is_some_and(|d| d.ends_with(".tmp"))
+        && parts.get(1) == Some(&"meta")
+    {
+        return true;
+    }
     match parts[..] {
-        [".quiet", "meta", dev, ..] if dev.ends_with(".tmp") => true,
-        [".quiet"] | [".assets"] | [".quiet", "meta" | "trash" | "themes" | "comments", ..] => {
-            false
-        }
+        [".atonacht"]
+        | [".quiet"]
+        | [".assets"]
+        | [".atonacht", "meta" | "trash" | "themes" | "comments", ..]
+        | [".quiet", "meta" | "trash" | "themes" | "comments", ..] => false,
         [".assets", "thumbs", ..] => true,
         [".assets", ..] => false,
         // An Obsidian vault's settings, for its `app.json` alone.
@@ -257,6 +279,24 @@ const OLD_GITIGNORE_END: &str = "# <<< Quiet.md";
 /// What a clone of the repository should leave alone (2.4); mostly older
 /// layouts' local files, since FORMAT 5 keeps them outside the library.
 const GITIGNORE: &[&str] = &[
+    ".atonacht/.lock",
+    ".atonacht/index.json",
+    ".atonacht/index.json.bak",
+    ".atonacht/*.corrupt-*",
+    ".atonacht/settings.json",
+    ".atonacht/history/",
+    ".atonacht/history-trash/",
+    ".atonacht/before-folders-*/",
+    ".atonacht/trash/index.json",
+    ".atonacht/trash/index.json.v5",
+    ".assets/thumbs/",
+    ".atonacht/meta/*.json.single",
+    ".atonacht/meta/*.tmp/",
+    ".atonacht/moving/",
+    ".atonacht/removed-assets/",
+    ".atonacht/migration.json",
+    ".atonacht/migration.json.rejected",
+    // Legacy internal folder (pre-rename builds still write these paths in old libraries).
     ".quiet/.lock",
     ".quiet/index.json",
     ".quiet/index.json.bak",
@@ -267,7 +307,6 @@ const GITIGNORE: &[&str] = &[
     ".quiet/before-folders-*/",
     ".quiet/trash/index.json",
     ".quiet/trash/index.json.v5",
-    ".assets/thumbs/",
     ".quiet/meta/*.json.single",
     ".quiet/meta/*.tmp/",
     ".quiet/moving/",
@@ -283,15 +322,21 @@ const GITIGNORE: &[&str] = &[
 /// `.quiet/.gitignore`, written once when a library is made: `GITIGNORE`'s
 /// rules for `.quiet/` and for any folder, so a vault already in git (an
 /// Obsidian one) keeps the app's local files out without a rule of its own.
-pub fn quiet_gitignore() -> String {
+pub fn atonacht_gitignore() -> String {
     let rules = GITIGNORE.iter().filter_map(|r| {
-        r.strip_prefix(".quiet/")
+        r.strip_prefix(".atonacht/")
+            .or_else(|| r.strip_prefix(".quiet/"))
             .or((!r.contains('/')).then_some(*r))
     });
     format!(
         "# Atonacht：本机文件，不进 git\n{}\n",
         rules.collect::<Vec<_>>().join("\n")
     )
+}
+
+/// Legacy name for [`atonacht_gitignore`].
+pub fn quiet_gitignore() -> String {
+    atonacht_gitignore()
 }
 
 /// `.gitignore` with Atonacht's marked part put in or brought up to date;
@@ -1219,13 +1264,17 @@ fn round(
     let own = |p: &str| {
         o.own.is_some_and(|id| {
             !id.is_empty()
-                && (p
-                    .strip_prefix(".quiet/meta/")
-                    .and_then(|r| r.strip_prefix(id))
-                    .is_some_and(|r| r.starts_with('/') || r == ".json")
-                    || p.strip_prefix(".quiet/comments/")
+                && ([".atonacht/meta/", ".quiet/meta/"].iter().any(|pre| {
+                    p.strip_prefix(pre)
                         .and_then(|r| r.strip_prefix(id))
-                        .is_some_and(|r| r.starts_with('/')))
+                        .is_some_and(|r| r.starts_with('/') || r == ".json")
+                }) || [".atonacht/comments/", ".quiet/comments/"]
+                    .iter()
+                    .any(|pre| {
+                        p.strip_prefix(pre)
+                            .and_then(|r| r.strip_prefix(id))
+                            .is_some_and(|r| r.starts_with('/'))
+                    }))
         })
     };
     let mut acts = vec![];
@@ -1236,7 +1285,9 @@ fn round(
         }
         // Joining a library (nothing synced yet), its marker is the library's, not the one
         // Quiet just wrote in the folder it was downloaded into (a conflict nobody can act on).
-        else if l == b || (b.is_none() && r.is_some() && p == FORMAT_FILE) {
+        else if l == b
+            || (b.is_none() && r.is_some() && (p == FORMAT_FILE || p == LEGACY_FORMAT_FILE))
+        {
             Act::Take(r.cloned())
         }
         // Unchanged there; or this device's own metadata, changed here: only it writes that, so ours is the latest.
@@ -1445,6 +1496,7 @@ fn round(
                 if let Some(name) = o.both_kept
                     && first
                     && !base.contains_key(&p)
+                    && !p.starts_with(".atonacht/")
                     && !p.starts_with(".quiet/")
                     && !merges_itself(&p)
                 {

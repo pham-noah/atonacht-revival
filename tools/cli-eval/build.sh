@@ -8,7 +8,7 @@ Q=${QUIET_BIN:-$PWD/target/release/quiet}
 out=$1
 [ -n "$out" ] && [ ! -e "$out" ] || { echo "usage: $0 <new folder>" >&2; exit 2; }
 cp -R shared-mock/library "$out"
-export QUIET_MD_HOME="$out"
+export ATONACHT_HOME="$out"
 $Q mkdir 会议 >/dev/null
 $Q mkdir 项目 >/dev/null
 $Q new '2026-11-03 周会' --in 会议 --markdown --md '# 议题

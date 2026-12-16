@@ -473,7 +473,7 @@ mod tests {
             assert!(!super::pristine(&root), "added");
             fdl_core::vfs::remove_file(root.join("我的笔记.md")).unwrap();
             // A page the user wrote and deleted.
-            fdl_core::vfs::create_dir_all(root.join(".quiet/trash/x")).unwrap();
+            fdl_core::vfs::create_dir_all(root.join(".atonacht/trash/x")).unwrap();
             assert!(!super::pristine(&root), "trash");
             fdl_core::vfs::remove_dir_all(&root).unwrap();
         }
@@ -519,7 +519,7 @@ mod tests {
         for files in [super::FILES, super::zh::FILES] {
             let (_, marker) = files
                 .iter()
-                .find(|(n, _)| *n == ".quiet/format.json")
+                .find(|(n, _)| *n == ".atonacht/format.json")
                 .unwrap();
             let marker: serde_json::Value = serde_json::from_slice(marker).unwrap();
             assert_eq!(
@@ -534,11 +534,11 @@ mod tests {
             let meta: Vec<&str> = files
                 .iter()
                 .map(|(n, _)| *n)
-                .filter(|n| n.starts_with(".quiet/") && *n != ".quiet/format.json")
+                .filter(|n| n.starts_with(".atonacht/") && *n != ".atonacht/format.json")
                 .collect();
             assert!(
                 meta.iter()
-                    .all(|n| n.starts_with(&format!(".quiet/meta/{}/", super::BUNDLED_DEVICE))),
+                    .all(|n| n.starts_with(&format!(".atonacht/meta/{}/", super::BUNDLED_DEVICE))),
                 "{meta:?}"
             );
             assert!(meta.len() > 1);
@@ -760,7 +760,7 @@ mod tests {
             let mut v = vec![];
             for (_, json) in files
                 .iter()
-                .filter(|(n, _)| n.starts_with(".quiet/meta/") && !n.ends_with("/device.json"))
+                .filter(|(n, _)| n.starts_with(".atonacht/meta/") && !n.ends_with("/device.json"))
             {
                 let shard: serde_json::Value = serde_json::from_slice(json).unwrap();
                 for (id, fields) in shard["items"].as_object().unwrap() {

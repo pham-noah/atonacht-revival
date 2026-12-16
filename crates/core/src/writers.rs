@@ -179,8 +179,7 @@ fn now_ms() -> u64 {
 pub fn batch() -> String {
     static B: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     B.get_or_init(|| {
-        std::env::var("QUIET_BATCH")
-            .ok()
+        crate::app_dirs::env_var("BATCH")
             .filter(|b| !b.trim().is_empty())
             .unwrap_or_else(|| uuid::Uuid::new_v4().simple().to_string()[..12].to_string())
     })

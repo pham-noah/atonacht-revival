@@ -88,7 +88,7 @@ pub struct E2ee {
     #[serde(default)]
     pub remind: bool,
     /// This device's own request to be let in, while it waits (a pairing id): a phone with the keys
-    /// scans `quietmd://allow?p=<id>` to answer it (the web client shows the code).
+    /// scans `atonacht://allow?p=<id>` to answer it (the web client shows the code).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub request: Option<String>,
     /// The account has no device with the keys yet, and this one won't be the first (the web
@@ -145,7 +145,7 @@ pub enum Pairing {
     Allowing { digits: Option<String> },
     /// This device asking to be let in.
     Asking { digits: Option<String> },
-    /// Showing a QR code (`quietmd://pair?…`) for a new device to scan.
+    /// Showing a QR code (`atonacht://pair?…`) for a new device to scan.
     Showing {
         code: String,
         digits: Option<String>,
@@ -222,7 +222,7 @@ pub struct OwnServer {
 pub enum Setup {
     /// A server of one's own picked on the Sync page, none connected yet: connect to one or deploy one.
     Choose,
-    /// A connection link that came from outside (a QR code scanned, a `quietmd://` link): connect to
+    /// A connection link that came from outside (a QR code scanned, a `atonacht://` link): connect to
     /// its server? Asked, never done on its own.
     Offer { link: String },
     /// Cloudflare's token page is open: waiting for the token copied there (the app takes it from the

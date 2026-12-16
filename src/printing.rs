@@ -285,7 +285,7 @@ pub(crate) mod native {
         };
         let temp = |s: &str| {
             fdl_core::vfs::temp_dir().join(format!(
-                "quiet-md-print-{}-{s}.pdf",
+                "atonacht-print-{}-{s}.pdf",
                 fdl_core::vfs::process_id()
             ))
         };
@@ -765,7 +765,7 @@ pub(crate) mod webview2 {
             Job::Pdf(_) => None,
         };
         let page = fdl_core::vfs::temp_dir().join(format!(
-            "quiet-md-print-{}.html",
+            "atonacht-print-{}.html",
             fdl_core::vfs::process_id()
         ));
         std::fs::write(&page, html).map_err(|_| fail())?;

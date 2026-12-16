@@ -2172,7 +2172,8 @@ impl Workspace {
         use crate::model::*;
         let root = crate::store::Store::active_dir();
         assert!(
-            std::env::var_os("FDL_SCRIPT").is_some() && std::env::var_os("QUIET_MD_HOME").is_some()
+            std::env::var_os("FDL_SCRIPT").is_some()
+                && fdl_core::app_dirs::env_var_os("HOME").is_some()
         );
         fdl_core::vfs::create_dir_all(root.join("assets")).unwrap();
         fdl_core::vfs::write(root.join("assets/report.pdf"), b"attachment-content").unwrap();

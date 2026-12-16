@@ -36,9 +36,9 @@
 //! asks for no newer version, or names a version the manifest does not offer
 //! yet forces nothing. Copies before this one never read the file.
 //!
-//! `QUIET_MD_UPDATE_URL` points the check at another folder (testing; it also
+//! `ATONACHT_UPDATE_URL` points the check at another folder (testing; it also
 //! enables the check in unsigned builds, and allows http and any host). The public key can be replaced at
-//! build time with `QUIET_MD_UPDATE_PUBKEY`.
+//! build time with `ATONACHT_UPDATE_PUBKEY`.
 
 use crate::settings::tr;
 use gpui::{prelude::FluentBuilder, *};
@@ -53,7 +53,7 @@ const BASE: &str = "https://github.com/pham-noah/atonacht-revival/releases/lates
 /// host is refused. Every GitHub release asset shares this prefix, whatever
 /// tag it hangs from.
 const PACKAGES: &str = "https://github.com/pham-noah/atonacht-revival/releases/download/";
-const KEY: &str = match option_env!("QUIET_MD_UPDATE_PUBKEY") {
+const KEY: &str = match option_env!("ATONACHT_UPDATE_PUBKEY") {
     Some(k) => k,
     None => include_str!("../packaging/update-key.pub"),
 };
@@ -124,13 +124,13 @@ fn every(front: bool) -> Duration {
 /// A window coming forward looks again once the last look is this old.
 const STALE: Duration = EVERY;
 const LOOK_EVERY: Duration = Duration::from_secs(300);
-/// For a test against a local server (`QUIET_MD_UPDATE_URL`): `QUIET_MD_UPDATE_EVERY=60` makes the
+/// For a test against a local server (`ATONACHT_UPDATE_URL`): `ATONACHT_UPDATE_EVERY=60` makes the
 /// hour 60s, the background's 6h 6 minutes, a look every 5s; read once.
 fn scaled(d: Duration) -> Duration {
     static SECS: std::sync::OnceLock<Option<u64>> = std::sync::OnceLock::new();
     let secs = *SECS.get_or_init(|| {
         override_url()
-            .and(std::env::var("QUIET_MD_UPDATE_EVERY").ok()?.parse().ok())
+            .and(fdl_core::app_dirs::env_var("UPDATE_EVERY")?.parse().ok())
             .filter(|n| *n > 0)
     });
     secs.map_or(d, |n| d.mul_f64(n as f64 / 3600.))
@@ -1164,11 +1164,10 @@ pub(crate) fn redirect(url: String, dir: PathBuf) {
 }
 
 fn override_url() -> Option<String> {
-    REDIRECT.get().map(|r| r.0.clone()).or_else(|| {
-        std::env::var("QUIET_MD_UPDATE_URL")
-            .ok()
-            .filter(|u| !u.is_empty())
-    })
+    REDIRECT
+        .get()
+        .map(|r| r.0.clone())
+        .or_else(|| fdl_core::app_dirs::env_var("UPDATE_URL").filter(|u| !u.is_empty()))
 }
 
 fn public_key() -> Option<minisign_verify::PublicKey> {
@@ -1314,7 +1313,7 @@ fn updates_dir() -> PathBuf {
     }
     let base = fdl_core::app_dirs::cache().unwrap_or_else(fdl_core::vfs::temp_dir);
     if cfg!(target_os = "macos") {
-        base.join("com.s1dashu.quietmd").join("updates")
+        base.join("com.phamnoah.atonacht").join("updates")
     } else {
         base.join("quiet.md").join("updates")
     }
@@ -1384,7 +1383,7 @@ fn stage(m: &Manifest, download: bool) -> Result<PathBuf, String> {
                 .arg(&unpacked))
             .map_err(|e| failed(&e))?;
             // Quiet.app from 0.2.1 on; the zip keeps the old quiet.md.app so 0.2.0 and earlier still update.
-            let app = ["Quiet.app", "quiet.md.app"]
+            let app = ["Atonacht.app", "Quiet.app", "quiet.md.app"]
                 .map(|n| unpacked.join(n))
                 .into_iter()
                 .find(|a| a.is_dir())
@@ -1398,7 +1397,7 @@ fn stage(m: &Manifest, download: bool) -> Result<PathBuf, String> {
             if team(&app) != mine || mine.is_none() && override_url().is_none() {
                 return Err(failed("team"));
             }
-            warm(&app.join("Contents/MacOS/quiet_md"));
+            warm(&app.join("Contents/MacOS/atonacht"));
             Ok(app)
         })();
         if app.is_err() {
@@ -1456,7 +1455,7 @@ fn unpack_setup(setup: &Path, dir: &Path, version: &str) {
         .stderr(Stdio::null())
         .status();
     let done = ran.as_ref().is_ok_and(|s| s.success())
-        && part.join("quiet_md.exe").is_file()
+        && part.join("atonacht.exe").is_file()
         && part.join("registration").is_file()
         && std::fs::rename(&part, &files).is_ok()
         && std::fs::write(dir.join("files.ok"), version).is_ok();
@@ -1473,7 +1472,7 @@ fn unpack_setup(setup: &Path, dir: &Path, version: &str) {
             t.elapsed().as_secs_f32()
         ))
     }
-    warm(&files.join("quiet_md.exe"));
+    warm(&files.join("atonacht.exe"));
 }
 
 /// Runs the unpacked program once (`quiet --version`), now, in the background: the first run of
@@ -2049,7 +2048,7 @@ fn developer_id(app: &Path) -> bool {
 /// new one cannot move in) and opens whichever is in place. The new bundle goes
 /// in at `dest`: the running one's path, or Quiet.app beside an old quiet.md.app
 /// (the app's name before 0.2.1). `open` starts apps without the caller's
-/// environment, so a copy run with its own library (`QUIET_MD_HOME`) or update
+/// environment, so a copy run with its own library (`ATONACHT_HOME`) or update
 /// folder gets them back through `--env` ([`relaunch_args`]). The wait is a read of
 /// [`exit_pipe`]: it ends the moment this process does.
 #[cfg(target_os = "macos")]
@@ -2103,13 +2102,13 @@ fn tidy_renamed() {
         .arg(old.join("Contents/Info.plist"))
         .output();
     if !id.is_ok_and(|o| {
-        o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "com.s1dashu.quietmd"
+        o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "com.phamnoah.atonacht"
     }) {
         return;
     }
     let running = Command::new("/usr/bin/pgrep")
         .arg("-f")
-        .arg(old.join("Contents/MacOS/quiet_md"))
+        .arg(old.join("Contents/MacOS/atonacht"))
         .stdout(Stdio::null())
         .status();
     if running.is_ok_and(|s| s.success()) {
@@ -2161,7 +2160,8 @@ fn relaunch_args() -> Vec<String> {
     let scripted = cfg!(feature = "devtools") && crate::devtools::scripted();
     let mut args: Vec<String> = std::env::vars()
         .filter(|(k, _)| {
-            k.starts_with("QUIET_") || scripted && (k.starts_with("FDL_") || k == "HOME")
+            (k.starts_with("ATONACHT_") || k.starts_with("QUIET_"))
+                || scripted && (k.starts_with("FDL_") || k == "HOME")
         })
         .flat_map(|(k, v)| ["--env".to_string(), format!("{k}={v}")])
         .collect();
@@ -2233,9 +2233,7 @@ fn start_installer(setup: &Path) -> Result<(), String> {
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default();
-    let swap = std::env::var("QUIET_MD_UPDATE_SWAP")
-        .ok()
-        .is_none_or(|v| v != "0");
+    let swap = fdl_core::app_dirs::env_var("UPDATE_SWAP").is_none_or(|v| v != "0");
     let files = if swap && dir.join("files.ok").is_file() && dir.join("files").is_dir() {
         dir.join("files")
     } else {
@@ -2258,7 +2256,7 @@ fn start_installer(setup: &Path) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-/// Windows: `quiet_md.exe --update-swap <pid> <setup> <files> <app> <version>`, the restart's
+/// Windows: `atonacht.exe --update-swap <pid> <setup> <files> <app> <version>`, the restart's
 /// helper. Settles whether the staged files (`unpack_setup`) can go in while the old copy quits,
 /// waits for it, moves them into the install folder and the old ones aside into
 /// `.update-old-<pid>` (renaming a running program is allowed, this one included), starts the new
@@ -2266,7 +2264,7 @@ fn start_installer(setup: &Path) -> Result<(), String> {
 /// own record still holds, as the files are the same ones. Only when both installs agree on what
 /// they register (`registration`, packaging/windows/quiet-md.iss) and the new one adds nothing;
 /// anything that fails puts back what moved and runs the installer silently as before
-/// (`/UPDATE=1` starts the app again). `QUIET_MD_UPDATE_SWAP=0` always runs it (testing).
+/// (`/UPDATE=1` starts the app again). `ATONACHT_UPDATE_SWAP=0` always runs it (testing).
 #[cfg(target_os = "windows")]
 pub fn swap_main(args: &[std::ffi::OsString]) -> i32 {
     let [pid, setup, files, app, version] = args else {
@@ -2357,7 +2355,7 @@ pub fn swap_main(args: &[std::ffi::OsString]) -> i32 {
         installer();
         return 0;
     }
-    if let Err(e) = Command::new(app.join("quiet_md.exe"))
+    if let Err(e) = Command::new(app.join("atonacht.exe"))
         .current_dir(&app)
         .spawn()
     {
@@ -2497,7 +2495,7 @@ fn appimage() -> Option<PathBuf> {
         .canonicalize()
         .ok()?;
     let exe = std::env::current_exe().ok()?.canonicalize().ok()?;
-    let payload = appdir.join("usr/bin/quiet_md").canonicalize().ok()?;
+    let payload = appdir.join("usr/bin/atonacht").canonicalize().ok()?;
     (image.is_file() && exe == payload && !image.starts_with(&appdir)).then_some(image)
 }
 
@@ -2543,7 +2541,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
     let parent = app.parent().ok_or("parent")?;
     let metadata = std::fs::metadata(&app).map_err(|e| e.to_string())?;
     let identity = format!("{}:{}", metadata.dev(), metadata.ino());
-    let stage = parent.join(format!(".quiet-md-update-{}", uuid::Uuid::new_v4()));
+    let stage = parent.join(format!(".atonacht-update-{}", uuid::Uuid::new_v4()));
     std::fs::create_dir(&stage).map_err(|e| {
         crate::localized_format!(
             "无法在 {} 准备更新，请确认目录可写：{}",

@@ -40,7 +40,7 @@ def run(name, files, steps, prefs=None):
     script.write_text(OPEN + steps + "\nwait 1500\nquit\n")
     out = work / name
     r = subprocess.run([sys.executable, str(here / "run.py"), str(script), str(source), str(out)], env=dict(os.environ, FDL_NOBLINK="1"), timeout=240)
-    left = subprocess.run(["pgrep", "-fl", "quiet_md"], capture_output=True, text=True).stdout
+    left = subprocess.run(["pgrep", "-fl", "atonacht"], capture_output=True, text=True).stdout
     assert str(out / "lib") not in left, f"still running: {left}"
     assert r.returncode == 0, f"the run {name} failed; see {out / 'log'}"
     return out

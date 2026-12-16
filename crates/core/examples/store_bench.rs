@@ -2,7 +2,7 @@
 //! docs/PERFORMANCE.md ("Large libraries"), and the bytes of device
 //! metadata (`.quiet/meta/`) each save writes. Give it a copy: it writes there.
 //!
-//!     QUIET_MD_HOME=<lib> cargo run --release -p fdl_core --example store_bench <lib> [n]
+//!     ATONACHT_HOME=<lib> cargo run --release -p fdl_core --example store_bench <lib> [n]
 use fdl_core::store::Store;
 use std::time::Instant;
 

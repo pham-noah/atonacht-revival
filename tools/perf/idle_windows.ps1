@@ -2,14 +2,14 @@
 # tools/perf/idle_compare.py; run it in the interactive session (a scheduled task with an
 # Interactive principal: a window started from ssh lands in session 0 and is never shown).
 #
-#   powershell -File idle_windows.ps1 -Exe <quiet_md.exe> -Doc <file.md> -Out <dir> [-Tag t]
+#   powershell -File idle_windows.ps1 -Exe <atonacht.exe> -Doc <file.md> -Out <dir> [-Tag t]
 #       [-Scenes front,back,min] [-Seconds 60] [-Settle 20]
 #
 #   front  the window in front and active, left alone (a caret blinks)
 #   back   the window shown, another in front (the shell's desktop takes the foreground)
 #   min    the window minimised
 #
-# Each scene starts the app afresh on a temporary library (QUIET_MD_HOME) holding a copy of -Doc,
+# Each scene starts the app afresh on a temporary library (ATONACHT_HOME) holding a copy of -Doc,
 # update checks and telemetry off, and appends one CSV row to <Out>\idle.csv:
 #   tag,scene,seconds,cpu (% of one core),switches (context switches per second, all threads)
 # Context switches stand in for macOS's wakeups: each one is a thread that woke up.
@@ -41,7 +41,7 @@ foreach ($scene in $Scenes) {
     New-Item -ItemType Directory -Force "$lib\.quiet" | Out-Null
     Copy-Item $Doc $lib
     '{"seen_version":"9.9.9","auto_update":false}' | Out-File -Encoding ascii "$lib\.quiet\preferences.json"
-    $env:QUIET_MD_HOME = $lib; $env:QUIET_NO_TELEMETRY = '1'; $env:DO_NOT_TRACK = '1'
+    $env:ATONACHT_HOME = $lib; $env:QUIET_NO_TELEMETRY = '1'; $env:DO_NOT_TRACK = '1'
     $p = Start-Process $Exe -ArgumentList @("`"$lib\$(Split-Path $Doc -Leaf)`"") -PassThru -RedirectStandardError "$Out\$Tag-$scene-stderr.txt" -RedirectStandardOutput "$Out\$Tag-$scene-stdout.txt"
     $h = [IntPtr]::Zero
     for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $p.Refresh(); $h = $p.MainWindowHandle }

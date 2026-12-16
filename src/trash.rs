@@ -1287,7 +1287,7 @@ impl Workspace {
             }
             Confirm::DeleteAccount(email) if crate::cloud::sync_first() => (
                 crate::settings::tr("注销账号？", "Delete your account?").to_string(),
-                crate::localized_format!("{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Atonacht 的授权。这台设备上的文件仍在「文件」App 里。", "The account {} and every folder and version in the cloud are deleted right away and can’t be restored; if you signed in with Apple, Quiet’s access is revoked too. Files on this device stay in the Files app.", email),
+                crate::localized_format!("{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Atonacht 的授权。这台设备上的文件仍在「文件」App 里。", "The account {} and every folder and version in the cloud are deleted right away and can’t be restored; if you signed in with Apple, Atonacht’s access is revoked too. Files on this device stay in the Files app.", email),
                 crate::settings::tr("注销账号", "Delete Account"),
                 true,
             ),

@@ -1607,7 +1607,7 @@ pub(crate) fn loss_label(l: crate::markdown::Loss) -> &'static str {
         SubPages => tr("子页面列表", "subpage lists"),
         Unknown => tr(
             "无法识别的内容（如书签、电子表格）",
-            "content Quiet doesn't recognize (bookmarks, sheets …)",
+            "content Atonacht doesn't recognize (bookmarks, sheets …)",
         ),
         FrontMatter => tr(
             "文件开头的 YAML 信息（front matter）",

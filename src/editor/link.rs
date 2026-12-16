@@ -1187,7 +1187,7 @@ impl Editor {
                         cx,
                     ),
                 }
-            } else if url.starts_with("quiet-wiki:")
+            } else if crate::markdown::is_wiki_link(&url)
                 || crate::paste::relative_link(&url) && !url.starts_with("www.")
             {
                 cx.emit(super::view::EditorEvent::OpenRelative(url));

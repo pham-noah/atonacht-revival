@@ -74,12 +74,12 @@ jobs:
           # mingw on 22.04 targets an old Windows by default; sqlite needs Vista+ APIs (GetTickCount64).
           CFLAGS_x86_64_pc_windows_gnu: -D_WIN32_WINNT=0x0A00
         run: |
-          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then cargo clippy --locked --target wasm32-unknown-unknown --bin quiet_md; exit; fi
+          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then cargo clippy --locked --target wasm32-unknown-unknown --bin atonacht; exit; fi
           if [ "${{ matrix.target }}" = aarch64-apple-ios-sim ]; then
-            IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy --locked --target aarch64-apple-ios-sim -p quiet_md -p fdl_core -- -D warnings; exit
+            IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy --locked --target aarch64-apple-ios-sim -p atonacht -p fdl_core -- -D warnings; exit
           fi
           if [ "${{ matrix.target }}" = aarch64-linux-android ]; then
-            zsh -c 'export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME; source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p quiet_md -p fdl_core -- -D warnings'; exit
+            zsh -c 'export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME; source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p atonacht -p fdl_core -- -D warnings'; exit
           fi
           cargo clippy --workspace --locked --all-targets --target ${{ matrix.target }} -- -D warnings
           cargo clippy --workspace --locked --all-targets --target ${{ matrix.target }} --features devtools -- -D warnings
@@ -164,7 +164,7 @@ jobs:
       # The iOS app's code (packaging/ios), for the simulator: lint only, no app (the quick job does the same on pushes).
       - name: Clippy (iOS simulator)
         if: steps.filter.outputs.skip != 'true'
-        run: IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy --locked --target aarch64-apple-ios-sim -p quiet_md -p fdl_core -- -D warnings
+        run: IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy --locked --target aarch64-apple-ios-sim -p atonacht -p fdl_core -- -D warnings
 
       # Three devices syncing through a bad network, many more seeds than check.sh's four
       # (docs/testing/cloud-sync-matrix.md).
@@ -195,7 +195,7 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         run: |
           sudo softwareupdate --install-rosetta --agree-to-license
-          cargo test --release --locked --no-fail-fast --target x86_64-apple-darwin --bin quiet_md update::tests
+          cargo test --release --locked --no-fail-fast --target x86_64-apple-darwin --bin atonacht update::tests
 
       # The packages as shipped, end to end (src/selftest.rs): unpacked into a
       # path with spaces and CJK, each runs its built-in scenarios on a
@@ -311,8 +311,8 @@ jobs:
           path: |
             dist/windows/unsigned/atonacht-*-windows-x64-setup.exe
             dist/windows/unsigned/atonacht-*-windows-x64-setup.exe.sha256
-            dist/windows/unsigned/quiet-md-*-windows-x64-portable.zip
-            dist/windows/unsigned/quiet-md-*-windows-x64-portable.zip.sha256
+            dist/windows/unsigned/atonacht-*-windows-x64-portable.zip
+            dist/windows/unsigned/atonacht-*-windows-x64-portable.zip.sha256
           if-no-files-found: error
           retention-days: 14
 
@@ -395,8 +395,8 @@ jobs:
         with:
           name: linux-x86_64-symbols
           path: |
-            target/dist/quiet_md
-            target/dist/quiet_md.dwp
+            target/dist/atonacht
+            target/dist/atonacht.dwp
           if-no-files-found: warn
           retention-days: 30
 
@@ -466,7 +466,7 @@ jobs:
 
       - name: Clippy (Android)
         if: steps.filter.outputs.skip != 'true'
-        run: zsh -c 'source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p quiet_md -p fdl_core -- -D warnings'
+        run: zsh -c 'source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p atonacht -p fdl_core -- -D warnings'
 
       - name: Rust library
         if: steps.filter.outputs.skip != 'true'
