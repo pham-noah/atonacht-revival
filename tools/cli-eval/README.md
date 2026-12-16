@@ -13,7 +13,7 @@ tools/cli-eval/build.sh /tmp/quiet-eval/haiku/lib
 Give each agent a wrapper so that it can only reach its own library:
 
 ```sh
-printf '#!/bin/sh\nexport QUIET_MD_HOME=%s\nexec %s "$@"\n' /tmp/quiet-eval/haiku/lib "$PWD/target/release/quiet" > /tmp/quiet-eval/haiku/quiet
+printf '#!/bin/sh\nexport ATONACHT_HOME=%s\nexec %s "$@"\n' /tmp/quiet-eval/haiku/lib "$PWD/target/release/quiet" > /tmp/quiet-eval/haiku/quiet
 chmod +x /tmp/quiet-eval/haiku/quiet
 ```
 

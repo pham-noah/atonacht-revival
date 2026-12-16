@@ -717,14 +717,14 @@ mod with_curl {
         assert!(matches!(r, Err(Error::Local(_))), "{r:?}");
     }
 
-    /// Against a real repository (set QUIET_MD_GITHUB_TOKEN and
-    /// QUIET_MD_GITHUB_REPO=owner/name, a repository made for this: it gets commits).
+    /// Against a real repository (set ATONACHT_GITHUB_TOKEN and
+    /// ATONACHT_GITHUB_REPO=owner/name, a repository made for this: it gets commits).
     #[test]
     #[ignore]
     fn real_github() {
-        let (Ok(token), Ok(repo)) = (
-            std::env::var("QUIET_MD_GITHUB_TOKEN"),
-            std::env::var("QUIET_MD_GITHUB_REPO"),
+        let (Some(token), Some(repo)) = (
+            crate::app_dirs::env_var("GITHUB_TOKEN"),
+            crate::app_dirs::env_var("GITHUB_REPO"),
         ) else {
             return;
         };

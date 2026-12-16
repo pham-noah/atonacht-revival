@@ -4,7 +4,7 @@
 //! disabled) to compare against. The bar on top switches 浅色 / 深色; 浅深对照 lays the page out
 //! light and dark side by side.
 //!
-//! Its own launch mode, not a window of the app: `quiet_md --components` (or `QUIET_MD_COMPONENTS=1`,
+//! Its own launch mode, not a window of the app: `atonacht --components` (or `ATONACHT_COMPONENTS=1`,
 //! which UI scripts use; scripts/components.sh builds and opens it) opens this window alone and
 //! never opens, reads or sets up a library.
 
@@ -22,7 +22,7 @@ use std::collections::{HashMap, HashSet};
 /// Is this launch the panel's?
 pub fn wanted() -> bool {
     std::env::args().any(|a| a == "--components")
-        || std::env::var_os("QUIET_MD_COMPONENTS").is_some()
+        || fdl_core::app_dirs::env_var_os("COMPONENTS").is_some()
 }
 
 /// The panel's launch: field keys, Chinese labels and the bundled theme (never the library's

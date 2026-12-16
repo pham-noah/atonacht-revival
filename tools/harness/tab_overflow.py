@@ -44,14 +44,14 @@ def run(name, names, script, probe=True, h=H):
     (out / "home").mkdir()
     place = f"place {os.environ['PLACE']}\n" if os.environ.get("PLACE") else ""
     (out / "s.txt").write_text(place + f"resize {W} {h}\nwait 300\nmove 700 500\nwait 2500\nrow Project\nwait 1500\n" + script + "\n" + (PROBE if probe else "quit") + "\n")
-    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "quiet_md")
-    env = {"HOME": str(out / "home"), "QUIET_MD_HOME": str(lib), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out),
+    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "atonacht")
+    env = {"HOME": str(out / "home"), "ATONACHT_HOME": str(lib), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out),
            "PATH": "/usr/bin:/bin", "FDL_NOBLINK": "1"}
     if name == "drag": env["FDL_ANIMATE"] = "1"  # the dropped row lands
     if "TMPDIR" in os.environ: env["TMPDIR"] = os.environ["TMPDIR"]
     code = subprocess.run(binary, env=env, cwd=out, stdout=open(out / "log", "w"), stderr=subprocess.STDOUT, timeout=300).returncode
     log = (out / "log").read_text(errors="replace")
-    left = subprocess.run(["pgrep", "-fl", "quiet_md"], capture_output=True, text=True).stdout
+    left = subprocess.run(["pgrep", "-fl", "atonacht"], capture_output=True, text=True).stdout
     assert str(lib) not in left, f"still running: {left}"
     if not probe:
         assert code == 0, f"exit {code}: {log[-800:]}"

@@ -4,8 +4,8 @@
 //! and nothing else. See tools/harness/README.md › Release self-test.
 //!
 //! The command itself opens no window. It makes a library in `<dir>`, then
-//! launches this executable twice with `QUIET_MD_SELF_TEST=1|2` and
-//! `QUIET_MD_HOME` pointing there (the real library is never opened). Each
+//! launches this executable twice with `ATONACHT_SELF_TEST=1|2` and
+//! `ATONACHT_HOME` pointing there (the real library is never opened). Each
 //! launch starts the app as usual (GPU, window, fonts, assets) and runs its
 //! scenarios in-process, waiting on library files and app state, never on a
 //! fixed delay or on pixels. Launch 1 quits through the app's own quit path;
@@ -21,10 +21,10 @@ use std::sync::OnceLock;
 use std::time::Duration;
 use web_time::Instant;
 
-const PHASE_ENV: &str = "QUIET_MD_SELF_TEST";
-const DIR_ENV: &str = "QUIET_MD_SELF_TEST_DIR";
+const PHASE_ENV: &str = "ATONACHT_SELF_TEST";
+const DIR_ENV: &str = "ATONACHT_SELF_TEST_DIR";
 /// Seconds one launch may take before it counts as hung (default 180).
-const TIMEOUT_ENV: &str = "QUIET_MD_SELF_TEST_TIMEOUT";
+const TIMEOUT_ENV: &str = "ATONACHT_SELF_TEST_TIMEOUT";
 
 /// Words the scenarios look for; unique enough not to occur in the guides.
 const TITLE: &str = "Self-test 自检";
@@ -126,10 +126,10 @@ fn drive(dir: &Path, report: &Path) -> anyhow::Result<bool> {
         let mut child = std::process::Command::new(&exe)
             .env(PHASE_ENV, phase.to_string())
             .env(DIR_ENV, &dir)
-            .env("QUIET_MD_HOME", &library)
-            .env("QUIET_MD_LOG_DIR", dir.join("logs"))
+            .env("ATONACHT_HOME", &library)
+            .env("ATONACHT_LOG_DIR", dir.join("logs"))
             .env_remove("FDL_SCRIPT")
-            .env_remove("QUIET_MD_UPDATE_URL")
+            .env_remove("ATONACHT_UPDATE_URL")
             .stdin(std::process::Stdio::null())
             .stdout(out.try_clone()?)
             .stderr(out)
@@ -207,7 +207,7 @@ fn drive(dir: &Path, report: &Path) -> anyhow::Result<bool> {
 
 /// The end of the app's log (a panic's message and place are written there).
 fn log_tail(logs: &Path) -> String {
-    let text = std::fs::read_to_string(logs.join("quiet-md.log")).unwrap_or_default();
+    let text = std::fs::read_to_string(logs.join("atonacht.log")).unwrap_or_default();
     let lines: Vec<&str> = text.lines().collect();
     // From the last panic's message, else the last lines.
     let from = lines

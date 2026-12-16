@@ -8,10 +8,10 @@
 
 /// Sent by a copy started with nothing: the running one brings its window forward (`Incoming::deliver`).
 #[cfg(any(windows, target_os = "linux"))]
-pub const SHOW: &str = "quiet:show";
+pub const SHOW: &str = "atonacht:show";
 /// Sent by a copy the system started at login (autostart) while one runs: nothing to do, only to find it there.
 #[cfg(any(windows, target_os = "linux"))]
-pub const HERE: &str = "quiet:here";
+pub const HERE: &str = "atonacht:here";
 
 /// What came from copies started later, for `Incoming::deliver`.
 #[cfg(any(windows, target_os = "linux"))]
@@ -36,7 +36,7 @@ fn key(user: &str, program: &str, home: &str) -> String {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(format!("{user}\0{program}\0{home}"));
     format!(
-        "quiet-md-{}",
+        "atonacht-{}",
         digest[..8]
             .iter()
             .map(|b| format!("{b:02x}"))
@@ -57,7 +57,7 @@ fn own_key() -> String {
     let user = std::env::var("USERNAME")
         .or_else(|_| std::env::var("USER"))
         .unwrap_or_default();
-    let home = std::env::var_os("QUIET_MD_HOME")
+    let home = fdl_core::app_dirs::env_var_os("HOME")
         .map(|h| h.to_string_lossy().into_owned())
         .unwrap_or_default();
     key(&user, &program, &home)
@@ -244,7 +244,7 @@ mod tests {
         let args: Vec<String> = [
             r"C:\Users\韩梅梅\笔记\会议 记录.md",
             "/home/u/Notes/naïve 📝.md",
-            "quietmd://open?path=a%20b",
+            "atonacht://open?path=a%20b",
         ]
         .map(String::from)
         .into();
@@ -259,9 +259,9 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn one_name_per_user_program_and_library() {
-        let k = super::key("u", "/opt/Quiet.AppImage", "");
-        assert_eq!(k, super::key("u", "/opt/Quiet.AppImage", ""));
-        assert!(k.starts_with("quiet-md-") && k.len() == 25 && k.is_ascii());
+        let k = super::key("u", "/opt/Atonacht.AppImage", "");
+        assert_eq!(k, super::key("u", "/opt/Atonacht.AppImage", ""));
+        assert!(k.starts_with("atonacht-") && k.len() == 25 && k.is_ascii());
         assert_ne!(k, super::key("v", "/opt/Quiet.AppImage", ""));
         assert_ne!(k, super::key("u", "/opt/Other.AppImage", ""));
         assert_ne!(k, super::key("u", "/opt/Quiet.AppImage", "/tmp/lib"));

@@ -76,11 +76,11 @@ pub fn cloud_kept(folder: &Path, synced: bool) -> bool {
 
 /// The repository kept outside a cloud-synced folder.
 pub fn external_dir(library_id: &str) -> PathBuf {
-    dirs::data_local_dir()
-        .unwrap_or_else(crate::vfs::temp_dir)
-        .join("quiet-md")
-        .join("git")
-        .join(format!("{library_id}.git"))
+    crate::app_dirs::migrate_app_folder(
+        &dirs::data_local_dir().unwrap_or_else(crate::vfs::temp_dir),
+    )
+    .join("git")
+    .join(format!("{library_id}.git"))
 }
 
 /// Where `folder`'s history is, if it has one yet: the user's repository at or
@@ -90,7 +90,8 @@ pub fn find(folder: &Path, library_id: &str) -> Option<Place> {
     while let Some(d) = dir {
         let dot = d.join(".git");
         if dot.exists() {
-            let ours = dot.join("quiet-made").fs_is_file();
+            let ours =
+                dot.join("atonacht-made").fs_is_file() || dot.join("quiet-made").fs_is_file();
             if ours && d == folder {
                 return Some(Place::Inside(dot));
             }
@@ -431,7 +432,7 @@ impl History {
             .with_context(|| format!("初始化 Git 仓库 {} 失败", git_dir.display()))?;
         // Ours, so `find` tells it from the user's own (who may later take it over with `git`).
         crate::store::write_atomic(
-            &git_dir.join("quiet-made"),
+            &git_dir.join("atonacht-made"),
             folder.to_string_lossy().as_bytes(),
         )?;
         Self::open(folder, library_id)?.ok_or_else(|| anyhow!("初始化后找不到 Git 仓库"))
@@ -643,7 +644,7 @@ impl History {
                 parts[i - 1].to_string()
             };
             if *part == ".git"
-                || *part == crate::store::INTERNAL
+                || crate::store::is_internal_name(part)
                 || crate::shown::skips_dir(part, &parent, &[])
             {
                 return false;

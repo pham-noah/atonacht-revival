@@ -2,7 +2,7 @@
 # Push this worktree's branch to main, however many others push at the same time:
 #   scripts/push-main.sh            (commit first; untracked files may stay)
 # 1. Rebase onto origin/main and have the pre-push hook check the result, outside the push queue.
-# 2. Queue for the push lock (/tmp/quiet-md-push.lock, the one the hook takes); inside it fetch, rebase
+# 2. Queue for the push lock (/tmp/atonacht-push.lock, the one the hook takes); inside it fetch, rebase
 #    again if main moved meanwhile and push. The hook reuses step 1's result when the commits that came
 #    in touched none of the same files, so the queue holds each push for seconds, not a check.
 # A push turned away because main moved is rebased and tried again; a conflict, or a check that fails
@@ -10,7 +10,7 @@
 # of rebasing. Exit 0 pushed, 1 check failed, 2 conflict or other trouble.
 set -u
 # QUIET_PUSH_REMOTE / QUIET_PUSH_LOCK: another remote and lock, for trying the script out.
-remote="${QUIET_PUSH_REMOTE:-origin}"; lock="${QUIET_PUSH_LOCK:-/tmp/quiet-md-push.lock}"
+remote="${QUIET_PUSH_REMOTE:-origin}"; lock="${QUIET_PUSH_LOCK:-/tmp/atonacht-push.lock}"
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(git rev-parse --show-toplevel)" || exit 2
 say() { printf 'push-main: %s\n' "$*" >&2; }

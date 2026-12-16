@@ -2230,7 +2230,7 @@ impl Editor {
         cx.notify();
     }
 
-    /// 复制链接: a `quietmd://` link that opens this page with the thread picked.
+    /// 复制链接: a `atonacht://` link that opens this page with the thread picked.
     fn copy_comment_link(&mut self, id: &str, cx: &mut Context<Self>) {
         if self.links.me.is_empty() {
             return;
@@ -2250,7 +2250,7 @@ impl Editor {
         );
     }
 
-    /// A link's thread (`quietmd://…&comment=`): picked in the pane, or, solved, shown in 历史评论.
+    /// A link's thread (`atonacht://…&comment=`): picked in the pane, or, solved, shown in 历史评论.
     pub fn show_comment_link(&mut self, id: &str, cx: &mut Context<Self>) -> bool {
         let Some(t) = self.core.doc.comments.iter().find(|t| t.id == id) else {
             return false;

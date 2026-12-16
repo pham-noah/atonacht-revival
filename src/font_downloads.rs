@@ -19,9 +19,9 @@
 //! is silent and tried again only when needed after a growing pause (`Gate`).
 //!
 //! `Changed` says a font arrived (or failed); `Tick` repaints progress while
-//! anything downloads. `QUIET_MD_FONT_URL` points at another folder (testing:
+//! anything downloads. `ATONACHT_FONT_URL` points at another folder (testing:
 //! http and any host allowed, and a compiled-in Xiaolai is ignored),
-//! `QUIET_MD_FONT_DIR` replaces the cache folder, `QUIET_MD_TRIAL_FONTS=1`
+//! `ATONACHT_FONT_DIR` replaces the cache folder, `ATONACHT_TRIAL_FONTS=1`
 //! lists the trial fonts (as preview builds do).
 
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -122,13 +122,13 @@ pub fn by_family(family: &str) -> Option<&'static Entry> {
         .find(|e| e.family.eq_ignore_ascii_case(family))
 }
 
-/// Whether the trial fonts are listed: `TRIAL_FONTS`, `QUIET_MD_TRIAL_FONTS=1`,
+/// Whether the trial fonts are listed: `TRIAL_FONTS`, `ATONACHT_TRIAL_FONTS=1`,
 /// or a preview build (scripts/preview.sh's `Atonacht Preview….app`).
 pub fn trials_shown() -> bool {
     static T: OnceLock<bool> = OnceLock::new();
     *T.get_or_init(|| {
         TRIAL_FONTS
-            || std::env::var("QUIET_MD_TRIAL_FONTS").is_ok_and(|v| v == "1")
+            || fdl_core::app_dirs::env_var("TRIAL_FONTS").is_some_and(|v| v == "1")
             || std::env::current_exe()
                 .is_ok_and(|p| p.to_string_lossy().contains("Atonacht Preview"))
     })
@@ -193,12 +193,8 @@ pub fn init(cx: &gpui::App) {
 
 fn override_url() -> Option<&'static str> {
     static U: OnceLock<Option<String>> = OnceLock::new();
-    U.get_or_init(|| {
-        std::env::var("QUIET_MD_FONT_URL")
-            .ok()
-            .filter(|u| !u.is_empty())
-    })
-    .as_deref()
+    U.get_or_init(|| fdl_core::app_dirs::env_var("FONT_URL").filter(|u| !u.is_empty()))
+        .as_deref()
 }
 
 /// Xiaolai compiled in (`embed-xiaolai`), unless a test points elsewhere.
@@ -467,7 +463,7 @@ pub fn delete(id: &str) -> std::io::Result<()> {
 
 /// Where the verified files are kept.
 pub fn cache_dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("QUIET_MD_FONT_DIR") {
+    if let Some(d) = fdl_core::app_dirs::env_var_os("FONT_DIR") {
         return PathBuf::from(d);
     }
     fdl_core::app_dirs::data_local()
@@ -678,7 +674,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn the_cache_is_used_while_it_verifies() {
-        let dir = fdl_core::vfs::TestDir::new("quiet-md-font-test");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-font-test");
         std::fs::create_dir_all(&dir).unwrap();
         let (f, path) = (xiaolai(), dir.join(&xiaolai().name));
         std::fs::write(&path, xiaolai_file()).unwrap();
@@ -714,7 +710,7 @@ mod tests {
     #[cfg(unix)]
     fn downloads_verify_before_they_are_kept() {
         use std::io::{Read, Write};
-        let dir = fdl_core::vfs::TestDir::new("quiet-md-font-dl");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-font-dl");
         std::fs::create_dir_all(&dir).unwrap();
         let serve = |body: Vec<u8>| {
             let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();

@@ -754,8 +754,12 @@ fn app_language_is_chinese() -> bool {
 /// Quiet's interface language's code (`settings::Lang::code`), from its preferences as the app
 /// reads them; "en" when it has none.
 pub(crate) fn app_language() -> String {
-    let prefs = [Store::settings_dir(), Store::legacy_dir().join(".quiet")]
-        .map(|d| d.join("preferences.json"));
+    let prefs = [
+        Store::settings_dir(),
+        Store::legacy_dir().join(fdl_core::store::INTERNAL),
+        Store::legacy_dir().join(fdl_core::store::LEGACY_INTERNAL),
+    ]
+    .map(|d| d.join("preferences.json"));
     let Some(p) = prefs
         .iter()
         .find_map(|f| std::fs::read(f).ok())

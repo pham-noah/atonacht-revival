@@ -28,7 +28,7 @@ The windows never show in the middle of the user's screens and never take focus:
 window states through a fifo (`QPERF_CMD`); winguard kills an app whose window strays. An app is
 injected only after an ad-hoc re-signing without the hardened runtime (launch/mkbundle.sh for
 Quiet; `codesign --force --deep --sign -` for a copy of another app). Quiet gets a temporary
-library (`QUIET_MD_HOME`), update checks and telemetry off. Other apps run with their own settings
+library (`ATONACHT_HOME`), update checks and telemetry off. Other apps run with their own settings
 folders, which the caller deletes afterwards.
 """
 import argparse
@@ -155,7 +155,7 @@ def launch(app, label, scene, doc, work, tools):
     if label.startswith('quiet'):
         lib = sidebar_library(work) if scene == 'sidebar' else quiet_library(work, doc)
         prefs(lib)
-        env.update(QUIET_MD_HOME=str(lib), QUIET_MD_LOG_DIR=str(work / 'logs'))
+        env.update(ATONACHT_HOME=str(lib), ATONACHT_LOG_DIR=str(work / 'logs'))
         argv += ['-ApplePersistenceIgnoreState', 'YES']
         if scene != 'sidebar':
             argv.append(str(lib / doc.name))

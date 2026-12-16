@@ -15,8 +15,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 /// Folders that hold machinery, not notes.
-const SKIP: [&str; 6] = [
-    ".quiet",
+const SKIP: [&str; 7] = [
+    ".atonacht",
+    ".atonacht",
     ".trash",
     ".stfolder",
     ".obsidian",
@@ -181,7 +182,7 @@ mod tests {
             .join(format!("{name}-{}", vfs::process_id()));
         let _ = vfs::remove_dir_all(&dir);
         vfs::create_dir_all(dir.join("Daily notes")).unwrap();
-        vfs::create_dir_all(dir.join(".quiet/local")).unwrap();
+        vfs::create_dir_all(dir.join(".atonacht/local")).unwrap();
         vfs::create_dir_all(dir.join(".trash")).unwrap();
         dir
     }
@@ -198,7 +199,7 @@ mod tests {
             "- [ ] a @due(2026-11-06)\n- [x] b\n",
         );
         write(&root.join("Plan.md"), "- [ ] c\n");
-        write(&root.join(".quiet/local/notes.md"), "- [ ] not a task\n");
+        write(&root.join(".atonacht/local/notes.md"), "- [ ] not a task\n");
         write(&root.join(".trash/old.md"), "- [ ] not a task either\n");
         write(&root.join("picture.png"), "not markdown");
         write(&root.join("notes.txt"), "- [ ] not markdown\n");

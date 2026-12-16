@@ -29,12 +29,12 @@ esac
 # The commit a crash report names (src/crash.rs), so its stack can be read against this source.
 export QUIET_COMMIT=$(git rev-parse HEAD)
 # The dist profile (Cargo.toml): LTO, no symbols, line tables in a dSYM.
-binary="${CARGO_TARGET_DIR:-target}/dist/quiet_md"
+binary="${CARGO_TARGET_DIR:-target}/dist/atonacht"
 if [ -n "${MACOS_TARGET:-}" ]; then
-  cargo build --profile dist --locked --target "$target" -p quiet_md -p quiet_cli
-  binary="${CARGO_TARGET_DIR:-target}/$target/dist/quiet_md"
+  cargo build --profile dist --locked --target "$target" -p atonacht -p atonacht_cli
+  binary="${CARGO_TARGET_DIR:-target}/$target/dist/atonacht"
 else
-  cargo build --profile dist --locked -p quiet_md -p quiet_cli
+  cargo build --profile dist --locked -p atonacht -p atonacht_cli
 fi
 # The `atonacht-cli` command line tool (crates/cli), shipped inside the app.
 cli="$(dirname "$binary")/atonacht-cli"
@@ -49,8 +49,9 @@ cp "$cli" "$app/Contents/MacOS/"
 # The `quiet` command line is the app's own binary started by that name (src/main.rs `cli_args`):
 # a relative link, so it survives the bundle being moved, and links made to it (设置 › Agent's
 # ~/.local/bin/quiet, Homebrew's) keep working.
-ln -s quiet_md "$app/Contents/MacOS/quiet"
-"$app/Contents/MacOS/quiet" --version | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/quiet does not run as the command line" >&2; exit 1; }
+ln -s atonacht "$app/Contents/MacOS/atonacht"
+ln -s atonacht "$app/Contents/MacOS/quiet"
+"$app/Contents/MacOS/atonacht" --version | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/atonacht does not run as the command line" >&2; exit 1; }
 # Kept beside the package, not in it: resolves the addresses a panic logs
 # (`atos -o <dSYM> -l <base> <addresses>`) and crash reports, matched by UUID.
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$binary.dSYM/" "$out/dSYM-atonacht-$version-macos-$arch.zip"
@@ -79,8 +80,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Atonacht</string>
 <key>CFBundleDisplayName</key><string>Atonacht</string>
-<key>CFBundleIdentifier</key><string>com.s1dashu.quietmd</string>
-<key>CFBundleExecutable</key><string>quiet_md</string>
+<key>CFBundleIdentifier</key><string>com.phamnoah.atonacht</string>
+<key>CFBundleExecutable</key><string>atonacht</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
@@ -101,8 +102,9 @@ cat > "$app/Contents/Info.plist" <<PLIST
     <key>LSItemContentTypes</key><array><string>public.folder</string></array>
   </dict></array>
 <key>CFBundleURLTypes</key><array><dict>
-    <key>CFBundleURLName</key><string>com.s1dashu.quietmd.open</string>
-    <key>CFBundleURLSchemes</key><array><string>quietmd</string></array>
+    <key>CFBundleURLName</key><string>com.phamnoah.atonacht.open</string>
+    <key>CFBundleURLSchemes</key><array><string>atonacht</string>
+				<string>quietmd</string></array>
   </dict></array>
 </dict></plist>
 PLIST

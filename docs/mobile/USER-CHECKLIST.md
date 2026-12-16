@@ -2,12 +2,12 @@
 
 代码和打包都已经备好（`packaging/ios/`），下面这些需要用账号、证书或密钥，只能你来做。按顺序做下来就能交 App Store 审核。每项写了去哪个页面、填什么、跑哪条命令。
 
-团队 ID：`9UXM7M6CX5`；Bundle ID：`com.s1dashu.quietmd`。
+团队 ID：`9UXM7M6CX5`；Bundle ID：`com.phamnoah.atonacht`。
 
 ## 1. Apple Developer（developer.apple.com › Account）
 
-1. **App ID 打开 Sign in with Apple**：Certificates, Identifiers & Profiles › Identifiers › `com.s1dashu.quietmd`（没有就点 + 新建，类型 App IDs › App，Bundle ID 选 Explicit，填 `com.s1dashu.quietmd`）› Capabilities 勾上 **Sign in with Apple**（Enable as a primary App ID）› Save。
-2. **Sign in with Apple 的 .p8（上架前必须配，否则删号时不会撤销 Apple 授权）**：Keys › + › 名字填 `Quiet Sign in with Apple`，勾 **Sign in with Apple** › Configure 选 App ID `com.s1dashu.quietmd` › Continue › Register › **Download** 那个 `AuthKey_<KeyID>.p8`（只能下载一次）。记下 Key ID 和团队 ID（`9UXM7M6CX5`）。然后在仓库的 `cloud/` 目录下各跑一次（密钥只在你的终端里输入，不进仓库）：
+1. **App ID 打开 Sign in with Apple**：Certificates, Identifiers & Profiles › Identifiers › `com.phamnoah.atonacht`（没有就点 + 新建，类型 App IDs › App，Bundle ID 选 Explicit，填 `com.phamnoah.atonacht`）› Capabilities 勾上 **Sign in with Apple**（Enable as a primary App ID）› Save。
+2. **Sign in with Apple 的 .p8（上架前必须配，否则删号时不会撤销 Apple 授权）**：Keys › + › 名字填 `Quiet Sign in with Apple`，勾 **Sign in with Apple** › Configure 选 App ID `com.phamnoah.atonacht` › Continue › Register › **Download** 那个 `AuthKey_<KeyID>.p8`（只能下载一次）。记下 Key ID 和团队 ID（`9UXM7M6CX5`）。然后在仓库的 `cloud/` 目录下各跑一次（密钥只在你的终端里输入，不进仓库）：
    ```bash
    npx wrangler secret put APPLE_P8 -c api/wrangler.jsonc --env prod < AuthKey_XXXX.p8
    ```
@@ -23,7 +23,7 @@
 
 ## 2. App Store Connect（appstoreconnect.apple.com）
 
-1. **新建 App**：My Apps › + › New App：平台 iOS；名字 `Quiet`（被占用就用 `Quiet Notes` 之类，名字只影响商店显示）；主要语言 简体中文 或 English；Bundle ID 选 `com.s1dashu.quietmd`；SKU 随便填（如 `quiet-ios`）；User Access 选 Full Access。
+1. **新建 App**：My Apps › + › New App：平台 iOS；名字 `Quiet`（被占用就用 `Quiet Notes` 之类，名字只影响商店显示）；主要语言 简体中文 或 English；Bundle ID 选 `com.phamnoah.atonacht`；SKU 随便填（如 `quiet-ios`）；User Access 选 Full Access。
 2. **App 信息**：类别 生产力工具（Productivity），次要类别 工具；内容版权：不含第三方内容。
 3. **年龄分级**：问卷全部选「无」，结果是 4+。
 4. **隐私政策网址**：`https://quiet.md/privacy`（若网站还没有这个页面，先让网页会话补一页）。支持网址：`https://quiet.md` 或 GitHub issues 地址。
@@ -36,7 +36,7 @@
 
 ## 3. Google Cloud（console.cloud.google.com › APIs & Services › Credentials）
 
-1. ~~项目选 **quiet-516421**，建 iOS 客户端（Bundle ID `com.s1dashu.quietmd`，Team `9UXM7M6CX5`）~~ **已代办（2026-12-04）**：Client ID `314653000605-4ijodbfel0tjmga3ah1j404aakcdbnff.apps.googleusercontent.com`。
+1. ~~项目选 **quiet-516421**，建 iOS 客户端（Bundle ID `com.phamnoah.atonacht`，Team `9UXM7M6CX5`）~~ **已代办（2026-12-04）**：Client ID `314653000605-4ijodbfel0tjmga3ah1j404aakcdbnff.apps.googleusercontent.com`。
 2. ~~填进 `packaging/ios/Config/Base.xcconfig` 的 `GOOGLE_IOS_CLIENT_ID`~~ **已填**；回调 scheme 是它的反转 `com.googleusercontent.apps.314653000605-4ijodbfel0tjmga3ah1j404aakcdbnff`，由登录弹窗（ASWebAuthenticationSession）接住，不用另注册 URL Type。
 3. ~~把 Client ID 加进服务端 `GOOGLE_CLIENT_IDS`~~ 网页会话在加；加好之前真机上 Google 登录会被服务端拒收。
 4. **你本人在真机上点一次 Google 登录**确认能进（会话不代点）。
@@ -44,7 +44,7 @@
 
 ## 4. 服务端（网页会话做，需要你提供密钥）
 
-- `POST /v1/auth/apple` 已上 staging 和 prod（feat/cloud-web-client b8c700d8）：aud = `com.s1dashu.quietmd`，nonce = sha256hex(原文)。
+- `POST /v1/auth/apple` 已上 staging 和 prod（feat/cloud-web-client b8c700d8）：aud = `com.phamnoah.atonacht`，nonce = sha256hex(原文)。
 - 删号撤销 Apple 授权：等第 1 节第 2 步的三个 secret 配好就生效。
 - `GOOGLE_CLIENT_IDS` 加上 iOS 客户端 ID（第 3 节第 3 步，网页会话在做）。
 

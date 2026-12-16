@@ -92,13 +92,13 @@ const GH_PATHS: &[&str] = &["/usr/local/bin/gh", "/usr/bin/gh", "/snap/bin/gh"];
 
 pub struct Gh<C = SystemGh> {
     commands: C,
-    /// `QUIET_MD_GH` can name an installation the usual lookup would miss.
+    /// `ATONACHT_GH` can name an installation the usual lookup would miss.
     program: String,
 }
 
 impl Gh<SystemGh> {
     pub fn system() -> Self {
-        let program = std::env::var("QUIET_MD_GH").unwrap_or_else(|_| "gh".into());
+        let program = crate::app_dirs::env_var("GH").unwrap_or_else(|| "gh".into());
         Gh {
             commands: SystemGh,
             program,

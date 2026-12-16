@@ -1,7 +1,7 @@
 """Toasts as a component (design::toast), in the 组件库's 提示 page, light and dark.
 
 Build with --release --features devtools, then run this file. FDL_BIN selects another build. The
-panel opens alone (QUIET_MD_COMPONENTS); every screenshot stays in a temporary directory, printed
+panel opens alone (ATONACHT_COMPONENTS); every screenshot stays in a temporary directory, printed
 at the end. Requires Pillow.
 
 Checks, in each look: three toasts at once stack (the two behind peek out under the front one),
@@ -40,7 +40,7 @@ def run(name, steps, lib=None):
     if lib is None:
         lib = work / "lib"
         lib.mkdir(exist_ok=True)
-        env["QUIET_MD_COMPONENTS"] = "1"
+        env["ATONACHT_COMPONENTS"] = "1"
     subprocess.run([sys.executable, str(here / "run.py"), str(work / (name + ".txt")), str(lib), str(out)], env=env, check=True, timeout=180)
     return out
 

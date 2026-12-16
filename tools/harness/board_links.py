@@ -4,7 +4,7 @@ library, read back from `board-state` log lines and screenshots:
 - ⌘K on a selected shape opens the link popup's field; a link typed and ↩ is set, and the popup
   shows it (only shown: no external link is clicked). The icon shows at the shape's top right
   once it isn't selected, and hovering it gives the pointer and the tooltip.
-- The right-click menu has 添加链接 and 复制此对象的链接; the latter puts a `quietmd://` link
+- The right-click menu has 添加链接 and 复制此对象的链接; the latter puts a `atonacht://` link
   to the shape on the clipboard (the simulated one).
 - 删除 in the popup removes the link; the panel's 链接 button opens the field too.
 - 链接到对象 in the popup: the dialog, a click on another shape puts that shape's link in its
@@ -193,7 +193,7 @@ def main():
     check("the panel's 链接 opens the field", s["panel-edit"]["link_popup"] == f"{b}:Editor")
     check("Esc in the field saves it", links("panel-saved").get(b) == "notes")
     copied = CLIP.read_text().strip() if CLIP.exists() else ""
-    check(f"复制此对象的链接 copies a link to it ({copied})", copied.startswith("quietmd://open?doc=") and copied.endswith(f"&element={b}") and "block=" not in copied)
+    check(f"复制此对象的链接 copies a link to it ({copied})", copied.startswith("atonacht://open?doc=") and copied.endswith(f"&element={b}") and "block=" not in copied)
     check("the popup's 编辑 opens the field again", s["edit-again"]["link_popup"] == f"{a}:Editor")
     check("链接到对象 opens the dialog, the selection cleared", s["dialog-open"]["link_dialog"] == a and s["dialog-open"]["link_sel"] == "[]")
     check("a click on B puts B's link in the field", s["dialog-picked"]["link_field"] == copied)

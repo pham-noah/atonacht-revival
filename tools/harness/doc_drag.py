@@ -47,7 +47,7 @@ def run(name, script, look="light"):
                        env=dict(os.environ, FDL_NOBLINK="1"), timeout=180)
     log = (out / "log").read_text(errors="replace") if (out / "log").exists() else ""
     assert r.returncode == 0, log[-1200:]
-    left = subprocess.run(["pgrep", "-fl", "quiet_md"], capture_output=True, text=True).stdout
+    left = subprocess.run(["pgrep", "-fl", "atonacht"], capture_output=True, text=True).stdout
     assert str(out / "lib") not in left, f"still running: {left}"
     return out / "lib", log
 

@@ -27,7 +27,7 @@ const URL: &str = "https://telemetry.quiet.md/v1/crash";
 const KEEP: usize = 30;
 
 pub fn dir() -> PathBuf {
-    if let Some(d) = std::env::var_os("QUIET_CRASH_DIR") {
+    if let Some(d) = fdl_core::app_dirs::env_var_os("CRASH_DIR") {
         return PathBuf::from(d);
     }
     crate::logging::dir().join("crashes")
@@ -35,16 +35,16 @@ pub fn dir() -> PathBuf {
 
 /// A run sending to a test server (`QUIET_CRASH_URL`) counts even when scripted or a dev build.
 fn testing() -> bool {
-    std::env::var_os("QUIET_CRASH_URL").is_some()
+    fdl_core::app_dirs::env_var_os("CRASH_URL").is_some()
 }
 
 fn url() -> String {
-    std::env::var("QUIET_CRASH_URL").unwrap_or_else(|_| URL.to_string())
+    fdl_core::app_dirs::env_var("CRASH_URL").unwrap_or_else(|| URL.to_string())
 }
 
 fn version() -> String {
     if testing()
-        && let Ok(v) = std::env::var("QUIET_CRASH_VERSION")
+        && let Some(v) = fdl_core::app_dirs::env_var("CRASH_VERSION")
     {
         return v;
     }
@@ -61,15 +61,15 @@ pub(crate) fn on() -> bool {
             .is_ok_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"))
     };
     if set("DO_NOT_TRACK")
-        || set("QUIET_NO_TELEMETRY")
-        || set("QUIET_NO_CRASH_REPORTS")
+        || fdl_core::app_dirs::env_present("NO_TELEMETRY")
+        || fdl_core::app_dirs::env_present("NO_CRASH_REPORTS")
         || set("CI")
     {
         return false;
     }
     if !testing() {
         if std::env::var_os("FDL_SCRIPT").is_some()
-            || std::env::var_os("QUIET_MD_HOME").is_some()
+            || fdl_core::app_dirs::env_var_os("HOME").is_some()
             || cfg!(debug_assertions)
             || cfg!(feature = "devtools")
         {
@@ -764,7 +764,7 @@ mod win {
 /// record already covers). Only Quiet's own bundle, on macOS (not the iOS simulator's).
 #[cfg(target_os = "macos")]
 fn import_ips() {
-    let from = std::env::var_os("QUIET_CRASH_IPS_DIR")
+    let from = fdl_core::app_dirs::env_var_os("CRASH_IPS_DIR")
         .map(PathBuf::from)
         .or_else(|| dirs::home_dir().map(|h| h.join("Library/Logs/DiagnosticReports")));
     let Some(from) = from else { return };
@@ -787,7 +787,9 @@ fn import_ips() {
     let month = fdl_core::time::now().saturating_sub(30 * 86400);
     for e in list.flatten() {
         let name = e.file_name().to_string_lossy().into_owned();
-        if !name.starts_with("quiet_md") || !name.ends_with(".ips") {
+        if !(name.starts_with("atonacht") || name.starts_with("quiet_md"))
+            || !name.ends_with(".ips")
+        {
             continue;
         }
         if e.metadata()
@@ -834,8 +836,8 @@ pub(crate) fn from_ips(text: &str) -> Option<serde_json::Map<String, Value>> {
     let h: Value = serde_json::from_str(h).ok()?;
     let d: Value = serde_json::from_str(body).ok()?;
     let bundle = h["bundleID"].as_str().unwrap_or("");
-    if !(bundle == "com.s1dashu.quietmd" && h["platform"].as_u64() == Some(1))
-        && !(testing() && d["procName"].as_str() == Some("quiet_md"))
+    if !(bundle == "com.phamnoah.atonacht" && h["platform"].as_u64() == Some(1))
+        && !(testing() && matches!(d["procName"].as_str(), Some("atonacht" | "quiet_md")))
     {
         return None;
     }
@@ -1044,7 +1046,7 @@ pub fn init(cx: &mut gpui::App) {
 /// seconds after launch, for the crash report's tests.
 #[cfg(feature = "devtools")]
 fn test_crash(cx: &mut gpui::App) {
-    let Ok(what) = std::env::var("QUIET_CRASH_TEST") else {
+    let Some(what) = fdl_core::app_dirs::env_var("CRASH_TEST") else {
         return;
     };
     cx.spawn(async move |cx| {
@@ -1110,7 +1112,7 @@ mod tests {
     #[core::prelude::v1::test]
     #[cfg(target_os = "macos")]
     fn a_system_report_becomes_a_record_without_paths() {
-        let ips = r#"{"app_name":"quiet_md","app_version":"0.2.9","bundleID":"com.s1dashu.quietmd","platform":1,"incident_id":"ABCD-1"}
+        let ips = r#"{"app_name":"quiet_md","app_version":"0.2.9","bundleID":"com.phamnoah.atonacht","platform":1,"incident_id":"ABCD-1"}
 {"procName":"quiet_md","pid":42,"cpuType":"ARM-64","captureTime":"2026-12-12 10:00:00.0000 +0800","osVersion":{"train":"macOS 26.1"},"exception":{"type":"EXC_BAD_ACCESS","signal":"SIGSEGV"},"termination":{"indicator":"Segmentation fault: 11"},"faultingThread":0,
  "threads":[{"name":"main","frames":[{"imageOffset":100,"imageIndex":0},{"imageOffset":200,"imageIndex":1}]}],
  "usedImages":[{"name":"quiet_md","path":"/Users/me/Applications/Quiet.app/Contents/MacOS/quiet_md"},{"name":"AppKit"}]}"#;

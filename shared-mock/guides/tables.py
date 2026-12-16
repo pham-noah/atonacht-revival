@@ -24,7 +24,7 @@ assert len(sys.argv) == 2, __doc__
 quiet = sys.argv[1]
 lib = tempfile.mkdtemp()
 atexit.register(shutil.rmtree, lib, True)
-subprocess.run([quiet, "ls"], env={"QUIET_MD_HOME": lib, "PATH": "/usr/bin:/bin"}, check=True, capture_output=True)  # makes it a library
+subprocess.run([quiet, "ls"], env={"ATONACHT_HOME": lib, "PATH": "/usr/bin:/bin"}, check=True, capture_output=True)  # makes it a library
 def q(*args, rows=None):
     subprocess.run([quiet, "--library", lib, *args], input=json.dumps(rows, ensure_ascii=False) if rows else None, text=True, check=True, capture_output=True)
 

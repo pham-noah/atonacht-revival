@@ -24,7 +24,7 @@ const LIMIT: usize = 200;
 
 /// The folder's own files, not the library's bookkeeping under `.quiet/` (as `quiet log` without --all).
 fn mine(p: &str) -> bool {
-    !p.starts_with(".quiet/")
+    !p.starts_with(".atonacht/") && !p.starts_with(".quiet/")
 }
 
 impl Workspace {

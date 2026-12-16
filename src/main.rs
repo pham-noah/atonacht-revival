@@ -445,7 +445,7 @@ fn main() {
     }
     #[cfg(any(target_os = "macos", windows))]
     if let Some(args) = cli_args() {
-        quiet_cli::main(args)
+        atonacht_cli::main(args)
     }
     // `--self-test`: runs the built-in release checks in launches of its own.
     if let Some(code) = selftest::command() {
@@ -493,7 +493,7 @@ fn main() {
         store::set_device_name(&m)
     }
     let root = store::Store::legacy_dir();
-    let fixed = std::env::var_os("QUIET_MD_HOME").is_some();
+    let fixed = fdl_core::app_dirs::env_var_os("HOME").is_some();
     logging::write(&format!("library {}", root.display()));
     // The top-level folders: a folders.json (even an empty one: every folder removed) or the
     // library builds before it used means this computer has been here

@@ -4,7 +4,7 @@ param(
     [string]$TimestampUrl = 'http://time.certum.pl',
     [string]$SignTool = 'signtool.exe',
     # The web build for Quiet in an agent's side panel (web/build.sh on a Mac, or the one release.sh puts in the
-    # app's Resources/web), installed in web beside quiet_md.exe. Required outside CI.
+    # app's Resources/web), installed in web beside atonacht.exe. Required outside CI.
     [string]$Web
 )
 $ErrorActionPreference = 'Stop'
@@ -37,20 +37,20 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
     $version = (Select-String -Path Cargo.toml -Pattern '^version = "([^"]+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
     New-Item -ItemType Directory -Force $stage | Out-Null
-    Copy-Item target/dist/quiet_md.exe, target/dist/atonacht-cli.exe $stage -Force
+    Copy-Item target/dist/atonacht.exe, target/dist/atonacht-cli.exe $stage -Force
     if (!$env:VCToolsRedistDir) { throw 'Run from a Visual Studio developer shell to locate the C++ runtime' }
     $runtime = Get-ChildItem (Join-Path $env:VCToolsRedistDir 'x64/Microsoft.VC*.CRT/vcruntime140.dll') | Select-Object -First 1
     if (!$runtime) { throw 'The redistributable x64 vcruntime140.dll was not found' }
     Copy-Item $runtime.FullName $stage -Force
     if ($Web) {
-        if (!(Test-Path (Join-Path $Web 'quiet_md_bg.wasm'))) { throw "$Web holds no web build (quiet_md_bg.wasm)" }
+        if (!(Test-Path (Join-Path $Web 'atonacht_bg.wasm'))) { throw "$Web holds no web build (atonacht_bg.wasm)" }
         Copy-Item $Web (Join-Path $stage 'web') -Recurse -Force
         Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (Join-Path $stage 'web/libraries'), (Join-Path $stage 'web/index.html')
     } elseif (!$env:CI) { throw 'Pass -Web <web build> (web/build.sh on a Mac): the panel in Codex and Claude opens with it' }
     $compilerArgs = @("/DAppVersion=$version", "/DAppSource=$stage", "/O$stage")
     if ($signed) {
         $signScript = Join-Path $PSScriptRoot 'sign-windows-file.ps1'
-        foreach ($exe in 'quiet_md.exe', 'atonacht-cli.exe') {
+        foreach ($exe in 'atonacht.exe', 'atonacht-cli.exe') {
             & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $signScript -FilePath "$stage/$exe" -CertificateThumbprint $CertificateThumbprint -TimestampUrl $TimestampUrl -SignTool $SignTool
             if ($LASTEXITCODE -ne 0) { throw "Signing $exe failed" }
         }
@@ -61,7 +61,7 @@ try {
         $signCommand = '$q{0}$q -NoProfile -ExecutionPolicy Bypass -File $q{1}$q -CertificateThumbprint {2} -TimestampUrl $q{3}$q -SignTool $q{4}$q -FilePath $f' -f $ps, $scriptPath, $CertificateThumbprint, $TimestampUrl, $toolPath
         $compilerArgs += @('/DSigned', "/Satonacht=$signCommand")
     }
-    & $Iscc @compilerArgs packaging/windows/quiet-md.iss
+    & $Iscc @compilerArgs packaging/windows/atonacht.iss
     if ($LASTEXITCODE -ne 0) { throw 'Installer compilation failed' }
     $name = "atonacht-$version-windows-x64-setup.exe"
     $installer = Join-Path $stage $name
@@ -75,10 +75,10 @@ try {
     # The portable ZIP (#565): the same signed programs, run where they are unpacked; portable.txt keeps
     # settings, the folder list, logs and caches in a data folder beside them (crates/core/src/app_dirs.rs).
     # It doesn't update itself (update.rs: no uninstaller beside it); a newer ZIP unpacks over it.
-    $zipName = "quiet-md-$version-windows-x64-portable.zip"
+    $zipName = "atonacht-$version-windows-x64-portable.zip"
     $zipStage = Join-Path $stage 'portable'
     New-Item -ItemType Directory -Force $zipStage | Out-Null
-    Copy-Item "$stage/quiet_md.exe", "$stage/atonacht-cli.exe", "$stage/vcruntime140.dll", LICENSE, THIRD_PARTY.md $zipStage -Force
+    Copy-Item "$stage/atonacht.exe", "$stage/atonacht-cli.exe", "$stage/vcruntime140.dll", LICENSE, THIRD_PARTY.md $zipStage -Force
     $marker = "Quiet keeps its settings, folder list, logs and caches in the data folder beside this file,`r`nnot in AppData. Delete this file to use AppData instead.`r`n"
     [System.IO.File]::WriteAllText((Join-Path $zipStage 'portable.txt'), $marker, [System.Text.Encoding]::ASCII)
     $zip = Join-Path $output $zipName
@@ -87,7 +87,7 @@ try {
     $zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
     [System.IO.File]::WriteAllText("$zip.sha256", "$zipHash  $zipName`n", [System.Text.Encoding]::ASCII)
     # Debug symbols for the logged panic addresses; kept, not published.
-    Copy-Item target/dist/quiet_md.pdb (Join-Path $output "atonacht-$version-windows-x64.pdb") -Force
+    Copy-Item target/dist/atonacht.pdb (Join-Path $output "atonacht-$version-windows-x64.pdb") -Force
     Write-Output "$mode installer: $(Join-Path $output $name)"
     Write-Output "$mode portable: $zip"
 } finally { Pop-Location }

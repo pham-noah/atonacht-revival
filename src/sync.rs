@@ -32,7 +32,8 @@ use std::path::{Path, PathBuf};
 
 /// Where a folder keeps what its remote looked like last time (never uploaded).
 pub fn state_dir(root: &Path) -> PathBuf {
-    root.join(".quiet").join("sync")
+    root.join(fdl_core::store::internal_name_at(root))
+        .join("sync")
 }
 
 /// What a sync needs to know: the repository, the branch, the sign-in, and the proxy if one is set.
@@ -480,7 +481,11 @@ pub fn fingerprint(root: &Path) -> (usize, u64, u64) {
         for e in rd.flatten() {
             let name = e.file_name();
             let name = name.to_string_lossy();
-            if name == ".quiet" || name == ".trash" || name == ".git" || name == ".stfolder" {
+            if fdl_core::store::is_internal_name(&name)
+                || name == ".trash"
+                || name == ".git"
+                || name == ".stfolder"
+            {
                 continue;
             }
             let path = e.path();
@@ -891,7 +896,12 @@ impl Workspace {
                         way: Way::Merged,
                     }))
                     // The app's own bookkeeping under `.quiet/` is not a note anyone wants listed.
-                    .filter(|c| !c.path.starts_with(".quiet/") && !c.path.contains("/.quiet/"))
+                    .filter(|c| {
+                        !c.path.starts_with(".atonacht/")
+                            && !c.path.starts_with(".quiet/")
+                            && !c.path.contains("/.atonacht/")
+                            && !c.path.contains("/.quiet/")
+                    })
                     .collect(),
                 Err(_) => Vec::new(),
             };
@@ -1207,7 +1217,7 @@ mod tests {
         // Nothing changed: the second sync sends nothing, and the state it keeps is no file of the folder.
         let second = sync_with(&dir, &cfg, &remote).unwrap();
         assert!(second.uploaded.is_empty() && second.downloaded.is_empty());
-        assert!(!engine::synced(".quiet/sync/state.json"));
+        assert!(!engine::synced(".atonacht/sync/state.json"));
         // A change here goes up.
         std::fs::write(dir.join("Note.md"), "# Note\n\nsecond\n").unwrap();
         let third = sync_with(&dir, &cfg, &remote).unwrap();
@@ -1272,10 +1282,10 @@ mod tests {
         std::fs::write(dir.join("Notes/a.md"), "one two\n").unwrap();
         assert_ne!(fingerprint(&dir), first);
         // And what the state and the trash hold is not the folder's content.
-        std::fs::create_dir_all(dir.join(".quiet/sync")).unwrap();
-        std::fs::write(dir.join(".quiet/sync/state.json"), "{}").unwrap();
+        std::fs::create_dir_all(super::state_dir(&dir)).unwrap();
+        std::fs::write(super::state_dir(&dir).join("state.json"), "{}").unwrap();
         let now = fingerprint(&dir);
-        std::fs::write(dir.join(".quiet/sync/state.json"), "{\"repo\":1}").unwrap();
+        std::fs::write(super::state_dir(&dir).join("state.json"), "{\"repo\":1}").unwrap();
         assert_eq!(fingerprint(&dir), now);
         let _ = std::fs::remove_dir_all(&dir);
     }

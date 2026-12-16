@@ -217,7 +217,7 @@ pub fn open(path: &Path) -> anyhow::Result<Source> {
     };
     if path.fs_is_file() {
         let bytes = crate::store::read_bounded(path, ZIP_LIMIT)?;
-        let dir = crate::vfs::temp_dir().join(format!("quiet-md-siyuan-{}", uuid::Uuid::new_v4()));
+        let dir = crate::vfs::temp_dir().join(format!("atonacht-siyuan-{}", uuid::Uuid::new_v4()));
         src.unpacked = Some(dir.clone());
         zip::unpack(&bytes, &dir)?;
         // The export's one folder (`<notebook or document>/`), else the zip's top.

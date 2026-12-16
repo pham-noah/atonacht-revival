@@ -1,6 +1,6 @@
 # 「Deploy to Cloudflare」按钮实测（2026-12-09）
 
-在真实的 Cloudflare 账号（免费计划）和 GitHub 账号 s1dashu 上，把按钮这条路从头走到同步成功。资源一律用 `quiet-sync-buttontest` 前缀，建出的仓库是私有的，测完全部删掉（见文末）。服务端是分支 `feat/cloud-selfhost` 的 332cc8e9（临时推到分支 `quiet-sync-buttontest` 给按钮用，已删）。Quiet 端用临时文档库（`QUIET_MD_HOME`），没碰真实库。
+在真实的 Cloudflare 账号（免费计划）和 GitHub 账号 s1dashu 上，把按钮这条路从头走到同步成功。资源一律用 `quiet-sync-buttontest` 前缀，建出的仓库是私有的，测完全部删掉（见文末）。服务端是分支 `feat/cloud-selfhost` 的 332cc8e9（临时推到分支 `quiet-sync-buttontest` 给按钮用，已删）。Quiet 端用临时文档库（`ATONACHT_HOME`），没碰真实库。
 
 结论：**按钮这条路能走通，不用绑卡、不用 Workers Paid、不用命令行**。点「Deploy」到 Worker 能访问约 40 秒，用户自己要点的约 8 下。三个坑都在 Cloudflare 和 GitHub 那边，已写进 [cloud/selfhost/README.md](../../cloud/selfhost/README.md)：
 
@@ -25,7 +25,7 @@
 | 11 | 链接页 | 「在 Quiet 中打开」→ 浏览器确认 → Quiet 里「连接」；或复制链接粘贴进「设置 › 同步 › 自己的服务器」 | 连接 + 首次上传 1 个文件约 4 秒 | 是 |
 | 12 | 别的设备 | 已连上的电脑上「添加设备」，手机扫码 | 本次用第二个临时库配对 + 克隆，几秒 | 是 |
 
-本次用 `quiet sync connect -` 读链接页上的同一条链接代替第 11 步的「在 Quiet 中打开」。原因是 `quietmd://` 会交给装好的正式版，正式版开的是真实文档库。两者在应用里走同一段连接代码。
+本次用 `quiet sync connect -` 读链接页上的同一条链接代替第 11 步的「在 Quiet 中打开」。原因是 `atonacht://` 会交给装好的正式版，正式版开的是真实文档库。两者在应用里走同一段连接代码。
 
 全程没有出现绑卡、升级 Workers Paid、接受新条款或人机验证。
 

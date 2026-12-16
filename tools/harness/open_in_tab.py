@@ -18,7 +18,7 @@ from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
 repo = here.parent.parent
-binary = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "quiet_md")
+binary = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "atonacht")
 work = scratch_dir("quiet-open-in-tab-")
 lib = work / "lib"
 shutil.copytree(here / "lib_clean", lib)
@@ -31,7 +31,7 @@ for name in ("alpha", "beta", "gamma"):
 def play(name, steps, *args):
     script = work / f"{name}.txt"
     script.write_text("wait 3000\n" + steps + "\nquit\n")
-    env = {"HOME": os.path.expanduser("~"), "QUIET_MD_HOME": str(lib), "FDL_SCRIPT": str(script),
+    env = {"HOME": os.path.expanduser("~"), "ATONACHT_HOME": str(lib), "FDL_SCRIPT": str(script),
            "FDL_SHOTS": str(work), "PATH": "/opt/homebrew/bin:/usr/bin:/bin"}
     log = work / f"{name}.log"
     code = subprocess.run([binary, *args], env=env, cwd=work, stdout=open(log, "w"), stderr=subprocess.STDOUT).returncode

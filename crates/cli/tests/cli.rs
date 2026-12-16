@@ -411,7 +411,7 @@ fn not_a_library() {
     let o = quiet(&dir, &["ls"]);
     assert!(String::from_utf8_lossy(&o.stderr).starts_with("error[no_library]"));
     assert!(
-        !dir.join(".quiet").exists(),
+        !dir.join(".atonacht").exists(),
         "the CLI must not turn a folder into a library"
     );
 }
@@ -421,7 +421,7 @@ fn a_library_begun_but_never_written_opens_empty() {
     // An earlier Quiet left only an empty `.quiet` at its first-launch pages.
     let dir = fdl_core::vfs::TestDir::new("quiet-cli-test-begun");
     let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(dir.join(".quiet")).unwrap();
+    std::fs::create_dir_all(dir.join(".atonacht")).unwrap();
     let o = quiet(&dir, &["ls", "-r", "--json"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!(
@@ -1008,7 +1008,7 @@ fn the_guide_is_the_skills_reference() {
 }
 
 /// Two top-level folders, as the app keeps them: folders `Work` and `Personal` and a
-/// `folders.json` of their own (`QUIET_MD_FOLDERS`, so this computer's list is untouched).
+/// `folders.json` of their own (`ATONACHT_FOLDERS`, so this computer's list is untouched).
 fn two_folders(
     work: &[(&str, &str)],
     personal: &[(&str, &str)],
@@ -1052,8 +1052,8 @@ fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf, Test
 fn folders_run(file: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
         .env("QUIET_NO_TELEMETRY", "1")
-        .env_remove("QUIET_MD_HOME")
-        .env("QUIET_MD_FOLDERS", file)
+        .env_remove("ATONACHT_HOME")
+        .env("ATONACHT_FOLDERS", file)
         .args(args)
         .output()
         .unwrap()
@@ -1458,10 +1458,10 @@ fn folders_add_list_and_remove() {
         &file,
         &["folders", "add", notes.to_str().unwrap(), "--dry-run"],
     );
-    assert!(!notes.join(".quiet").exists());
+    assert!(!notes.join(".atonacht").exists());
     let added = folders_json(&file, &["folders", "add", notes.to_str().unwrap()]);
     assert_eq!(added["added"]["name"], "Notes");
-    assert!(notes.join(".quiet").is_dir(), "opened where it is");
+    assert!(notes.join(".atonacht").is_dir(), "opened where it is");
     let written: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(&file).unwrap()).unwrap();
     assert_eq!(written["folders"].as_array().unwrap().len(), 2);
@@ -1498,7 +1498,7 @@ fn folders_add_list_and_remove() {
         "sub"
     );
     assert!(
-        sub.join(".quiet").is_dir()
+        sub.join(".atonacht").is_dir()
             && folders_ok(&file, &["ls", "sub"]).contains("b.md")
             && folders_ok(&file, &["ls", "Notes/sub"]).contains("b.md")
     );
@@ -1530,7 +1530,7 @@ fn folders_add_list_and_remove() {
     assert_eq!(left["folders"][0]["name"], "Work");
     assert!(
         notes.join("a.md").is_file()
-            && notes.join(".quiet").is_dir()
+            && notes.join(".atonacht").is_dir()
             && code.join("Cargo.toml").is_file()
     );
 }
@@ -1544,9 +1544,9 @@ fn open_hands_over_a_link() {
     let run = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
             .env("QUIET_NO_TELEMETRY", "1")
-            .env_remove("QUIET_MD_HOME")
-            .env("QUIET_MD_FOLDERS", &file)
-            .env("QUIET_MD_OPEN_LOG", &caught)
+            .env_remove("ATONACHT_HOME")
+            .env("ATONACHT_FOLDERS", &file)
+            .env("ATONACHT_OPEN_LOG", &caught)
             .args(args)
             .output()
             .unwrap()
@@ -1731,11 +1731,11 @@ fn guide_import_makes_a_folder_of_its_own() {
 #[test]
 fn an_agents_round_is_a_commit_it_can_revert() {
     let lib = library(&[("Plan", PLAN)]);
-    // The library's own settings (QUIET_MD_HOME): never this computer's.
+    // The library's own settings (ATONACHT_HOME): never this computer's.
     let run = |args: &[&str], env: &[(&str, &str)]| {
         let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_atonacht-cli"));
         c.env("QUIET_NO_TELEMETRY", "1")
-            .env("QUIET_MD_HOME", &lib)
+            .env("ATONACHT_HOME", &lib)
             .env_remove("CLAUDECODE")
             .env_remove("CLAUDE_CODE_ENTRYPOINT")
             .env_remove("QUIET_ACTOR")

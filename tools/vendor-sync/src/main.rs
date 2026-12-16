@@ -38,7 +38,7 @@ fn run() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let root = repo_root()?;
     let vendor = root.join("vendor/zed");
-    let cache = std::env::var_os("QUIET_MD_ZED_DIR").map(PathBuf::from)
+    let cache = std::env::var_os("ATONACHT_ZED_DIR").map(PathBuf::from)
         .unwrap_or_else(|| dirs_home().join(".cache/quiet-md/zed"));
     let p = Paths { patches: vendor.join("patches"), scratch: root.join("target/vendor-sync"), vendor, cache, root };
     let mut cfg = read_config(&p.vendor.join("upstream.toml"))?;

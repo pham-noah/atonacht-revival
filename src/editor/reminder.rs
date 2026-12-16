@@ -1010,10 +1010,6 @@ mod tests {
         local_to_unix(y, m, d, h, mi) * 1000
     }
 
-    fn time_string(expire: i64, timed: bool, now: i64) -> String {
-        time_string_for(expire, timed, now, Lang::En)
-    }
-
     #[core::prelude::v1::test]
     fn english_chip_text() {
         let now = t(2026, 10, 22, 10, 0);

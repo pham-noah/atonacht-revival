@@ -306,14 +306,19 @@ fn own_ids(app_data: &Path) -> Vec<String> {
 ///   records made before 0.2.6 said otherwise). The file has this one's.
 fn moot(c: &Conflict, own: &[String]) -> bool {
     let own_meta = |id: &String| {
-        c.path
-            .strip_prefix(".quiet/meta/")
-            .and_then(|r| r.strip_prefix(id.as_str()))
-            .is_some_and(|r| r.starts_with('/') || r == ".json")
-            || c.path
-                .strip_prefix(".quiet/comments/")
+        [".atonacht/meta/", ".quiet/meta/"].iter().any(|pre| {
+            c.path
+                .strip_prefix(pre)
                 .and_then(|r| r.strip_prefix(id.as_str()))
-                .is_some_and(|r| r.starts_with('/'))
+                .is_some_and(|r| r.starts_with('/') || r == ".json")
+        }) || [".atonacht/comments/", ".quiet/comments/"]
+            .iter()
+            .any(|pre| {
+                c.path
+                    .strip_prefix(pre)
+                    .and_then(|r| r.strip_prefix(id.as_str()))
+                    .is_some_and(|r| r.starts_with('/'))
+            })
     };
     crate::remote::engine::merges_itself(&c.path)
         || own.contains(&c.theirs_device_id)
@@ -432,7 +437,9 @@ pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
                 let same: Vec<&String> = files
                     .iter()
                     .filter(|f| {
-                        !f.starts_with(".quiet/") && f.rsplit('/').next() == Some(name.as_str())
+                        !f.starts_with(".atonacht/")
+                            && !f.starts_with(".quiet/")
+                            && f.rsplit('/').next() == Some(name.as_str())
                     })
                     .collect();
                 if let [to] = same[..] {
