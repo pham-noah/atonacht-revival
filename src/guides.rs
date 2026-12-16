@@ -115,8 +115,8 @@ const WINDOWS_TEXT: &[(&str, &str)] = &[
         "Drag an image from File Explorer into the document.",
     ),
     (
-        "In the Finder, use Open With › Quiet.",
-        "In File Explorer, use Open with › Quiet.",
+        "In the Finder, use Open With › Atonacht.",
+        "In File Explorer, use Open with › Atonacht.",
     ),
     (
         "show the file in the Finder,",
@@ -139,8 +139,8 @@ const WINDOWS_TEXT: &[(&str, &str)] = &[
         "a project banner from your computer.",
     ),
     (
-        "<h2>Move to another Mac</h2><ol><li>Quit Quiet on the old Mac with",
-        "<h2>Move to another computer</h2><ol><li>Quit Quiet on the old computer with",
+        "<h2>Move to another Mac</h2><ol><li>Quit Atonacht on the old Mac with",
+        "<h2>Move to another computer</h2><ol><li>Quit Atonacht on the old computer with",
     ),
     (
         "Copy the complete documents folder into Documents on the new Mac.",

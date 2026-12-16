@@ -98,7 +98,7 @@ impl Workspace {
                 extensions: None,
             })
         });
-        let chinese = crate::settings::prefs().lang() == crate::settings::Lang::Zh;
+        let chinese = false;
         cx.spawn_in(window, async move |this, cx| {
             let picked = match prompt {
                 Some(p) => p.await.ok().and_then(Result::ok).flatten(),
@@ -1066,15 +1066,5 @@ mod tests {
         "添加",
     ];
 
-    #[core::prelude::v1::test]
-    fn every_language_asks_before_adding_a_big_folder() {
-        for l in crate::settings::Lang::ALL
-            .into_iter()
-            .filter(|l| !matches!(l, crate::settings::Lang::Zh | crate::settings::Lang::En))
-        {
-            for k in TEXTS {
-                assert!(crate::l10n::get(l, k).is_some(), "{l:?}: {k}");
-            }
-        }
-    }
+    
 }

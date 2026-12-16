@@ -96,7 +96,7 @@ pub fn init() {
         .map(|p| p.display().to_string())
         .unwrap_or_default();
     write(&format!(
-        "start Quiet {} ({exe})",
+        "start Atonacht {} ({exe})",
         env!("CARGO_PKG_VERSION")
     ));
 }

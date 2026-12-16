@@ -20,7 +20,7 @@ pub(super) fn step(
                     && actual.bottom() <= visible.bottom(),
                 "frame {actual:?} exceeds work area {visible:?}"
             );
-            assert_eq!(crate::settings::lang(), crate::settings::Lang::Fr);
+            assert_eq!(crate::settings::lang(), crate::settings::Lang::En);
             ws.row_menu = Some(RowMenu {
                 id: ws.current.clone().unwrap(),
                 pos: point(px(20.), px(100.)),

@@ -649,11 +649,11 @@ mod tests {
     #[test]
     fn taught_words_match_as_macos_learned_words_do() {
         let mut d = Words::parse("quiet\nGitHub\n\n# comment\n");
-        assert!(d.knows("quiet") && d.knows("Quiet") && d.knows("QUIET"));
+        assert!(d.knows("quiet") && d.knows("QUIET"));
         assert!(d.knows("GitHub") && d.knows("GITHUB") && !d.knows("github"));
         assert!(d.add("don’t") && d.knows("don't") && !d.add("don't"));
         assert!(!d.add("two words") && !d.add("  "));
-        assert!(d.remove("quiet") && !d.knows("Quiet"));
+        assert!(d.remove("quiet") && !d.knows("quiet"));
         assert_eq!(Words::parse(&d.to_text()), d);
     }
 

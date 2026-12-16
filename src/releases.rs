@@ -132,10 +132,7 @@ fn card_line(line: &'static str) -> Option<&'static str> {
 pub fn all() -> &'static [Release] {
     static READ: [std::sync::OnceLock<Vec<Release>>; 2] =
         [std::sync::OnceLock::new(), std::sync::OnceLock::new()];
-    let zh = matches!(
-        crate::settings::lang(),
-        crate::settings::Lang::Zh | crate::settings::Lang::ZhTw
-    );
+    let zh = false;
     READ[zh as usize].get_or_init(|| {
         let mut out: Vec<Release> = crate::assets::all()
             .filter(|(p, _)| p.starts_with("releases/") && p.ends_with(".md"))
@@ -335,8 +332,8 @@ impl Workspace {
                     };
                     crate::settings::row(
                         crate::localized_format!(
-                            "Quiet {}（{}）",
-                            "Quiet {} ({})",
+                            "Atonacht {}（{}）",
+                            "Atonacht {} ({})",
                             r.version,
                             r.date
                         ),
@@ -352,10 +349,7 @@ impl Workspace {
         // Only the releases in and near the view are built; the rest stand as their last measured
         // height (the page redraws every frame it scrolls, and laying out every version's notes made
         // it stutter). One not measured yet, or whose shape changed, is built and measured.
-        let zh = matches!(
-            crate::settings::lang(),
-            crate::settings::Lang::Zh | crate::settings::Lang::ZhTw
-        );
+        let zh = false;
         let scroll = &self.settings_scroll;
         let (from, to) = {
             let top = -f32::from(scroll.offset().y);

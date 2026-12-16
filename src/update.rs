@@ -537,7 +537,7 @@ fn offer(m: &Manifest, cx: &mut App) {
     }
     let Some(w) = w else {
         return crate::tray::notify(
-            &crate::localized_format!("Quiet {} 已准备好", "Quiet {} is ready", m.version),
+            &crate::localized_format!("Atonacht {} 已准备好", "Atonacht {} is ready", m.version),
             tr(
                 "重启即可更新：在托盘菜单中选「重启以更新」。",
                 "Choose Restart to Update in the tray menu.",
@@ -548,8 +548,8 @@ fn offer(m: &Manifest, cx: &mut App) {
     let t = crate::design::Toast::new(
         crate::ui::ToastKind::Info,
         crate::localized_format!(
-            "Quiet {} 已准备好，重启即可更新",
-            "Quiet {} is ready. Restart to update",
+            "Atonacht {} 已准备好，重启即可更新",
+            "Atonacht {} is ready. Restart to update",
             m.version
         ),
     )
@@ -757,14 +757,10 @@ impl Forced {
     /// The policy's note in the interface language (Chinese for both Chinese
     /// interfaces, English otherwise), or the other one when that is empty.
     pub fn message(&self) -> Option<&str> {
-        use crate::settings::Lang;
-        let zh = matches!(crate::settings::lang(), Lang::Zh | Lang::ZhTw);
-        let (a, b) = if zh {
-            (&self.message_zh, &self.message_en)
-        } else {
-            (&self.message_en, &self.message_zh)
-        };
-        [a, b].into_iter().map(|s| s.trim()).find(|s| !s.is_empty())
+        [&self.message_en, &self.message_zh]
+            .into_iter()
+            .map(|s| s.trim())
+            .find(|s| !s.is_empty())
     }
 }
 
