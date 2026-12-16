@@ -38,4 +38,4 @@ build (about 30 MB, signed) as for Codex.
 
 `launch.sh` finds `quiet` (`QUIET_BIN`, PATH, `~/.local/bin`, the app). To try a build, add an `env` to the
 server in `plugins/quiet/.mcp.json` before installing from a local checkout (`claude plugin marketplace add
-<checkout>`): `QUIET_BIN`, `QUIET_WEB_DIR` or `QUIET_WEB_URL`, `QUIET_MD_HOME`.
+<checkout>`): `QUIET_BIN`, `QUIET_WEB_DIR` or `QUIET_WEB_URL`, `ATONACHT_HOME`.

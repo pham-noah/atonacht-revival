@@ -12,7 +12,7 @@ here=shared-mock/guides/shots
 work=$(mktemp -d /tmp/quiet-shots.XXXXXX)
 compose() { /usr/bin/python3 $here/compose.py "$@"; }
 ver=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -1)
-# Under QUIET_MD_HOME the settings live in the library's .quiet (Store::settings_dir);
+# Under ATONACHT_HOME the settings live in the library's .quiet (Store::settings_dir);
 # seen_version: no 已更新到 card over the sidebar; light whatever this Mac's appearance is.
 # spell_check off: no red wavy lines under names; start_folder: a run opens on the folder page, not a note.
 prefs() { mkdir -p "$1/.quiet"; printf '{"english":true%s,"appearance":"light","spell_check":false,"seen_version":"%s"}\n' "$2" "$ver" > "$1/.quiet/preferences.json"; printf '{"sidebar_width":240}\n' > "$1/.quiet/settings.json"; }

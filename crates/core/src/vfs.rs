@@ -282,7 +282,7 @@ impl Drop for TestDir {
         if !self.owned {
             return;
         }
-        if std::env::var_os("QUIET_KEEP_TEST_DIRS").is_some_and(|v| v == "1") {
+        if crate::app_dirs::env_var_os("KEEP_TEST_DIRS").is_some_and(|v| v == "1") {
             eprintln!("kept test folder {}", self.root.display());
             return;
         }

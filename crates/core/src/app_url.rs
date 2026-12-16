@@ -1,4 +1,4 @@
-//! `quietmd://` links: how another program (the `quiet` CLI's `quiet open`) asks the
+//! `atonacht://` links: how another program (the `quiet` CLI's `quiet open`) asks the
 //! app to show something. They only navigate: open a document (at one block, or at
 //! an element of one of its boards: `board::element_link`) or a folder's page. Nothing in one writes, runs or reaches outside what is already
 //! open, and anything else in one (another action, an unknown or repeated
@@ -6,7 +6,9 @@
 
 use crate::block_ref;
 
-pub const SCHEME: &str = "quietmd";
+pub const SCHEME: &str = "atonacht";
+/// Legacy scheme accepted on read so links copied from older builds still open.
+pub const LEGACY_SCHEME: &str = "quietmd";
 
 /// What a link shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -30,7 +32,7 @@ pub enum Target {
     /// (`https://<server>/pair#<secret>`, the QR code 添加设备 shows), which the page offers and connects
     /// to only once the person says so (cloud-self-host.md §1.3).
     Sync { connect: Option<String> },
-    /// Nothing more than the app itself (`quietmd://open`): it comes forward as it is. The
+    /// Nothing more than the app itself (`atonacht://open`): it comes forward as it is. The
     /// website's 打开 Atonacht after the desktop signs in.
     App,
 }
@@ -142,7 +144,7 @@ impl Target {
             return Err("the link is too long".into());
         }
         let (scheme, rest) = url.split_once("://").ok_or("not a link")?;
-        if !scheme.eq_ignore_ascii_case(SCHEME) {
+        if !scheme.eq_ignore_ascii_case(SCHEME) && !scheme.eq_ignore_ascii_case(LEGACY_SCHEME) {
             return Err(format!("not a {SCHEME}:// link"));
         }
         let (action, query) = rest.split_once('?').unwrap_or((rest, ""));
@@ -313,12 +315,12 @@ mod tests {
         ] {
             let url = t.to_url();
             assert!(
-                url.starts_with("quietmd://open?") || t == Target::App,
+                url.starts_with("atonacht://open?") || t == Target::App,
                 "{url}"
             );
             assert_eq!(Target::parse(&url), Ok(t), "{url}");
         }
-        assert_eq!(Target::parse("quietmd://open/"), Ok(Target::App));
+        assert_eq!(Target::parse("atonacht://open/"), Ok(Target::App));
         assert_eq!(
             Target::parse("QuietMD://open/?doc=d&block=%232"),
             Ok(Target::Doc {
@@ -334,32 +336,32 @@ mod tests {
     #[test]
     fn anything_but_opening_is_refused() {
         for bad in [
-            "quietmd://delete?doc=d",
-            "quietmd://open?doc=d&run=x",
-            "quietmd://open?doc=d&doc=e",
-            "quietmd://open?doc=..%2F..%2Fetc",
-            "quietmd://open?doc=a%20b",
-            "quietmd://open?doc=d&block=rm%20-rf",
-            "quietmd://open?doc=d&block=%230",
-            "quietmd://open?doc=d&block=%231~toolong",
-            "quietmd://open?block=%231",
-            "quietmd://open?doc=d&folder=f",
-            "quietmd://open?",
-            "quietmd://open?doc=%ZZ",
-            "quietmd://open?view=settings",
-            "quietmd://open?view=trash&doc=d",
-            "quietmd://open?doc=%E4",
-            "quietmd://open?view=sync&doc=d",
+            "atonacht://delete?doc=d",
+            "atonacht://open?doc=d&run=x",
+            "atonacht://open?doc=d&doc=e",
+            "atonacht://open?doc=..%2F..%2Fetc",
+            "atonacht://open?doc=a%20b",
+            "atonacht://open?doc=d&block=rm%20-rf",
+            "atonacht://open?doc=d&block=%230",
+            "atonacht://open?doc=d&block=%231~toolong",
+            "atonacht://open?block=%231",
+            "atonacht://open?doc=d&folder=f",
+            "atonacht://open?",
+            "atonacht://open?doc=%ZZ",
+            "atonacht://open?view=settings",
+            "atonacht://open?view=trash&doc=d",
+            "atonacht://open?doc=%E4",
+            "atonacht://open?view=sync&doc=d",
             "http://open?doc=d",
             "file:///tmp/a.md",
-            "quietmd:open?doc=d",
-            "quietmd://open?element=x",
-            "quietmd://open?doc=d&element=a%20b",
-            "quietmd://open?doc=d&element=",
-            "quietmd://open?view=trash&element=x",
+            "atonacht:open?doc=d",
+            "atonacht://open?element=x",
+            "atonacht://open?doc=d&element=a%20b",
+            "atonacht://open?doc=d&element=",
+            "atonacht://open?view=trash&element=x",
         ] {
             assert!(Target::parse(bad).is_err(), "{bad}");
         }
-        assert!(Target::parse(&format!("quietmd://open?doc={}", "a".repeat(3000))).is_err());
+        assert!(Target::parse(&format!("atonacht://open?doc={}", "a".repeat(3000))).is_err());
     }
 }

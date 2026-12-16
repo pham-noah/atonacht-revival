@@ -115,9 +115,9 @@ BEGIN
     BEGIN
       VALUE "FileDescription", "Quiet\0"
       VALUE "FileVersion", "{version}\0"
-      VALUE "ProductName", "Quiet\0"
+      VALUE "ProductName", "Atonacht\0"
       VALUE "ProductVersion", "{version}\0"
-      VALUE "OriginalFilename", "quiet_md.exe\0"
+      VALUE "OriginalFilename", "atonacht.exe\0"
     END
   END
   BLOCK "VarFileInfo"
@@ -138,7 +138,7 @@ END
         .status()
         .expect("Windows SDK rc.exe is required; build from a Visual Studio developer shell");
     assert!(status.success(), "Windows resource compilation failed");
-    println!("cargo:rustc-link-arg-bin=quiet_md={}", resource.display());
+    println!("cargo:rustc-link-arg-bin=atonacht={}", resource.display());
 }
 
 /// Files under assets/ the binary never reads: source art, the preview's dev
@@ -161,7 +161,7 @@ const LATE: &[&str] = &[
 
 const SKIP: &[&str] = &[
     "branding/hamster-source.png",
-    "branding/quiet-q/",
+    "branding/atonacht-q/",
     "branding/app-icon-dev.png",
     "branding/app-icon.png",
     "branding/app-icon.ico",

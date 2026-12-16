@@ -3,8 +3,8 @@
 What a phone saw: a 「Quiet Notes」 of its own (an older build's), and the account's 「Quiet Notes」 came
 down beside it as 「Quiet Notes (2)」. Build for the simulator against staging first:
 
-  QUIET_CLOUD_API=https://staging.api.quiet.md IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p quiet_md --target aarch64-apple-ios-sim
-  cargo build --release -p quiet_cli
+  QUIET_CLOUD_API=https://staging.api.quiet.md IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p atonacht --target aarch64-apple-ios-sim
+  cargo build --release -p atonacht_cli
   QUIET_CLOUD_TEST_SECRET=… python3 tools/harness/ios_cloud_twins.py [same|differs] [--device 'iPhone 17 Pro']
 
 The app is installed afresh (its data goes) on a booted simulator. A first computer (the `quiet` CLI)
@@ -33,12 +33,12 @@ repo = here.parent.parent
 secret = os.environ.get("QUIET_CLOUD_TEST_SECRET")
 if not secret: sys.exit("QUIET_CLOUD_TEST_SECRET is needed (staging's test sign-in)")
 API = "https://staging.api.quiet.md"
-BUNDLE = "com.s1dashu.quietmd"
+BUNDLE = "com.phamnoah.atonacht"
 PNG = bytes([0x89, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
 ap = argparse.ArgumentParser()
 ap.add_argument("cases", nargs="*", default=["same", "differs"])
 ap.add_argument("--device", default="iPhone 17 Pro")
-ap.add_argument("--bin", default=str(repo / "target" / "aarch64-apple-ios-sim" / "debug" / "quiet_md"))
+ap.add_argument("--bin", default=str(repo / "target" / "aarch64-apple-ios-sim" / "debug" / "atonacht"))
 ap.add_argument("--cli", default=str(repo / "target" / "release" / "quiet"))
 args = ap.parse_args()
 
@@ -56,7 +56,7 @@ def bundle(work):
     """The app as packaging/ios/simulator.sh puts it together."""
     app = work / "Quiet.app"
     app.mkdir()
-    shutil.copy(args.bin, app / "quiet_md")
+    shutil.copy(args.bin, app / "atonacht")
     xc = {l.split("=", 1)[0].strip(): l.split("=", 1)[1].strip() for l in (repo / "packaging/ios/Config/Base.xcconfig").read_text().splitlines() if "=" in l and not l.startswith("//")}
     plist = (repo / "packaging/ios/Info.plist").read_text().replace("$(MARKETING_VERSION)", xc.get("MARKETING_VERSION", "1")).replace("$(CURRENT_PROJECT_VERSION)", "1").replace("$(GOOGLE_IOS_CLIENT_ID)", xc.get("GOOGLE_IOS_CLIENT_ID", ""))
     (app / "Info.plist").write_text(plist)
@@ -78,7 +78,7 @@ def case(name, dev):
     (first / ".assets" / "p.png").write_bytes(PNG)
     (work / "first-folders.json").write_text(json.dumps({"v": 1, "folders": [{"key": "k-first", "path": str(first), "added": 1}]}))
     (work / "first-home").mkdir()
-    a = dict(common, HOME=str(work / "first-home"), QUIET_CLOUD_HOME=str(work / "first-cloud"), QUIET_MD_HOME=str(first), QUIET_MD_FOLDERS=str(work / "first-folders.json"))
+    a = dict(common, HOME=str(work / "first-home"), QUIET_CLOUD_HOME=str(work / "first-cloud"), ATONACHT_HOME=str(first), ATONACHT_FOLDERS=str(work / "first-folders.json"))
     quiet(a, "sync", "login")
     library = json.loads(quiet(a, "sync", "on", str(first), "--json").strip().splitlines()[-1])["library"]
     # The phone, afresh: its own 「Quiet Notes」 and a session in its container.
@@ -92,8 +92,8 @@ def case(name, dev):
     (mine / "周报.md").write_text("# 周报\n\n本周\n")
     if name == "differs": (mine / "只在这里.md").write_text("# 只在这里\n")
     cloud, removed = box / "tmp" / "cloud", box / "tmp" / "removed"
-    quiet(dict(common, HOME=str(work / "first-home"), QUIET_CLOUD_HOME=str(cloud), QUIET_MD_HOME=str(work / "unused")), "sync", "login")
-    env = dict(os.environ, SIMCTL_CHILD_QUIET_CLOUD_HOME=str(cloud), SIMCTL_CHILD_QUIET_REMOVED_DIR=str(removed), SIMCTL_CHILD_QUIET_MD_LANG="en")
+    quiet(dict(common, HOME=str(work / "first-home"), QUIET_CLOUD_HOME=str(cloud), ATONACHT_HOME=str(work / "unused")), "sync", "login")
+    env = dict(os.environ, SIMCTL_CHILD_QUIET_CLOUD_HOME=str(cloud), SIMCTL_CHILD_QUIET_REMOVED_DIR=str(removed), SIMCTL_CHILD_ATONACHT_LANG="en")
     log = open(work / "console.log", "w")
     proc = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", "--terminate-running-process", dev, BUNDLE], env=env, stdout=log, stderr=subprocess.STDOUT)
     want = "holds nothing" if name == "same" else "both kept"

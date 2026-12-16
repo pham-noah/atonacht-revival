@@ -31,7 +31,7 @@
 
 - **密钥**：不再让用户在设置页编一个 `QUIET_KEY`（已删 `.dev.vars.example`）。部署后打开 Worker 网址，页面上只有一个「设置这台服务器」按钮，点了由服务器生成密钥（256 位），当场显示连接链接。
 - **防抢注**：只在部署后 60 分钟内、第一个点的人能设置。部署时间来自 `version_metadata` 绑定的时间戳；数据库里用 `INSERT OR IGNORE` 保证只成功一次。设置后这个入口永久关闭。过了时间，页面告诉用户在 Cloudflare 里加机密 `QUIET_KEY`，再回页面填它拿链接。
-- **接到 Quiet**：链接页有「在 Quiet 中打开」按钮（`quietmd://open?view=sync&connect=…`），浏览器问一次「打开 Quiet？」，Quiet 问「连接到这台服务器？」，点「连接」。按钮没反应时，复制页面上的链接粘贴进设置页。
+- **接到 Quiet**：链接页有「在 Quiet 中打开」按钮（`atonacht://open?view=sync&connect=…`），浏览器问一次「打开 Quiet？」，Quiet 问「连接到这台服务器？」，点「连接」。按钮没反应时，复制页面上的链接粘贴进设置页。
 - 页面按浏览器语言显示中文或英文。
 
 实测（12-09）：真实 Cloudflare 免费账号 + GitHub 上从点按钮走到两台设备同步成功，不用绑卡、不用 Workers Paid。点「Deploy」后约 40 秒上线，坑和截图见 [button-walkthrough.md](button-walkthrough.md)。

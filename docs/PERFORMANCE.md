@@ -294,7 +294,7 @@ python3 tools/harness/run.py tools/harness/examples/big-library.txt /tmp/quiet-b
 grep -a bench /tmp/quiet-big/run/log
 # list and save: on a copy, opened once by the app or by the first run
 cp -R /tmp/quiet-big/vault /tmp/quiet-big/store
-QUIET_MD_HOME=/tmp/quiet-big/store cargo run --release -p fdl_core --example store_bench /tmp/quiet-big/store
+ATONACHT_HOME=/tmp/quiet-big/store cargo run --release -p fdl_core --example store_bench /tmp/quiet-big/store
 # first open: a fresh copy under $TMPDIR (its parse cache goes there too), recorded from the first frame
 FDL_RECORD_START=/tmp/quiet-big/launch.mp4 python3 tools/harness/run.py <script> /tmp/quiet-big/vault $TMPDIR/quiet-big-run
 grep -a 'library:' $TMPDIR/quiet-big-run/log

@@ -337,7 +337,7 @@ impl Session {
         let it = self.item_at(spec, None)?;
         let ok = self.lib(&it.top)?.can_have_children(&it.id);
         if !ok {
-            return Err(fail("bad_place", format!("{} cannot hold child pages", it.path)).hint("a Quiet document (not a Markdown file, 画板 or 数据库) or a folder with a 正文 can"));
+            return Err(fail("bad_place", format!("{} cannot hold child pages", it.path)).hint("an Atonacht document (not a Markdown file, 画板 or 数据库) or a folder with a 正文 can"));
         }
         Ok((it.top, it.id))
     }
@@ -544,7 +544,7 @@ impl Session {
             return Err(fail(
                 "bad_args",
                 format!(
-                    "{} is a {kind}: only a Quiet document has an icon and a cover",
+                    "{} is a {kind}: only an Atonacht document has an icon and a cover",
                     it.path
                 ),
             ));
@@ -900,7 +900,7 @@ impl Session {
             _ => {
                 return Err(fail(
                     "bad_args",
-                    format!("export to FILE.md: {ext:?} is not one Quiet writes"),
+                    format!("export to FILE.md: {ext:?} is not one Atonacht writes"),
                 )
                 .hint("PDF and printing need the app (下载为 → PDF)"));
             }

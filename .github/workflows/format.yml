@@ -1,6 +1,6 @@
 name: Format
 
-# Formatting check only, over this fork's own crates (quiet_md, fdl_core, quiet_cli).
+# Formatting check only, over this fork's own crates (atonacht, fdl_core, atonacht_cli).
 # The vendored trees (vendor/xim-ctext, vendor/zed) keep upstream's hand-compacted style and
 # are excluded; ci.yml's clippy already covers them. The nightly CI also runs clippy with
 # -D warnings but never enforces rustfmt, so without this nothing keeps our crates formatted.
@@ -33,4 +33,4 @@ jobs:
         run: rustup component add rustfmt
 
       - name: Check formatting
-        run: cargo fmt -p quiet_md -p fdl_core -p quiet_cli -- --check
+        run: cargo fmt -p atonacht -p fdl_core -p atonacht_cli -- --check

@@ -150,7 +150,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// A `quietmd://` link another program handed over (`quiet open`): what it names is
+    /// A `atonacht://` link another program handed over (`quiet open`): what it names is
     /// shown here, or a toast says why not. Links only navigate (`fdl_core::app_url`).
     pub(crate) fn open_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
         use fdl_core::app_url::Target;
@@ -164,8 +164,9 @@ impl Workspace {
         // (only if this account has it asking; the four digits still compared). Phones only: a computer scans nothing.
         #[cfg(mobile)]
         if let Some(rest) = url.get(10..).filter(|_| {
-            url.get(..10)
-                .is_some_and(|p| p.eq_ignore_ascii_case("quietmd://"))
+            url.get(..10).is_some_and(|p| {
+                p.eq_ignore_ascii_case("atonacht://") || p.eq_ignore_ascii_case("quietmd://")
+            })
         }) {
             let act = if rest.starts_with("pair?") {
                 Some(crate::cloud::E2eeAct::JoinQr(url.to_string()))
@@ -377,7 +378,7 @@ impl Workspace {
             .follow_moved_links(cx)
             .and_then(|m| m.get(url).cloned())
             .unwrap_or_else(|| url.to_string());
-        let wiki = url.strip_prefix("quiet-wiki:");
+        let wiki = crate::markdown::wiki_raw(url);
         let (path, anchor) = match wiki {
             // `[[page]]`, looked up across the vault the way Obsidian does.
             Some(raw) => {
@@ -409,10 +410,14 @@ impl Workspace {
     }
 }
 
-/// A `quietmd://` link (`fdl_core::app_url`), as the system hands it over.
+/// A `atonacht://` link (`fdl_core::app_url`), as the system hands it over.
 fn is_link(s: &str) -> bool {
-    s.get(..fdl_core::app_url::SCHEME.len() + 3)
-        .is_some_and(|p| p.eq_ignore_ascii_case(&format!("{}://", fdl_core::app_url::SCHEME)))
+    [fdl_core::app_url::SCHEME, fdl_core::app_url::LEGACY_SCHEME]
+        .iter()
+        .any(|sch| {
+            s.get(..sch.len() + 3)
+                .is_some_and(|p| p.eq_ignore_ascii_case(&format!("{sch}://")))
+        })
 }
 
 /// Opening it would run something (an app, a script, an installer): a link
@@ -494,7 +499,7 @@ pub(crate) fn runs_program(p: &std::path::Path) -> bool {
 }
 
 /// Files the system asked us to open (Finder's Open With, a double-click,
-/// the command line), and `quietmd://` links (`quiet open`), waiting for a main window.
+/// the command line), and `atonacht://` links (`quiet open`), waiting for a main window.
 #[derive(Clone, Default)]
 pub struct Incoming(std::rc::Rc<std::cell::RefCell<(Vec<PathBuf>, Vec<String>)>>);
 
@@ -696,7 +701,7 @@ fn show_opened(id: String, here: AnyWindowHandle, cx: &mut App) {
 
 thread_local! { static DELIVERING: std::cell::RefCell<Option<Incoming>> = const { std::cell::RefCell::new(None) }; }
 
-/// `file://` and `quietmd://` links handed over as the system hands them (`on_open_urls`): a
+/// `file://` and `atonacht://` links handed over as the system hands them (`on_open_urls`): a
 /// script's `openfile`.
 #[cfg(feature = "devtools")]
 pub(crate) fn hand_over(urls: Vec<String>) {
@@ -752,8 +757,6 @@ mod tests {
             assert!(super::runs_program(std::path::Path::new(p)), "{p}");
         }
     }
-
-    /// What `open_link` says, by its Chinese key.
 
     /// Only Markdown is edited where it is; the list is `shown::LIBRARY_FILES`.
     #[core::prelude::v1::test]

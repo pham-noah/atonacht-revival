@@ -106,7 +106,7 @@ Panel requests use `POST` with `Content-Type: text/plain` (a CORS simple request
 | route | what |
 |---|---|
 | `GET /ping` | `pong` |
-| `GET /web/<file>` | the web build (`quiet_md.js`, `quiet_md_bg.wasm`, `fonts/*`); `--web DIR`, else `QUIET_WEB_DIR`, else `../Resources/web` beside the binary |
+| `GET /web/<file>` | the web build (`quiet_md.js`, `atonacht_bg.wasm`, `fonts/*`); `--web DIR`, else `QUIET_WEB_DIR`, else `../Resources/web` beside the binary |
 | `GET /web-status?t=` | the web build: `{"state":"ready"}`, `{"state":"fetching","got":B,"total":B,"files":N,"done":N,"eta":S\|null}` (`total` 0: unknown) or `{"state":"failed","error":"…"}` |
 | `POST /web-retry?t=` | fetch it again after a failure; answers as `/web-status` |
 | `GET /boot?t=` | JSON `{ "client": "<id>", "cursor": N, "tops": [{"key","path","name"}], "mounts": [{"path","mode":"rw"\|"ro"}], "local": "/tmp/quiet-md", "settings": "/quiet-settings", "platform": "macos", "open": "<doc path or null>", "lang": "zh"\|"en"\|null }` |
@@ -178,10 +178,10 @@ On top of `quiet mcp`'s two tools:
 
 ## The page and the app
 
-`crates/cli/src/panel/panel.html` sets `window.QUIET_MD_EMBED = true` and `window.QUIET_MD_PANEL =
+`crates/cli/src/panel/panel.html` sets `window.ATONACHT_EMBED = true` and `window.ATONACHT_PANEL =
 { origin, token }`, wraps `fetch` and `XMLHttpRequest.open` (the page is a `srcdoc`, so `<base href>`
 does nothing): a relative URL goes to `<origin>/web/`, a rooted one (`/boot`) to `<origin>`. It imports
-`<origin>/web/quiet_md.js` and runs `init({ module_or_path: "<origin>/web/quiet_md_bg.wasm" })`. Only
+`<origin>/web/quiet_md.js` and runs `init({ module_or_path: "<origin>/web/atonacht_bg.wasm" })`. Only
 `#status` shows anything ("Loading…", or why the boot failed); console errors are kept in
 `window.quietErrors`, never drawn.
 
@@ -207,7 +207,7 @@ and gives the app `window.quietHost`:
 
 Each returns whether it was sent; answers are not waited for. The app calls them through
 `src/agent_panel.rs` (`available`, `draft`, `send`, `context`; no-ops off the panel), which
-also sets `window.quietPanel = { open(target), theme("light" | "dark") }`: `open` takes a `quietmd://`
+also sets `window.quietPanel = { open(target), theme("light" | "dark") }`: `open` takes a `atonacht://`
 link or a document path as the CLI takes it (`工作/周报`, `工作/周报#3~k7f2`, a title) and goes through
 the app's own link handling (`Workspace::open_link`); the page queues both until `quietPanel` is there.
 

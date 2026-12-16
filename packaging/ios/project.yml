@@ -1,6 +1,6 @@
 # The Xcode project for App Store builds (docs/mobile/RELEASE-DECISIONS.md): `xcodegen` makes
 # Quiet.xcodeproj from this (archive.sh does; the project is not committed). The app is the Rust
-# binary `quiet_md`: the target has no sources of its own, a build phase runs cargo and puts the
+# binary `atonacht`: the target has no sources of its own, a build phase runs cargo and puts the
 # binary where Xcode then signs, embeds and archives it. Day-to-day device runs stay on device.sh.
 name: Quiet
 options:
@@ -24,9 +24,9 @@ targets:
     settings:
       base:
         PRODUCT_NAME: Quiet
-        EXECUTABLE_NAME: quiet_md
+        EXECUTABLE_NAME: atonacht
         INFOPLIST_FILE: Info.plist
-        CODE_SIGN_ENTITLEMENTS: Quiet.entitlements
+        CODE_SIGN_ENTITLEMENTS: Atonacht.entitlements
         CODE_SIGN_STYLE: Automatic
         TARGETED_DEVICE_FAMILY: "1,2"
         ARCHS: arm64
@@ -39,6 +39,6 @@ targets:
         STRIP_INSTALLED_PRODUCT: NO
         ENABLE_USER_SCRIPT_SANDBOXING: NO
     postBuildScripts:
-      - name: Build quiet_md (cargo)
+      - name: Build atonacht (cargo)
         script: '"$SRCROOT/build-rust.sh"'
         basedOnDependencyAnalysis: false

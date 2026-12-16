@@ -10,7 +10,7 @@
 //! The rest checks the ported geometry (`getLinkHandleFromCoords`,
 //! `isPointHittingLink`, `getElementLinkAtPosition`, the popup's place and
 //! auto-hide) against values worked out from upstream's formulas, and our
-//! link format (`quietmd://open?…&element=`), which upstream doesn't have.
+//! link format (`atonacht://open?…&element=`), which upstream doesn't have.
 //! The pointer, the popup and opening links are the app's
 //! (tools/harness/board_links.py).
 
@@ -73,7 +73,7 @@ mod board {
             assert_eq!(normalize_link(i), o, "{i}");
         }
         // and our links pass as they are
-        let l = "quietmd://open?doc=d&element=Xk_9";
+        let l = "atonacht://open?doc=d&element=Xk_9";
         assert_eq!(normalize_link(l), l);
     }
 
@@ -337,7 +337,7 @@ mod board {
         let url = element_link(&embedded, "Xk_9-aB");
         assert_eq!(
             url,
-            "quietmd://open?doc=a1b2-c3&block=%233~k7f2&element=Xk_9-aB"
+            "atonacht://open?doc=a1b2-c3&block=%233~k7f2&element=Xk_9-aB"
         );
         assert_eq!(
             parse_element_link(&url),
@@ -370,13 +370,13 @@ mod board {
         );
         // not links to elements
         for no in [
-            "quietmd://open?doc=d",
+            "atonacht://open?doc=d",
             "https://excalidraw.com/",
             "https://excalidraw.com/?element=",
             "https://e.com/#element=x",
             "ftp://e.com/?element=x",
             "element=x",
-            "quietmd://open?doc=d&element=a%20b",
+            "atonacht://open?doc=d&element=a%20b",
         ] {
             assert!(!is_element_link(no), "{no}");
         }

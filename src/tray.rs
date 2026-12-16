@@ -439,7 +439,7 @@ mod imp {
 
     impl ksni::Tray for Tray {
         fn id(&self) -> String {
-            "quiet-md".into()
+            "atonacht".into()
         }
         fn title(&self) -> String {
             "Atonacht".into()

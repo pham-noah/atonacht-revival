@@ -2,13 +2,13 @@
 # Upload release packages to the download.quiet.md R2 bucket: an immutable copy under v<version>/ and the
 # fixed latest/ link the site and README point at; v<version>/ (the package and its .minisig) is also what Settings › Changelog's
 # rollback downloads, so release folders stay. Pass any of the packages (Android's APK, Windows' portable ZIP and the .deb too), e.g. a Mac's DMG and ZIP and the installer:
-#   scripts/publish-downloads.sh dist-release.XXXX/quiet-md-0.1.2-macos-arm64.{dmg,zip} dist/windows/signed/quiet-md-0.1.2-windows-x64-setup.exe
-# On macOS the DMG is the download (latest/quiet-md-macos-<arch>.dmg) and the ZIP the updater's package: only the
+#   scripts/publish-downloads.sh dist-release.XXXX/atonacht-0.1.2-macos-arm64.{dmg,zip} dist/windows/signed/atonacht-0.1.2-windows-x64-setup.exe
+# On macOS the DMG is the download (latest/atonacht-macos-<arch>.dmg) and the ZIP the updater's package: only the
 # ZIP writes latest/update-macos-*.json, so publish both (the ZIP's latest/ link stays for older links).
-# Each package is signed with minisign (MINISIGN_KEY, default ~/.minisign/quiet-md.key) and checked against
+# Each package is signed with minisign (MINISIGN_KEY, default ~/.minisign/atonacht.key) and checked against
 # packaging/update-key.pub; latest/update-<platform>.json, written last, is what the app's updater reads.
 # The key's password comes from the login keychain when stored there once, else minisign asks:
-#   security add-generic-password -U -s quiet-md-minisign -a "$USER" -w
+#   security add-generic-password -U -s atonacht-minisign -a "$USER" -w
 # DRY_RUN=1 prints the uploads without signing or sending them. WRANGLER overrides the wrangler command.
 # --policy instead of packages signs and uploads latest/policy.json, the forced update (docs/UPDATES.md):
 #   MIN_VERSION=0.1.15 MESSAGE_ZH='…' MESSAGE_EN='…' scripts/publish-downloads.sh --policy
@@ -22,10 +22,10 @@ set -euo pipefail
 export PYTHONIOENCODING=utf-8
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
-bucket=quiet-md-downloads
+bucket=atonacht-downloads
 host=https://download.quiet.md
 wrangler=${WRANGLER:-npx -y wrangler@4}
-key=${MINISIGN_KEY:-$HOME/.minisign/quiet-md.key}
+key=${MINISIGN_KEY:-$HOME/.minisign/atonacht.key}
 pub=packaging/update-key.pub
 expected=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
@@ -40,7 +40,7 @@ if [ -z "${DRY_RUN:-}" ]; then
   command -v minisign >/dev/null || { echo "minisign is not installed (brew install minisign)" >&2; exit 1; }
   grep -q '^RW' "$pub" || { echo "$pub has no public key yet; see the comment in it" >&2; exit 1; }
   [ -f "$key" ] || { echo "Missing signing key $key (set MINISIGN_KEY)" >&2; exit 1; }
-  password=$(security find-generic-password -s quiet-md-minisign -a "$USER" -w 2>/dev/null || true)
+  password=$(security find-generic-password -s atonacht-minisign -a "$USER" -w 2>/dev/null || true)
 fi
 
 sign() {  # file trusted-comment signature
@@ -98,7 +98,7 @@ publish_web() {
   put "web/v$expected/quiet-web-$expected.json.minisig" "$list.minisig" "text/plain; charset=utf-8" "public, max-age=31536000, immutable"
   put "web/v$expected/quiet-web-$expected.json" "$list" "application/json" "public, max-age=31536000, immutable"
   [ -n "${DRY_RUN:-}" ] || curl -sf "$host/web/v$expected/quiet-web-$expected.json" >/dev/null || { echo "web/v$expected is not served" >&2; exit 1; }
-  echo "$host/web/v$expected/ ($(wc -c <"$built/quiet_md_bg.wasm" | tr -d ' ') bytes of wasm, $(wc -c <"$packed/quiet_md_bg.wasm.br" | tr -d ' ') as brotli)"
+  echo "$host/web/v$expected/ ($(wc -c <"$built/atonacht_bg.wasm" | tr -d ' ') bytes of wasm, $(wc -c <"$packed/atonacht_bg.wasm.br" | tr -d ' ') as brotli)"
 }
 if [ "$1" = --web ]; then
   [ $# -eq 1 ] || { echo "--web takes no packages" >&2; exit 1; }
@@ -134,7 +134,7 @@ PYTHON
     if newer "$need" "$have"; then echo "$platform: latest is $have, older than the required $need; publish the packages first" >&2; exit 1; fi
     echo "$platform: copies before $need update to $have"
   done
-  comment="quiet-md-policy sha256:$(shasum -a 256 "$body" | cut -d' ' -f1)"
+  comment="atonacht-policy sha256:$(shasum -a 256 "$body" | cut -d' ' -f1)"
   if [ -z "${DRY_RUN:-}" ]; then sign "$body" "$comment" "$body.minisig"
   else echo "minisign -S -s $key -m $body -x $body.minisig -t '$comment'"; : > "$body.minisig"; fi
   python3 - "$body" "$body.minisig" > "$work/policy.json" <<'PYTHON'
@@ -152,20 +152,20 @@ publish_web
 for file in "$@"; do
   name=$(basename "$file")
   case "$name" in
-    quiet-md-*-macos-arm64.dmg) platform=; latest=quiet-md-macos-arm64.dmg; type=application/x-apple-diskimage ;;
-    quiet-md-*-macos-x86_64.dmg) platform=; latest=quiet-md-macos-x86_64.dmg; type=application/x-apple-diskimage ;;
-    quiet-md-*-macos-arm64.zip) platform=macos-arm64; latest=quiet-md-macos-arm64.zip; type=application/zip ;;
-    quiet-md-*-macos-x86_64.zip) platform=macos-x86_64; latest=quiet-md-macos-x86_64.zip; type=application/zip ;;
-    quiet-md-*-windows-x64-setup.exe) platform=windows-x64; latest=quiet-md-windows-x64-setup.exe; type=application/vnd.microsoft.portable-executable ;;
-    quiet-md-*-x86_64.AppImage) platform=linux-x86_64; latest=quiet-md-x86_64.AppImage; type=application/octet-stream ;;
+    atonacht-*-macos-arm64.dmg) platform=; latest=atonacht-macos-arm64.dmg; type=application/x-apple-diskimage ;;
+    atonacht-*-macos-x86_64.dmg) platform=; latest=atonacht-macos-x86_64.dmg; type=application/x-apple-diskimage ;;
+    atonacht-*-macos-arm64.zip) platform=macos-arm64; latest=atonacht-macos-arm64.zip; type=application/zip ;;
+    atonacht-*-macos-x86_64.zip) platform=macos-x86_64; latest=atonacht-macos-x86_64.zip; type=application/zip ;;
+    atonacht-*-windows-x64-setup.exe) platform=windows-x64; latest=atonacht-windows-x64-setup.exe; type=application/vnd.microsoft.portable-executable ;;
+    atonacht-*-x86_64.AppImage) platform=linux-x86_64; latest=atonacht-x86_64.AppImage; type=application/octet-stream ;;
     # Android's signed APK (packaging/android/apk.sh): a download only, the app has no updater there.
-    quiet-md-*-android-arm64.apk) platform=; latest=quiet-md-android-arm64.apk; type=application/vnd.android.package-archive ;;
+    atonacht-*-android-arm64.apk) platform=; latest=atonacht-android-arm64.apk; type=application/vnd.android.package-archive ;;
     # Windows' portable ZIP (#565) and the Debian package (#651): downloads only, neither updates itself.
-    quiet-md-*-windows-x64-portable.zip) platform=; latest=quiet-md-windows-x64-portable.zip; type=application/zip ;;
-    quiet-md_*_amd64.deb) platform=; latest=quiet-md_amd64.deb; type=application/vnd.debian.binary-package ;;
+    atonacht-*-windows-x64-portable.zip) platform=; latest=atonacht-windows-x64-portable.zip; type=application/zip ;;
+    atonacht_*_amd64.deb) platform=; latest=atonacht_amd64.deb; type=application/vnd.debian.binary-package ;;
     *) echo "Unrecognised package name: $name" >&2; exit 1 ;;
   esac
-  case "$name" in quiet-md_*) version=${name#quiet-md_}; version=${version%%_*} ;; *) version=${name#quiet-md-}; version=${version%%-*} ;; esac
+  case "$name" in quiet-md_*) version=${name#quiet-md_}; version=${version%%_*} ;; *) version=${name#atonacht-}; version=${version%%-*} ;; esac
   [ "$version" = "$expected" ] || { echo "$name is $version but Cargo.toml says $expected" >&2; exit 1; }
   [ -f "$file" ] || { echo "Missing $file" >&2; exit 1; }
   # Refuse a package that does not match the checksum written next to it by the build scripts.

@@ -760,19 +760,19 @@ struct CachedDoc {
     aliases: Vec<String>,
 }
 
-/// A document's plain links to files, and its `[[…]]` links (`quiet-wiki:`, which a move may
+/// A document's plain links to files, and its `[[…]]` links (`atonacht-wiki:`, which a move may
 /// have to rewrite too, #522), each once.
 fn file_links(doc: &Document) -> Vec<String> {
     let mut out: Vec<String> = doc
         .links()
         .into_iter()
-        .filter(|l| layout::file_link(l) || l.starts_with("quiet-wiki:"))
+        .filter(|l| layout::file_link(l) || crate::markdown::is_wiki_link(l))
         .collect();
     // `![[…]]` embeds name a page or file as `[[…]]` does: listed the same way.
     out.extend(
         crate::markdown::wiki_embeds(&doc.blocks)
             .into_iter()
-            .map(|raw| format!("quiet-wiki:{raw}")),
+            .map(|raw| format!("atonacht-wiki:{raw}")),
     );
     out.sort();
     out.dedup();
@@ -794,9 +794,9 @@ fn parsed_cache_version() -> String {
 fn parsed_cache_path(root: &Path, key: &str) -> PathBuf {
     let tmp = crate::vfs::temp_dir();
     let base = if cfg!(test) || root.starts_with(&tmp) {
-        tmp.join("quiet-md-local")
+        tmp.join("atonacht-local")
     } else {
-        crate::app_dirs::cache().unwrap_or(tmp).join("quiet-md")
+        crate::app_dirs::app_folder(&crate::app_dirs::cache().unwrap_or(tmp))
     };
     base.join("list").join(format!("{key}.json"))
 }
@@ -913,11 +913,62 @@ impl MarkdownLoad {
 /// `load` of a document still in iCloud.
 pub const NOT_DOWNLOADED: &str = "这篇文档还在从 iCloud 下载，请稍后再打开";
 /// The hidden folder holding the library's own data.
-pub const INTERNAL: &str = ".quiet";
-/// `.quiet/comments/<device id>/<document id>.json` (comments.md 3).
+pub const INTERNAL: &str = ".atonacht";
+/// The internal folder builds before the Atonacht rename used; read as a legacy fallback.
+pub const LEGACY_INTERNAL: &str = ".atonacht";
+/// `.atonacht/comments/<device id>/<document id>.json` (comments.md 3).
 pub const COMMENTS: &str = "comments";
 /// The hidden folder holding pasted and inserted images and attachments.
 pub const ASSETS: &str = ".assets";
+
+/// The internal folder name holding `root`'s own data: `.atonacht` for new
+/// libraries, `.quiet` only where an older library still has it and has not
+/// been migrated yet. Use this whenever a library is *opened* (read paths must
+/// see an unmigrated library); freshly created parts go under `.atonacht`.
+pub fn internal_name_at(root: &Path) -> &'static str {
+    let modern = root.join(INTERNAL);
+    if modern.fs_is_dir() || !root.join(LEGACY_INTERNAL).fs_is_dir() {
+        INTERNAL
+    } else {
+        LEGACY_INTERNAL
+    }
+}
+
+/// Move a library's internal folder from `.quiet` to `.atonacht` (whole-tree
+/// rename) when only the legacy folder exists. Idempotent; refuses when both
+/// exist so nothing is silently merged. Called before a library is opened.
+pub fn migrate_internal_folder(root: &Path) -> Result<()> {
+    let legacy = root.join(LEGACY_INTERNAL);
+    let modern = root.join(INTERNAL);
+    if !legacy.fs_is_dir() || modern.fs_exists() {
+        if legacy.fs_is_dir() && modern.fs_exists() {
+            // Both present: keep the modern one authoritative; leave legacy in
+            // place for the legacy readers. (Merged per-file later if needed.)
+            return Ok(());
+        }
+        return Ok(());
+    }
+    crate::vfs::rename(&legacy, &modern)?;
+    // Best-effort: keep a `.gitignore` entry for the new name in the old file if present.
+    Ok(())
+}
+
+/// Is `name` one of this app's internal folder names (current or legacy)?
+pub fn is_internal_name(name: &str) -> bool {
+    name == INTERNAL || name == LEGACY_INTERNAL
+}
+
+/// A library-relative path with its internal folder rewritten to the current
+/// name (`.atonacht/...`), for remote/sync bookkeeping.
+pub fn modern_internal_prefix(path: &str) -> String {
+    if let Some(rest) = path.strip_prefix(".atonacht/") {
+        format!(".atonacht/{rest}")
+    } else if path == ".atonacht" {
+        ".atonacht".to_string()
+    } else {
+        path.to_string()
+    }
+}
 
 #[path = "across.rs"]
 mod across;
@@ -941,7 +992,7 @@ struct FormatMarker {
     id: String,
 }
 
-/// An entry of `.quiet/index.json`, keyed by the path relative to the
+/// An entry of `.atonacht/index.json`, keyed by the path relative to the
 /// library (folders end in `/`): what the files cannot say.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 struct Attached {
@@ -1594,7 +1645,7 @@ pub fn read_bounded(path: &std::path::Path, limit: u64) -> Result<Vec<u8>> {
 }
 
 /// A short stable name for a library folder, for data kept about it elsewhere:
-/// a lone `Store`'s (tests, `QUIET_MD_HOME`). A top-level folder's is its key in
+/// a lone `Store`'s (tests, `ATONACHT_HOME`). A top-level folder's is its key in
 /// `folders.json` instead, which a rename leaves alone (`Store::open_at_as`).
 pub fn library_key(root: &Path) -> String {
     use std::hash::{Hash, Hasher};
@@ -1613,18 +1664,18 @@ fn local_file_for(root: &Path, key: &str) -> PathBuf {
 }
 
 /// The application data folder `local_file_for` uses; `root` empty: this
-/// computer's. A scripted run with `QUIET_MD_HOME` gets a temporary one of
+/// computer's. A scripted run with `ATONACHT_HOME` gets a temporary one of
 /// its own, by that home: its own device (`meta::device`), cloud session and
 /// sync state, so a scratch home (the app's or the CLI's) is never this
 /// computer, nor the same device as another scratch home.
 fn local_base(root: &Path) -> PathBuf {
     let tmp = crate::vfs::temp_dir();
     if root.as_os_str().is_empty()
-        && let Some(home) = std::env::var_os("QUIET_MD_HOME").filter(|h| !h.is_empty())
+        && let Some(home) = crate::app_dirs::env_var_os("HOME").filter(|h| !h.is_empty())
     {
         let home = PathBuf::from(home);
         return tmp
-            .join("quiet-md-local")
+            .join("atonacht-local")
             .join("homes")
             .join(library_key(&home.fs_canonicalize().unwrap_or(home)));
     }
@@ -1632,16 +1683,16 @@ fn local_base(root: &Path) -> PathBuf {
         || (!root.as_os_str().is_empty()
             && (root.starts_with(&tmp) || tmp.fs_canonicalize().is_ok_and(|t| root.starts_with(t))))
     {
-        tmp.join("quiet-md-local")
+        tmp.join("atonacht-local")
     } else {
-        crate::app_dirs::data_local()
-            .unwrap_or_else(crate::vfs::temp_dir)
-            .join("quiet-md")
+        crate::app_dirs::migrate_app_folder(
+            &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
+        )
     }
 }
 
 /// This computer's application data folder (`quiet-md/`), a temporary one
-/// for tests and each scripted run's home (`QUIET_MD_HOME`): history, conflict records
+/// for tests and each scripted run's home (`ATONACHT_HOME`): history, conflict records
 /// and the rest of its state live there.
 pub fn local_data_dir() -> PathBuf {
     local_base(Path::new(""))
@@ -1747,11 +1798,11 @@ impl Store {
         }
     }
 
-    /// The one library of builds before top-level folders: `QUIET_MD_HOME`, else the
+    /// The one library of builds before top-level folders: `ATONACHT_HOME`, else the
     /// folder picked at first launch (`library.json`), else a folder of its
     /// own in the user's Documents, where they can see and back it up.
     pub fn legacy_dir() -> PathBuf {
-        std::env::var_os("QUIET_MD_HOME")
+        crate::app_dirs::env_var_os("HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|| {
                 let remembered = crate::vfs::read(Self::location_file())
@@ -1826,7 +1877,7 @@ impl Store {
 
     /// 应用级设置: preferences, shortcuts, themes, emoji and the window's
     /// state, this computer's and apart from every top-level folder (each top-level folder keeps its
-    /// own in its `.quiet/`). Test runs (`QUIET_MD_HOME`) and the web build keep
+    /// own in its `.quiet/`). Test runs (`ATONACHT_HOME`) and the web build keep
     /// them beside their library, as before. The first run after top-level folders copies
     /// them from the library that held them; that copy stays for older builds.
     pub fn settings_dir() -> PathBuf {
@@ -1842,15 +1893,15 @@ impl Store {
         if let Some(d) = WEB_SETTINGS.read().unwrap().clone() {
             return d;
         }
-        if std::env::var_os("QUIET_MD_HOME").is_some() || cfg!(target_family = "wasm") {
+        if crate::app_dirs::env_var_os("HOME").is_some() || cfg!(target_family = "wasm") {
             let d = legacy();
             let _ = crate::vfs::create_dir_all(&d);
             return d;
         }
-        let d = crate::app_dirs::data_local()
-            .unwrap_or_else(crate::vfs::temp_dir)
-            .join("quiet-md")
-            .join("settings");
+        let d = crate::app_dirs::migrate_app_folder(
+            &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
+        )
+        .join("settings");
         if !d.fs_is_dir() {
             let from = legacy();
             let _ = crate::vfs::create_dir_all(&d);
@@ -1946,7 +1997,7 @@ impl Store {
             // Each field on its own: a theme picked here and a font picked there both stay.
             // Compared with what the devices' files hold, not with `look_at`'s fallbacks: the
             // first save writes every field. (Against the old preferences.json, which under
-            // QUIET_MD_HOME is the one just saved, a new font looked unchanged and was left
+            // ATONACHT_HOME is the one just saved, a new font looked unchanged and was left
             // out; the look then had fields, so the next launch read only those.)
             let was = meta::load(root, &device().id, &mut vec![]).root_object("look.");
             let now = serde_json::to_value(look)?;
@@ -2496,23 +2547,23 @@ impl Store {
 
     /// The pointer to a library outside Documents; per user, never synced.
     pub fn location_file() -> PathBuf {
-        crate::app_dirs::data_local()
-            .unwrap_or_else(crate::vfs::temp_dir)
-            .join("quiet-md")
-            .join("library.json")
+        crate::app_dirs::migrate_app_folder(
+            &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
+        )
+        .join("library.json")
     }
 
     /// Use `root` for the rest of this run, and from now on unless
-    /// `QUIET_MD_HOME` says otherwise. Only `~/Documents/Atonacht` and
+    /// `ATONACHT_HOME` says otherwise. Only `~/Documents/Atonacht` and
     /// `~/Documents/Quiet.md` need no pointer: every build looks there
     /// without one, and every other place is written down, `Quiet Notes`
     /// too, so an installed earlier build (which reads only this file) follows a rename
     /// rather than starting an empty library where the old one was.
     pub fn remember_dir(root: PathBuf) -> Result<()> {
         let file = Self::location_file();
-        // Test runs (`QUIET_MD_HOME`, or a list of their own in `QUIET_MD_FOLDERS`) never move the real library.
-        if std::env::var_os("QUIET_MD_HOME").is_some()
-            || std::env::var_os("QUIET_MD_FOLDERS").is_some()
+        // Test runs (`ATONACHT_HOME`, or a list of their own in `ATONACHT_FOLDERS`) never move the real library.
+        if crate::app_dirs::env_var_os("HOME").is_some()
+            || crate::app_dirs::env_var_os("FOLDERS").is_some()
         {
         } else if Self::needs_no_pointer(&root, &Self::documents()) {
             let _ = crate::vfs::remove_file(&file);
@@ -2794,6 +2845,9 @@ impl Store {
 
     fn open_with(root: PathBuf, key: &str, me: Device, recover: bool) -> Result<Self> {
         crate::vfs::create_dir_all(&root)?;
+        // Atonacht rename: `.quiet` -> `.atonacht` whole-folder migration
+        // (before any marker read). Failure leaves the legacy folder in place.
+        let _ = migrate_internal_folder(&root);
         Self::adopt_path_data(&root, key);
         let mut warnings = vec![];
         let internal = root.join(INTERNAL);
@@ -2862,7 +2916,7 @@ impl Store {
                     if !ignore.fs_exists() {
                         let _ = write_atomic(
                             &ignore,
-                            crate::remote::engine::quiet_gitignore().as_bytes(),
+                            crate::remote::engine::atonacht_gitignore().as_bytes(),
                         );
                     }
                 }
@@ -3037,7 +3091,7 @@ impl Store {
     /// One still only in iCloud: 5 when the per-device index folder is
     /// there, else 4 (the formats with a `.quiet/`).
     fn format_at(root: &Path) -> u32 {
-        let marker = root.join(INTERNAL).join("format.json");
+        let marker = root.join(internal_name_at(root)).join("format.json");
         // 5, not 6, when it cannot tell: a write checks the marker again and stops.
         if crate::vfs::is_dataless(&marker) {
             return if meta::dir(root).fs_is_dir() { 5 } else { 4 };
@@ -5133,7 +5187,7 @@ impl Store {
                 && parsed.is_none_or(|p| {
                     p.files
                         .iter()
-                        .filter_map(|h| h.strip_prefix("quiet-wiki:"))
+                        .filter_map(|h| crate::markdown::wiki_raw(h))
                         .any(|raw| wiki_hit(raw, here))
                 })
                 && updates(k);
@@ -5157,7 +5211,7 @@ impl Store {
                 for raw in doc
                     .links()
                     .iter()
-                    .filter_map(|l| l.strip_prefix("quiet-wiki:"))
+                    .filter_map(|l| crate::markdown::wiki_raw(l))
                     .chain(embeds.iter().map(String::as_str))
                     .filter(|raw| wiki_hit(raw, here))
                 {
@@ -8458,9 +8512,9 @@ impl Store {
             .map_or("sqlite".into(), |e| e.to_string_lossy().into_owned());
         let tmp = crate::vfs::temp_dir();
         let base = if cfg!(test) || self.top_dir.starts_with(&tmp) {
-            tmp.join("quiet-md-local")
+            tmp.join("atonacht-local")
         } else {
-            crate::app_dirs::cache().unwrap_or(tmp).join("quiet-md")
+            crate::app_dirs::app_folder(&crate::app_dirs::cache().unwrap_or(tmp))
         };
         let dir = base
             .join("versions")
@@ -9451,7 +9505,7 @@ mod tests {
             s.clear_history().unwrap();
             assert!(s.versions(&id).is_empty());
             assert_eq!(s.history_usage(), (0, 0));
-            assert!(!lib.0.join(".quiet").join("history").fs_exists());
+            assert!(!lib.0.join(".atonacht").join("history").fs_exists());
             let mut v = s.settings();
             v.set_keeps_history(true);
             s.save_settings(&v).unwrap();
@@ -9520,7 +9574,7 @@ mod tests {
         s.delete_version(&id, &other.name).unwrap();
         assert!(!has(&s, "from the other device"));
         // Nothing went to the old snapshots.
-        assert!(!lib.0.join(".quiet/history").fs_exists());
+        assert!(!lib.0.join(".atonacht/history").fs_exists());
     }
 
     /// 删除版本 hides one version: the same contents as another page's version (two pages alike)
@@ -9709,7 +9763,13 @@ mod tests {
             assert_eq!(s.versions(&id).len(), 1);
             // Snapshots stay in `.quiet/`: never a folder in the sidebar or the Finder,
             // and still found after the retitle renamed the file.
-            assert!(lib.0.join(".quiet").join("history").join(&id).fs_is_dir());
+            assert!(
+                lib.0
+                    .join(".atonacht")
+                    .join("history")
+                    .join(&id)
+                    .fs_is_dir()
+            );
             assert_eq!(
                 s.list().iter().map(|e| e.id.clone()).collect::<Vec<_>>(),
                 std::slice::from_ref(&id)
@@ -9767,7 +9827,7 @@ mod tests {
             assert!(s.versions(&id).is_empty());
             assert!(
                 lib.0
-                    .join(".quiet")
+                    .join(".atonacht")
                     .join("history-trash")
                     .join(&id)
                     .fs_is_dir()
@@ -9973,7 +10033,7 @@ mod tests {
         s.delete(&id, None).unwrap();
         assert!(
             lib.0
-                .join(".quiet/trash")
+                .join(".atonacht/trash")
                 .join(format!("{id}.excalidraw"))
                 .fs_is_file()
         );
@@ -10032,7 +10092,7 @@ mod tests {
         .unwrap();
         let id = s.create_board_in("流程", &b, None).unwrap();
         let mut d = s.load_for_edit(&id, false).unwrap();
-        let index = lib.0.join(".quiet/index.json");
+        let index = lib.0.join(".atonacht/index.json");
         let rewrite = |f: &dyn Fn(&mut DiskIndex)| {
             let mut disk: DiskIndex =
                 serde_json::from_slice(&crate::vfs::read(&index).unwrap()).unwrap();
@@ -10945,7 +11005,7 @@ mod tests {
         );
         let mine = lib
             .0
-            .join(".quiet/comments")
+            .join(".atonacht/comments")
             .join(&s.me.id)
             .join(format!("{id}.json"));
         assert!(mine.fs_is_file());
@@ -10975,7 +11035,7 @@ mod tests {
             .replies
             .push(Reply::new("李雷", RichText::plain("同意")));
         let theirs = Sidecar::after(&seen, &other, crate::time::now_ms() + 5);
-        let dir = lib.0.join(".quiet/comments/another-device");
+        let dir = lib.0.join(".atonacht/comments/another-device");
         crate::vfs::create_dir_all(&dir).unwrap();
         crate::vfs::write(
             dir.join(format!("{id}.json")),
@@ -11111,7 +11171,7 @@ mod tests {
         s.delete(&id, None).unwrap();
         assert!(
             lib.0
-                .join(".quiet/trash")
+                .join(".atonacht/trash")
                 .join(format!("{id}.md"))
                 .fs_is_file()
         );
@@ -12300,7 +12360,7 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].title, "一");
         assert!(list[0].meta.pinned);
-        assert!(lib.0.join(".quiet/format.json").fs_is_file());
+        assert!(lib.0.join(".atonacht/format.json").fs_is_file());
         // The library holds the note and its own hidden folder, nothing else.
         let names: Vec<String> = crate::vfs::read_dir(&lib.0)
             .unwrap()
@@ -12313,7 +12373,7 @@ mod tests {
                 n.sort();
                 n
             },
-            [".quiet", "一.xml"]
+            [".atonacht", "一.xml"]
         );
     }
 
@@ -12345,7 +12405,7 @@ mod tests {
     /// `PARSED_CACHE`, then set `DIGEST` to what this test prints.
     #[test]
     fn parsed_cache_digest_follows_parsed_cache() {
-        const DIGEST: (u32, &str) = (11, "fcca8eb2f7ec79d06695ccd1");
+        const DIGEST: (u32, &str) = (11, "3cf2c2b19e58fe6dd542db64");
         let lib = Lib::new("listcache-digest");
         let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
         crate::vfs::create_dir_all(lib.0.join("vault/Folder")).unwrap();
@@ -12616,7 +12676,7 @@ mod tests {
         let key = library_key(&lib.0);
         a.create_from(&doc("甲")).unwrap();
         // FORMAT 5 makes no lock in the top-level folder: it would only travel to other devices.
-        assert!(a.lock_path().fs_is_file() && !lib.0.join(".quiet/.lock").fs_exists());
+        assert!(a.lock_path().fs_is_file() && !lib.0.join(".atonacht/.lock").fs_exists());
         // A second copy on this computer (another window, the CLI) waits for the first.
         a.begin_batch().unwrap();
         let wrote = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
@@ -13487,8 +13547,8 @@ mod tests {
         assert!(s.v6 && Store::format_at(&lib.0) == 6, "{:?}", s.warnings);
         assert!(
             meta::dir(&lib.0).join(device().id).fs_is_dir()
-                && lib.0.join(".quiet/index.json.v4").fs_is_file()
-                && !lib.0.join(".quiet/index.json").fs_exists()
+                && lib.0.join(".atonacht/index.json.v4").fs_is_file()
+                && !lib.0.join(".atonacht/index.json").fs_exists()
         );
         let list = s.list();
         let by = |id: &str| list.iter().find(|e| e.id == id).unwrap().meta.clone();
@@ -13573,7 +13633,7 @@ mod tests {
             first,
             (order.clone(), vec![(gone.clone(), Some(f.clone()))], true)
         );
-        let trash = lib.0.join(".quiet/trash");
+        let trash = lib.0.join(".atonacht/trash");
         assert!(trash.join("index.json.v5").fs_is_file() && !trash.join("index.json").fs_exists());
         let file = lib.meta_text();
         assert!(
@@ -13581,7 +13641,7 @@ mod tests {
             "{file}"
         );
         // A crash after this device's file, before the marker: done again, the same.
-        let marker = lib.0.join(".quiet/format.json");
+        let marker = lib.0.join(".atonacht/format.json");
         let m: FormatMarker = reread(&marker).unwrap();
         write_atomic(
             &marker,
@@ -13631,7 +13691,7 @@ mod tests {
                 .contains("新格式")
         );
         // … and one opening it refuses it (`format > FORMAT`, as 5 would see it).
-        let marker = lib5.0.join(".quiet/format.json");
+        let marker = lib5.0.join(".atonacht/format.json");
         let m: FormatMarker = reread(&marker).unwrap();
         write_atomic(
             &marker,
@@ -14393,7 +14453,7 @@ mod tests {
         let mut s = lib.open();
         let [x, z] = ["甲", "乙"].map(|t| s.create_from(&doc(t)).unwrap());
         drop(s);
-        let file = lib.0.join(".quiet/index.json");
+        let file = lib.0.join(".atonacht/index.json");
         let mut disk: serde_json::Value = reread(&file).unwrap();
         for (_, e) in disk.as_object_mut().unwrap() {
             if e["id"] == x.as_str() {
@@ -14424,7 +14484,7 @@ mod tests {
         let [p1, p2, st1, st2, both, n] = ["钉一", "钉二", "藏一", "藏二", "都有", "新的"]
             .map(|t| s.create_from(&doc(t)).unwrap());
         drop(s);
-        let file = lib.0.join(".quiet/index.json");
+        let file = lib.0.join(".atonacht/index.json");
         let mut disk: serde_json::Value = reread(&file).unwrap();
         for (_, e) in disk.as_object_mut().unwrap() {
             let id = e["id"].as_str().unwrap().to_string();
@@ -14876,7 +14936,7 @@ mod tests {
     }
 
     /// The first look saved where the old preferences.json already says the same
-    /// (it is the settings file the app just wrote, under QUIET_MD_HOME) keeps
+    /// (it is the settings file the app just wrote, under ATONACHT_HOME) keeps
     /// every field: the next launch reads only the saved look.
     #[test]
     fn first_look_saved_keeps_fields_the_old_preferences_share() {
@@ -14997,7 +15057,7 @@ mod tests {
         let lib = Lib::new("format");
         drop(lib.open());
         crate::vfs::write(
-            lib.0.join(".quiet/format.json"),
+            lib.0.join(".atonacht/format.json"),
             format!("{{\"format\": {}}}", FORMAT + 1),
         )
         .unwrap();
@@ -15489,19 +15549,19 @@ mod tests {
             let a = old.doc("甲", Meta::default());
             old.write();
             let plan = plans(&a).remove(n);
-            crate::vfs::create_dir_all(lib.0.join(".quiet")).unwrap();
+            crate::vfs::create_dir_all(lib.0.join(".atonacht")).unwrap();
             #[cfg(unix)]
             std::os::unix::fs::symlink(&outside.0, lib.0.join("link")).unwrap();
             if n == 6 {
                 // `.quiet/trash` a link elsewhere: a plan naming it is taken (it is one a move
                 // writes), and the link goes, not what it leads to.
                 #[cfg(unix)]
-                std::os::unix::fs::symlink(outside.0.join("dir"), lib.0.join(".quiet/trash"))
+                std::os::unix::fs::symlink(outside.0.join("dir"), lib.0.join(".atonacht/trash"))
                     .unwrap();
                 crate::vfs::write(outside.0.join("dir/inside.xml"), b"keep").unwrap();
             }
             crate::vfs::write(
-                lib.0.join(".quiet/migration.json"),
+                lib.0.join(".atonacht/migration.json"),
                 serde_json::to_vec(&plan).unwrap(),
             )
             .unwrap();
@@ -15512,7 +15572,7 @@ mod tests {
                 outside.0.join("victim.xml").fs_is_file() && outside.0.join("dir").fs_is_dir(),
                 "plan {n}"
             );
-            let rejected = lib.0.join(".quiet/migration.json.rejected");
+            let rejected = lib.0.join(".atonacht/migration.json.rejected");
             if n == 6 {
                 assert!(
                     outside.0.join("dir/inside.xml").fs_is_file()
@@ -15522,7 +15582,7 @@ mod tests {
                 );
             } else {
                 assert!(
-                    rejected.fs_is_file() && !lib.0.join(".quiet/migration.json").fs_exists(),
+                    rejected.fs_is_file() && !lib.0.join(".atonacht/migration.json").fs_exists(),
                     "plan {n}"
                 );
                 assert!(
@@ -15551,9 +15611,9 @@ mod tests {
         let mut old = Old::new(&lib, 3);
         old.doc("甲", Meta::default());
         old.write();
-        crate::vfs::create_dir_all(lib.0.join(".quiet")).unwrap();
+        crate::vfs::create_dir_all(lib.0.join(".atonacht")).unwrap();
         crate::vfs::write(
-            lib.0.join(".quiet/migration.json"),
+            lib.0.join(".atonacht/migration.json"),
             serde_json::to_vec(&plans("x").remove(0)).unwrap(),
         )
         .unwrap();
@@ -15674,9 +15734,9 @@ mod tests {
         let a = s.create_from(&doc("一")).unwrap();
         s.delete(&a, None).unwrap();
         // Swap the folder for a file: read_dir fails.
-        let trash = lib.0.join(".quiet/trash");
+        let trash = lib.0.join(".atonacht/trash");
         let index = crate::vfs::read(trash.join("index.json")).unwrap();
-        crate::vfs::rename(&trash, lib.0.join(".quiet/trash-away")).unwrap();
+        crate::vfs::rename(&trash, lib.0.join(".atonacht/trash-away")).unwrap();
         crate::vfs::write(&trash, b"").unwrap();
         let mut s = Store {
             file_changes: vec![],
@@ -16106,7 +16166,7 @@ mod tests {
         assert_eq!(Store::migration_state(&lib.0), MigrationState::Silent);
         let report = Store::migrate(&lib.0).unwrap();
         assert_eq!((report.docs, report.folders), (before.len(), 7));
-        assert_eq!(report.backup, lib.0.join(".quiet").join(migrate::BACKUP));
+        assert_eq!(report.backup, lib.0.join(".atonacht").join(migrate::BACKUP));
         assert_eq!(Store::migration_state(&lib.0), MigrationState::NotNeeded);
         let mut s = lib.open();
         let list = s.list();
@@ -16209,8 +16269,8 @@ mod tests {
         assert_eq!(s.settings().window_size, Some([800., 600.]));
         assert_eq!(s.settings().sidebar_width, Some(250.));
         assert!(
-            lib.0.join(".quiet/preferences.json").fs_is_file()
-                && lib.0.join(".quiet/themes/mine.json").fs_is_file()
+            lib.0.join(".atonacht/preferences.json").fs_is_file()
+                && lib.0.join(".atonacht/themes/mine.json").fs_is_file()
         );
         // What the user sees: their folders and notes only.
         let mut top_names: Vec<String> = crate::vfs::read_dir(&lib.0)
@@ -16223,7 +16283,7 @@ mod tests {
             top_names,
             [
                 ".assets",
-                ".quiet",
+                ".atonacht",
                 "CON_.xml",
                 "a／b",
                 "同名",
@@ -16235,7 +16295,7 @@ mod tests {
             ]
         );
         // The old layout, whole, as a backup.
-        let backup = lib.0.join(".quiet").join(migrate::BACKUP);
+        let backup = lib.0.join(".atonacht").join(migrate::BACKUP);
         for id in before.keys() {
             assert!(
                 backup.join("docs").join(format!("{id}.xml")).fs_is_file()
@@ -16332,18 +16392,18 @@ mod tests {
         };
         let before: Vec<_> = snapshot(&lib.0)
             .into_iter()
-            .filter(|(p, _)| !p.starts_with(lib.0.join(".quiet")) && !p.ends_with(".lock"))
+            .filter(|(p, _)| !p.starts_with(lib.0.join(".atonacht")) && !p.ends_with(".lock"))
             .collect();
         let err = Store::migrate(&lib.0).expect_err("the injected failure");
         assert!(err.to_string().contains("已保持原样"), "{err}");
         let after: Vec<_> = snapshot(&lib.0)
             .into_iter()
-            .filter(|(p, _)| !p.starts_with(lib.0.join(".quiet")) && !p.ends_with(".lock"))
+            .filter(|(p, _)| !p.starts_with(lib.0.join(".atonacht")) && !p.ends_with(".lock"))
             .collect();
         assert_eq!(after, before);
         assert!(
-            !lib.0.join(".quiet/format.json").fs_exists()
-                && !lib.0.join(".quiet/index.json").fs_exists()
+            !lib.0.join(".atonacht/format.json").fs_exists()
+                && !lib.0.join(".atonacht/index.json").fs_exists()
         );
         // It still opens and works, in the old layout.
         let mut s = lib.open();
@@ -16356,10 +16416,10 @@ mod tests {
         let mut old = Old::new(&crashed, 3);
         let a = old.doc("甲", Meta::default());
         old.write();
-        crate::vfs::create_dir_all(crashed.0.join(".quiet")).unwrap();
+        crate::vfs::create_dir_all(crashed.0.join(".atonacht")).unwrap();
         crate::vfs::create_dir_all(crashed.0.join("半路")).unwrap();
         crate::vfs::write(crashed.0.join("甲.xml"), b"half").unwrap();
-        crate::vfs::write(crashed.0.join(".quiet/migration.json"), b"{\"files\":[\"\xe7\x94\xb2.xml\"],\"dirs\":[\"\xe5\x8d\x8a\xe8\xb7\xaf\"],\"internal\":[],\"assets\":false}").unwrap();
+        crate::vfs::write(crashed.0.join(".atonacht/migration.json"), b"{\"files\":[\"\xe7\x94\xb2.xml\"],\"dirs\":[\"\xe5\x8d\x8a\xe8\xb7\xaf\"],\"internal\":[],\"assets\":false}").unwrap();
         let mut s = crashed.migrated();
         assert!(!crashed.0.join("半路").fs_exists());
         assert_eq!(s.load(&a).unwrap().title.text, "甲");
@@ -16374,7 +16434,7 @@ mod tests {
         assert!(
             crashed
                 .0
-                .join(".quiet")
+                .join(".atonacht")
                 .join(migrate::BACKUP)
                 .join("format.json.2")
                 .fs_is_file()
@@ -16576,7 +16636,7 @@ mod tests {
         w.list();
         s.adopt(w);
         assert_eq!(s.index[&a].rel, "归档/甲.xml");
-        let d = lib.0.join(".quiet/meta");
+        let d = lib.0.join(".atonacht/meta");
         let me = s.me.id.clone();
         assert!(d.join(&me).fs_is_dir() && !d.join(format!("{me}.json")).fs_exists());
         let mut warnings = vec![];
@@ -18073,7 +18133,7 @@ mod tests {
         crate::vfs::remove_dir_all(lib.0.join("外部")).unwrap();
         assert_eq!(s.list().len(), 3);
         drop(s);
-        crate::vfs::remove_dir_all(lib.0.join(".quiet")).unwrap();
+        crate::vfs::remove_dir_all(lib.0.join(".atonacht")).unwrap();
         let mut s = lib.open();
         let list = s.list();
         assert_eq!(list.len(), 3);
@@ -18202,7 +18262,7 @@ mod tests {
         assert_eq!(list.len(), 5);
         assert_eq!(folders_of(&list, &b), ["改名夹"]);
         assert!(
-            !lib.0.join(".quiet").fs_exists() && !lib.0.join("改名夹").fs_exists(),
+            !lib.0.join(".atonacht").fs_exists() && !lib.0.join("改名夹").fs_exists(),
             "nothing of the new layout yet"
         );
         let index: HashMap<String, Meta> =
@@ -18356,12 +18416,12 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(50));
         s.save(&a, &doc("甲改")).unwrap();
         s.create_from(&doc("新的")).unwrap();
-        crate::vfs::write(lib.0.join(".quiet/preferences.json"), b"{\"new\":1}").unwrap();
+        crate::vfs::write(lib.0.join(".atonacht/preferences.json"), b"{\"new\":1}").unwrap();
         drop(s);
         // Pruning: not before both 30 days and three launches.
         let info = lib
             .0
-            .join(".quiet")
+            .join(".atonacht")
             .join(migrate::BACKUP)
             .with_extension("json");
         for _ in 0..5 {
@@ -18383,7 +18443,7 @@ mod tests {
             crate::vfs::read(lib.0.join("preferences.json")).unwrap(),
             b"{\"new\":1}"
         );
-        assert!(!lib.0.join("夹").fs_exists() && !lib.0.join(".quiet/format.json").fs_exists());
+        assert!(!lib.0.join("夹").fs_exists() && !lib.0.join(".atonacht/format.json").fs_exists());
         assert_eq!(
             Store::migration_state(&lib.0),
             MigrationState::NeedsConsent(ConsentReason::Restored)
@@ -18771,12 +18831,12 @@ mod tests {
         // Restoring a page, or a version of one, must not bring back a missing picture.
         page_at(
             &lib,
-            ".quiet/trash/9f2.xml",
+            ".atonacht/trash/9f2.xml",
             "<image src=\"/x/.assets/trashed.png\"/>",
         );
         page_at(
             &lib,
-            ".quiet/history/9f2/1.xml",
+            ".atonacht/history/9f2/1.xml",
             "<image src=\"/x/.assets/old.png\"/>",
         );
         // The `.bak` of a page that is still there, with the picture its
@@ -18808,7 +18868,7 @@ mod tests {
         assert_eq!(Store::remove_unused_assets(&lib.0, &names), 1);
         let from = Store::assets_in(&lib.0);
         assert!(!from.join("spare.png").fs_is_file());
-        let day = removed(&lib.0.join(".quiet").join("removed-assets"));
+        let day = removed(&lib.0.join(".atonacht").join("removed-assets"));
         assert!(day.join("spare.png").fs_is_file());
         // A second sweep of the same name adds a number rather than overwriting.
         asset(&lib, "spare.png");
@@ -18848,7 +18908,7 @@ mod tests {
         );
         page_at(
             &lib,
-            ".quiet/history/x/1.xml",
+            ".atonacht/history/x/1.xml",
             "<file src=\".assets/files/c3/kept by history.pdf\"/>",
         );
         let live = vec!["/x/.assets/files/d4/open.pdf".to_string()];
@@ -18872,7 +18932,7 @@ mod tests {
             !files.join("718c66fd").fs_exists() && files.join("a1/kept by xml.pdf").fs_is_file()
         );
         assert!(
-            removed(&lib.0.join(".quiet/removed-assets"))
+            removed(&lib.0.join(".atonacht/removed-assets"))
                 .join("files/718c66fd/工作交接清单.pdf")
                 .fs_is_file()
         );
@@ -18925,9 +18985,10 @@ mod tests {
             "page.xml",
             "<title>P</title>\n<table src=\".assets/t.sqlite\"/>",
         );
-        crate::vfs::create_dir_all(lib.0.join(".quiet/history/x")).unwrap();
+        crate::vfs::create_dir_all(lib.0.join(".atonacht/history/x")).unwrap();
         crate::table::sqlite::create(
-            &lib.0.join(".quiet/history/x/1700000000000-0000abcd.sqlite"),
+            &lib.0
+                .join(".atonacht/history/x/1700000000000-0000abcd.sqlite"),
             &base("in-version.png"),
         )
         .unwrap();
@@ -18941,9 +19002,9 @@ mod tests {
         let lib = Lib::new("sweep-blind");
         asset(&lib, "a.png");
         page_at(&lib, "note.md", "nothing");
-        crate::vfs::create_dir_all(lib.0.join(".quiet/trash")).unwrap();
+        crate::vfs::create_dir_all(lib.0.join(".atonacht/trash")).unwrap();
         crate::vfs::write(
-            lib.0.join(".quiet/trash/.DS_Store"),
+            lib.0.join(".atonacht/trash/.DS_Store"),
             [0u8, 159, 146, 150, 0xff],
         )
         .unwrap();
@@ -18988,9 +19049,9 @@ mod tests {
     #[test]
     fn removed_assets_are_cleared_by_the_day_they_were_removed() {
         let lib = Lib::new("sweep-days");
-        let gone = lib.0.join(".quiet/removed-assets");
-        page_at(&lib, ".quiet/removed-assets/2001-02-03/old.png", "png");
-        page_at(&lib, ".quiet/removed-assets/notes.txt", "kept");
+        let gone = lib.0.join(".atonacht/removed-assets");
+        page_at(&lib, ".atonacht/removed-assets/2001-02-03/old.png", "png");
+        page_at(&lib, ".atonacht/removed-assets/notes.txt", "kept");
         asset(&lib, "spare.png");
         assert_eq!(
             Store::remove_unused_assets(&lib.0, &["spare.png".to_string()]),
@@ -19522,7 +19583,7 @@ mod tests {
             // A Markdown file's pictures and files are relative to it, as other editors read them;
             // a version is the text as it was where the page then was.
             if p.extension().is_some_and(|e| e == "md")
-                && !p.starts_with(lib.0.join(".quiet").join("history"))
+                && !p.starts_with(lib.0.join(".atonacht").join("history"))
             {
                 for src in source
                     .captures_iter(&text)

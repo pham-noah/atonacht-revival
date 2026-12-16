@@ -155,7 +155,7 @@ fn env_extras(env: &mut JNIEnv, activity: &JObject) -> Vec<(String, String)> {
         .lines()
         .filter_map(|l| l.split_once('='))
         .map(|(k, v)| (k.trim().to_string(), v.to_string()))
-        .filter(|(k, _)| k.starts_with("QUIET_"))
+        .filter(|(k, _)| k.starts_with("ATONACHT_") || k.starts_with("QUIET_"))
         .collect()
 }
 
@@ -400,7 +400,7 @@ pub fn open_url(url: &str) {
 /// dropped; the call shape is kept so `notify.rs` compiles unchanged.
 pub fn notify(_title: &str, _body: &str, _note: Option<&str>) {}
 
-/// 扫码 (QuietActivity.scanQr): Google's code scanner; a `quietmd://` code read comes back as a link.
+/// 扫码 (QuietActivity.scanQr): Google's code scanner; a `atonacht://` code read comes back as a link.
 pub fn scan_qr() -> bool {
     use crate::settings::tr;
     let Some((vm, _)) = HOST.get() else {

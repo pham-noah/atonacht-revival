@@ -5,7 +5,7 @@
         --app 0.1.14=<bundle.app> --app 0.2.1=<bundle.app> [--runs 5] [--capture 400] scenario ...
 
 Each run starts the app with qperf.dylib injected, its own library copy under $TMPDIR
-(QUIET_MD_HOME) and its own log folder, waits the scenario's seconds and quits it. Builds
+(ATONACHT_HOME) and its own log folder, waits the scenario's seconds and quits it. Builds
 alternate run by run. Output: <out>/runs.jsonl (one line per run) and a summary table.
 Times are ms since the process's exec (the kernel's start time).
 """
@@ -206,10 +206,10 @@ def prefs(lib, version):
 
 def one(args, label, app, name, sc, lib, work, tools, usage, keep_png):
     work.mkdir(parents=True, exist_ok=True)
-    exe = Path(app.rsplit('@', 1)[0]) / 'Contents/MacOS/quiet_md'
+    exe = Path(app.rsplit('@', 1)[0]) / 'Contents/MacOS/atonacht'
     env = {k: v for k, v in os.environ.items() if not k.startswith(('FDL_', 'QPERF_', 'QUIET_'))}
     capture = sc.get('capture', args.capture)
-    env.update(QUIET_MD_HOME=str(lib), QUIET_NO_TELEMETRY='1', DO_NOT_TRACK='1', QUIET_MD_LOG_DIR=str(work / 'logs'),
+    env.update(ATONACHT_HOME=str(lib), QUIET_NO_TELEMETRY='1', DO_NOT_TRACK='1', ATONACHT_LOG_DIR=str(work / 'logs'),
                QPERF_LOG=str(work / 'qperf.log'), QPERF_DIR=str(work), QPERF_CAPTURE=str(capture),
                DYLD_INSERT_LIBRARIES=str(tools['dylib']), QPERF_FRONT='1')
     park = app.rsplit('@', 1)[1] if '@' in app else args.park

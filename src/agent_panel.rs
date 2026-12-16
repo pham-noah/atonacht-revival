@@ -55,7 +55,7 @@ fn blocks_json(blocks: &[Block]) -> String {
     )
     .to_string()
 }
-/// The page embeds the app (`window.QUIET_MD_EMBED`): an agent's panel.
+/// The page embeds the app (`window.ATONACHT_EMBED`): an agent's panel.
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
 pub fn embedded() -> bool {
     #[cfg(target_family = "wasm")]
@@ -603,7 +603,7 @@ fn take_asks(cx: &mut App) {
     }
 }
 
-/// `target` as a `quietmd://` link: one already, or a document path as the CLI takes it
+/// `target` as a `atonacht://` link: one already, or a document path as the CLI takes it
 /// (`工作/周报`, `工作/周报.xml#3~k7f2`, a title), resolved the way session.rs `find_entry` does.
 #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
 pub fn link_for(ws: &Workspace, target: &str) -> Option<String> {

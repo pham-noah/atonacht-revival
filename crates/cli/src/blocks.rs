@@ -70,7 +70,7 @@ pub fn wiki_links(doc: &Document) -> Vec<(String, String)> {
             if let Some(w) = m
                 .link
                 .as_deref()
-                .and_then(|l| l.strip_prefix("quiet-wiki:"))
+                .and_then(|l| l.strip_prefix("atonacht-wiki:"))
             {
                 let target = w
                     .split('|')
@@ -315,7 +315,7 @@ fn mention(id: String, title: String) -> Marks {
     }
 }
 
-/// `[[target]]` (which Markdown reads as a `quiet-wiki:` link) and links to
+/// `[[target]]` (which Markdown reads as a `atonacht-wiki:` link) and links to
 /// files in the library as mentions of those documents; `find` names the
 /// document a target is (id, title). Wiki targets it does not know are
 /// returned; other links stay links.
@@ -338,7 +338,7 @@ pub fn link_mentions(
             let target = m
                 .link
                 .as_deref()
-                .and_then(|l| match l.strip_prefix("quiet-wiki:") {
+                .and_then(|l| match l.strip_prefix("atonacht-wiki:") {
                     Some(w) => Some((w.split('|').next().unwrap_or(w).trim().to_string(), true)),
                     None if !l.contains("://")
                         && !l.starts_with(['#', '?'])

@@ -28,10 +28,10 @@ thread_local! {
 /// Set when the server's changes were applied: the windows redraw (the app's own look follows).
 pub static CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// `window.QUIET_MD_PANEL = { origin, token }`, set by the panel's page.
+/// `window.ATONACHT_PANEL = { origin, token }`, set by the panel's page.
 pub fn config() -> Option<(String, String)> {
     let w = web_sys::window()?;
-    let p = js_sys::Reflect::get(&w, &"QUIET_MD_PANEL".into())
+    let p = js_sys::Reflect::get(&w, &"ATONACHT_PANEL".into())
         .ok()
         .filter(|v| v.is_object())?;
     let get = |k: &str| {

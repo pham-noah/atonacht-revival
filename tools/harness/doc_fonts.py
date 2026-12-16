@@ -2,9 +2,9 @@
 
 Build with --release --features devtools, then run this file. Needs Pillow.
 FDL_BIN selects another build. The fonts come from a local, deliberately
-slow HTTP server (QUIET_MD_FONT_URL) serving tools/fonts/stage.py's output
-(FONT_STAGE, default /tmp/quiet-md-fonts: staged on first use, which fetches
-the upstream releases); the cache is a temporary folder (QUIET_MD_FONT_DIR).
+slow HTTP server (ATONACHT_FONT_URL) serving tools/fonts/stage.py's output
+(FONT_STAGE, default /tmp/atonacht-fonts: staged on first use, which fetches
+the upstream releases); the cache is a temporary folder (ATONACHT_FONT_DIR).
 Screenshots land in the work folder printed at the end (or DOC_FONTS_OUT).
 
 1. Pick 霞鹜文楷: it downloads with progress in the list, becomes the
@@ -36,7 +36,7 @@ repo = here.parent.parent
 catalog = json.loads((repo / "packaging/fonts.json").read_text())["fonts"]
 work = Path(os.environ.get("DOC_FONTS_OUT") or scratch_dir("quiet-doc-fonts-"))
 work.mkdir(parents=True, exist_ok=True)
-stage = Path(os.environ.get("FONT_STAGE", "/tmp/quiet-md-fonts"))
+stage = Path(os.environ.get("FONT_STAGE", "/tmp/atonacht-fonts"))
 hits = []
 RATE = 8 << 20  # bytes per second: slow enough to see progress
 
@@ -88,7 +88,7 @@ def run(tag, script, lib, cache, url):
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir()
     (out / "script.txt").write_text(script)
-    env = {**os.environ, "QUIET_MD_FONT_URL": url, "QUIET_MD_FONT_DIR": str(cache), "QUIET_MD_TRIAL_FONTS": "1"}
+    env = {**os.environ, "ATONACHT_FONT_URL": url, "ATONACHT_FONT_DIR": str(cache), "ATONACHT_TRIAL_FONTS": "1"}
     subprocess.run([sys.executable, str(here / "run.py"), str(out / "script.txt"), str(lib), str(out)], env=env, check=True)
     assert "panicked" not in (out / "log").read_text(errors="replace"), f"{tag}: panic"
     return out

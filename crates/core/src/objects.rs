@@ -176,7 +176,11 @@ pub const BASELINE: &str = "Quiet-Baseline";
 /// Paths recorded: the folder's files.
 /// Quiet's own `.quiet/` (its metadata, trash, this store) is never part of a folder's history.
 pub fn recorded(rel: &str) -> bool {
-    !(rel.is_empty() || rel == ".quiet" || rel.starts_with(".quiet/"))
+    !(rel.is_empty()
+        || rel == ".atonacht"
+        || rel.starts_with(".atonacht/")
+        || rel == ".quiet"
+        || rel.starts_with(".quiet/"))
 }
 
 impl Objects {
@@ -1164,7 +1168,7 @@ mod live {
         if SNAPSHOTS.with(|s| s.get()) {
             return false;
         }
-        std::env::var("QUIET_OBJECTS").map_or(true, |v| v != "0")
+        crate::app_dirs::env_var("OBJECTS").is_none_or(|v| v != "0")
     }
 
     #[cfg(test)]

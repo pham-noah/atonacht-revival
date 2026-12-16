@@ -1353,7 +1353,7 @@ mod tests {
         fn new(tag: &str) -> Tmp {
             static N: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
             let dir = std::env::temp_dir().join(format!(
-                "quiet-md-table-{}-{}-{tag}",
+                "atonacht-table-{}-{}-{tag}",
                 std::process::id(),
                 N.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             ));

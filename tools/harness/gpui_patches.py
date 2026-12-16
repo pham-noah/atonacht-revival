@@ -3,7 +3,7 @@ the running app: text layout, scrollbars, scrolling, image memory, custom
 shortcuts and first launch.
 
 usage: python3 tools/harness/gpui_patches.py [case ...]
-  FDL_BIN      the build under test (default target/release/quiet_md, built with --features devtools)
+  FDL_BIN      the build under test (default target/release/atonacht, built with --features devtools)
   FDL_REF_BIN  a reference build, e.g. the one before an upstream sync: every
                case is run with both and their layouts compared
 Without FDL_REF_BIN only the checks that need no reference run. Needs Pillow.
@@ -18,7 +18,7 @@ from PIL import Image, ImageChops, ImageOps
 
 here = Path(__file__).resolve().parent
 repo = here.parent.parent
-BIN = os.environ.get("FDL_BIN") or str(repo / "target/release/quiet_md")
+BIN = os.environ.get("FDL_BIN") or str(repo / "target/release/atonacht")
 REF = os.environ.get("FDL_REF_BIN")
 work = scratch_dir("quiet-gpui-patches-")
 doc_id = "aaaaaaaa-0000-0000-0000-000000000001"

@@ -95,7 +95,7 @@ pub struct TopFolders {
     pub folders: Vec<TopFolder>,
     /// Which top-level folder each id is in, as of the last `list`.
     owner: HashMap<String, std::sync::Arc<str>>,
-    /// `QUIET_MD_HOME`: one top-level folder, nothing remembered.
+    /// `ATONACHT_HOME`: one top-level folder, nothing remembered.
     fixed: bool,
     /// Each library's paths by id and its `Store::writes` when last looked at (`follow_moves`).
     seen: HashMap<String, (u64, HashMap<String, String>)>,
@@ -152,23 +152,23 @@ impl TopFolders {
     }
 
     /// `folders.json`: beside the other things this computer keeps, or where
-    /// `QUIET_MD_FOLDERS` says (test runs with several top-level folders, which must not
+    /// `ATONACHT_FOLDERS` says (test runs with several top-level folders, which must not
     /// touch this computer's list).
     pub fn list_file() -> PathBuf {
-        if let Some(f) = std::env::var_os("QUIET_MD_FOLDERS") {
+        if let Some(f) = crate::app_dirs::env_var_os("FOLDERS") {
             return PathBuf::from(f);
         }
-        crate::app_dirs::data_local()
-            .unwrap_or_else(crate::vfs::temp_dir)
-            .join("quiet-md")
-            .join("folders.json")
+        crate::app_dirs::migrate_app_folder(
+            &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
+        )
+        .join("folders.json")
     }
 
     /// Where builds before the rename kept the list (`roots.json`): read once
     /// when `folders.json` is not there yet, and left in place (older builds
     /// read it; it is also the way back). Drop the reading after 0.1.16.
     fn old_list_file() -> Option<PathBuf> {
-        if std::env::var_os("QUIET_MD_FOLDERS").is_some() {
+        if crate::app_dirs::env_var_os("FOLDERS").is_some() {
             return None;
         }
         Some(
@@ -196,14 +196,14 @@ impl TopFolders {
 
     /// The top-level folders as last left; the first run with top-level folders takes the library
     /// builds before it used, and the folders it had opened in place. With
-    /// `QUIET_MD_HOME`, that folder alone (test runs touch nothing else).
+    /// `ATONACHT_HOME`, that folder alone (test runs touch nothing else).
     pub fn entries() -> (Vec<TopFolderEntry>, bool) {
-        // Several top-level folders in a test run: the list in its own file, `QUIET_MD_HOME` first when it is new.
-        if std::env::var_os("QUIET_MD_FOLDERS").is_some() {
+        // Several top-level folders in a test run: the list in its own file, `ATONACHT_HOME` first when it is new.
+        if crate::app_dirs::env_var_os("FOLDERS").is_some() {
             if let Some(v) = Self::read_list(&Self::list_file()) {
                 return (v, false);
             }
-            let home = std::env::var_os("QUIET_MD_HOME").map(|h| TopFolderEntry {
+            let home = crate::app_dirs::env_var_os("HOME").map(|h| TopFolderEntry {
                 key: new_key(),
                 path: PathBuf::from(h),
                 bookmark: None,
@@ -211,7 +211,7 @@ impl TopFolders {
             });
             return (home.into_iter().collect(), false);
         }
-        if let Some(home) = std::env::var_os("QUIET_MD_HOME") {
+        if let Some(home) = crate::app_dirs::env_var_os("HOME") {
             // Named by its path, so two test runs never share what this computer keeps.
             let path = PathBuf::from(home);
             return (
@@ -698,7 +698,7 @@ impl TopFolders {
         // The default folder (the library's location): launches and new libraries follow it.
         let was_default = follows_default(&r.path, &Store::legacy_dir());
         r.path = to.clone();
-        if was_default && std::env::var_os("QUIET_MD_HOME").is_none() {
+        if was_default && crate::app_dirs::env_var_os("HOME").is_none() {
             let _ = Store::remember_dir(to.clone());
         }
         let _ = self.save();
@@ -722,15 +722,15 @@ impl TopFolders {
     }
 
     /// Whether top-level folder `key` may be renamed from the sidebar: open, not the folder a
-    /// test run or preview was started on (`QUIET_MD_HOME`), and not a folder the system names
+    /// test run or preview was started on (`ATONACHT_HOME`), and not a folder the system names
     /// (home, Desktop, Documents, Downloads …). Folders added in such a run rename as usual.
     pub fn can_rename(&self, key: &str) -> bool {
         // A scripted launch's environment: unit tests are not that run, whatever their shell sets.
-        // With `QUIET_MD_FOLDERS` the run keeps its own list, which follows a rename.
-        let started_on = if cfg!(test) || std::env::var_os("QUIET_MD_FOLDERS").is_some() {
+        // With `ATONACHT_FOLDERS` the run keeps its own list, which follows a rename.
+        let started_on = if cfg!(test) || crate::app_dirs::env_var_os("FOLDERS").is_some() {
             None
         } else {
-            std::env::var_os("QUIET_MD_HOME").map(PathBuf::from)
+            crate::app_dirs::env_var_os("HOME").map(PathBuf::from)
         };
         self.can_rename_beside(key, started_on.as_deref())
     }
@@ -782,7 +782,7 @@ impl TopFolders {
     }
 
     /// Why top-level folder `key` keeps its name, for the menu: the folder a test run or preview
-    /// was started on (`QUIET_MD_HOME`), or a folder the system names. None: it may be renamed (or is not open).
+    /// was started on (`ATONACHT_HOME`), or a folder the system names. None: it may be renamed (or is not open).
     pub fn keeps_name(&self, key: &str) -> bool {
         self.folder(key).is_some_and(|r| r.store.is_some()) && !self.can_rename(key)
     }
@@ -835,10 +835,10 @@ impl TopFolders {
     /// Where the app keeps the files opened on their own while no top-level folder is open (`loose`):
     /// a library of its own beside `folders.json`, in the app's data folder.
     pub fn loose_dir() -> PathBuf {
-        crate::app_dirs::data_local()
-            .unwrap_or_else(crate::vfs::temp_dir)
-            .join("quiet-md")
-            .join(LOOSE_KEY)
+        crate::app_dirs::migrate_app_folder(
+            &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
+        )
+        .join(LOOSE_KEY)
     }
 
     /// The app's own library for files opened on their own (`loose`), opened (made) the first
@@ -1205,8 +1205,8 @@ mod tests {
         let ka = tops.add(&a).unwrap();
         let kb = tops.add(&b).unwrap();
         assert!(
-            under(&a, ".quiet/format.json").fs_is_file()
-                && under(&b, ".quiet/format.json").fs_is_file(),
+            under(&a, ".atonacht/format.json").fs_is_file()
+                && under(&b, ".atonacht/format.json").fs_is_file(),
             "every top-level folder has its .quiet/"
         );
         let made = tops.store(&ka).unwrap().create_from(&doc("in a")).unwrap();
@@ -1371,17 +1371,17 @@ mod tests {
         let b = dir("copy");
         crate::vfs::copy(a.join("one.xml"), b.join("one.xml")).unwrap();
         let own = format!("meta/{}", crate::store::device().id);
-        crate::vfs::create_dir_all(b.join(".quiet").join(&own)).unwrap();
+        crate::vfs::create_dir_all(b.join(".atonacht").join(&own)).unwrap();
         crate::vfs::copy(
-            under(&a, ".quiet/format.json"),
-            under(&b, ".quiet/format.json"),
+            under(&a, ".atonacht/format.json"),
+            under(&b, ".atonacht/format.json"),
         )
         .unwrap();
-        for e in crate::vfs::read_dir(a.join(".quiet").join(&own))
+        for e in crate::vfs::read_dir(a.join(".atonacht").join(&own))
             .unwrap()
             .flatten()
         {
-            crate::vfs::copy(e.path(), b.join(".quiet").join(&own).join(e.file_name())).unwrap();
+            crate::vfs::copy(e.path(), b.join(".atonacht").join(&own).join(e.file_name())).unwrap();
         }
         let mut tops = TopFolders {
             fixed: true,
@@ -1497,7 +1497,7 @@ mod tests {
         );
         assert_ne!(to.file_name().unwrap(), "renamed/root");
         assert!(
-            !a.fs_exists() && under(&to, ".quiet/format.json").fs_is_file(),
+            !a.fs_exists() && under(&to, ".atonacht/format.json").fs_is_file(),
             "the folder itself moved"
         );
         assert_eq!(tops.folder(&ka).unwrap().path, to);
@@ -1630,7 +1630,7 @@ mod tests {
         for e in added {
             app.adopt(e);
         }
-        assert!(app.store("from-cli").is_some() && under(&c, ".quiet/format.json").fs_is_file());
+        assert!(app.store("from-cli").is_some() && under(&c, ".atonacht/format.json").fs_is_file());
         app.fixed = true;
         app.remove(&kb).unwrap();
         // A test run's fixed list follows nothing.
@@ -1689,8 +1689,8 @@ mod tests {
         let kw = tops.add(&within).unwrap();
         let ka = tops.add(&around).unwrap();
         assert!(
-            under(&inner, ".quiet/format.json").fs_is_file()
-                && under(&outer, ".quiet/format.json").fs_is_file()
+            under(&inner, ".atonacht/format.json").fs_is_file()
+                && under(&outer, ".atonacht/format.json").fs_is_file()
         );
         let list = tops.list();
         let of = |k: &str| {
@@ -1846,7 +1846,7 @@ mod tests {
             "不能移动到自身或后代文件夹中"
         );
         assert!(
-            under(&o, "inner/.quiet/format.json").fs_is_file()
+            under(&o, "inner/.atonacht/format.json").fs_is_file()
                 && !under(&o, "inner/inner").fs_exists()
         );
         assert_eq!(
@@ -2195,7 +2195,7 @@ mod tests {
     }
     /// This computer's table of the files' numbers, edited as `f` says (standing in for what a test cannot make happen).
     fn edit_table(o: &Path, a: &str, f: impl FnOnce(&mut crate::file_ids::FileId)) {
-        let local = o.join(".quiet").join("local");
+        let local = o.join(".atonacht").join("local");
         let dev = crate::vfs::read_dir(&local)
             .unwrap()
             .flatten()
@@ -2394,7 +2394,7 @@ mod tests {
         }
     }
     fn set_library_id(top: &Path, id: &str) {
-        let f = under(top, ".quiet/format.json");
+        let f = under(top, ".atonacht/format.json");
         let mut v: serde_json::Value =
             serde_json::from_slice(&crate::vfs::read(&f).unwrap()).unwrap();
         v["id"] = id.into();

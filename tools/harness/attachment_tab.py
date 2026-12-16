@@ -167,6 +167,6 @@ looks = [line.split("/")[-1] for line in log.splitlines() if line.startswith("qu
 assert looks == ["meeting-notes.md", "report.pdf"], f"Quick Look asked for {looks}; see {run / 'log'}"
 
 # Nothing of this run is left running.
-left = subprocess.run(["pgrep", "-fl", "quiet_md"], capture_output=True, text=True).stdout
+left = subprocess.run(["pgrep", "-fl", "atonacht"], capture_output=True, text=True).stdout
 assert str(run / "lib") not in left and str(script) not in left, f"still running: {left}"
 print(f"ok: {run / 'card.png'} {run / 'card-after.png'} {run / 'window.png'} {run / 'window-edited.png'}")

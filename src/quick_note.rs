@@ -649,9 +649,9 @@ fn sane(s: [f32; 2]) -> Option<[f32; 2]> {
 /// first-launch film fills it with little cropped, and the 280pt sidebar
 /// leaves the notes 1000. A screen too small for it gets the same shape,
 /// shrunk to leave room for the menu bar and the Dock.
-/// `QUIET_MD_WINDOW=1280x800` sets it instead, for previews at a given size.
+/// `ATONACHT_WINDOW=1280x800` sets it instead, for previews at a given size.
 fn first_window_size(cx: &App) -> [f32; 2] {
-    if let Some((w, h)) = std::env::var("QUIET_MD_WINDOW").ok().and_then(|v| {
+    if let Some((w, h)) = fdl_core::app_dirs::env_var("WINDOW").and_then(|v| {
         let (w, h) = v.split_once('x')?;
         Some((w.parse().ok()?, h.parse().ok()?))
     }) {

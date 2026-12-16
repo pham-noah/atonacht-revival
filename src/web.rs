@@ -60,12 +60,12 @@ pub(crate) async fn fetch(url: &str) -> Result<Vec<u8>, String> {
 }
 
 /// `?lib=<name>` picks `libraries/<name>.qmdb`; the page can also set
-/// `window.QUIET_MD_LIBRARY`.
+/// `window.ATONACHT_LIBRARY`.
 fn library_url() -> String {
     let window = web_sys::window();
     let from_global = window
         .as_ref()
-        .and_then(|w| js_sys::Reflect::get(w, &"QUIET_MD_LIBRARY".into()).ok())
+        .and_then(|w| js_sys::Reflect::get(w, &"ATONACHT_LIBRARY".into()).ok())
         .and_then(|v| v.as_string());
     let from_query = window
         .and_then(|w| w.location().search().ok())
@@ -239,9 +239,9 @@ pub fn drawn() {
 static ARRIVED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Whether the page embeds the app without a window frame (an agent's side panel sets
-/// `window.QUIET_MD_EMBED`): no traffic lights to leave room for.
+/// `window.ATONACHT_EMBED`): no traffic lights to leave room for.
 pub fn embedded() -> bool {
-    thread_local! { static EMBED: bool = web_sys::window().and_then(|w| js_sys::Reflect::get(&w, &"QUIET_MD_EMBED".into()).ok()).is_some_and(|v| v.is_truthy()); }
+    thread_local! { static EMBED: bool = web_sys::window().and_then(|w| js_sys::Reflect::get(&w, &"ATONACHT_EMBED".into()).ok()).is_some_and(|v| v.is_truthy()); }
     EMBED.with(|e| *e)
 }
 

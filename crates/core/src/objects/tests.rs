@@ -5,13 +5,13 @@ struct Dir(crate::vfs::TestDir);
 impl Dir {
     fn new(name: &str) -> Dir {
         let d = crate::vfs::TestDir::new(&format!("quiet-objects-{name}"));
-        std::fs::create_dir_all(d.join(".quiet")).unwrap();
+        std::fs::create_dir_all(d.join(".atonacht")).unwrap();
         Dir(d)
     }
     fn store(&self, device: &str) -> Objects {
         Objects::at(
             &self.0,
-            &self.0.join(".quiet"),
+            &self.0.join(".atonacht"),
             device,
             &format!("{device}'s Mac"),
         )
@@ -57,7 +57,10 @@ fn objects_are_the_clouds_and_checked_when_read() {
     let t = encode_tree(&[Item::file("a.md", sha.clone(), 5, None)]);
     assert_eq!(o.put(Kind::Tree, &t).unwrap(), object_sha(Kind::Tree, &t));
     // A damaged copy reads as missing, not as wrong contents.
-    let p = d.0.join(".quiet/objects").join(&sha[..2]).join(&sha[2..]);
+    let p =
+        d.0.join(".atonacht/objects")
+            .join(&sha[..2])
+            .join(&sha[2..]);
     std::fs::write(
         &p,
         miniz_oxide::deflate::compress_to_vec_zlib(b"blob 5\0hellO", 6),
@@ -76,8 +79,8 @@ fn saves_of_a_stretch_are_one_commit_and_the_next_stretch_another() {
     o.note([
         "a.md",
         "dir/b.md",
-        ".quiet/objects/xx",
-        ".quiet/history/x/1.xml",
+        ".atonacht/objects/xx",
+        ".atonacht/history/x/1.xml",
     ])
     .unwrap();
     assert_eq!(o.head_file(None).pending.len(), 2);
@@ -170,7 +173,7 @@ fn the_baseline_names_files_by_id_and_keeps_contents_once_they_change() {
         .baseline(
             &[
                 ("a.md".into(), sha.clone(), 3),
-                (".quiet/objects/x".into(), "f".repeat(40), 1),
+                (".atonacht/objects/x".into(), "f".repeat(40), 1),
             ],
             0,
         )
@@ -253,7 +256,7 @@ fn every_devices_line_reads_as_one_history() {
     // A line whose objects haven't synced in yet stops there.
     let missing = "0".repeat(40);
     std::fs::write(
-        d.0.join(".quiet/objects/heads/c.json"),
+        d.0.join(".atonacht/objects/heads/c.json"),
         format!("{{\"head\":\"{missing}\"}}"),
     )
     .unwrap();
@@ -328,12 +331,12 @@ fn the_history_reads_as_a_past() {
 #[test]
 #[ignore]
 fn baseline_of_a_big_folder() {
-    let Ok(root) = std::env::var("QUIET_OBJECTS_BENCH") else {
+    let Some(root) = crate::app_dirs::env_var("OBJECTS_BENCH") else {
         return;
     };
     let root = PathBuf::from(root);
     let d = Dir::new("bench");
-    let o = Objects::at(&root, &d.0.join(".quiet"), "bench", "bench");
+    let o = Objects::at(&root, &d.0.join(".atonacht"), "bench", "bench");
     super::live::background();
     let t = std::time::Instant::now();
     let files = super::live::scan(&root, &|| false).unwrap();
@@ -343,7 +346,7 @@ fn baseline_of_a_big_folder() {
         "{} files: scan {scanned:?}, baseline {:?}, store {} bytes",
         files.len(),
         t.elapsed() - scanned,
-        usage(&d.0.join(".quiet"))
+        usage(&d.0.join(".atonacht"))
     );
 }
 
@@ -358,7 +361,10 @@ fn a_sync_drives_copy_of_an_object_reads_and_is_cleared() {
     o.note(["a.md"]).unwrap();
     let c = o.commit_pending(&|_| "".into(), MIN).unwrap().unwrap();
     let sha = crate::sync_base::blob_sha(b"one");
-    let p = d.0.join(".quiet/objects").join(&sha[..2]).join(&sha[2..]);
+    let p =
+        d.0.join(".atonacht/objects")
+            .join(&sha[..2])
+            .join(&sha[2..]);
     let copy = p.with_file_name(format!("{} 2", &sha[2..]));
     std::fs::rename(&p, &copy).unwrap();
     assert_eq!(o.blob(&sha, None).as_deref(), Some(&b"one"[..]));

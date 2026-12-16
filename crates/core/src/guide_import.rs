@@ -215,10 +215,10 @@ impl Store {
 /// `put_guides` names them (a folder's ends in `/`): fractional keys, compared as text.
 fn bundle_order(files: &[(&str, std::borrow::Cow<'_, [u8]>)]) -> HashMap<String, String> {
     let mut out = HashMap::new();
-    for (_, b) in files
-        .iter()
-        .filter(|(n, _)| n.starts_with(".quiet/meta/") && !n.ends_with("/device.json"))
-    {
+    for (_, b) in files.iter().filter(|(n, _)| {
+        (n.starts_with(".atonacht/meta/") || n.starts_with(".quiet/meta/"))
+            && !n.ends_with("/device.json")
+    }) {
         let Ok(shard) = serde_json::from_slice::<serde_json::Value>(b) else {
             continue;
         };

@@ -79,7 +79,7 @@ impl Actor {
     /// says (`QUIET_ACTOR` first: an agent or script that names itself).
     pub fn cli(kind: ActorKind) -> Actor {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
-        let name = env("QUIET_ACTOR")
+        let name = crate::app_dirs::env_var("ACTOR")
             .or_else(|| agent_from_env(&|k| env(k)).map(str::to_string))
             .unwrap_or_default();
         Actor::new(kind, name)

@@ -285,7 +285,7 @@ project or holds a great many files fails with `confirm` (the app asks first):
 ask the user, then pass `--force`. A disk's top, the home folder or a system
 folder is refused (`too_broad`).
 
-`atonacht-cli open` hands the app a `quietmd://` link, which only navigates: use it
+`atonacht-cli open` hands the app a `atonacht://` link, which only navigates: use it
 to show the user what you wrote (`atonacht-cli open 周报#风险` after an insert there).
 It changes nothing in the library. `--dry-run` prints the link without
 opening it.

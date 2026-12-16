@@ -1,7 +1,7 @@
 """Two top-level folders, one inside the other (docs/design/workspaces.md 2.6).
 
 Build with --release --features devtools, then run this file. Outer holds Inner, and
-both are top-level folders (`QUIET_MD_FOLDERS`); Inner's pages show under Outer's
+both are top-level folders (`ATONACHT_FOLDERS`); Inner's pages show under Outer's
 folder Inner and under Inner's own heading. Each case changes them through one side
 and checks, after the 2 s poll, that the other side shows the same rows, once each:
 
@@ -54,8 +54,8 @@ def run(name, script, note=("Note.xml", "<title>Note</title>\n<p>anchor</p>\n"))
     folders.write_text(json.dumps({"v": 1, "folders": [{"key": "k-outer", "path": str(lib / "Outer"), "added": 1}, {"key": "k-inner", "path": str(lib / "Outer/Inner"), "added": 2}]}))
     (out / "home").mkdir()
     (out / "s.txt").write_text("resize 1300 850\nwait 300\nmove 700 500\nwait 1200\n" + script + "\n" + PROBE + "\n")
-    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "quiet_md")
-    env = {"HOME": str(out / "home"), "QUIET_MD_HOME": str(lib / "Outer"), "QUIET_MD_FOLDERS": str(folders), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out),
+    binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "atonacht")
+    env = {"HOME": str(out / "home"), "ATONACHT_HOME": str(lib / "Outer"), "ATONACHT_FOLDERS": str(folders), "FDL_SCRIPT": str(out / "s.txt"), "FDL_SHOTS": str(out),
            "PATH": "/usr/bin:/bin", "FDL_NOBLINK": "1", "FDL_ANIMATE": "1"}
     if "TMPDIR" in os.environ: env["TMPDIR"] = os.environ["TMPDIR"]
     code = subprocess.run(binary, env=env, cwd=out, stdout=open(out / "log", "w"), stderr=subprocess.STDOUT, timeout=180).returncode

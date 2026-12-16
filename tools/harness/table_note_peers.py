@@ -47,8 +47,8 @@ def run(name, commands, library):
 
 
 source = run("column", "row 书单\nwait 1200\n", source) / "lib"
-cli = Path(os.environ.get("FDL_BIN") or here.parent.parent / "target" / "release" / "quiet_md").with_name("quiet")
-subprocess.run([str(cli), "table", "field", "add", "书单", "读书笔记", "--type", "note", "--after", "作者"], env=dict(os.environ, QUIET_MD_HOME=str(source)), check=True, capture_output=True)
+cli = Path(os.environ.get("FDL_BIN") or here.parent.parent / "target" / "release" / "atonacht").with_name("quiet")
+subprocess.run([str(cli), "table", "field", "add", "书单", "读书笔记", "--type", "note", "--after", "作者"], env=dict(os.environ, ATONACHT_HOME=str(source)), check=True, capture_output=True)
 # the note made from its empty cell (F2, then Enter on 新建笔记)
 source = run("note", "row 书单\nwait 1200\nclick 845 141\nwait 200\nkey f2\nwait 600\nkey enter\nwait 1500\n", source) / "lib"
 note = source / "书单 · 笔记" / "三体.xml"
