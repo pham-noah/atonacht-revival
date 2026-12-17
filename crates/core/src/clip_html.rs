@@ -325,7 +325,14 @@ pub fn picture_only(blocks: &[Block], dir: &Path) -> Option<(Vec<u8>, &'static s
             _ => return None,
         }
     }
-    let path = crate::store::export_path_in(dir, first?)?;
+    use crate::vfs::PathExt as _;
+    let src = first?;
+    if let Some((bytes, _)) = crate::data_images::inline_image(src) {
+        let mime = crate::data_images::image_mime(&bytes)?;
+        return Some((bytes, mime));
+    }
+    let path = crate::store::export_path_in(dir, src)
+        .or_else(|| crate::store::image_path_in(dir, src).filter(|p| p.fs_is_file()))?;
     let bytes = crate::store::read_bounded(&path, INLINE_IMAGE).ok()?;
     let mime = crate::data_images::image_mime(&bytes)?;
     Some((bytes, mime))
