@@ -41,6 +41,7 @@ thread_local! {
 /// 2026-12-13: two levels at most, 窗口保持在最前 in the menu itself),
 /// then what is done to it.
 #[derive(Clone, Copy, PartialEq)]
+<<<<<<< HEAD
 enum Item {
     Download,
     Setup,
@@ -73,6 +74,9 @@ enum Item {
     Shortcuts,
     Rule,
 }
+=======
+enum Item { Setup, View, Read, Typewriter, Paragraph, FocusToggle, Refs, Mark, OnTop, Find, IndentAll, Move, Pin, Child, Window, Copy, Template, CopyMenu, Export, CopyMd, CopyPath, CopyRel, Print, Info, History, PageComment, Comments, Delete, Shortcuts, Rule }
+>>>>>>> 52150f98 (feat(comments): no 评论 in the top bar (飞书's, the user 12-14: people who never comment shouldn't see it) — a page with open comments shows 展开评论's tab floating at the right edge while the pane is folded (also 需要时打开, and a narrow pane or phone, where it opens the sheet), a page without comments, or with resolved ones only, shows none (历史评论 in 「…」); 全文评论 moves to the document's 「…」 menu beside 历史评论; the first comment comes from the selection toolbar, the block and right-click menus, ⌘⌥M or 「…」› 全文评论. A margin mark at the tab's height slips below it: under it, its corner showed blue past the tab's rounded one. Guides; harness comment_states.py)
 
 /// The page open: a document, one with a 画板 opened in its place, a 画板 file, a 数据库 file.
 #[derive(Clone, Copy, PartialEq)]
@@ -99,6 +103,7 @@ fn items(page: Page, child: bool) -> Vec<Item> {
     };
     let list: Vec<&[Item]> = match page {
         // 在新窗口中打开 where the sidebar row's menu has it: after 新建子文档, before 创建副本
+<<<<<<< HEAD
         Page::Doc => vec![
             &[Setup, View],
             top,
@@ -109,6 +114,9 @@ fn items(page: Page, child: bool) -> Vec<Item> {
                 Comments, Rule, Delete, Rule, Shortcuts,
             ],
         ],
+=======
+        Page::Doc => vec![&[Setup, View], top, &[Find, Rule, Move, Pin], child, &[Rule, Window, Copy, Template, Rule, CopyMenu, Export, Rule, Info, History, PageComment, Comments, Rule, Delete, Rule, Shortcuts]],
+>>>>>>> 52150f98 (feat(comments): no 评论 in the top bar (飞书's, the user 12-14: people who never comment shouldn't see it) — a page with open comments shows 展开评论's tab floating at the right edge while the pane is folded (also 需要时打开, and a narrow pane or phone, where it opens the sheet), a page without comments, or with resolved ones only, shows none (历史评论 in 「…」); 全文评论 moves to the document's 「…」 menu beside 历史评论; the first comment comes from the selection toolbar, the block and right-click menus, ⌘⌥M or 「…」› 全文评论. A margin mark at the tab's height slips below it: under it, its corner showed blue past the tab's rounded one. Guides; harness comment_states.py)
         // a board isn't the page: no page setup, no find in its text, its own shortcut help (`?`)
         Page::Board => vec![
             &[View],
@@ -884,6 +892,7 @@ impl Workspace {
                         }))
                         .into_any_element()
                 }
+<<<<<<< HEAD
                 Item::Print => menu_item(
                     "dm-print",
                     "printer",
@@ -934,6 +943,37 @@ impl Workspace {
                     }
                 }))
                 .into_any_element(),
+=======
+                Item::Print => menu_item("dm-print", "printer", crate::settings::text("打印"), false, false)
+                    .on_hover(hover_sub(stay))
+                    .on_click(cx.listener(move |w, _, window, cx| w.print_doc(&print_id, window, cx))).into_any_element(),
+                Item::IndentAll => menu_item("dm-indent-all", "indent-increase", crate::settings::text("全文首行缩进"), false, false)
+                    .on_hover(hover_sub(stay))
+                    .on_click(cx.listener(|w, _, window, cx| {
+                        w.close_doc_menu(cx);
+                        if let Some(ed) = w.editor.clone() {
+                            ed.update(cx, |e, cx| e.indent_all_paragraphs(window, cx));
+                        }
+                    })).into_any_element(),
+                Item::Info => menu_item("dm-info", "info", crate::settings::text("文档信息"), false, false)
+                    .on_hover(hover_sub(stay))
+                    .on_click(cx.listener(|w, _, window, cx| w.open_doc_info(window, cx))).into_any_element(),
+                Item::History => menu_item("dm-history", "restore", crate::settings::tr("版本历史", "Version history"), false, false)
+                    .on_hover(hover_sub(stay))
+                    .on_click(cx.listener(|w, _, window, cx| {
+                        w.close_doc_menu(cx);
+                        if let Some(id) = w.current.clone() { w.open_history(&id, window, cx) }
+                    })).into_any_element(),
+                // 全文评论: a comment on the whole page, in the box at its end (the top bar has no 评论: the
+                // floating tab shows only on a page with comments, 飞书's)
+                Item::PageComment => menu_item("dm-page-comment", "comment", crate::settings::tr("全文评论", "Comment on page"), false, false)
+                    .children(crate::devtools::anchor_probe("dm-page-comment"))
+                    .on_hover(hover_sub(stay))
+                    .on_click(cx.listener(|w, _, window, cx| {
+                        w.close_doc_menu(cx);
+                        if let Some(ed) = w.editor.clone() { ed.update(cx, |e, cx| e.start_page_comment(window, cx)); }
+                    })).into_any_element(),
+>>>>>>> 52150f98 (feat(comments): no 评论 in the top bar (飞书's, the user 12-14: people who never comment shouldn't see it) — a page with open comments shows 展开评论's tab floating at the right edge while the pane is folded (also 需要时打开, and a narrow pane or phone, where it opens the sheet), a page without comments, or with resolved ones only, shows none (历史评论 in 「…」); 全文评论 moves to the document's 「…」 menu beside 历史评论; the first comment comes from the selection toolbar, the block and right-click menus, ⌘⌥M or 「…」› 全文评论. A margin mark at the tab's height slips below it: under it, its corner showed blue past the tab's rounded one. Guides; harness comment_states.py)
                 // 历史评论 (飞书's, right after 历史记录): the page's solved comments
                 Item::Comments => menu_item(
                     "dm-comments",
