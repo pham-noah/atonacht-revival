@@ -81,54 +81,6 @@ fn install_link() -> std::io::Result<PathBuf> {
 /// launch, so the panel opens at once. Nothing when it is here already, or no plugin is installed (the
 /// plugins have no install step that could fetch it).
 #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-pub fn prefetch_panel_web() {
-    use std::path::PathBuf;
-    let Some(home) = dirs::home_dir() else { return };
-    let has = |p: PathBuf, mark: &str| std::fs::read_to_string(p).is_ok_and(|t| t.contains(mark));
-    let codex = std::env::var_os("CODEX_HOME").map_or_else(|| home.join(".codex"), PathBuf::from);
-    if !has(codex.join("config.toml"), "[plugins.\"quiet@")
-        && !has(
-            home.join(".claude/plugins/installed_plugins.json"),
-            "\"quiet@",
-        )
-    {
-        return;
-    }
-    let web = fdl_core::store::local_data_dir()
-        .join("web")
-        .join(env!("CARGO_PKG_VERSION"));
-    if web.join("atonacht_bg.wasm").is_file() {
-        return;
-    }
-    let Some(cli) = std::env::current_exe()
-        .ok()
-        .and_then(|e| {
-            Some(
-                e.parent()?
-                    .join(if cfg!(windows) { "quiet.exe" } else { "quiet" }),
-            )
-        })
-        .filter(|p| p.is_file())
-    else {
-        return;
-    };
-    std::thread::spawn(move || {
-        std::thread::sleep(std::time::Duration::from_secs(20));
-        let r = std::process::Command::new(&cli)
-            .args(["mcp", "--fetch-web"])
-            .stdin(std::process::Stdio::null())
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-        if !r.as_ref().is_ok_and(|s| s.success()) {
-            log::info!(
-                "the panel's web build wasn't fetched ahead ({r:?}): the panel fetches it when opened"
-            );
-        }
-    });
-}
-
-/// Text in the monospace face on the muted fill, with its copy button.
 fn code(id: &'static str, text: String, cx: &mut Context<Workspace>) -> Div {
     snippet(id, text, true, cx)
 }
@@ -276,7 +228,6 @@ pub(crate) fn page(cx: &mut Context<Workspace>) -> AnyElement {
                                         cx,
                                     );
                                     cx.notify();
-                                    prefetch_panel_web();
                                 }
                                 Err(e) => w.show_toast_with(
                                     crate::design::Toast::new(

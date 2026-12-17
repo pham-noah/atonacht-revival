@@ -229,9 +229,6 @@ pub struct Preferences {
     /// is touched: it then follows 自动检查更新, as before there was a switch.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub usage_stats: Option<bool>,
-    /// 发送崩溃报告 (crash.rs): on by default, missing from older files means on (the struct's
-    /// `serde(default)`; a field-level one would read false). Off sends nothing; the records stay.
-    pub crash_reports: bool,
     /// Light or dark look: "light", "dark", or empty to follow the system.
     pub appearance: String,
     /// The last version that opened this library (changelog.rs).
@@ -570,7 +567,6 @@ impl Default for Preferences {
             quick_hotkey: true,
             auto_update: true,
             usage_stats: None,
-            crash_reports: true,
             appearance: String::new(),
             seen_version: String::new(),
             update_offered: String::new(),
@@ -774,7 +770,6 @@ fn apply(p: Preferences) {
         wasm_bindgen_futures::spawn_local(async move {
             if crate::l10n::load(l).await && lang() == l {
                 apply(prefs());
-                crate::web_parts::refresh();
             }
         });
     }
@@ -3543,10 +3538,6 @@ impl Workspace {
         }
         self.settings_page = page;
         self.settings_index = false;
-        // 同步 opens on its home, not on the page it was left on
-        if page == Page::Sync {
-            crate::cloud::Cloud::set_view(cx, |v| v.sub = None);
-        }
         self.theme_menu = None;
 
         self.pref_menu = None;
@@ -3734,15 +3725,6 @@ impl Workspace {
     /// Back to where 设置 was opened from: the document, a folder's page or
     /// the default page (that one too when what it was is gone).
     pub(crate) fn close_settings(&mut self, cx: &mut Context<Self>) {
-        // One of 同步's own pages (Esc, a phone's 返回): back to its home first.
-        if self.view == View::Settings
-            && self.settings_page == Page::Sync
-            && crate::cloud::Cloud::view(cx).sub.is_some()
-        {
-            crate::cloud::Cloud::set_view(cx, |v| v.sub = None);
-            self.pref_menu = None;
-            return cx.notify();
-        }
         // 回收站 opened from a phone's 设置 list: back to that list.
         if self.view == View::Trash && self.trash_from_settings {
             self.trash_from_settings = false;
@@ -3839,14 +3821,8 @@ impl Workspace {
             item(Some(Page::Appearance), cx),
             item(Some(Page::Editing), cx),
         ];
-        // iOS: the account (space, sign out) has its page here too, besides the sidebar's account row.
-        // A phone's browser: 同步 is where it signs in (src/sidebar.rs), and 网络与隐私 is the web's too.
-        if crate::cloud::sync_first() || crate::cloud::web_client() {
-            main.push(item(Some(Page::Sync), cx));
-        }
-        if crate::cloud::web_client() {
-            main.push(item(Some(Page::Privacy), cx));
-        }
+        main.push(item(Some(Page::Sync), cx));
+        main.push(item(Some(Page::Privacy), cx));
         let more = vec![
             item(None, cx),
             item(Some(Page::Changelog), cx),
@@ -3911,11 +3887,6 @@ impl Workspace {
             return self.render_settings_index(cx);
         }
         let page = self.settings_page;
-        let sync_sub = if page == Page::Sync {
-            crate::cloud::Cloud::view(cx).sub
-        } else {
-            None
-        };
         let body = match page {
             Page::General => self.general_page(cx),
             Page::Appearance => self.appearance_page(cx),
@@ -3930,38 +3901,137 @@ impl Workspace {
         };
         // A phone's bar takes the page's title over as it scrolls under it, with a hairline below, as
         // its folder pages' bar does (#624: the title was cut in half under the bar instead).
-        let title = sync_sub.map_or(page.title(), |s| s.title());
+        let title = page.title();
         let shown = if phone {
             ((-f32::from(self.settings_scroll.offset().y) - 18.) / 10.).clamp(0., 1.)
         } else {
             0.
         };
-        div().flex_1().min_w_0().h_full().flex().flex_col().bg(Theme::bg_body()).text_color(Theme::text()).font_family(theme::ui_family())
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(Theme::bg_body())
+            .text_color(Theme::text())
+            .font_family(theme::ui_family())
             // The bar only drags the window; the page title heads the centred column.
-            .child(div().relative().h(px(crate::app::HEADER_H)).flex_none().flex().items_center().title_bar()
-                .when(phone, |d| d
-                    .child(div().absolute().top_0().bottom_0().left(px(96.)).right(px(96.)).flex().items_center().justify_center().opacity(shown)
-                        .child(div().truncate().text_size(px(17.)).font_weight(FontWeight::SEMIBOLD).text_color(Theme::text()).child(crate::ui::ui_text(title))))
-                    .child(div().absolute().left_0().right_0().bottom_0().h(px(0.5)).bg(crate::ui::list_line()).opacity(shown)))
-                // A phone's page goes back to 设置's list, as iOS pushes one (the drawer holds the documents' sidebar).
-                .when(phone, |d| d.pl(px(crate::sidebar::TOUCH_BUTTON_X)).child(crate::ui::header_icon("settings-back", "arrow-left").tip(tr("返回", "Back"), None)
-                    .on_click(cx.listener(|w, _, _, cx| w.close_settings(cx)))))
-                .when(!phone && self.tabs.corner.get(), |d| d.pl(px(theme::traffic_lights_w())).child(self.header_navigation(cx))))
-            .child(div().id("settings-content").flex_1().min_h_0().overflow_y_scroll().track_scroll(&self.settings_scroll)
-                .when(phone, |d| d.on_scroll(cx.listener(|_, _: &ScrollEvent, _, cx| cx.notify())))
-                .child(crate::design::scroll::bar_corners("settings-content", &self.settings_scroll, 0., crate::design::scroll::WINDOW_R))
-                .child(div().w_full().flex().flex_col().items_center().px(px(if phone { 16. } else { 32. })).pb(px(64.))
-                    .child(div().w_full().max_w(px(COLUMN_W)).flex().flex_col().gap(px(28.))
-                        .child(div().flex().items_center().gap(px(16.))
-                            // one of 同步's own pages: 返回 to its home, then its title (a phone's header ← does that
-                            // already, `close_settings`: one arrow, not two)
-                            .child(div().flex_1().min_w_0().flex().items_center().gap(px(4.))
-                                .when_some(sync_sub.filter(|_| !phone), |d, _| d.child(div().ml(px(-6.)).child(crate::design::Button::ghost("sync-back").icon("arrow-left").tip(tr("返回", "Back"), Some("Esc"))
-                                    .relative().child(self.folder_page.track("sync-back"))
-                                    .on_click(cx.listener(|w, _, window, cx| w.cloud_act(crate::cloud::ui::Act::Go(None), window, cx))))))
-                                .child(div().flex_1().min_w_0().px(px(if sync_sub.is_some() && !phone { 0. } else { 4. })).text_size(px(22.)).line_height(px(28.)).font_weight(FontWeight::SEMIBOLD).child(title)))
-                            .when(page == Page::Shortcuts, |d| d.child(self.shortcut_actions(cx))))
-                        .child(body))))
+            .child(
+                div()
+                    .relative()
+                    .h(px(crate::app::HEADER_H))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .title_bar()
+                    .when(phone, |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .top_0()
+                                .bottom_0()
+                                .left(px(96.))
+                                .right(px(96.))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .opacity(shown)
+                                .child(
+                                    div()
+                                        .truncate()
+                                        .text_size(px(17.))
+                                        .font_weight(FontWeight::SEMIBOLD)
+                                        .text_color(Theme::text())
+                                        .child(crate::ui::ui_text(title)),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .left_0()
+                                .right_0()
+                                .bottom_0()
+                                .h(px(0.5))
+                                .bg(crate::ui::list_line())
+                                .opacity(shown),
+                        )
+                    })
+                    // A phone's page goes back to 设置's list, as iOS pushes one (the drawer holds the documents' sidebar).
+                    .when(phone, |d| {
+                        d.pl(px(crate::sidebar::TOUCH_BUTTON_X)).child(
+                            crate::ui::header_icon("settings-back", "arrow-left")
+                                .tip(tr("返回", "Back"), None)
+                                .on_click(cx.listener(|w, _, _, cx| w.close_settings(cx))),
+                        )
+                    })
+                    .when(!phone && self.tabs.corner.get(), |d| {
+                        d.pl(px(theme::traffic_lights_w()))
+                            .child(self.header_navigation(cx))
+                    }),
+            )
+            .child(
+                div()
+                    .id("settings-content")
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .track_scroll(&self.settings_scroll)
+                    .when(phone, |d| {
+                        d.on_scroll(cx.listener(|_, _: &ScrollEvent, _, cx| cx.notify()))
+                    })
+                    .child(crate::design::scroll::bar_corners(
+                        "settings-content",
+                        &self.settings_scroll,
+                        0.,
+                        crate::design::scroll::WINDOW_R,
+                    ))
+                    .child(
+                        div()
+                            .w_full()
+                            .flex()
+                            .flex_col()
+                            .items_center()
+                            .px(px(if phone { 16. } else { 32. }))
+                            .pb(px(64.))
+                            .child(
+                                div()
+                                    .w_full()
+                                    .max_w(px(COLUMN_W))
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(28.))
+                                    .child(
+                                        div()
+                                            .flex()
+                                            .items_center()
+                                            .gap(px(16.))
+                                            .child(
+                                                div()
+                                                    .flex_1()
+                                                    .min_w_0()
+                                                    .flex()
+                                                    .items_center()
+                                                    .gap(px(4.))
+                                                    .child(
+                                                        div()
+                                                            .flex_1()
+                                                            .min_w_0()
+                                                            .px(px(4.))
+                                                            .text_size(px(22.))
+                                                            .line_height(px(28.))
+                                                            .font_weight(FontWeight::SEMIBOLD)
+                                                            .child(title),
+                                                    ),
+                                            )
+                                            .when(page == Page::Shortcuts, |d| {
+                                                d.child(self.shortcut_actions(cx))
+                                            }),
+                                    )
+                                    .child(body),
+                            ),
+                    ),
+            )
             .into_any_element()
     }
 
@@ -4472,9 +4542,6 @@ impl Workspace {
                     switch("pref-update", p.auto_update).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.auto_update = !p.auto_update, cx)))).into_any_element()),
                 Some(row(tr("匿名使用统计", "Anonymous usage statistics"), desc(tr("Atonacht 和命令行工具 atonacht-cli 每天发送一次匿名的使用次数，例如应用打开了几次、各命令运行了几次。只有计数，不含任何个人信息、文档内容或文件名。", "Atonacht and the atonacht command line tool send anonymous usage counts once a day, such as how often the app was opened and each command ran. Only counts: no personal information, documents or file names.")),
                     switch("pref-usage-stats", p.usage_stats.unwrap_or(p.auto_update)).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.usage_stats = Some(!p.usage_stats.unwrap_or(p.auto_update)), cx)))).into_any_element()),
-                // the web reports nothing (crash.rs)
-                (!cfg!(target_family = "wasm")).then(|| row(tr("发送崩溃报告", "Send crash reports"), desc(tr("Atonacht 出错退出后，下次打开时发送一份报告，只包含出错位置和版本，不含文档内容。", "After Atonacht quits on an error, it sends a report the next time it opens: only where it went wrong and the version, never your documents.")),
-                    switch("pref-crash-reports", p.crash_reports).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.crash_reports = !p.crash_reports, cx)))).into_any_element()),
             ].into_iter().flatten().collect()))
             .into_any_element()
     }

@@ -613,8 +613,8 @@ impl Workspace {
             Keep::Theirs => Pick::Theirs,
             Keep::Both => Pick::Both,
         };
-        use fdl_core::remote::engine::Folder;
-        let folder = fdl_core::remote::engine::Dir(dir);
+        use fdl_core::folder_dir::Folder;
+        let folder = fdl_core::folder_dir::Dir(dir);
         let current = folder.read(&c.path).unwrap_or_default();
         if let Some(bytes) = conflict::apply(&current, &c, pick)
             && let Err(e) = folder.write(&c.path, &bytes)

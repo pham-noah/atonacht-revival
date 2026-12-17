@@ -6,8 +6,7 @@
 //! it), a document font when the reader picks it.
 //!
 //! Each file is fetched with `curl`, as updates are (`update::curl_command`:
-//! HTTPS only, the system's proxy settings; on iOS, which can't run curl, the
-//! system's NSURLSession on the same terms: `url_session`), from
+//! HTTPS only, the system's proxy settings), from
 //! `https://github.com/pham-noah/atonacht-revival/releases/latest/download/fonts/<name>`, a name that carries the file's
 //! SHA-256, which the catalog (compiled in) holds in full: a file that
 //! differs is thrown away. tools/fonts/stage.py builds the files from their
@@ -555,17 +554,6 @@ fn fetch(url: &str, part: &Path, testing: bool) -> Result<(), String> {
     Ok(())
 }
 
-/// iOS has no curl to run: the system's NSURLSession, which fills the part
-/// file only at the end, so the bytes so far go to `ARRIVING` for `progress`.
-#[cfg(target_os = "ios")]
-fn fetch(url: &str, part: &Path, testing: bool) -> Result<(), String> {
-    let got = crate::url_session::download(url, part, testing, |n| {
-        ARRIVING.lock().unwrap().insert(part.to_path_buf(), n);
-    });
-    ARRIVING.lock().unwrap().remove(part);
-    got
-}
-
 /// Android has no curl either: the sync's HTTP client (ureq), the whole file at once.
 #[cfg(target_os = "android")]
 fn fetch(url: &str, part: &Path, _testing: bool) -> Result<(), String> {
@@ -584,16 +572,8 @@ fn fetch(url: &str, part: &Path, _testing: bool) -> Result<(), String> {
     std::fs::write(part, &r.body).map_err(|e| e.to_string())
 }
 
-/// What has arrived of the fetches into these part files (iOS).
-#[cfg(target_os = "ios")]
-static ARRIVING: LazyLock<Mutex<FxHashMap<PathBuf, u64>>> = LazyLock::new(Mutex::default);
-
 /// How much of a part file is here.
 fn part_len(part: &Path) -> u64 {
-    #[cfg(target_os = "ios")]
-    if let Some(&n) = ARRIVING.lock().unwrap().get(part) {
-        return n;
-    }
     std::fs::metadata(part).map_or(0, |m| m.len())
 }
 

@@ -28,7 +28,7 @@ fn items() -> Vec<(String, &'static str)> {
 /// Sets the items, in the current language (once per language; again on the next call
 /// when the app was not up yet to take them, as when the settings are first read).
 pub fn install() {
-    if !cfg!(any(target_os = "ios", target_os = "android")) {
+    if !cfg!(target_os = "android") {
         return;
     }
     use std::sync::atomic::{AtomicU8, Ordering};
@@ -40,38 +40,6 @@ pub fn install() {
     if set(&items()) {
         DONE.store(lang, Ordering::Relaxed);
     }
-}
-
-#[cfg(target_os = "ios")]
-fn set(items: &[(String, &'static str)]) -> bool {
-    use objc2::msg_send;
-    use objc2::rc::Retained;
-    use objc2::runtime::{AnyClass, AnyObject};
-    use objc2_foundation::{NSArray, NSString};
-    // UIKit's, looked up by name as `ios_auth` does; the icon is the asset catalog's template image (Nucleo's pen).
-    let (Some(item_class), Some(icon_class), Some(app_class)) = (
-        AnyClass::get(c"UIApplicationShortcutItem"),
-        AnyClass::get(c"UIApplicationShortcutIcon"),
-        AnyClass::get(c"UIApplication"),
-    ) else {
-        return false;
-    };
-    let made: Vec<Retained<AnyObject>> = items.iter().filter_map(|(kind, title)| unsafe {
-        let icon: *mut AnyObject = msg_send![icon_class, iconWithTemplateImageName: &*NSString::from_str("shortcut-new")];
-        let item: *mut AnyObject = msg_send![item_class, alloc];
-        let nil: *const AnyObject = std::ptr::null();
-        let item: *mut AnyObject = msg_send![item, initWithType: &*NSString::from_str(kind), localizedTitle: &*NSString::from_str(title), localizedSubtitle: nil, icon: icon, userInfo: nil];
-        Retained::from_raw(item)
-    }).collect();
-    let array = NSArray::from_retained_slice(&made);
-    unsafe {
-        let app: *mut AnyObject = msg_send![app_class, sharedApplication];
-        if app.is_null() {
-            return false;
-        }
-        let _: () = msg_send![app, setShortcutItems: &*array];
-    }
-    true
 }
 
 #[cfg(target_os = "android")]
@@ -86,7 +54,7 @@ fn set(items: &[(String, &'static str)]) -> bool {
     )
 }
 
-#[cfg(not(any(target_os = "ios", target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 fn set(_: &[(String, &'static str)]) -> bool {
     true
 }

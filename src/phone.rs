@@ -1122,12 +1122,8 @@ impl Workspace {
                     .text_color(color::foreground())
                     .truncate()
                     .child(ui_text(title.clone())),
-            )
-            // end-to-end encryption needing the person: this device waiting to be let in, a new device asking
-            .children(self.e2ee_banner(16., cx));
-        // Its folder still coming down (a first download): skeleton cards after what is here, not 还是空的.
-        let downloading = self.first_downloading(&fid, cx);
-        if entries.is_empty() && !downloading {
+            );
+        if entries.is_empty() {
             column = column.child(
                 div()
                     .h(px(vh - top - BAR_H - SEARCH_H - TITLE_H - 80.))
@@ -1293,7 +1289,6 @@ impl Workspace {
         self.confirm.is_some()
             || self.move_dlg.is_some()
             || self.export_md.is_some()
-            || self.import_apps.is_some()
             || self.doc_info.is_some()
             || self.avatar_crop.is_some()
             || self.search_open
@@ -1694,13 +1689,6 @@ pub enum Haptic {
 
 /// A tap of the Taptic Engine (Android: the vibrator's haptic feedback); nothing on the desktop.
 pub fn haptic(kind: Haptic) {
-    #[cfg(target_os = "ios")]
-    gpui_ios::ios::haptic(match kind {
-        Haptic::Light => gpui_ios::ios::Haptic::Light,
-        Haptic::Medium => gpui_ios::ios::Haptic::Medium,
-        Haptic::Selection => gpui_ios::ios::Haptic::Selection,
-        Haptic::Warning => gpui_ios::ios::Haptic::Warning,
-    });
     #[cfg(target_os = "android")]
     gpui_android::haptic(match kind {
         Haptic::Light => gpui_android::Haptic::Light,
@@ -1708,13 +1696,12 @@ pub fn haptic(kind: Haptic) {
         Haptic::Selection => gpui_android::Haptic::Selection,
         Haptic::Warning => gpui_android::Haptic::Warning,
     });
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(not(target_os = "android"))]
     let _ = kind;
 }
 
-/// The system settings an iOS app follows: Dynamic Type, Bold Text, Reduce
-/// Motion. Read from UIKit at most once a second (they change while the app
-/// is in the background); everywhere else they are at their defaults.
+/// The system settings the phone follows: Android's font size, read at most
+/// once a second; on the desktop, at their defaults.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct System {
     pub text_scale: f32,
@@ -1723,28 +1710,6 @@ pub struct System {
 }
 
 pub fn system() -> System {
-    #[cfg(target_os = "ios")]
-    {
-        thread_local! { static SEEN: std::cell::Cell<Option<(Instant, System)>> = const { std::cell::Cell::new(None) }; }
-        if let Some((at, s)) = SEEN.get()
-            && at.elapsed() < Duration::from_secs(1)
-        {
-            return s;
-        }
-        // Dynamic Type's accessibility sizes go past 3x; a page of text stays usable up to 2x.
-        let s = System {
-            text_scale: gpui_ios::ios::text_scale().clamp(0.8, 2.),
-            bold: gpui_ios::ios::bold_text_enabled(),
-            reduce_motion: gpui_ios::ios::reduce_motion_enabled(),
-        };
-        if SEEN
-            .replace(Some((Instant::now(), s)))
-            .is_some_and(|(_, was)| was != s)
-        {
-            crate::themes::touch();
-        }
-        s
-    }
     // Android: the system's font size (Settings › Display › Font size), read at most once a second.
     #[cfg(target_os = "android")]
     {
@@ -1767,7 +1732,7 @@ pub fn system() -> System {
         }
         s
     }
-    #[cfg(not(any(target_os = "ios", target_os = "android")))]
+    #[cfg(not(target_os = "android"))]
     System {
         text_scale: 1.,
         bold: false,

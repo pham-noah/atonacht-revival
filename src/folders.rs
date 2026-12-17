@@ -991,8 +991,6 @@ impl Workspace {
     pub(crate) fn render_folder(&self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let id = self.folder_current.clone().unwrap_or_default();
         let header = self.topbar(&id, window, cx);
-        // end-to-end encryption needing the person (this device waiting to be let in, a new device asking)
-        let banner = self.e2ee_banner(24., cx);
         let children = self.level_entries(Some(&id));
         // 瀑布流 lists the pictures too; until they are read it shows nothing rather than the wrong view
         let view = self.page_view(&id, &children, cx);
@@ -1006,7 +1004,6 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .child(header)
-                .children(banner)
                 .child(body)
                 .into_any_element();
         }
@@ -1018,7 +1015,6 @@ impl Workspace {
                 .flex()
                 .flex_col()
                 .child(header)
-                .children(banner)
                 .child(body)
                 .into_any_element();
         }
@@ -1054,7 +1050,6 @@ impl Workspace {
             .flex()
             .flex_col()
             .child(header)
-            .children(banner)
             .when(!grid, |d| d.child(div().h(px(8.)).flex_none()))
             .child(body)
             .into_any_element()

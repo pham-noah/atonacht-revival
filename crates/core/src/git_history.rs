@@ -1350,8 +1350,8 @@ mod tests {
 
     #[test]
     fn the_scan_and_cloud_sync_leave_git_alone() {
-        assert!(!crate::remote::engine::synced(".git/HEAD"));
-        assert!(!crate::remote::engine::synced("notes/.git/objects/ab/cd"));
+        assert!(!crate::folder_dir::synced(".git/HEAD"));
+        assert!(!crate::folder_dir::synced("notes/.git/objects/ab/cd"));
         assert!(crate::shown::skips_dir(".git", "", &[]));
     }
 

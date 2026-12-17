@@ -1,6 +1,6 @@
 name: CI
 
-# Pushes to main run only the quick job (clippy for Linux, the Windows cfg and the web build, a few
+# Pushes to main run only the quick job (clippy for Linux, the Windows cfg, a few
 # minutes). The full jobs (tests, packages, self-tests on macOS, Windows and Linux)
 # run on pull requests, every night and on workflow_dispatch (run it before a release).
 on:
@@ -45,17 +45,11 @@ jobs:
           # The Android app (packaging/android): the cfg(target_os = "android") code and vendor/gpui_android.
           - name: Android clippy
             target: aarch64-linux-android
-          # The iOS app (packaging/ios): the cfg(target_os = "ios") code, for the simulator. The C dependencies
-          # need Xcode's iOS SDK, so this one runs on macOS; it only lints, no app is built.
-          - name: iOS clippy
-            target: aarch64-apple-ios-sim
-            os: macos-15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install dependencies
         run: |
-          if [ "${{ matrix.target }}" = aarch64-apple-ios-sim ]; then rustup target add aarch64-apple-ios-sim; exit; fi
           sudo apt-get update
           if [ "${{ matrix.target }}" = aarch64-linux-android ]; then sudo apt-get install -y zsh
           elif [ "${{ matrix.target }}" = x86_64-pc-windows-gnu ]; then sudo apt-get install -y gcc-mingw-w64-x86-64
@@ -74,10 +68,6 @@ jobs:
           # mingw on 22.04 targets an old Windows by default; sqlite needs Vista+ APIs (GetTickCount64).
           CFLAGS_x86_64_pc_windows_gnu: -D_WIN32_WINNT=0x0A00
         run: |
-          if [ "${{ matrix.target }}" = wasm32-unknown-unknown ]; then cargo clippy --locked --target wasm32-unknown-unknown --bin atonacht; exit; fi
-          if [ "${{ matrix.target }}" = aarch64-apple-ios-sim ]; then
-            IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy --locked --target aarch64-apple-ios-sim -p atonacht -p fdl_core -- -D warnings; exit
-          fi
           if [ "${{ matrix.target }}" = aarch64-linux-android ]; then
             zsh -c 'export ANDROID_NDK_HOME=$ANDROID_NDK_LATEST_HOME; source packaging/android/env.sh; cargo clippy --locked --target aarch64-linux-android -p atonacht -p fdl_core -- -D warnings'; exit
           fi
@@ -144,7 +134,7 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         run: |
           rustup component add clippy
-          rustup target add x86_64-apple-darwin aarch64-apple-ios-sim
+          rustup target add x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         if: steps.filter.outputs.skip != 'true'
@@ -161,10 +151,6 @@ jobs:
         if: steps.filter.outputs.skip != 'true'
         run: scripts/check.sh --full
 
-      # The iOS app's code (packaging/ios), for the simulator: lint only, no app (the quick job does the same on pushes).
-      - name: Clippy (iOS simulator)
-        if: steps.filter.outputs.skip != 'true'
-        run: IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo clippy --locked --target aarch64-apple-ios-sim -p atonacht -p fdl_core -- -D warnings
 
       # Three devices syncing through a bad network, many more seeds than check.sh's four
       # (docs/testing/cloud-sync-matrix.md).

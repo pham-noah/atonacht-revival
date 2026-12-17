@@ -33,7 +33,6 @@ fn importable(p: &std::path::Path) -> bool {
         || crate::local_files::is_markdown_path(p)
         || p.extension().is_some_and(|x| x.eq_ignore_ascii_case("xml"))
         || crate::transfer::is_csv_path(p)
-        || crate::transfer::is_siyuan_zip(p)
 }
 
 impl Workspace {

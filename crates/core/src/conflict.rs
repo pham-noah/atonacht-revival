@@ -320,7 +320,7 @@ fn moot(c: &Conflict, own: &[String]) -> bool {
                     .is_some_and(|r| r.starts_with('/'))
             })
     };
-    crate::remote::engine::merges_itself(&c.path)
+    crate::folder_dir::merges_itself(&c.path)
         || own.contains(&c.theirs_device_id)
         || own.iter().any(own_meta)
         || (!c.outside
@@ -418,7 +418,7 @@ pub struct Pending {
 /// record whose file is gone follows it when the folder has exactly one file of the same name
 /// elsewhere (moved outside Quiet, which would have [`rename`]d it); otherwise it says `gone`.
 pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
-    use crate::remote::engine::{Dir, Folder};
+    use crate::folder_dir::{Dir, Folder};
     let folder = Dir(root.to_path_buf());
     let mut files: Option<Vec<String>> = None;
     all(app_data, root_key)
@@ -473,7 +473,7 @@ pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
 /// in `root`, then the record goes. With the file gone, Theirs and Both bring their version back
 /// and Mine lets the record go.
 pub fn settle(root: &Path, record: &Path, pick: Pick) -> Result<()> {
-    use crate::remote::engine::{Dir, Folder};
+    use crate::folder_dir::{Dir, Folder};
     let bytes =
         crate::vfs::read(record).map_err(|e| Error::Local(format!("{}: {e}", record.display())))?;
     let c: Conflict = serde_json::from_slice(&bytes)

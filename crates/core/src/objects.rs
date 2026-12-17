@@ -1,5 +1,5 @@
 //! 本机对象库 (docs/design/history-and-sync.md §5.1): a top-level folder's own history,
-//! in the objects cloud sync uses (`remote::cloud::object`: the same kinds, encodings
+//! in the shared object format (`crate::object`: the same kinds, encodings
 //! and ids), kept in the folder itself at `.quiet/objects/` so it goes wherever the
 //! folder goes (a copy, iCloud, Dropbox).
 //!
@@ -16,10 +16,8 @@
 //! Nothing here decides when to record: the library calls [`Objects::note`] for what it
 //! wrote and [`Objects::commit_pending`] when a stretch of work ends.
 
+use crate::object::{Commit, Item, ItemKind, Kind, Node, OBJECT_VERSION, decode_tree, object_sha};
 use crate::remote::Sha;
-use crate::remote::cloud::object::{
-    Commit, Item, ItemKind, Kind, Node, OBJECT_VERSION, decode_tree, object_sha,
-};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -548,7 +546,7 @@ impl Objects {
         }
         let changed = |from: Option<&str>| -> Result<Vec<String>> {
             let mut out = vec![];
-            crate::remote::cloud::object::diff(from, Some(&tree), "", &fetch, &mut out)
+            crate::object::diff(from, Some(&tree), "", &fetch, &mut out)
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
             Ok(out.into_iter().map(|(p, _, _)| p).collect())
         };
@@ -894,7 +892,7 @@ impl Objects {
         {
             let Some(c) = self.commit(&c) else { continue };
             let mut items = vec![];
-            let _ = crate::remote::cloud::object::walk(&c.tree, "", &fetch, &mut items);
+            let _ = crate::object::walk(&c.tree, "", &fetch, &mut items);
             fixed.extend(items.into_iter().map(|(_, i)| i.sha));
         }
         for p in heads.iter().flat_map(|(_, h)| h.pending.iter()) {
@@ -912,14 +910,7 @@ impl Objects {
                 .and_then(|s| self.commit(s))
                 .map(|p| p.tree);
             let mut out = vec![];
-            if crate::remote::cloud::object::diff(
-                parent.as_deref(),
-                Some(&c.tree),
-                "",
-                &fetch,
-                &mut out,
-            )
-            .is_err()
+            if crate::object::diff(parent.as_deref(), Some(&c.tree), "", &fetch, &mut out).is_err()
             {
                 continue;
             }
@@ -983,15 +974,7 @@ impl Objects {
                 .and_then(|s| self.commit(s))
                 .map(|p| p.tree);
             let mut out = vec![];
-            if crate::remote::cloud::object::diff(
-                parent.as_deref(),
-                Some(&c.tree),
-                "",
-                &fetch,
-                &mut out,
-            )
-            .is_ok()
-            {
+            if crate::object::diff(parent.as_deref(), Some(&c.tree), "", &fetch, &mut out).is_ok() {
                 for (p, _, new) in out {
                     if let Some(i) = new
                         && hidden.contains(&version_key(&id, &p))
@@ -1152,8 +1135,8 @@ mod live {
         let Some(limit) = ON.lock().unwrap().iter().find(|r| r.0 == root).map(|r| r.1) else {
             return;
         };
-        let dir = crate::remote::engine::Dir(root.to_path_buf());
-        let bytes: u64 = crate::remote::engine::Folder::list(&dir)
+        let dir = crate::folder_dir::Dir(root.to_path_buf());
+        let bytes: u64 = crate::folder_dir::Folder::list(&dir)
             .unwrap_or_default()
             .iter()
             .map(|l| l.size)
@@ -1312,8 +1295,8 @@ mod live {
     /// (that would bring it down, and with Optimise Mac Storage the whole library): it joins the
     /// history when next written. Reads yield between files and rest a little every so often.
     pub(super) fn scan(root: &Path, stop: &dyn Fn() -> bool) -> Option<Vec<(String, Sha, u64)>> {
-        let dir = crate::remote::engine::Dir(root.to_path_buf());
-        let list = crate::remote::engine::Folder::list(&dir).unwrap_or_default();
+        let dir = crate::folder_dir::Dir(root.to_path_buf());
+        let list = crate::folder_dir::Folder::list(&dir).unwrap_or_default();
         let at = scanned_path(root);
         let mut done: Scanned = crate::vfs::read(&at)
             .ok()
@@ -1329,7 +1312,7 @@ mod live {
         let mut read = 0usize;
         for l in list
             .into_iter()
-            .filter(|l| crate::remote::engine::synced(&l.path))
+            .filter(|l| crate::folder_dir::synced(&l.path))
         {
             if let Some((size, modified, sha)) = done.get(&l.path)
                 && *size == l.size
@@ -1575,9 +1558,9 @@ pub const SYNC: &str = "Quiet-Sync";
 #[cfg(not(target_family = "wasm"))]
 mod past {
     use super::*;
+    use crate::file_version::FileVersion;
     use crate::git_export::{Commit as Point, Source};
     use crate::history_ops::Past;
-    use crate::remote::cloud::api::FileVersion;
     use std::collections::HashMap;
 
     impl Source for Objects {
@@ -1603,7 +1586,7 @@ mod past {
                 .commit(commit)
                 .with_context(|| format!("历史里缺少提交 {}", &commit[..commit.len().min(12)]))?;
             let mut items = vec![];
-            crate::remote::cloud::object::walk(&c.tree, "", &self.fetch(), &mut items)
+            crate::object::walk(&c.tree, "", &self.fetch(), &mut items)
                 .map_err(|e| anyhow::anyhow!("{e}"))?;
             Ok(items.into_iter().map(|(p, it)| (p, it.sha)).collect())
         }
@@ -1624,14 +1607,8 @@ mod past {
             };
             let (ta, tb) = (a.map(tree).transpose()?, tree(b)?);
             let mut out = vec![];
-            crate::remote::cloud::object::diff(
-                ta.as_deref(),
-                Some(&tb),
-                "",
-                &self.fetch(),
-                &mut out,
-            )
-            .map_err(|e| anyhow::anyhow!("{e}"))?;
+            crate::object::diff(ta.as_deref(), Some(&tb), "", &self.fetch(), &mut out)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
             let mut paths: Vec<String> = out.into_iter().map(|(p, _, _)| p).collect();
             paths.sort();
             paths.dedup();

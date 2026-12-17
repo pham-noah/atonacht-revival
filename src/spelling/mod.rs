@@ -6,7 +6,7 @@
 //! system's languages and its automatic language detection), ISpellChecker on
 //! Windows 8 and later, Enchant (else Hunspell) on Linux, loaded when first
 //! needed so a system without either still runs (Settings then says so);
-//! UITextChecker on iOS and the system's spell checker service on Android.
+//! The system's spell checker service on Android.
 //! The web build draws text on a canvas, which browsers do not spell check,
 //! and has none.
 //!
@@ -16,8 +16,6 @@
 
 #[cfg(target_os = "android")]
 mod android;
-#[cfg(target_os = "ios")]
-mod ios;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_os = "macos")]
@@ -73,10 +71,6 @@ pub fn backend() -> Option<&'static dyn Backend> {
             {
                 linux::new()
             }
-            #[cfg(target_os = "ios")]
-            {
-                ios::Ios::new().map(|b| Box::new(b) as Box<dyn Backend>)
-            }
             #[cfg(target_os = "android")]
             {
                 android::Android::new().map(|b| Box::new(b) as Box<dyn Backend>)
@@ -85,7 +79,6 @@ pub fn backend() -> Option<&'static dyn Backend> {
                 target_os = "macos",
                 target_os = "windows",
                 target_os = "linux",
-                target_os = "ios",
                 target_os = "android"
             )))]
             {

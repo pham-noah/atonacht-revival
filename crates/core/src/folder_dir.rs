@@ -1,18 +1,10 @@
-//! One sync of a folder with a remote branch (docs/design/sync.md §2.1, §2.3):
-//! pull what the remote changed, merge where both sides changed a file, push
-//! one commit whose parent is the remote's head. Nothing piles up here: an
-//! offline device keeps its edits on disk and the next sync pushes them all.
-//!
-//! The base of a three-way merge is the file as it was at the last synced
-//! commit, which the remote still has: its blob, by the id kept in [`State`]
-//! (and cached next to it). So the base never depends on a snapshot this
-//! device had to take, and a device that lost its cache just fetches it.
-//!
-//! Only the files Quiet manages are synced ([`synced`], D10); the rest of
-//! the remote's tree is carried along untouched by each commit.
+//! Listing and writing a folder on disk, and which of its paths this
+//! library manages (`synced`): the local history (`objects`, `history_ops`)
+//! reads and writes a folder through here, and the `.gitignore` block
+//! (`atonacht_gitignore`) keeps the library's own bookkeeping out of git.
 
-use super::{Error, Result, Sha, SyncRemote, blob_sha, safe_path};
 use crate::merge_file::{FileMerge, Kind, merge_file};
+use crate::remote::{Error, Result, Sha, SyncRemote, blob_sha, safe_path};
 use crate::vfs::{self, KindExt, PathExt};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -25,24 +17,14 @@ pub const LARGE: u64 = 50 * 1024 * 1024;
 /// A first download's batches: files up to `BATCH_SMALL` come together, up to
 /// `BATCH_BYTES` and `BATCH_COUNT` a request (and that much in memory); larger ones alone, in pieces.
 pub const BATCH_SMALL: u64 = 8 << 20;
-// A sync fetches a batch in several requests side by side (`PARALLEL`), up to 32
-// files and about 4 MB each: on a slow link (a phone at 50 KB/s) each still comes inside a
-// request's time, and a batch cut short costs 16 MB, not the 64 MB that 0.2.1's phones fetched
-// again and again and never got (stuck at 9%). A computer takes eight at once (32 MB in memory
-// at most); a phone four; a browser six, where a batch is also one step of the page's sync and
-// its pictures show once it is written: 12 MB (24 MB held a pictures library's first picture back ~25 s).
-#[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 pub const BATCH_BYTES: u64 = 32 << 20;
-#[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
+#[cfg(not(target_os = "android"))]
 pub const BATCH_COUNT: usize = 8 * 32;
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(target_os = "android")]
 pub const BATCH_BYTES: u64 = 16 << 20;
-#[cfg(any(target_os = "ios", target_os = "android"))]
+#[cfg(target_os = "android")]
 pub const BATCH_COUNT: usize = 200;
-#[cfg(target_family = "wasm")]
-pub const BATCH_BYTES: u64 = 12 << 20;
-#[cfg(target_family = "wasm")]
-pub const BATCH_COUNT: usize = 6 * 32;
 
 // ------------------------------------------------------------ what is synced
 
@@ -271,11 +253,6 @@ pub fn titles(paths: &[String]) -> Vec<String> {
     out
 }
 
-const GITIGNORE_START: &str = "# >>> Atonacht（自动生成，请勿修改这一段）";
-const GITIGNORE_END: &str = "# <<< Atonacht";
-/// The markers earlier builds wrote; recognised so their blocks are replaced, not duplicated.
-const OLD_GITIGNORE_START: &str = "# >>> Quiet.md";
-const OLD_GITIGNORE_END: &str = "# <<< Quiet.md";
 /// What a clone of the repository should leave alone (2.4); mostly older
 /// layouts' local files, since FORMAT 5 keeps them outside the library.
 const GITIGNORE: &[&str] = &[
@@ -337,48 +314,6 @@ pub fn atonacht_gitignore() -> String {
 /// Legacy name for [`atonacht_gitignore`].
 pub fn quiet_gitignore() -> String {
     atonacht_gitignore()
-}
-
-/// `.gitignore` with Atonacht's marked part put in or brought up to date;
-/// everything outside the markers stays as the person wrote it.
-pub fn gitignore(existing: &str) -> String {
-    let block = format!(
-        "{GITIGNORE_START}\n{}\n{GITIGNORE_END}\n",
-        GITIGNORE.join("\n")
-    );
-    let lines: Vec<&str> = existing.split_inclusive('\n').collect();
-    let is_start = |l: &str| {
-        let t = l.trim_end();
-        t.starts_with(GITIGNORE_START) || t.starts_with(OLD_GITIGNORE_START)
-    };
-    let is_end = |l: &str| {
-        let t = l.trim_end();
-        t == GITIGNORE_END || t == OLD_GITIGNORE_END
-    };
-    let start = lines.iter().position(|l| is_start(l));
-    let Some(start) = start else {
-        if existing.is_empty() {
-            return block;
-        }
-        let sep = if existing.ends_with("\n\n") {
-            ""
-        } else if existing.ends_with('\n') {
-            "\n"
-        } else {
-            "\n\n"
-        };
-        return format!("{existing}{sep}{block}");
-    };
-    // No end marker: the part runs to the end.
-    let end = lines[start..]
-        .iter()
-        .position(|l| is_end(l))
-        .map_or(lines.len(), |i| start + i + 1);
-    format!(
-        "{}{block}{}",
-        lines[..start].concat(),
-        lines[end..].concat()
-    )
 }
 
 // ------------------------------------------------------------ the local folder
@@ -662,6 +597,7 @@ impl Folder for Dir {
     }
 }
 
+// ------------------------------------------------------------ one sync (pull, merge, push)
 // ------------------------------------------------------------ what this device remembers
 
 /// What this device knows of the remote (`github.json` in the folder the
@@ -925,7 +861,7 @@ pub struct Options<'a> {
     /// worker taking a moment to keep what came).
     pub stop: Option<&'a dyn Fn() -> bool>,
     /// Set: the push goes in small requests, this told after each (a first upload's progress).
-    pub on_sent: Option<&'a dyn Fn(super::Sent)>,
+    pub on_sent: Option<&'a dyn Fn(crate::remote::Sent)>,
     /// This device's id: its own metadata (`.quiet/meta/<id>/`), which no other device writes,
     /// always goes up as it is here, never as a conflict with itself.
     pub own: Option<&'a str>,
@@ -2054,6 +1990,3 @@ fn free_name(folder: &dyn Folder, name: &str, taken: &HashSet<String>) -> String
         .find(|n| free(n))
         .expect("a free name")
 }
-
-#[cfg(test)]
-mod tests;

@@ -26,15 +26,15 @@ pub mod editor;
 pub mod emoji;
 pub mod file_diff;
 pub mod file_ids;
+pub mod file_version;
 pub mod find;
+pub mod folder_dir;
 #[cfg(test)]
 mod format_fuzz_tests;
 #[cfg(not(target_family = "wasm"))]
 pub mod git_export;
 #[cfg(not(target_family = "wasm"))]
 pub mod git_history;
-#[cfg(not(target_family = "wasm"))]
-pub mod git_push;
 pub mod guides;
 #[cfg(not(target_family = "wasm"))]
 pub mod history_ops;
@@ -43,10 +43,9 @@ pub mod lang;
 pub mod markdown;
 pub mod merge;
 pub mod merge_file;
-#[cfg(not(target_family = "wasm"))]
-pub mod mirror;
 pub mod model;
 pub mod natural;
+pub mod object;
 pub mod objects;
 pub mod palette;
 pub mod paste;
@@ -58,7 +57,6 @@ pub mod props;
 pub mod provenance;
 pub mod remote;
 pub mod shown;
-pub mod siyuan;
 pub mod spacing;
 pub mod spell;
 pub mod store;
