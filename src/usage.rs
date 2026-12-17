@@ -6,4 +6,4 @@ pub fn init(_cx: &mut gpui::App) {}
 
 pub fn quitting() {}
 
-pub fn forget() {}
+
