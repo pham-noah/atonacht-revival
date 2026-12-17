@@ -49,23 +49,12 @@ cp "$cli" "$app/Contents/MacOS/"
 # The `quiet` command line is the app's own binary started by that name (src/main.rs `cli_args`):
 # a relative link, so it survives the bundle being moved, and links made to it (设置 › Agent's
 # ~/.local/bin/quiet, Homebrew's) keep working.
-ln -s atonacht "$app/Contents/MacOS/atonacht"
 ln -s atonacht "$app/Contents/MacOS/quiet"
 "$app/Contents/MacOS/atonacht" --version | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/atonacht does not run as the command line" >&2; exit 1; }
 # Kept beside the package, not in it: resolves the addresses a panic logs
 # (`atos -o <dSYM> -l <base> <addresses>`) and crash reports, matched by UUID.
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$binary.dSYM/" "$out/dSYM-atonacht-$version-macos-$arch.zip"
 cp LICENSE THIRD_PARTY.md "$app/Contents/Resources/"
-# The web build in Resources/web, for Quiet in an agent's side panel (`quiet mcp --app`, integrations/codex/PANEL.md):
-# installed, it opens at once (31 MB, ~9 MB more in the DMG, ~14 in the update zip; 0.2.11 on). WEB_PANEL=0 leaves it
-# out: `quiet` then fetches the signed build `scripts/publish-downloads.sh --web` puts on download.quiet.md.
-# QUIET_WEB_BUILD: a build made already (CI's web-panel job), copied in place of building one.
-if [ "${WEB_PANEL:-1}" != 0 ]; then
-  rm -rf "$out/web"
-  if [ -n "${QUIET_WEB_BUILD:-}" ]; then cp -R "$QUIET_WEB_BUILD" "$out/web"; else web/build.sh "$out/web"; fi
-  rm -rf "$out/web/libraries" "$out/web/index.html"
-  mv "$out/web" "$app/Contents/Resources/web"
-fi
 icons="$out/AppIcon.iconset"
 mkdir -p "$icons"
 for size in 16 32 128 256 512; do
