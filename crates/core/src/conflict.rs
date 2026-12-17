@@ -40,6 +40,11 @@ pub struct Conflict {
     /// while it was edited here, and the editor's save merged the two (`Store::save_editor_since`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub outside: bool,
+    /// Made because the side that lost couldn't go to this folder's 版本历史 (none here: 本机版本历史
+    /// off, the CLI): kept even against another app on this computer, which otherwise goes to the
+    /// later write with no record (`moot`). Without it that version would be gone (12-17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unkept: bool,
 }
 
 /// One place where ours was kept: `len` blocks from `start` among the
@@ -127,6 +132,7 @@ pub fn from_found(
         time,
         reverse: false,
         outside: false,
+        unkept: false,
     }
 }
 
@@ -324,6 +330,7 @@ fn moot(c: &Conflict, own: &[String]) -> bool {
         || own.contains(&c.theirs_device_id)
         || own.iter().any(own_meta)
         || (!c.outside
+            && !c.unkept
             && !c.theirs_device.is_empty()
             && c.theirs_device == crate::store::device().label())
 }
