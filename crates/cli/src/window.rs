@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use crate::Args;
 use crate::fail::{R, fail};
 
-pub fn window(a: &Args, out: &mut String) -> R<()> {
+pub fn window(a: &mut Args, out: &mut String) -> R<()> {
     let action = a.pos.first().map(String::as_str).unwrap_or("status");
     let mut req = json!({ "op": "window", "action": action });
     if let Some(w) = a.get("window") {

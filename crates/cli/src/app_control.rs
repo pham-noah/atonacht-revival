@@ -43,7 +43,7 @@ fn folder_json(r: &TopFolder, default: bool) -> Value {
 }
 
 /// `atonacht-cli folders [add PATH | remove NAME]`.
-pub fn folders(a: &Args, out: &mut String) -> R<()> {
+pub fn folders(a: &mut Args, out: &mut String) -> R<()> {
     let json_out = a.has("json");
     let mut pos = a.pos.iter().map(String::as_str);
     match pos.next() {
