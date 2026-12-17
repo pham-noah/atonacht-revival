@@ -4135,46 +4135,6 @@ impl Workspace {
                                 }
                             })),
                     )
-<<<<<<< HEAD
-                    // 评论 (comments.md 5): the column beside the page (a phone's sheet), with how many are open
-                    .when_some(
-                        self.current
-                            .is_some()
-                            .then(|| {
-                                self.editor.as_ref().map(|e| {
-                                    let e = e.read(cx);
-                                    (e.open_comments(), e.comments_shown())
-                                })
-                            })
-                            .flatten(),
-                        |d, (n, shown)| {
-                            d.child(
-                                seg("doc-comments", "comment")
-                                    .selected(shown)
-                                    .children(crate::devtools::anchor_probe("doc-comments"))
-                                    .when(n > 0, |b| {
-                                        b.label(n.to_string()).px(crate::ui::header_label_px())
-                                    })
-                                    .tip(
-                                        if shown {
-                                            crate::settings::tr("收起评论", "Hide comments")
-                                        } else if n > 0 {
-                                            crate::settings::tr("展开评论", "Show comments")
-                                        } else {
-                                            crate::settings::tr("评论", "Comments")
-                                        },
-                                        None,
-                                    )
-                                    .on_click(cx.listener(|w, _, window, cx| {
-                                        if let Some(e) = w.editor.clone() {
-                                            e.update(cx, |e, cx| e.toggle_comments(window, cx));
-                                        }
-                                    })),
-                            )
-                        },
-                    )
-=======
->>>>>>> 52150f98 (feat(comments): no 评论 in the top bar (飞书's, the user 12-14: people who never comment shouldn't see it) — a page with open comments shows 展开评论's tab floating at the right edge while the pane is folded (also 需要时打开, and a narrow pane or phone, where it opens the sheet), a page without comments, or with resolved ones only, shows none (历史评论 in 「…」); 全文评论 moves to the document's 「…」 menu beside 历史评论; the first comment comes from the selection toolbar, the block and right-click menus, ⌘⌥M or 「…」› 全文评论. A margin mark at the tab's height slips below it: under it, its corner showed blue past the tab's rounded one. Guides; harness comment_states.py)
                     .when(self.current.is_some(), |d| {
                         d.child(
                             // No tooltip while its dropdown is open; the menu hangs
