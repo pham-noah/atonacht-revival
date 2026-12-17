@@ -29,7 +29,8 @@ impl Fail {
     pub fn exit(&self) -> i32 {
         match self.code.as_ref() {
             "usage" | "bad_args" | "bad_formula" => 2,
-            "not_found" | "bad_ref" | "stale_ref" | "ambiguous" | "ambiguous_ref" => 3,
+            "not_found" | "no_match" | "no_change" | "bad_ref" | "stale_ref" | "ambiguous"
+            | "ambiguous_ref" => 3,
             "stale_rev" | "conflict" => 4,
             _ => 1,
         }

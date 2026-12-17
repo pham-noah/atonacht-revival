@@ -566,6 +566,26 @@ impl Session {
         self.full_path(&e.top, &e.meta.rel)
     }
 
+    /// How to name `e` to another command (`ls --paths`): a document by its path without the
+    /// extension when no other document of its top-level folder has that path (`stems`: how many
+    /// do, by top-level folder and path), else its full path; a folder by its path.
+    fn arg_of(&self, e: &Entry, stems: &std::collections::HashMap<(&str, &str), usize>) -> String {
+        let label = self.label(e);
+        if e.meta.folder.is_some() {
+            return label.trim_end_matches('/').to_string();
+        }
+        match (label.rsplit_once('.'), e.meta.rel.rsplit_once('.')) {
+            (Some((stem, _)), Some((rel, _)))
+                if !rel.is_empty()
+                    && !rel.ends_with('/')
+                    && stems.get(&(e.top.as_str(), rel)) == Some(&1) =>
+            {
+                stem.to_string()
+            }
+            _ => label,
+        }
+    }
+
     /// `ambiguous` for several entries matching `s`, each by its path (its top-level folder first).
     fn ambiguous(&self, what: &str, s: &str, many: &[&Entry]) -> crate::fail::Fail {
         let list = many
@@ -594,7 +614,25 @@ impl Session {
     pub(crate) fn find_entry(&self, spec: &str) -> R<String> {
         // A path copied on Windows (复制相对路径 there writes backslashes).
         let spec = &slashes(spec);
-        let s = spec.trim().trim_start_matches("./").trim_start_matches('/');
+        // `ls`'s folder form (`Work/Report/`) too: a path names the same thing with or without its last `/`.
+        let folder = spec.trim().ends_with('/');
+        let s = spec
+            .trim()
+            .trim_start_matches("./")
+            .trim_start_matches('/')
+            .trim_end_matches('/');
+        let spec = &spec.trim().trim_end_matches('/').to_string();
+        // A folder holding a document of its own name (its body): that document, so the folder and the
+        // page that introduces it are one thing to name (`Review/Report/` that folder's, before a `Review/Report.xml`).
+        let own = |me: &Self| {
+            s.rsplit('/')
+                .next()
+                .filter(|n| !n.is_empty() && !s.ends_with(&format!("{n}/{n}")))
+                .and_then(|n| me.find_entry(&format!("{s}/{n}")).ok())
+        };
+        if folder && let Some(id) = own(self) {
+            return Ok(id);
+        }
         // An id finds its document in whichever top-level folder it is (W14).
         if let Some(e) = self.docs_list().find(|e| e.id == s) {
             return Ok(e.id.clone());
@@ -617,6 +655,9 @@ impl Session {
             Ok(Some(e)) => return Ok(e.id.clone()),
             Err(many) => return Err(self.ambiguous("documents", s, &many)),
             Ok(None) => {}
+        }
+        if let Some(id) = own(self) {
+            return Ok(id);
         }
         let low = s.to_lowercase();
         let near: Vec<String> = self
@@ -855,7 +896,9 @@ impl Session {
         let mut core = Core::new(std::mem::take(&mut self.docs[i].doc));
         let r = f(&mut core);
         let d = &mut self.docs[i];
-        if r.is_ok() && core.doc != d.doc {
+        // Against the document as read (its own field was taken just above): an edit that changes nothing
+        // leaves it unsaved, so nothing is written and no rev moves.
+        if r.is_ok() && core.doc != d.orig {
             d.dirty = true;
         }
         d.doc = core.doc;
@@ -1137,7 +1180,7 @@ impl Session {
                         .filter(|e| e.meta.folder.is_none() && !e.meta.local())
                         .count()
                 });
-                let mut v = json!({ "path": r.name(), "kind": "folder", "top": true, "dir": r.path.display().to_string(), "key": r.key, "available": r.store.is_some() });
+                let mut v = json!({ "path": r.name(), "arg": r.name(), "kind": "folder", "top": true, "dir": r.path.display().to_string(), "key": r.key, "available": r.store.is_some() });
                 match (docs, &r.error) {
                     (Some(n), _) => v["documents"] = json!(n),
                     (None, e) => v["error"] = json!(e.clone().unwrap_or_default()),
@@ -1230,9 +1273,16 @@ impl Session {
                     .then_with(|| path_cmp(&a.meta.rel, &b.meta.rel))
             }),
         }
+        let mut stems: std::collections::HashMap<(&str, &str), usize> =
+            std::collections::HashMap::new();
+        for e in self.docs_list() {
+            if let Some((rel, _)) = e.meta.rel.rsplit_once('.') {
+                *stems.entry((e.top.as_str(), rel)).or_default() += 1;
+            }
+        }
         let mut list = tops;
         list.extend(out.iter().map(|e| {
-            let mut v = json!({ "path": self.label(e), "id": e.id, "title": e.title, "kind": kind_of(e), "modified": date(e.meta.modified), "created": date(e.meta.created) });
+            let mut v = json!({ "path": self.label(e), "arg": self.arg_of(e, &stems), "id": e.id, "title": e.title, "kind": kind_of(e), "modified": date(e.meta.modified), "created": date(e.meta.created) });
             if e.meta.pinned { v["pinned"] = json!(true); }
             if e.meta.locked { v["locked"] = json!(true); }
             if let Some(i) = &e.icon { v["icon"] = json!(i); }
@@ -1641,7 +1691,34 @@ impl Session {
             fdl_core::find::replace_all(core, &q, &with, regex)
                 .map_err(|e| fail("bad_args", format!("{q:?} is no regular expression: {e}")))
         })?;
-        Ok(json!({ "path": self.docs[i].path, "replaced": n }))
+        if n > 0 {
+            return Ok(json!({ "path": self.docs[i].path, "replaced": n }));
+        }
+        // Text is matched as it reads: `**粗**`, `_斜_`, `` `代码` ``, `[文字](链接)` are their text, styles kept.
+        let plain = blocks::inline_text(&q, false).text;
+        if !regex && plain != q && !plain.trim().is_empty() {
+            let n = self.edit(i, |core| {
+                Ok(fdl_core::find::replace_all(core, &plain, &with, false).unwrap_or(0))
+            })?;
+            if n > 0 {
+                return Ok(
+                    json!({ "path": self.docs[i].path, "replaced": n, "found": plain, "warning": format!("Markdown marks ignored: matched the text {plain:?}, its styles kept") }),
+                );
+            }
+        }
+        // A script's replaceText answers with the count, 0 included.
+        if flag(a, "none_ok") {
+            return Ok(json!({ "path": self.docs[i].path, "replaced": 0 }));
+        }
+        let path = self.docs[i].path.clone();
+        Err(fail(
+            "no_match",
+            format!("{q:?} is nowhere in {path}; nothing was replaced"),
+        )
+        .hint(near_text(
+            &self.docs[i].doc,
+            if regex { &q } else { &plain },
+        )))
     }
 
     fn set(&mut self, a: &Value) -> R<Value> {
@@ -1788,6 +1865,7 @@ impl Session {
             )
             .hint("auto-numbering is stored in DocxXML documents only"));
         }
+        let before = self.docs[i].doc.clone();
         self.edit(i, |core| {
             for (cols, off) in [(&wrap, false), (&nowrap, true)] {
                 let Some(cols) = cols else { continue };
@@ -1899,6 +1977,17 @@ impl Session {
             }
             Ok(())
         })?;
+        // A script's setDone/setText/… asks for a state, and one already so is no failure there.
+        if self.docs[i].doc == before && !flag(a, "same_ok") {
+            return Err(fail(
+                "no_change",
+                format!(
+                    "block {} is already so; nothing changed",
+                    blocks::pin_of(&self.docs[i].doc, id).unwrap_or_default()
+                ),
+            )
+            .hint("`atonacht-cli blocks DOC` shows the block as it is"));
+        }
         Ok(json!({ "path": self.docs[i].path, "set": self.refs(i, &[id]) }))
     }
 
@@ -3106,4 +3195,55 @@ pub(crate) fn diff_lines(lines: &[fdl_core::diff::Line]) -> Vec<String> {
         out.push(format!("… {n} more lines"));
     }
     out
+}
+
+/// Where a document reads most like `q`, for a text it does not hold: up to three lines with their refs.
+fn near_text(doc: &Document, q: &str) -> String {
+    let all = blocks::items(doc);
+    let mut scored: Vec<(usize, usize, String, String)> = all
+        .iter()
+        .enumerate()
+        .filter_map(|(n, it)| {
+            let t = blocks::text_of(it.block);
+            let c = blocks::common(&t, q);
+            (c >= 2).then(|| (c, n, blocks::pin(it), t))
+        })
+        .collect();
+    let title = doc.title.text.clone();
+    if blocks::common(&title, q) >= 2 {
+        scored.push((blocks::common(&title, q), 0, "title".into(), title));
+    }
+    if scored.is_empty() {
+        return "match the text as it reads, without Markdown marks: `atonacht-cli read DOC` shows it; `atonacht-cli blocks DOC --grep WORD` finds a word".into();
+    }
+    scored.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
+    let lines = scored
+        .iter()
+        .take(3)
+        .map(|(_, _, r, t)| format!("{r} {:?}", around(t, q, 60)))
+        .collect::<Vec<_>>()
+        .join("; ");
+    format!("closest text: {lines}")
+}
+
+/// `t` cut to about `n` characters around where it is most like `q`.
+fn around(t: &str, q: &str, n: usize) -> String {
+    let chars: Vec<char> = t.replace('\n', " ").chars().collect();
+    if chars.len() <= n {
+        return chars.into_iter().collect();
+    }
+    // Where the first character of `q` that `t` has falls, as a centre.
+    let at = q
+        .chars()
+        .find_map(|c| chars.iter().position(|x| *x == c))
+        .unwrap_or(0);
+    let start = at.saturating_sub(n / 3).min(chars.len() - n);
+    let mut s: String = chars[start..start + n].iter().collect();
+    if start > 0 {
+        s.insert(0, '…');
+    }
+    if start + n < chars.len() {
+        s.push('…');
+    }
+    s
 }

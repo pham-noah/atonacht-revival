@@ -89,6 +89,7 @@ const FLAGS: &[&str] = &[
     "exact",
     "qr",
     "chinese",
+    "paths",
     "exit",
 ];
 
@@ -1119,8 +1120,15 @@ fn run(a: &mut Args, mut input: Input, out: &mut String) -> R<()> {
     let mut results = vec![];
     for (op, args) in &calls {
         let v = s.call(op, args)?;
-        if !json_out {
+        if !json_out && op == "ls" && a.has("paths") {
+            for e in v.as_array().into_iter().flatten() {
+                *out += &format!("{}\n", e["arg"].as_str().unwrap_or_default());
+            }
+        } else if !json_out {
             *out += &output::text(op, &v);
+        }
+        if !json_out && let Some(w) = v.get("warning").and_then(Value::as_str) {
+            eprintln!("note: {w}");
         }
         results.push(v);
     }
