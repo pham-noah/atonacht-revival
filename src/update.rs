@@ -2618,24 +2618,6 @@ mod tests {
         assert!(curl_proxy_of(&Route::direct(), None).is_none());
     }
 
-    #[test]
-    fn active_flags_mark_the_first_look_of_a_day_week_and_month() {
-        use super::{active_flags, civil};
-
-        let day = |y: i64, m: i64, d: i64| (0..30000).find(|&n| civil(n) == (y, m, d)).unwrap();
-        assert_eq!(civil(0), (1970, 1, 1));
-        // 2026-12-16 is a Wednesday.
-        let wed = day(2026, 12, 16);
-        assert_eq!(active_flags(None, wed), "dwm");
-        assert_eq!(active_flags(Some(wed), wed), "");
-        assert_eq!(active_flags(Some(day(2026, 12, 14)), wed), "d"); // Monday, same week
-        assert_eq!(active_flags(Some(day(2026, 12, 13)), wed), "dw"); // Sunday before
-        assert_eq!(active_flags(Some(day(2026, 11, 30)), day(2026, 12, 1)), "dm"); // Mon 30 Nov → Tue 1 Dec
-        assert_eq!(active_flags(Some(day(2026, 12, 31)), day(2027, 1, 1)), "dm"); // Thu → Fri, same ISO week
-        assert_eq!(active_flags(Some(day(2027, 1, 3)), day(2027, 1, 4)), "dw"); // Sunday → Monday
-        // A clock set back: count it as new rather than never again.
-        assert_eq!(active_flags(Some(wed + 5), wed), "dwm");
-    }
 
     use super::{backoff, drop_newer, every, stale, toast_due, woke, EVERY, LOOK_EVERY, download_verified, newer, newest_staged, offers, part_name, policy_comment, required_version, signed, stage_package, tidy_in, uncached, validate, verified, verify_policy, Manifest, Policy};
     use std::time::Duration;

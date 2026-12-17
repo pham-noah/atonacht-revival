@@ -108,6 +108,7 @@ pub fn page_layout(
     if !pinned {
         return centered(CatMode::Unpinned);
     }
+    let Some(w) = cat else { return centered(CatMode::None) };
     match max {
         None if o - w - GAP - PAD >= EDITOR_MIN => {
             let (ml, mr) = if right { (PAD, w + GAP) } else { (w + GAP, PAD) };

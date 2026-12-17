@@ -1220,7 +1220,7 @@ impl Editor {
             .items_center()
             .bg(pane_ground())
             .child(div().flex_1().text_size(px(14.)).font_weight(FontWeight::MEDIUM).text_color(color::foreground())
-                .child(if matches!(crate::settings::lang(), crate::settings::Lang::Zh | crate::settings::Lang::ZhTw) { format!("评论（{n}）") } else { format!("{} ({n})", tr("评论", "Comments")) }))
+                .child(format!("{} ({n})", tr("评论", "Comments"))))
             .child(icon_btn("cm-fold", "chevrons-right", 0.).el().children(crate::devtools::anchor_probe("cm-fold")).tip(tr("收起评论", "Hide comments"), None)
                 .on_click(cx.listener(|e, _, _, cx| { e.cm.hidden = true; e.cm.active = None; e.cm.hover = None; e.cm.menu = None; e.cm.reacting = None; cx.notify() })))
     }
