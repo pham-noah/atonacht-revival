@@ -358,7 +358,6 @@ jobs:
 
       - name: Build and inspect AppImage
         if: steps.filter.outputs.skip != 'true'
-        env:
         run: scripts/package-appimage.sh
 
       - name: Upload Linux packages
