@@ -708,6 +708,7 @@ fn every_command_has_help() {
         "open",
         "duplicate",
         "pin",
+        "lock",
         "replace-text",
         "tidy-spacing",
         "settings",
@@ -1883,4 +1884,59 @@ fn window_needs_atonacht_running_and_reads_its_arguments() {
         assert_eq!(c, Some(code), "{a:?}: {err}");
         assert!(err.contains(says), "{a:?}: {err}");
     }
+}
+
+/// Locking: a locked document, or anything in a locked folder, refuses every write with `locked`
+/// until unlocked; `ls` says which.
+#[test]
+fn locked_items_refuse_writes_until_unlocked() {
+    let lib = library(&[("Plan", PLAN), ("Notes", PLAN)]);
+    let refused = |lib: &Path, args: &[&str]| {
+        let o = quiet(lib, args);
+        let err = String::from_utf8_lossy(&o.stderr).to_string();
+        assert!(
+            !o.status.success() && err.contains("error[locked]"),
+            "{args:?}: {err}"
+        );
+    };
+    let entry = |lib: &Path, title: &str| {
+        json(lib, &["ls", "-r"])
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|e| e["title"] == title)
+            .cloned()
+            .unwrap_or_default()
+    };
+    ok(&lib, &["lock", "Plan", "--dry-run"]);
+    assert_ne!(
+        entry(&lib, "Plan")["locked"],
+        true,
+        "a dry run writes nothing"
+    );
+    assert!(ok(&lib, &["lock", "Plan"]).contains("locked"));
+    assert_eq!(entry(&lib, "Plan")["locked"], true);
+    refused(&lib, &["insert", "Plan", "--md", "more"]);
+    refused(&lib, &["rename", "Plan", "Other"]);
+    refused(&lib, &["rm", "Plan"]);
+    refused(&lib, &["replace-text", "Plan", "Ship", "Sink"]);
+    let o = script(&lib, "lib.doc('Plan').insert('more');", &[]);
+    assert!(!o.status.success(), "a script's write is refused too");
+    assert!(
+        ok(&lib, &["read", "Plan"]).contains("Ship the CLI."),
+        "nothing changed"
+    );
+    ok(&lib, &["unlock", "Plan"]);
+    ok(&lib, &["insert", "Plan", "--md", "more"]);
+    // A folder: what is in it, and what would go in.
+    ok(&lib, &["mkdir", "Archive"]);
+    ok(&lib, &["mv", "Plan", "Archive"]);
+    ok(&lib, &["lock", "Archive/"]);
+    refused(&lib, &["insert", "Archive/Plan", "--md", "more"]);
+    refused(&lib, &["mv", "Notes", "Archive"]);
+    refused(&lib, &["new", "Draft", "--in", "Archive"]);
+    refused(&lib, &["unlock", "Archive/Plan"]);
+    ok(&lib, &["unlock", "Archive/"]);
+    ok(&lib, &["mv", "Notes", "Archive"]);
+    assert_ne!(entry(&lib, "Plan")["locked"], true);
 }

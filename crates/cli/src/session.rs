@@ -105,6 +105,12 @@ pub(crate) enum Pending {
         id: String,
         on: bool,
     },
+    /// Lock / unlock a document or folder (`top`: the top-level folder `id` names as a whole).
+    Lock {
+        id: String,
+        top: bool,
+        on: bool,
+    },
     /// 创建副本: beside it, under `title`.
     Duplicate {
         id: String,
@@ -998,6 +1004,7 @@ impl Session {
             "create" => self.create(a),
             "mkdir" => self.mkdir(a),
             "rename" | "mv" | "trash" | "pin" | "unpin" | "duplicate" => self.entry_op(op, a),
+            "lock" | "unlock" => self.lock_op(op == "lock", a),
             "templates" => self.templates(a),
             "template_new" => self.template_new(a),
             "template_save" => self.template_save(a),
@@ -1227,6 +1234,7 @@ impl Session {
         list.extend(out.iter().map(|e| {
             let mut v = json!({ "path": self.label(e), "id": e.id, "title": e.title, "kind": kind_of(e), "modified": date(e.meta.modified), "created": date(e.meta.created) });
             if e.meta.pinned { v["pinned"] = json!(true); }
+            if e.meta.locked { v["locked"] = json!(true); }
             if let Some(i) = &e.icon { v["icon"] = json!(i); }
             v
         }));
@@ -2373,6 +2381,7 @@ impl Session {
                 }
                 Pending::Mkdir { .. }
                 | Pending::Pin { .. }
+                | Pending::Lock { .. }
                 | Pending::Purge { .. }
                 | Pending::Settings { .. }
                 | Pending::Props { .. }
@@ -2460,7 +2469,7 @@ impl Session {
             // changed since it was read (the app saved meanwhile): the two are merged, neither written over
             store
                 .save_editor(&id, &self.docs[i].doc)
-                .map_err(|e| fail("io", format!("{}: {e:#}", self.docs[i].path)))?;
+                .map_err(|e| crate::fail::Fail::at(e, &self.docs[i].path))?;
             let disk = store
                 .file_path(&id)
                 .and_then(|f| std::fs::read(f).ok())
@@ -2500,7 +2509,7 @@ impl Session {
                         ),
                         _ => store.create_from_in(&d.doc, parent.as_deref()),
                     }
-                    .map_err(|e| fail("io", format!("{e:#}")))?;
+                    .map_err(crate::fail::Fail::from)?;
                     let disk = store
                         .file_path(&id)
                         .and_then(|f| std::fs::read(f).ok())
@@ -2529,7 +2538,7 @@ impl Session {
                     let id = self
                         .lib(&top)?
                         .create_table_in(&title, &base, parent.as_deref())
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     self.refresh();
                     report.push(json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": "created" }));
                 }
@@ -2614,10 +2623,29 @@ impl Session {
                     });
                     self.lib_of(&id)?
                         .set_pin(&id, pin)
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     self.refresh();
                     report.push(
                         json!({ "path": path, "action": if on { "pinned" } else { "unpinned" } }),
+                    );
+                }
+                Pending::Lock { id, top, on } => {
+                    let path = if top {
+                        self.full_path(&id, "")
+                    } else {
+                        self.entry_by_id(&id)
+                            .map(|e| self.label(e))
+                            .unwrap_or_default()
+                    };
+                    if top {
+                        self.lib(&id)?.set_top_locked(on)
+                    } else {
+                        self.lib_of(&id)?.set_locked(&id, on)
+                    }
+                    .map_err(crate::fail::Fail::from)?;
+                    self.refresh();
+                    report.push(
+                        json!({ "path": path, "action": if on { "locked" } else { "unlocked" } }),
                     );
                 }
                 Pending::FromTemplate {
@@ -2635,7 +2663,7 @@ impl Session {
                     let lib = self.lib(&top)?;
                     let made = lib
                         .from_template(&id, parent.as_deref(), fdl_core::time::now(), zh)
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     if let Some(t) = &title {
                         lib.rename(&made, t)?;
                     }
@@ -2655,7 +2683,7 @@ impl Session {
                     let made = self
                         .lib_of(&id)?
                         .save_as_template(&id, name)
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     self.refresh();
                     report.push(json!({ "path": self.entry_by_id(&made).map(|e| self.label(e)).unwrap_or_default(), "action": "saved as template", "source": from }));
                 }
@@ -2667,7 +2695,7 @@ impl Session {
                     let made = self
                         .lib_of(&id)?
                         .duplicate(&id, &title)
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     self.refresh();
                     report.push(json!({ "path": self.entry_by_id(&made).map(|e| self.label(e)).unwrap_or(title), "action": "duplicated", "source": from }));
                 }
@@ -2690,7 +2718,7 @@ impl Session {
                     let (id, more) = self
                         .lib(&top)?
                         .batch(|s| crate::library::import_any(s, &dir, &path, parent.as_deref()))
-                        .map_err(|e| fail("io", format!("{}: {e:#}", path.display())))??;
+                        .map_err(|e| crate::fail::Fail::at(e, &path.display().to_string()))??;
                     self.refresh();
                     let mut r = json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": "imported", "source": path.display().to_string() });
                     if let (Some(r), Some(m)) = (r.as_object_mut(), more.as_object()) {
@@ -2706,14 +2734,14 @@ impl Session {
                     let id = self
                         .lib(&top)?
                         .import_guides(&files, fdl_core::guides::folder_name(chinese))
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     self.refresh();
                     report.push(json!({ "path": self.entry_by_id(&id).map(|e| self.label(e)).unwrap_or_default(), "action": "imported the guide" }));
                 }
                 Pending::Purge { top, id, title } => {
                     self.lib(&top)?
                         .purge(&id)
-                        .map_err(|e| fail("io", format!("{title}: {e:#}")))?;
+                        .map_err(|e| crate::fail::Fail::at(e, &title))?;
                     report.push(json!({ "path": self.full_path(&top, &title), "action": "deleted for good", "id": id }));
                 }
                 Pending::Prefs(set) => {
@@ -2734,9 +2762,7 @@ impl Session {
                     if let Some(n) = history_limit {
                         st.set_history_limit(n);
                     }
-                    store
-                        .save_settings(&st)
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                    store.save_settings(&st).map_err(crate::fail::Fail::from)?;
                     report.push(json!({ "path": self.top_name(&top), "action": "settings saved", "changes": [format!("trash days {}, versions kept {}", st.trash_days(), st.history_limit())] }));
                 }
                 Pending::Version { id, what } => {
@@ -2745,7 +2771,7 @@ impl Session {
                         .map(|e| self.label(e))
                         .unwrap_or_default();
                     let store = self.lib_of(&id)?;
-                    let io = |e: anyhow::Error| fail("io", format!("{e:#}"));
+                    let io = crate::fail::Fail::from;
                     match what {
                         VersionOp::Save(label) => {
                             let made = store.save_version_now(&id).map_err(io)?;
@@ -2798,7 +2824,7 @@ impl Session {
                         .map(|(_, l)| l)
                         .unwrap_or_default();
                     let still = Store::unused_assets_at(self.top_dir(&top), live, vec![])
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     let names: Vec<String> = names
                         .into_iter()
                         .filter(|n| still.iter().any(|(s, _)| s == n))
@@ -2843,7 +2869,7 @@ impl Session {
                 Pending::RestoreTable { id, version } => {
                     self.lib_of(&id)?
                         .restore_version(&id, &version)
-                        .map_err(|e| fail("io", format!("{e:#}")))?;
+                        .map_err(crate::fail::Fail::from)?;
                     let path = self
                         .entry_by_id(&id)
                         .map(|e| e.meta.rel.clone())
@@ -2918,6 +2944,9 @@ impl Session {
             }
             Pending::Pin { id, on } => {
                 json!({ "path": rel(id), "action": if *on { "would pin" } else { "would unpin" } })
+            }
+            Pending::Lock { id, top, on } => {
+                json!({ "path": if *top { self.full_path(id, "") } else { rel(id) }, "action": if *on { "would lock" } else { "would unlock" } })
             }
             Pending::Duplicate { id, title } => {
                 json!({ "path": rel(id), "action": "would duplicate", "to": title })

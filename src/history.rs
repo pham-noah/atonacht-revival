@@ -274,7 +274,7 @@ impl Workspace {
                 e.receive_document(&p.core, cx);
                 e.diff_marks = None;
                 e.set_preview(false, cx);
-                e.set_read_only(p.reading, cx);
+                e.set_read_only(p.reading || e.locked, cx);
                 cx.notify();
             });
         }

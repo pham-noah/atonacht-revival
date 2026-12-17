@@ -40,6 +40,7 @@ pub(super) const KNOWN: &[&str] = &[
     "width",
     "catalogue_closed",
     "reading",
+    "locked",
     "info",
     "refs_hidden",
     "kept",

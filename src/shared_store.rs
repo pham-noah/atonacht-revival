@@ -1318,6 +1318,31 @@ impl SharedStore {
     pub fn set_pin(&mut self, id: &str, pin: Option<Option<String>>) -> Result<()> {
         self.on_res(id, |s| s.set_pin(id, pin))
     }
+    /// Lock of `id` (a page, a folder, or a top-level folder's row), by what; `None`: not locked.
+    pub fn lock_of(&self, id: &str) -> Option<crate::store::LockedBy> {
+        let mut sh = self.0.borrow_mut();
+        match top_of_row(id) {
+            Some(k) => sh
+                .tops
+                .store(k)
+                .filter(|s| s.top_locked())
+                .map(|_| crate::store::LockedBy::Own),
+            None => sh.tops.store_of(id).and_then(|s| s.lock_of(id)),
+        }
+    }
+    /// Lock / unlock `id`; a top-level folder's row, that folder as a whole.
+    pub fn set_locked(&self, id: &str, on: bool) -> Result<()> {
+        match top_of_row(id) {
+            Some(k) => self
+                .0
+                .borrow_mut()
+                .tops
+                .store(k)
+                .ok_or_else(no_folder)?
+                .set_top_locked(on),
+            None => self.on_res(id, |s| s.set_locked(id, on)),
+        }
+    }
     pub fn is_markdown(&self, id: &str) -> bool {
         self.on(id, |s| s.is_markdown(id)).unwrap_or(false)
     }

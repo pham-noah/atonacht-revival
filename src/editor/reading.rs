@@ -37,6 +37,13 @@ impl Editor {
                 crate::settings::tr("在浏览器中打开", "Open in Browser"),
                 move |_, cx| cx.open_with_system(&path),
             )
+        } else if self.locked {
+            let me = cx.entity().downgrade();
+            crate::design::Toast::new(ToastKind::Info, crate::settings::tr("已锁定", "Locked"))
+                .description(crate::settings::tr("解锁后才能编辑", "Unlock it to edit"))
+                .action(crate::settings::tr("解锁", "Unlock"), move |_, cx| {
+                    let _ = me.update(cx, |_, cx| cx.emit(EditorEvent::Unlock));
+                })
         } else if self.preview {
             crate::design::Toast::new(
                 ToastKind::Info,
@@ -57,6 +64,22 @@ impl Editor {
             })
         };
         self.toast_with(t, cx);
+    }
+
+    /// Lock: read-only (with its own reminder) and, for a board or a table file, its board in view mode
+    /// or its table taking no edits; unlocked, read-only only in reading mode (`reading`).
+    pub fn set_locked(&mut self, on: bool, reading: bool, cx: &mut Context<Self>) {
+        self.locked = on;
+        if !self.board_file && !self.table_file {
+            self.set_read_only(on || reading, cx);
+        }
+        if let Some(view) = self.open_board_view() {
+            view.update(cx, |v, cx| crate::board::run::set_locked(v, on, cx));
+        }
+        if self.table_file {
+            self.lock_tables(on, cx);
+        }
+        cx.notify();
     }
 
     pub fn set_read_only(&mut self, on: bool, cx: &mut Context<Self>) {

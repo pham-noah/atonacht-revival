@@ -690,6 +690,8 @@ impl Workspace {
                 })
                 // the top-level folder itself: no path from it to copy
                 .children(crate::copy_path::items(&m.id, false, cx))
+                // Lock / Unlock the whole top-level folder (lock_ui.rs)
+                .child(self.lock_row("rr-lock", &m.id, cx))
                 .child(crate::design::MenuSeparator::new());
         }
         menu = menu.when(!missing, |menu| {

@@ -1980,6 +1980,8 @@ impl Workspace {
             .as_ref()
             .filter(|m| m.html())
             .and_then(|_| self.store.file_path(id));
+        // Lock (lock_ui.rs): read-only whatever the mode, its board in view mode, its table taking no edits
+        let locked = self.lock_of(id).is_some();
         let editor = cx.new(|cx| {
             let mut e = Editor::new(doc, modified, width, window, cx);
             e.cat_pinned = pinned;
@@ -1997,7 +1999,9 @@ impl Workspace {
             if let Some(m) = &meta {
                 e.created = m.created;
                 e.info = m.info;
-                if !e.board_file && !e.table_file {
+                if locked {
+                    e.set_locked(true, m.reading || m.html(), cx);
+                } else if !e.board_file && !e.table_file {
                     e.set_read_only(m.reading || m.html(), cx);
                 }
                 // a build without 数据库 shows a table file's page as a placeholder, not to be edited
@@ -2033,6 +2037,15 @@ impl Workspace {
                     }
                 }
                 EditorEvent::Mode(reading) => this.set_mode(*reading, window, cx),
+                EditorEvent::Unlock => {
+                    if let Some(id) = this.current.clone() {
+                        if this.lock_of(&id) == Some(crate::store::LockedBy::Own) {
+                            this.set_locked(&id, false, window, cx)
+                        } else {
+                            this.refuse_locked(&id, cx);
+                        }
+                    }
+                }
                 EditorEvent::Info(info) => this.set_info_row(*info),
                 EditorEvent::Save => {
                     if !this.flush(cx) {
@@ -2271,10 +2284,15 @@ impl Workspace {
 
     /// Ask before 删除: a confirmation, then the 回收站.
     pub fn ask_delete(&mut self, id: &str, cx: &mut Context<Self>) {
-        crate::phone::haptic(crate::phone::Haptic::Warning);
         self.row_menu = None;
         self.doc_menu = false;
         self.doc_sub = None;
+        // Lock: kept (and so is a folder holding something locked)
+        let row = self.row_of(id);
+        if self.refuse_locked_delete(&row, cx) {
+            return cx.notify();
+        }
+        crate::phone::haptic(crate::phone::Haptic::Warning);
         // A document with children goes with them, folder and all.
         self.confirm = Some(Confirm::Delete {
             ids: vec![self.row_of(id)],
@@ -2697,6 +2715,11 @@ impl Workspace {
         if crate::shared_store::top_of_row(id).is_some_and(|k| !self.store.can_rename_folder_top(k))
         {
             return;
+        }
+        // Lock: keeps its name (a page with children, its folder's too)
+        if self.refuse_locked(id, cx) || self.refuse_locked(&self.note_or(id), cx) {
+            self.row_menu = None;
+            return cx.notify();
         }
         let Some(title) = self
             .entries
@@ -3945,6 +3968,8 @@ impl Workspace {
         }
         let record_more = self.more_btn_bounds.clone();
         let doc_open = self.doc_menu;
+        // Lock: the lock by the title, a click unlocking it (lock_ui.rs)
+        let lock = self.render_lock_button(cx);
         div()
             .id("top-bar")
             .relative()
@@ -4039,6 +4064,14 @@ impl Workspace {
                                     }),
                             ),
                     )
+                    .children(lock.map(|b| {
+                        div()
+                            .relative()
+                            .flex_none()
+                            .ml(px(-8.))
+                            .child(b)
+                            .children(crate::devtools::anchor_probe("doc-lock"))
+                    }))
                     .when_some(save_error, |d, error| {
                         d.child(
                             div()

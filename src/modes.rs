@@ -292,6 +292,10 @@ impl Workspace {
             );
             return;
         }
+        // Lock: read-only until unlocked (lock_ui.rs)
+        if !reading && self.refuse_locked(&id, cx) {
+            return;
+        }
         if self.reading() == reading {
             return;
         }
@@ -304,7 +308,10 @@ impl Workspace {
         }
         let _ = self.store.update_meta(&id, |m| m.reading = reading);
         if let Some(ed) = &self.editor {
-            ed.update(cx, |e, cx| e.set_read_only(reading, cx));
+            ed.update(cx, |e, cx| {
+                let locked = e.locked;
+                e.set_read_only(reading || locked, cx)
+            });
             {
                 let f = ed.read(cx).focus.clone();
                 window.focus(&f, cx);

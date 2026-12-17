@@ -65,6 +65,9 @@ impl Workspace {
         if !self.quick_note && self.still_loading(cx) {
             return;
         }
+        if self.refuse_locked_folder(parent.as_deref(), cx) {
+            return cx.notify();
+        }
         let (m, p, t) = (markdown, parent.clone(), title.clone());
         if !self.save_before(cx, move |w, window, cx| {
             w.create_titled(m, p.clone(), t.clone(), window, cx)
@@ -425,6 +428,10 @@ impl Workspace {
     ) {
         if self.still_loading(cx) {
             return;
+        }
+        if self.refuse_locked_folder(parent.as_deref(), cx) {
+            self.create_menu = None;
+            return cx.notify();
         }
         let file_before = self.store.track_file_changes();
         self.create_menu = None;
@@ -1240,6 +1247,8 @@ impl Workspace {
                 )
                 .on_click(cx.listener(move |w, _, _, cx| w.toggle_pin(&pin, cx))),
             )
+            // Lock / Unlock (lock_ui.rs): everything in it, also what is put in later
+            .child(self.lock_row("fr-lock", &m.id, cx))
             .child(
                 row("fr-delete", "bin", tr("删除", "Delete"))
                     .on_click(cx.listener(move |w, _, _, cx| w.ask_delete(&del, cx))),
