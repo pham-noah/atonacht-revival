@@ -3086,11 +3086,13 @@ impl Editor {
             self.core.break_coalescing();
         } else {
             self.sync_typing();
-            if !self.core.markdown_enter_shortcut() {
-                self.core.enter();
+            if let Some(p) = self.core.markdown_display_equation() {
+                self.vim.note_inserted_key(fdl_core::editor::vim::InsertKey::Enter);
+                self.changed(window, cx);
+                return self.open_equation_editor(p, window, cx);
             }
-            self.vim
-                .note_inserted_key(fdl_core::editor::vim::InsertKey::Enter);
+            if !self.core.markdown_enter_shortcut() { self.core.enter(); }
+            self.vim.note_inserted_key(fdl_core::editor::vim::InsertKey::Enter);
         }
         self.changed(window, cx);
     }
