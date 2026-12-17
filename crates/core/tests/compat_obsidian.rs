@@ -26,7 +26,7 @@ fn copy(from: &Path, to: &Path) {
     }
 }
 
-/// Every file under `dir` but Quiet's own `.quiet/`, by path relative to it.
+/// Every file under `dir` but Atonacht's own `INTERNAL/`, by path relative to it.
 fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
     fn walk(root: &Path, dir: &Path, out: &mut BTreeMap<String, Vec<u8>>) {
         for e in std::fs::read_dir(dir).unwrap().flatten() {
@@ -36,7 +36,7 @@ fn files(dir: &Path) -> BTreeMap<String, Vec<u8>> {
                 .unwrap()
                 .to_string_lossy()
                 .replace('\\', "/");
-            if rel == ".quiet" {
+            if rel == fdl_core::store::INTERNAL || rel == fdl_core::store::LEGACY_INTERNAL {
                 continue;
             }
             if p.is_dir() {
@@ -97,7 +97,7 @@ fn opening_and_saving_unchanged_pages_changes_no_byte() {
             String::from_utf8_lossy(&after[k])
         );
     }
-    // What Quiet adds to the vault: its own folder, nothing else.
+    // What Atonacht adds to the vault: its own folder, nothing else.
     let mut top: Vec<String> = std::fs::read_dir(&dir)
         .unwrap()
         .flatten()
@@ -105,7 +105,7 @@ fn opening_and_saving_unchanged_pages_changes_no_byte() {
         .filter(|n| n.starts_with('.'))
         .collect();
     top.sort();
-    assert_eq!(top, [".obsidian", ".quiet"]);
+    assert_eq!(top, [fdl_core::store::INTERNAL, ".obsidian"]);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
