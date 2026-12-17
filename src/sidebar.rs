@@ -1263,7 +1263,10 @@ impl Workspace {
                     Theme::sidebar_text()
                 })
                 .when(heading, |d| d.font_weight(FontWeight::SEMIBOLD))
-                .child(ui_text(display_title(&e.title)))
+                // On the name's own font's baseline (`strut`): GPUI's follows the tallest font in the part
+                // shown, so a name cut just before or after a full-width bracket or a Latin letter
+                // jumped half a point up or down as a hover moved the cut.
+                .child(ui_text(display_title(&e.title)).strut())
                 .into_any_element(),
         };
         // A group heading stands out to the left of its rows (Codex's Projects): its name starts
@@ -1282,7 +1285,7 @@ impl Workspace {
                 .text_ellipsis()
                 .text_color(Theme::sidebar_section())
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(ui_text(display_title(&e.title)));
+                .child(ui_text(display_title(&e.title)).strut());
             div()
                 .flex_1()
                 .min_w_0()
