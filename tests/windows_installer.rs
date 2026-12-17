@@ -100,7 +100,10 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
         .collect();
     let start_icon = icons
         .iter()
-        .find(|p| p.get("name").is_some_and(|n| n == r"{userprograms}\Atonacht"))
+        .find(|p| {
+            p.get("name")
+                .is_some_and(|n| n == r"{userprograms}\Atonacht")
+        })
         .expect("Start Menu shortcut in [Icons]");
     assert_eq!(
         start_icon.get("tasks").map(String::as_str),

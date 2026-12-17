@@ -269,7 +269,10 @@ impl LineLayout {
             let next_x = glyphs.peek().map_or(self.width, |(_, _, x)| *x);
             let width = next_x - last_boundary_x;
 
-            if width > wrap_width && boundary > last_boundary {
+            // quiet-md: trailing ASCII spaces hang past `wrap_width` instead of pulling the
+            // preceding segment onto the next line (#764); the next non-space glyph still wraps
+            // at its own segment start.
+            if byte != b' ' && width > wrap_width && boundary > last_boundary {
                 // When used line_clamp, we should limit the number of lines.
                 if let Some(max_lines) = max_lines
                     && boundaries.len() >= max_lines.saturating_sub(1)
@@ -1184,10 +1187,55 @@ mod tests {
         let positions = glyph_x_positions(&layout);
         assert_eq!(positions, vec![0.5, 0.5]);
     }
+    #[test]
+    fn test_wrap_trailing_spaces_hang_without_pulling_last_word() {
+        // quiet-md (#764): "建仓积极。        " fits within wrap_width before the trailing spaces;
+        // the spaces must hang instead of wrapping "极。" onto the next line.
+        let text = "建仓积极。        ";
+        let mut x = 0.;
+        let glyphs: Vec<_> = text
+            .char_indices()
+            .map(|(index, ch)| {
+                let g = glyph_at(x, index);
+                x += if ch == ' ' { 5. } else { 16. };
+                g
+            })
+            .collect();
+        let mut layout = make_layout(glyphs);
+        layout.width = px(x);
+        layout.len = text.len();
+        assert!(
+            layout
+                .compute_wrap_boundaries(text, px(85.), None, &mut WrapScratch::default())
+                .is_empty(),
+            "trailing spaces should hang rather than wrap 极。"
+        );
+
+        // Spaces followed by another word still wrap cleanly before that word.
+        let text = "ab   cd";
+        let glyphs: Vec<_> = text
+            .char_indices()
+            .map(|(index, _)| glyph_at(index as f32 * 10., index))
+            .collect();
+        let mut layout = make_layout(glyphs);
+        layout.width = px(70.);
+        layout.len = text.len();
+        assert_eq!(
+            layout
+                .compute_wrap_boundaries(text, px(30.), None, &mut WrapScratch::default())
+                .as_slice(),
+            &[WrapBoundary {
+                run_ix: 0,
+                glyph_ix: 5
+            }],
+        );
+    }
+
 }
 
 /// characters of right-to-left scripts (Hebrew, Arabic, Syriac,
 /// Thaana, N'Ko and their presentation forms).
 pub(crate) fn is_rtl(c: char) -> bool {
     matches!(c as u32, 0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
+
 }
