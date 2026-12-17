@@ -165,14 +165,12 @@ jobs:
       - name: Package Apple Silicon
         if: steps.filter.outputs.skip != 'true'
         env:
-          WEB_PANEL: '0'
           SIGNING_IDENTITY: '-'
         run: scripts/release.sh
 
       - name: Cross-compile and package Intel
         if: steps.filter.outputs.skip != 'true'
         env:
-          WEB_PANEL: '0'
           SIGNING_IDENTITY: '-'
           MACOS_TARGET: x86_64-apple-darwin
         run: scripts/release.sh
@@ -361,7 +359,6 @@ jobs:
       - name: Build and inspect AppImage
         if: steps.filter.outputs.skip != 'true'
         env:
-          WEB_PANEL: '0'
         run: scripts/package-appimage.sh
 
       - name: Upload Linux packages

@@ -104,9 +104,6 @@ Root: HKA; Subkey: "Software\Classes\atonacht"; ValueType: string; ValueName: "U
 Root: HKA; Subkey: "Software\Classes\quietmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
 
-[Run]
-Filename: "{app}\atonacht.exe"; Description: "Launch Atonacht"; Flags: nowait postinstall skipifsilent; Check: not IsStage
-
 ; Legacy registrations (pre-rename builds): keep old ProgID/scheme working.
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown"; ValueType: string; ValueName: ""; ValueData: "Markdown"; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
@@ -115,6 +112,9 @@ Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: "";
 Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe""" """%1"""; Check: not IsStage
+
+[Run]
+Filename: "{app}\atonacht.exe"; Description: "Launch Atonacht"; Flags: nowait postinstall skipifsilent; Check: not IsStage
 
 ; The in-app updater installs silently with /UPDATE=1 and expects the app back afterwards.
 Filename: "{app}\atonacht.exe"; Flags: nowait; Check: IsUpdate
