@@ -331,8 +331,18 @@ fn moot(c: &Conflict, own: &[String]) -> bool {
         || own.iter().any(own_meta)
         || (!c.outside
             && !c.unkept
-            && !c.theirs_device.is_empty()
-            && c.theirs_device == crate::store::device().label())
+            && same_computer(
+                &c.theirs_device,
+                &crate::store::device().label(),
+                cfg!(target_family = "wasm"),
+            ))
+}
+
+/// Whether a device named `theirs` is another app on this computer, named `ours`, by name. Never in a
+/// browser: its name is the browser's and the system's (`Chrome on macOS`), the same on every Mac with
+/// Chrome, and two browsers of one account are two devices (SY-006 in a real browser, 12-17).
+pub fn same_computer(theirs: &str, ours: &str, browser: bool) -> bool {
+    !browser && !theirs.is_empty() && theirs == ours
 }
 
 fn read_dir_records(d: &Path, own: &[String]) -> Vec<(PathBuf, Conflict)> {
@@ -511,4 +521,18 @@ mod b64 {
             .decode(s)
             .map_err(serde::de::Error::custom)
     }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+/// By name another app on this computer, never in a browser: `Chrome on macOS` is every Mac's Chrome.
+#[test]
+fn browsers_of_one_name_are_not_one_computer() {
+    assert!(same_computer("sida-m5-pro", "sida-m5-pro", false));
+    assert!(!same_computer("Chrome on macOS", "Chrome on macOS", true));
+    assert!(!same_computer("", "", false));
+    assert!(!same_computer("PC", "Mac", false));
+}
 }
