@@ -1877,16 +1877,15 @@ impl Editor {
             }))
             .on_click(cx.listener(move |e, _, window, cx| {
                 // words selected by dragging (or a double click) in it: no pick, the card stays as it was
-                if e.cm.text_sel.as_ref().is_some_and(|t| t.moved) {
-                    return;
-                }
+                if e.cm.text_sel.as_ref().is_some_and(|t| t.moved) { return }
+                // 飞书's: a click picks the card and shows its box, unfocused (the user 12-16: 「需要聚焦上去才会激活」);
+                // a click in the box, 回复 or the quote button puts the caret there. Another card picked takes
+                // the caret out of the box it was in (the box is the same field) back to the page.
                 if e.cm.active.as_ref() != Some(&id) {
-                    e.cm.reply_field.update(cx, |f, cx| f.set_text("", cx));
+                    let f = e.cm.reply_field.clone();
+                    if f.read(cx).is_focused(window) { window.focus(&e.focus, cx); }
+                    f.update(cx, |f, cx| f.set_text("", cx));
                     e.pick_card(&id, cx);
-                }
-                let f = e.cm.reply_field.clone();
-                if e.cm.editing.is_none() {
-                    window.focus(&f.focus_handle(cx), cx);
                 }
             }))
             .into_any_element()
