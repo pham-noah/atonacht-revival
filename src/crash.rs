@@ -719,109 +719,6 @@ mod win {
     }
 }
 
-// ---- macOS: the system's crash reports ----
-
-#[cfg(target_os = "macos")]
-/// One `.ips` (a JSON header line, then the report) as a record; None when it is not Quiet's.
-pub(crate) fn from_ips(text: &str) -> Option<serde_json::Map<String, Value>> {
-    let (h, body) = text.split_once('\n')?;
-    let h: Value = serde_json::from_str(h).ok()?;
-    let d: Value = serde_json::from_str(body).ok()?;
-    let bundle = h["bundleID"].as_str().unwrap_or("");
-    if !(bundle == "com.phamnoah.atonacht" && h["platform"].as_u64() == Some(1))
-        && !(testing() && matches!(d["procName"].as_str(), Some("atonacht" | "quiet_md")))
-    {
-        return None;
-    }
-    let images = d["usedImages"].as_array()?;
-    let t = d["threads"].get(d["faultingThread"].as_u64()? as usize)?;
-    let frames: Vec<Value> = t["frames"]
-        .as_array()?
-        .iter()
-        .take(64)
-        .map(|f| {
-            let m = f["imageIndex"]
-                .as_u64()
-                .and_then(|i| images.get(i as usize))
-                .and_then(|i| i["name"].as_str())
-                .unwrap_or("?");
-            json!([clean_module(m), f["imageOffset"].as_u64().unwrap_or(0)])
-        })
-        .collect();
-    let ex = &d["exception"];
-    let code = [ex["type"].as_str(), ex["signal"].as_str()]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join("/");
-    let arch = match d["cpuType"].as_str() {
-        Some("ARM-64") => "aarch64",
-        Some("X86-64") => "x86_64",
-        _ => std::env::consts::ARCH,
-    };
-    let thread = t["name"]
-        .as_str()
-        .or(t["queue"].as_str())
-        .filter(|n| {
-            n.len() <= 40
-                && n.chars()
-                    .all(|c| c.is_ascii_alphanumeric() || " _.:-".contains(c))
-        })
-        .unwrap_or("other");
-    let secs = d["captureTime"]
-        .as_str()
-        .and_then(|s| s.get(..10))
-        .map(str::to_string);
-    let mut r = base("ips");
-    r.insert(
-        "rid".into(),
-        json!(
-            h["incident_id"]
-                .as_str()
-                .map(str::to_lowercase)
-                .unwrap_or_else(|| uuid::Uuid::new_v4().to_string())
-        ),
-    );
-    if let Some(v) = h["app_version"].as_str()
-        && !testing()
-    {
-        r.insert("version".into(), json!(v));
-    }
-    r.insert("commit".into(), json!(""));
-    r.insert("arch".into(), json!(arch));
-    r.insert(
-        "os_major".into(),
-        json!(
-            d["osVersion"]["train"]
-                .as_str()
-                .and_then(|t| t.split(' ').nth(1))
-                .and_then(|v| v.split('.').next())
-                .unwrap_or("")
-        ),
-    );
-    if let Some(s) = secs {
-        r.insert("day".into(), json!(s));
-    }
-    r.insert("pid".into(), json!(d["pid"].as_u64().unwrap_or(0)));
-    r.insert("code".into(), json!(clean_code(&code)));
-    r.insert(
-        "message".into(),
-        json!(scrub(d["termination"]["indicator"].as_str().unwrap_or(""))),
-    );
-    r.insert("thread".into(), json!(thread));
-    r.insert("frames".into(), json!(frames));
-    r.insert("crumbs".into(), json!([]));
-    Some(r)
-}
-
-#[cfg(target_os = "macos")]
-fn clean_code(c: &str) -> String {
-    c.chars()
-        .filter(|c| c.is_ascii_alphanumeric() || "_/: ".contains(*c))
-        .take(40)
-        .collect()
-}
-
 /// At launch: keep the newest crash records, and (devtools builds) crash on purpose if asked.
 pub fn init(cx: &mut gpui::App) {
     #[cfg(not(target_family = "wasm"))]
@@ -912,25 +809,6 @@ mod tests {
         assert_eq!(
             c[CRUMBS - 2..],
             ["open.board".to_string(), "board.tool.rectangle".to_string()]
-        );
-    }
-
-    #[core::prelude::v1::test]
-    #[cfg(target_os = "macos")]
-    fn a_system_report_becomes_a_record_without_paths() {
-        let ips = r#"{"app_name":"quiet_md","app_version":"0.2.9","bundleID":"com.phamnoah.atonacht","platform":1,"incident_id":"ABCD-1"}
-{"procName":"quiet_md","pid":42,"cpuType":"ARM-64","captureTime":"2026-12-12 10:00:00.0000 +0800","osVersion":{"train":"macOS 26.1"},"exception":{"type":"EXC_BAD_ACCESS","signal":"SIGSEGV"},"termination":{"indicator":"Segmentation fault: 11"},"faultingThread":0,
- "threads":[{"name":"main","frames":[{"imageOffset":100,"imageIndex":0},{"imageOffset":200,"imageIndex":1}]}],
- "usedImages":[{"name":"quiet_md","path":"/Users/me/Applications/Quiet.app/Contents/MacOS/quiet_md"},{"name":"AppKit"}]}"#;
-        let r = Value::Object(from_ips(ips).unwrap());
-        assert_eq!(r["code"], "EXC_BAD_ACCESS/SIGSEGV");
-        assert_eq!(r["frames"], json!([["quiet_md", 100], ["AppKit", 200]]));
-        assert_eq!(r["os_major"], "26");
-        assert_eq!(r["day"], "2026-12-12");
-        assert!(!r.to_string().contains("/Users"));
-        assert!(
-            from_ips(&ips.replace("\"platform\":1", "\"platform\":7")).is_none(),
-            "the iOS simulator's are not ours"
         );
     }
 }
