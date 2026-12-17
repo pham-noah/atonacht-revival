@@ -41,6 +41,8 @@ pub struct Args {
     pos: Vec<String>,
     opt: HashMap<String, Vec<String>>,
     flags: Vec<String>,
+    /// The options the command looked at: any other was given for nothing (`atonacht-cli ls --to x`).
+    read: std::cell::RefCell<std::collections::HashSet<String>>,
 }
 
 const FLAGS: &[&str] = &[
@@ -105,6 +107,7 @@ fn parse_as(raw: Vec<String>, table: bool) -> R<Args> {
         pos: vec![],
         opt: HashMap::new(),
         flags: vec![],
+        read: Default::default(),
     };
     let mut it = raw.into_iter().peekable();
     while let Some(s) = it.next() {
@@ -187,10 +190,30 @@ impl Args {
         self.flags.iter().any(|x| x == f)
     }
     fn get(&self, k: &str) -> Option<&str> {
+        self.seen(k);
         self.opt.get(k).and_then(|v| v.last()).map(String::as_str)
     }
     fn all(&self, k: &str) -> &[String] {
+        self.seen(k);
         self.opt.get(k).map_or(&[], Vec::as_slice)
+    }
+    fn seen(&self, k: &str) {
+        if self.opt.contains_key(k) {
+            self.read.borrow_mut().insert(k.to_string());
+        }
+    }
+    /// The options given that the command never looked at, as typed.
+    fn unused(&self) -> Vec<String> {
+        let read = self.read.borrow();
+        // --library goes with every command, whether it opens one or not
+        let mut v: Vec<String> = self
+            .opt
+            .keys()
+            .filter(|k| !read.contains(*k) && *k != "library")
+            .map(|k| format!("--{k}"))
+            .collect();
+        v.sort();
+        v
     }
     fn nth(&self, i: usize, what: &str) -> R<&str> {
         self.pos.get(i).map(String::as_str).ok_or_else(|| {
@@ -962,9 +985,27 @@ pub fn main(mut raw: Vec<String>) -> ! {
     std::process::exit(0)
 }
 
-/// One command line, its output into `out` (what was printed before a failure stays).
-pub fn execute(raw: Vec<String>, mut input: Input, out: &mut String) -> R<()> {
+/// One command line, its output into `out` (what was printed before a failure stays). An option
+/// the command never looked at is named on stderr: a mistyped or misplaced one did nothing.
+pub fn execute(raw: Vec<String>, input: Input, out: &mut String) -> R<()> {
     let mut a = parse(raw)?;
+    let cmd = a
+        .pos
+        .first()
+        .map_or("atonacht-cli".to_string(), |c| format!("atonacht-cli {c}"));
+    let r = run(&mut a, input, out);
+    let unused = a.unused();
+    if !unused.is_empty() {
+        eprintln!(
+            "note: {} {} ignored: not an option of {cmd} (`atonacht-cli help` lists them)",
+            unused.join(", "),
+            if unused.len() == 1 { "was" } else { "were" }
+        );
+    }
+    r
+}
+
+fn run(a: &mut Args, mut input: Input, out: &mut String) -> R<()> {
     if a.pos.is_empty() {
         *out += &if a.has("version") {
             format!("atonacht-cli {}\n", env!("CARGO_PKG_VERSION"))
@@ -1005,17 +1046,17 @@ pub fn execute(raw: Vec<String>, mut input: Input, out: &mut String) -> R<()> {
             return Ok(());
         }
         // The sidebar's list, which may be empty: no library to open first.
-        "folders" => return app_control::folders(&a, out),
+        "folders" => return app_control::folders(a, out),
         // Atonacht's windows, through the running app's own channel: no library to open.
         #[cfg(any(target_os = "macos", target_os = "linux", windows))]
-        "window" | "windows" => return window::window(&a, out),
+        "window" | "windows" => return window::window(a, out),
         _ => {}
     }
     let json_out = a.has("json");
     let dry = a.has("dry-run");
     let mut s = Session::open(a.get("library"))?;
     if cmd == "open" {
-        return app_control::open(&mut s, &a, out);
+        return app_control::open(&mut s, a, out);
     }
     // A folder's Git history (docs/design/agent-safety-net.md).
     if matches!(cmd.as_str(), "git" | "log" | "revert") {
@@ -1074,7 +1115,7 @@ pub fn execute(raw: Vec<String>, mut input: Input, out: &mut String) -> R<()> {
         }
         return Ok(());
     }
-    let (calls, write) = to_calls(&cmd, &mut a, &mut input)?;
+    let (calls, write) = to_calls(&cmd, a, &mut input)?;
     let mut results = vec![];
     for (op, args) in &calls {
         let v = s.call(op, args)?;
