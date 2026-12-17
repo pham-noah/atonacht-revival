@@ -159,6 +159,8 @@ Snapshot: Zed `e2f00a41ac67` (2026-11-15). Legacy numbers refer to the GPUI 0.2.
 | 0126 mac-callbacks-guarded | New | `gpui_macos/window.rs`, `gpui_macos/Cargo.toml` (objc2's `exception` feature, adds `objc2-exception-helper`) | AppKit's calls into GPUI that run the most code, `resetCursorRects`, the view's mouse and key events, `displayLayer` and the display link's step, run their body in `guarded`: objc2's `exception::catch` innermost (a foreign exception reaching `catch_unwind` aborts), `catch_unwind` around it (a panic passes the Objective-C catch unchanged). Either is logged (a panic by the panic hook too) and the event or frame dropped instead of meeting the `extern "C"` frame and aborting the app (#688). Checked by throwing from a frame and panicking after it: both logged, the run went on. |
 | 0132 trailing-spaces-hang | New | `gpui/text_system/line_layout.rs` | `compute_wrap_boundaries` skips wrapping on ASCII space glyphs (`byte != b' '`), so trailing spaces hang past `wrap_width` instead of overflowing and pulling the preceding character/segment (e.g. `极。` followed by spaces) onto the next line (#764); a following non-space glyph still wraps at its own segment start. Test: `test_wrap_trailing_spaces_hang_without_pulling_last_word`. |
 
+| 0131 windows-clipboard-dib | New | `gpui_platform_windows/clipboard.rs` | `write_image` also writes `CF_DIB` (24-bit bottom-up `BI_RGB` `BITMAPINFOHEADER` + BGR rows, alpha composited onto white) alongside the registered `"PNG"` format so Windows apps that ignore `"PNG"` (Paint, WeChat, Word) can paste images copied from Atonacht (#774). |
+
 ## Retired patches
 
 | Legacy # | Original change | Upstream behavior or replacement |
