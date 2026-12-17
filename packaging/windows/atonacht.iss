@@ -107,11 +107,11 @@ Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: str
 ; Legacy registrations (pre-rename builds): keep old ProgID/scheme working.
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown"; ValueType: string; ValueName: ""; ValueData: "Markdown"; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe""" """%1"""; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: ""; ValueData: "URL:Atonacht link"; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe""" """%1"""; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
 
 [Run]
 Filename: "{app}\atonacht.exe"; Description: "Launch Atonacht"; Flags: nowait postinstall skipifsilent; Check: not IsStage
