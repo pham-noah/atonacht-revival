@@ -428,7 +428,7 @@ mod tests {
     #[core::prelude::v1::test]
     fn emoji_without_a_picture_are_found() {
         let ts = gpui::WindowTextSystem::new(Arc::new(gpui::TextSystem::new(Arc::new(
-            gpui_apple::AppleTextSystem::new(),
+            gpui_platform_apple::AppleTextSystem::new(),
         ))));
         let set = [
             ("cat", "🐱"),
@@ -499,9 +499,9 @@ mod font_tests {
     fn bundled_emoji_font_draws_emoji() {
         let b = crate::assets::get(super::FONT).expect("bundled on Linux");
         let ts = std::rc::Rc::new(gpui::WindowTextSystem::new(std::sync::Arc::new(
-            gpui::TextSystem::new(std::sync::Arc::new(gpui_wgpu::CosmicTextSystem::new(
-                "Noto Sans",
-            ))),
+            gpui::TextSystem::new(std::sync::Arc::new(
+                gpui_renderer_wgpu::CosmicTextSystem::new("Noto Sans"),
+            )),
         )));
         // Twice: the second copy replaces the first (vendor/PATCHES.md #43).
         ts.add_fonts(vec![std::borrow::Cow::Borrowed(b)]).unwrap();

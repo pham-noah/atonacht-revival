@@ -1415,7 +1415,7 @@ mod truncate_tests {
     #[test]
     fn rtl_title_truncation_keeps_leading_words() {
         use gpui::{FontRun, PlatformTextSystem, px};
-        let fonts = gpui_apple::AppleTextSystem::new();
+        let fonts = gpui_platform_apple::AppleTextSystem::new();
         let font_id = fonts.font_id(&gpui::font(".SystemUIFont")).unwrap();
         let text = "ملاحظات طويلة باللغة العربية في الشريط الجانبي";
         let full = fonts.layout_line(

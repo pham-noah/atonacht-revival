@@ -252,12 +252,15 @@ pub(crate) fn main_window_options(
 /// The main window, at `at` or else the remembered spot.
 pub(crate) fn open_main_window(scripted: bool, at: Option<Bounds<Pixels>>, cx: &mut App) {
     let options = devtools::parked(main_window_options(scripted, at, cx), cx);
-    cx.open_window(options, |window, cx| {
+    let open = cx.open_window(options, |window, cx| {
         devtools::start(window, cx);
         selftest::start(window, cx);
         cx.new(|cx| app::Workspace::new(window, cx))
+    });
+    cx.spawn(async move |_| {
+        open.await.expect("open window");
     })
-    .expect("open window");
+    .detach();
 }
 
 /// Everything that needs the library, then the main window.

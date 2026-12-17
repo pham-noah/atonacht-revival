@@ -2,7 +2,7 @@
 //! src/assets.rs); SKIP lists the rest. The guides are core's (crates/core/build.rs).
 
 use std::fmt::Write;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 fn main() {
     // `cfg(mobile)`: a phone build (Android).
@@ -154,7 +154,7 @@ fn embed(
     }
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     if !later.is_empty()
-        && let Some(dir) = out_dir.ancestors().nth(3)
+        && let Some(dir) = beside_binary()
     {
         std::fs::write(dir.join("assets-late.bin"), &bundle).unwrap();
     }
@@ -166,6 +166,16 @@ fn embed(
     out.push_str("];\n");
     let dest = Path::new(&std::env::var("OUT_DIR").unwrap()).join(output);
     std::fs::write(dest, out).unwrap();
+}
+
+/// Where the binary goes (target/<target>/<profile>/): the parent of the `build` folder that holds
+/// OUT_DIR, `build/<pkg>-<hash>/out` before Cargo 1.100 and `build/<pkg>/<hash>/out` from it.
+fn beside_binary() -> Option<PathBuf> {
+    let out = PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    out.ancestors()
+        .find(|p| p.file_name().is_some_and(|n| n == "build"))
+        .and_then(Path::parent)
+        .map(Path::to_path_buf)
 }
 
 fn collect(root: &Path, dir: &Path, out: &mut Vec<(String, String)>) {

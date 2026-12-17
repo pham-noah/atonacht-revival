@@ -299,7 +299,7 @@ mod tests {
     #[core::prelude::v1::test]
     fn fonts_register_and_measure() {
         let ts = std::rc::Rc::new(gpui::WindowTextSystem::new(Arc::new(
-            gpui::TextSystem::new(Arc::new(gpui_apple::AppleTextSystem::new())),
+            gpui::TextSystem::new(Arc::new(gpui_platform_apple::AppleTextSystem::new())),
         )));
         ts.add_fonts(
             BUNDLED

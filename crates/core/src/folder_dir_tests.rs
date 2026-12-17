@@ -1,6 +1,6 @@
 use super::*;
 use crate::remote::FakeRemote;
-use crate::remote::{Change, Entry, SyncRemote};
+use crate::remote::SyncRemote;
 use std::cell::RefCell;
 
 // ------------------------------------------------------------ rules
