@@ -3159,6 +3159,7 @@ impl Render for Editor {
             )
         {
             self.custom_pick = None;
+            if self.color_field.focus_handle(cx).is_focused(window) { window.focus(&self.focus, cx); }
         }
         if self.table_open() {
             return div()
