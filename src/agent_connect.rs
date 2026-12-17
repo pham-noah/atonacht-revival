@@ -80,7 +80,6 @@ fn install_link() -> std::io::Result<PathBuf> {
 /// Quiet plugins is installed, the app's own `quiet` fetches it now, in the background a little after the
 /// launch, so the panel opens at once. Nothing when it is here already, or no plugin is installed (the
 /// plugins have no install step that could fetch it).
-#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 fn code(id: &'static str, text: String, cx: &mut Context<Workspace>) -> Div {
     snippet(id, text, true, cx)
 }
