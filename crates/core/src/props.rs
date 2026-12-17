@@ -457,7 +457,9 @@ pub fn tag_spans(text: &str) -> Vec<(Range<usize>, &str)> {
                 .find(|c: char| !(c.is_alphanumeric() || matches!(c, '_' | '-' | '/')))
                 .unwrap_or(rest.len());
             let t = rest[..end].trim_end_matches('/');
-            if t.chars().any(char::is_alphabetic) && !is_colour(t) { out.push((i..i + 1 + t.len(), t)) }
+            if t.chars().any(char::is_alphabetic) && !is_colour(t) {
+                out.push((i..i + 1 + t.len(), t))
+            }
         }
         prev = Some(c);
     }
@@ -467,8 +469,11 @@ pub fn tag_spans(text: &str) -> Vec<(Range<usize>, &str)> {
 /// A hex colour written after `#`: 3, 6 or 8 hex digits with a digit among them (`1b1b1b`, `0af`), or one
 /// letter over and over (`fff`, `eeeeee`). A word that happens to be hex (`added`, `facade`) stays a tag.
 fn is_colour(t: &str) -> bool {
-    matches!(t.len(), 3 | 6 | 8) && t.chars().all(|c| c.is_ascii_hexdigit())
-        && (t.chars().any(|c| c.is_ascii_digit()) || t.chars().all(|c| c.eq_ignore_ascii_case(&t.chars().next().unwrap_or(' '))))
+    matches!(t.len(), 3 | 6 | 8)
+        && t.chars().all(|c| c.is_ascii_hexdigit())
+        && (t.chars().any(|c| c.is_ascii_digit())
+            || t.chars()
+                .all(|c| c.eq_ignore_ascii_case(&t.chars().next().unwrap_or(' '))))
 }
 
 /// A new property's name: `base`, else `base 1`, `base 2`…
@@ -1005,7 +1010,10 @@ mod tests {
         assert_eq!(t, ["读书/科幻", "书单"]);
         // numbers, issue numbers and colours are not tags; a word that happens to be hex is
         let mut t = vec![];
-        body_tags("#552 #552-1 #2024/12 #1b1b1b #FFF #0af #ffffff #11223344 #added #facade #v2 #2024年 #a-1", &mut t);
+        body_tags(
+            "#552 #552-1 #2024/12 #1b1b1b #FFF #0af #ffffff #11223344 #added #facade #v2 #2024年 #a-1",
+            &mut t,
+        );
         assert_eq!(t, ["added", "facade", "v2", "2024年", "a-1"]);
     }
 

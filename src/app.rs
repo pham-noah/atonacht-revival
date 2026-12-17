@@ -4139,7 +4139,8 @@ impl Workspace {
                         d.child(
                             // No tooltip while its dropdown is open; the menu hangs
                             // from this button's right edge.
-                            seg("doc-more", "ellipsis").children(crate::devtools::anchor_probe("doc-more"))
+                            seg("doc-more", "ellipsis")
+                                .children(crate::devtools::anchor_probe("doc-more"))
                                 .relative()
                                 .has_popup()
                                 .selected(self.doc_menu)

@@ -83,19 +83,40 @@ pub fn replace_in(t: &mut RichText, r: Range<usize>, with: &str, plain: bool) {
 /// Zero-width / soft-hyphen characters that are invisible on screen and should not
 /// break a plain-text search when copied from web pages, chat apps or BOMs (#770).
 pub fn is_invisible(c: char) -> bool {
-    matches!(c, '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' | '\u{00ad}')
+    matches!(
+        c,
+        '\u{200b}' | '\u{200c}' | '\u{200d}' | '\u{2060}' | '\u{feff}' | '\u{00ad}'
+    )
 }
 
 /// Case-insensitive, non-overlapping hits of `q` in `text`, skipping inline objects.
 /// Ignores invisible characters (`is_invisible`), `\r` in `q`, and treats NBSP as space (#770).
 pub fn find_in(text: &RichText, q: &str) -> Vec<Range<usize>> {
-    let fold = |c: char| if c == '\u{a0}' { ' ' } else { c.to_lowercase().next().unwrap_or(c) };
-    let q: Vec<char> = q.chars().filter(|&c| !is_invisible(c) && c != '\r').map(fold).collect();
+    let fold = |c: char| {
+        if c == '\u{a0}' {
+            ' '
+        } else {
+            c.to_lowercase().next().unwrap_or(c)
+        }
+    };
+    let q: Vec<char> = q
+        .chars()
+        .filter(|&c| !is_invisible(c) && c != '\r')
+        .map(fold)
+        .collect();
     if q.is_empty() {
         return vec![];
     }
-    let chars: Vec<(usize, char)> = text.text.char_indices().filter(|&(_, c)| !is_invisible(c)).collect();
-    let raw: Vec<Range<usize>> = text.spans().filter(|(_, m)| m.inline.is_some()).map(|(r, _)| r).collect();
+    let chars: Vec<(usize, char)> = text
+        .text
+        .char_indices()
+        .filter(|&(_, c)| !is_invisible(c))
+        .collect();
+    let raw: Vec<Range<usize>> = text
+        .spans()
+        .filter(|(_, m)| m.inline.is_some())
+        .map(|(r, _)| r)
+        .collect();
     let mut out = vec![];
     let mut i = 0;
     while i + q.len() <= chars.len() {

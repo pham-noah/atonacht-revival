@@ -100,22 +100,57 @@ impl Field {
 impl RenderOnce for Field {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let g = geo();
-        let h = match self.size { FieldSize::Default => g.field_h, FieldSize::Sm => g.field_sm_h };
-        let r = match self.size { FieldSize::Default => g.field_r, FieldSize::Sm => g.field_sm_r };
-        let (focused, select, off, bad, children) = (self.focused, self.select, self.disabled, self.invalid, self.children);
+        let h = match self.size {
+            FieldSize::Default => g.field_h,
+            FieldSize::Sm => g.field_sm_h,
+        };
+        let r = match self.size {
+            FieldSize::Default => g.field_r,
+            FieldSize::Sm => g.field_sm_r,
+        };
+        let (focused, select, off, bad, children) = (
+            self.focused,
+            self.select,
+            self.disabled,
+            self.invalid,
+            self.children,
+        );
         let slot = Slot::default();
-        Scoped(slot.clone(), under(self.base, |d| {
-            let d = d.flex_none().h(px(h)).pl(px(g.field_px)).pr(px(if select { 8. } else { g.field_px })).flex().items_center().gap(px(6.)).rounded(px(r)).border_1()
-                .text_size(px(g.text)).text_color(color::foreground()).bg(fill(off)).when(off, |d| d.opacity(0.5));
-            let d = edge(d, r, focused, bad, &slot);
-            let d = d.when(select && !off, |d| d.cursor_control().hover(|s| s.bg(color::field_hover())));
-            // a text field takes the I-beam over its whole box, its padding too, not only over the text inside
-            let d = d.when(!select && !off, |d| d.cursor(CursorStyle::IBeam));
-            // a select's trigger is a control: Tab reaches it, ↩ / space open it, the ring round it
-            let d = if select && !off { super::focus::control(d, r, true, false, window, cx) } else { d };
-            d.children(children)
-                .when(select, |d| d.child(icon("chevron-down", 16., color::muted_foreground()).ml_auto()))
-        }).into_any_element())
+        Scoped(
+            slot.clone(),
+            under(self.base, |d| {
+                let d = d
+                    .flex_none()
+                    .h(px(h))
+                    .pl(px(g.field_px))
+                    .pr(px(if select { 8. } else { g.field_px }))
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .rounded(px(r))
+                    .border_1()
+                    .text_size(px(g.text))
+                    .text_color(color::foreground())
+                    .bg(fill(off))
+                    .when(off, |d| d.opacity(0.5));
+                let d = edge(d, r, focused, bad, &slot);
+                let d = d.when(select && !off, |d| {
+                    d.cursor_control().hover(|s| s.bg(color::field_hover()))
+                });
+                // a text field takes the I-beam over its whole box, its padding too, not only over the text inside
+                let d = d.when(!select && !off, |d| d.cursor(CursorStyle::IBeam));
+                // a select's trigger is a control: Tab reaches it, ↩ / space open it, the ring round it
+                let d = if select && !off {
+                    super::focus::control(d, r, true, false, window, cx)
+                } else {
+                    d
+                };
+                d.children(children).when(select, |d| {
+                    d.child(icon("chevron-down", 16., color::muted_foreground()).ml_auto())
+                })
+            })
+            .into_any_element(),
+        )
     }
 }
 
@@ -125,10 +160,28 @@ impl RenderOnce for Field {
 /// whole box, and the dark field's `input/30` would let it through.
 fn edge(mut d: Stateful<Div>, r: f32, focused: bool, bad: bool, slot: &Slot) -> Stateful<Div> {
     let dark = crate::theme::dark();
-    let (line, halo) = if bad { (if dark { super::alpha(color::destructive(), 0.5) } else { color::destructive() }, super::alpha(color::destructive(), if dark { 0.4 } else { 0.2 })) }
-        else if focused { (color::ring(), color::focus_ring()) } else { return held(d.border_color(color::input()).shadow(shadow::xs()), r, slot.clone()) };
+    let (line, halo) = if bad {
+        (
+            if dark {
+                super::alpha(color::destructive(), 0.5)
+            } else {
+                color::destructive()
+            },
+            super::alpha(color::destructive(), if dark { 0.4 } else { 0.2 }),
+        )
+    } else if focused {
+        (color::ring(), color::focus_ring())
+    } else {
+        return held(
+            d.border_color(color::input()).shadow(shadow::xs()),
+            r,
+            slot.clone(),
+        );
+    };
     let positioned = d.style().position.is_some();
-    d.border_color(line).when(!positioned, |d| d.relative()).child(super::focus::halo(r, true, halo, super::focus::RING_W))
+    d.border_color(line)
+        .when(!positioned, |d| d.relative())
+        .child(super::focus::halo(r, true, halo, super::focus::RING_W))
 }
 
 /// A field its caller didn't mark `.focused`: the same edge and halo while the text input inside it
@@ -137,13 +190,41 @@ fn edge(mut d: Stateful<Div>, r: f32, focused: bool, bad: bool, slot: &Slot) -> 
 /// `slot` as it renders inside it (`note_input`); the ring is painted over the field's own edge.
 fn held(mut d: Stateful<Div>, r: f32, slot: Slot) -> Stateful<Div> {
     let positioned = d.style().position.is_some();
-    d.when(!positioned, |d| d.relative()).child(canvas(|_, _, _| (), move |b, _, window, _| {
-        if !slot.borrow().as_ref().and_then(|h| h.upgrade()).is_some_and(|h| h.is_focused(window)) { return }
-        // `b` is inside the 1pt border
-        let (w, edge) = (super::focus::RING_W, b.dilate(px(1.)));
-        window.paint_quad(quad(edge, px(r), transparent_black(), px(1.), color::ring(), BorderStyle::Solid));
-        window.paint_quad(quad(edge.dilate(px(w)), px(r + w), transparent_black(), px(w), color::focus_ring(), BorderStyle::Solid));
-    }).absolute().inset_0())
+    d.when(!positioned, |d| d.relative()).child(
+        canvas(
+            |_, _, _| (),
+            move |b, _, window, _| {
+                if !slot
+                    .borrow()
+                    .as_ref()
+                    .and_then(|h| h.upgrade())
+                    .is_some_and(|h| h.is_focused(window))
+                {
+                    return;
+                }
+                // `b` is inside the 1pt border
+                let (w, edge) = (super::focus::RING_W, b.dilate(px(1.)));
+                window.paint_quad(quad(
+                    edge,
+                    px(r),
+                    transparent_black(),
+                    px(1.),
+                    color::ring(),
+                    BorderStyle::Solid,
+                ));
+                window.paint_quad(quad(
+                    edge.dilate(px(w)),
+                    px(r + w),
+                    transparent_black(),
+                    px(w),
+                    color::focus_ring(),
+                    BorderStyle::Solid,
+                ));
+            },
+        )
+        .absolute()
+        .inset_0(),
+    )
 }
 
 /// Where a field's text input leaves its focus handle.
@@ -155,7 +236,11 @@ thread_local! {
 
 /// A text input rendering: the field it is laid out in (if any) rings while it has the focus.
 pub fn note_input(focus: &FocusHandle) {
-    FIELDS.with(|f| if let Some(s) = f.borrow().last() { *s.borrow_mut() = Some(focus.downgrade()) });
+    FIELDS.with(|f| {
+        if let Some(s) = f.borrow().last() {
+            *s.borrow_mut() = Some(focus.downgrade())
+        }
+    });
 }
 
 /// A field's box, laid out with its slot on top of `FIELDS` (the input inside renders then).
@@ -163,25 +248,66 @@ struct Scoped(Slot, AnyElement);
 impl Element for Scoped {
     type RequestLayoutState = ();
     type PrepaintState = ();
-    fn id(&self) -> Option<ElementId> { None }
-    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
-    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
         FIELDS.with(|f| f.borrow_mut().push(self.0.clone()));
         let id = self.1.request_layout(window, cx);
         FIELDS.with(|f| f.borrow_mut().pop());
         (id, ())
     }
-    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) { self.1.prepaint(window, cx); }
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), _: &mut (), window: &mut Window, cx: &mut App) { self.1.paint(window, cx) }
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.1.prepaint(window, cx);
+    }
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.1.paint(window, cx)
+    }
 }
 
 /// A field's fill: disabled, Nova's `disabled:bg-input/50` (`dark:disabled:bg-input/80`); in the light
 /// laid on the field's white, so the shadow-xs under it doesn't show through.
 fn fill(off: bool) -> Hsla {
-    if !off { return color::field() }
-    if crate::theme::dark() { return super::alpha(color::input(), 0.8) }
+    if !off {
+        return color::field();
+    }
+    if crate::theme::dark() {
+        return super::alpha(color::input(), 0.8);
+    }
     let (w, i): (Rgba, Rgba) = (color::field().into(), color::input().into());
-    Rgba { r: (w.r + i.r) / 2., g: (w.g + i.g) / 2., b: (w.b + i.b) / 2., a: 1. }.into()
+    Rgba {
+        r: (w.r + i.r) / 2.,
+        g: (w.g + i.g) / 2.,
+        b: (w.b + i.b) / 2.,
+        a: 1.,
+    }
+    .into()
 }
 
 /// A box that holds more than a line (`Textarea`: `rounded-md`, px-2.5 py-2, at least 64 tall).
@@ -219,11 +345,23 @@ impl RenderOnce for Textarea {
     fn render(self, _: &mut Window, _: &mut App) -> impl IntoElement {
         let (g, focused, off, bad) = (geo(), self.focused, self.disabled, self.invalid);
         let slot = Slot::default();
-        Scoped(slot.clone(), under(self.base, |d| {
-            let d = d.min_h(px(64.)).px(px(g.area_px)).py(px(g.area_py)).rounded(px(g.area_r)).bg(fill(off)).border_1().text_size(px(g.text)).text_color(color::foreground())
-                .when(off, |d| d.opacity(0.5));
-            edge(d, g.area_r, focused, bad, &slot)
-        }).into_any_element())
+        Scoped(
+            slot.clone(),
+            under(self.base, |d| {
+                let d = d
+                    .min_h(px(64.))
+                    .px(px(g.area_px))
+                    .py(px(g.area_py))
+                    .rounded(px(g.area_r))
+                    .bg(fill(off))
+                    .border_1()
+                    .text_size(px(g.text))
+                    .text_color(color::foreground())
+                    .when(off, |d| d.opacity(0.5));
+                edge(d, g.area_r, focused, bad, &slot)
+            })
+            .into_any_element(),
+        )
     }
 }
 

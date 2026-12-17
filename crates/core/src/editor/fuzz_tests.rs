@@ -70,8 +70,13 @@ fn seed_doc(seed: u64) -> Document {
     }
 }
 
-const TEXTS: &[&str] = &["a", "中文", "😀", " ", "ab cd", "é", "👍🏽", "x", "汉a字1", "かな"];
-const MARKERS: &[&str] = &["# ", "＃＃ ", "- ", "—— ", "1. ", "2． ", "> ", "＞ ", "| ", "[] ", "``` ", "```rust", "···py", "*** ", "$$"];
+const TEXTS: &[&str] = &[
+    "a", "中文", "😀", " ", "ab cd", "é", "👍🏽", "x", "汉a字1", "かな",
+];
+const MARKERS: &[&str] = &[
+    "# ", "＃＃ ", "- ", "—— ", "1. ", "2． ", "> ", "＞ ", "| ", "[] ", "``` ", "```rust",
+    "···py", "*** ", "$$",
+];
 const PASTES: &[&str] = &["一\n二", "a\n\nb\nc", "\n", "😀\n中", "line"];
 
 pub(crate) struct Rng(pub(crate) u64);
@@ -364,9 +369,18 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
         23 => {
             // A line-start Markdown marker typed as the editor view does it.
             let s = *rng.pick(MARKERS);
-            if rng.chance(50) && let Some(t) = c.text_of(c.sel.head.block) {
+            if rng.chance(50)
+                && let Some(t) = c.text_of(c.sel.head.block)
+            {
                 let b = c.sel.head.block;
-                c.sel = if s == "$$" { Selection { anchor: Pos::new(b, 0), head: Pos::new(b, t.len()) } } else { Selection::caret(Pos::new(b, 0)) };
+                c.sel = if s == "$$" {
+                    Selection {
+                        anchor: Pos::new(b, 0),
+                        head: Pos::new(b, t.len()),
+                    }
+                } else {
+                    Selection::caret(Pos::new(b, 0))
+                };
             }
             c.insert_text(s);
             if s.ends_with(' ') {

@@ -1800,17 +1800,37 @@ fn curl_proxy() -> Option<CurlProxy> {
         None
     }
     #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-    { curl_proxy_of(&fdl_core::remote::proxy::route(), ["no_proxy", "NO_PROXY"].iter().find_map(|k| std::env::var(k).ok())) }
+    {
+        curl_proxy_of(
+            &fdl_core::remote::proxy::route(),
+            ["no_proxy", "NO_PROXY"]
+                .iter()
+                .find_map(|k| std::env::var(k).ok()),
+        )
+    }
 }
 
 #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-fn curl_proxy_of(r: &fdl_core::remote::proxy::Route, no_proxy: Option<String>) -> Option<CurlProxy> {
+fn curl_proxy_of(
+    r: &fdl_core::remote::proxy::Route,
+    no_proxy: Option<String>,
+) -> Option<CurlProxy> {
     let env = r.from == fdl_core::remote::proxy::Source::Env;
-    let bypass = match no_proxy.map(|n| n.split(',').map(str::trim).filter(|h| !h.is_empty()).collect::<Vec<_>>().join(",")) {
+    let bypass = match no_proxy.map(|n| {
+        n.split(',')
+            .map(str::trim)
+            .filter(|h| !h.is_empty())
+            .collect::<Vec<_>>()
+            .join(",")
+    }) {
         Some(n) if env && !n.is_empty() => n,
         _ => r.bypass.clone(),
     };
-    r.proxies.first().map(|url| CurlProxy { url: url.clone(), bypass, direct: r.direct })
+    r.proxies.first().map(|url| CurlProxy {
+        url: url.clone(),
+        bypass,
+        direct: r.direct,
+    })
 }
 
 /// Whether the automatic check may use the connection: not while offline,
@@ -2606,20 +2626,49 @@ mod tests {
     fn environment_proxy_goes_to_curl_tidied() {
         use super::{curl_proxy_of, curl_via};
         use fdl_core::remote::proxy::{Route, Source, url_of};
-        let env = Route { proxies: vec![url_of(" http://127.0.0.1:7892 ")], direct: false, bypass: "localhost,127.0.0.1,::1".into(), from: Source::Env };
+        let env = Route {
+            proxies: vec![url_of(" http://127.0.0.1:7892 ")],
+            direct: false,
+            bypass: "localhost,127.0.0.1,::1".into(),
+            from: Source::Env,
+        };
         let p = curl_proxy_of(&env, Some(" example.com , .corp ,".into())).unwrap();
-        assert_eq!((p.url.as_str(), p.bypass.as_str(), p.direct), ("http://127.0.0.1:7892", "example.com,.corp", false));
-        assert_eq!(curl_proxy_of(&env, None).unwrap().bypass, "localhost,127.0.0.1,::1");
-        let args: Vec<String> = curl_via(false, Some(&p)).get_args().map(|a| a.to_string_lossy().into_owned()).collect();
-        assert!(args.windows(2).any(|w| w[0] == "-x" && w[1] == "http://127.0.0.1:7892"), "{args:?}");
+        assert_eq!(
+            (p.url.as_str(), p.bypass.as_str(), p.direct),
+            ("http://127.0.0.1:7892", "example.com,.corp", false)
+        );
+        assert_eq!(
+            curl_proxy_of(&env, None).unwrap().bypass,
+            "localhost,127.0.0.1,::1"
+        );
+        let args: Vec<String> = curl_via(false, Some(&p))
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "-x" && w[1] == "http://127.0.0.1:7892"),
+            "{args:?}"
+        );
         // a setting's or the system's keeps its own bypass list; none: no proxy
-        let set = Route { from: Source::Setting, ..env.clone() };
-        assert_eq!(curl_proxy_of(&set, Some("example.com".into())).unwrap().bypass, "localhost,127.0.0.1,::1");
+        let set = Route {
+            from: Source::Setting,
+            ..env.clone()
+        };
+        assert_eq!(
+            curl_proxy_of(&set, Some("example.com".into()))
+                .unwrap()
+                .bypass,
+            "localhost,127.0.0.1,::1"
+        );
         assert!(curl_proxy_of(&Route::direct(), None).is_none());
     }
 
-
-    use super::{backoff, drop_newer, every, stale, toast_due, woke, EVERY, LOOK_EVERY, download_verified, newer, newest_staged, offers, part_name, policy_comment, required_version, signed, stage_package, tidy_in, uncached, validate, verified, verify_policy, Manifest, Policy};
+    use super::{
+        EVERY, LOOK_EVERY, Manifest, Policy, backoff, download_verified, drop_newer, every, newer,
+        newest_staged, offers, part_name, policy_comment, required_version, signed, stage_package,
+        stale, tidy_in, toast_due, uncached, validate, verified, verify_policy, woke,
+    };
     use std::time::Duration;
 
     #[core::prelude::v1::test]

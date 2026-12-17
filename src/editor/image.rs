@@ -4494,27 +4494,59 @@ fn fetch(url: &str, dest: &Path, refs: &[Option<String>], within: std::time::Dur
 #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 fn download_in_process(url: &str, dest: &Path, referer: Option<&str>) -> bool {
     use fdl_core::remote::Http;
-    if !url.starts_with("https://") { return false }
-    let Some(dir) = dest.parent() else { return false };
-    if fdl_core::vfs::create_dir_all(dir).is_err() { return false }
-    let mut headers = vec![("User-Agent".to_string(), BROWSER_UA.to_string()), ("Accept".to_string(), "image/avif,image/webp,image/png,image/*,*/*;q=0.8".to_string())];
-    if let Some(r) = referer { headers.push(("Referer".into(), r.into())) }
-    let req = fdl_core::remote::Request { method: "GET".into(), url: url.into(), headers, body: None };
-    let Ok(res) = fdl_core::remote::UreqHttp::new(None).send(req) else { return false };
-    if !(200..300).contains(&res.status) || !downloaded_picture(&res.body) { return false }
+    if !url.starts_with("https://") {
+        return false;
+    }
+    let Some(dir) = dest.parent() else {
+        return false;
+    };
+    if fdl_core::vfs::create_dir_all(dir).is_err() {
+        return false;
+    }
+    let mut headers = vec![
+        ("User-Agent".to_string(), BROWSER_UA.to_string()),
+        (
+            "Accept".to_string(),
+            "image/avif,image/webp,image/png,image/*,*/*;q=0.8".to_string(),
+        ),
+    ];
+    if let Some(r) = referer {
+        headers.push(("Referer".into(), r.into()))
+    }
+    let req = fdl_core::remote::Request {
+        method: "GET".into(),
+        url: url.into(),
+        headers,
+        body: None,
+    };
+    let Ok(res) = fdl_core::remote::UreqHttp::new(None).send(req) else {
+        return false;
+    };
+    if !(200..300).contains(&res.status) || !downloaded_picture(&res.body) {
+        return false;
+    }
     let tmp = dest.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
-    let ok = fdl_core::vfs::write(&tmp, &res.body).is_ok() && fdl_core::vfs::rename(&tmp, dest).is_ok();
-    if !ok { let _ = fdl_core::vfs::remove_file(&tmp); }
+    let ok =
+        fdl_core::vfs::write(&tmp, &res.body).is_ok() && fdl_core::vfs::rename(&tmp, dest).is_ok();
+    if !ok {
+        let _ = fdl_core::vfs::remove_file(&tmp);
+    }
     ok
 }
 
 #[cfg(any(target_family = "wasm", target_os = "ios"))]
-fn download_in_process(_: &str, _: &Path, _: Option<&str>) -> bool { false }
+fn download_in_process(_: &str, _: &Path, _: Option<&str>) -> bool {
+    false
+}
 
 /// Bytes that read as a picture we show: a size from the header, or an SVG with one.
 #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 fn downloaded_picture(b: &[u8]) -> bool {
-    image::ImageReader::new(std::io::Cursor::new(b)).with_guessed_format().ok().and_then(|r| r.into_dimensions().ok()).is_some()
+    image::ImageReader::new(std::io::Cursor::new(b))
+        .with_guessed_format()
+        .ok()
+        .and_then(|r| r.into_dimensions().ok())
+        .is_some()
         || looks_svg(b) && svg_size(b).is_some()
 }
 
@@ -4557,15 +4589,36 @@ fn download(url: &str, dest: &Path, referer: Option<&str>, until: Instant) -> bo
         return false;
     };
     let mut curl = std::process::Command::new("curl");
-    curl.args(["-q", "-gfsSL", "--proto", "=http,https", "--proto-redir", "=http,https", "--connect-timeout", "15", "--max-time", "60", "--speed-time", "20", "--speed-limit", "1", "--retry", "2", "--retry-delay", "1", "-A", BROWSER_UA])
-        .args(referer.map(|r| ["-e", r]).into_iter().flatten())
-        // (Schannel fails the whole fetch when it can't reach a certificate's revocation server; a browser goes on, #756)
-        .args(cfg!(target_os = "windows").then_some("--ssl-no-revoke"))
-        .arg("--")
-        .arg(url)
-        .stdin(std::process::Stdio::null())
-        .stdout(file)
-        .stderr(std::process::Stdio::null());
+    curl.args([
+        "-q",
+        "-gfsSL",
+        "--proto",
+        "=http,https",
+        "--proto-redir",
+        "=http,https",
+        "--connect-timeout",
+        "15",
+        "--max-time",
+        "60",
+        "--speed-time",
+        "20",
+        "--speed-limit",
+        "1",
+        "--retry",
+        "2",
+        "--retry-delay",
+        "1",
+        "-A",
+        BROWSER_UA,
+    ])
+    .args(referer.map(|r| ["-e", r]).into_iter().flatten())
+    // (Schannel fails the whole fetch when it can't reach a certificate's revocation server; a browser goes on, #756)
+    .args(cfg!(target_os = "windows").then_some("--ssl-no-revoke"))
+    .arg("--")
+    .arg(url)
+    .stdin(std::process::Stdio::null())
+    .stdout(file)
+    .stderr(std::process::Stdio::null());
     // No console window flashing up on Windows (#415).
     #[cfg(target_os = "windows")]
     {
@@ -4960,12 +5013,22 @@ mod tests {
     #[test]
     fn in_process_fetch_keeps_only_pictures() {
         let mut png = vec![];
-        image::DynamicImage::new_rgba8(3, 2).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        image::DynamicImage::new_rgba8(3, 2)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
         assert!(super::downloaded_picture(&png));
-        assert!(super::downloaded_picture(b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"/>"));
-        assert!(!super::downloaded_picture(b"<html><body>404 Not Found</body></html>"));
+        assert!(super::downloaded_picture(
+            b"<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4\" height=\"4\"/>"
+        ));
+        assert!(!super::downloaded_picture(
+            b"<html><body>404 Not Found</body></html>"
+        ));
         let dir = fdl_core::vfs::TestDir::new("quiet-fetch-ip");
-        assert!(!super::download_in_process("http://127.0.0.1:9/a.png", &dir.join("c/a"), None));
+        assert!(!super::download_in_process(
+            "http://127.0.0.1:9/a.png",
+            &dir.join("c/a"),
+            None
+        ));
     }
 
     /// #674: an animated WebP keeps its frames and their times, shrunk like a still; a still one is one frame.

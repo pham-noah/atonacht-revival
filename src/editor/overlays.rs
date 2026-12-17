@@ -1903,24 +1903,37 @@ impl Editor {
             .filter(|h| fdl_core::palette::custom(h).is_some())
             .count();
         row = row.child(
-            swatch((key, slots), open, true, div().flex().items_center().justify_center().child(icon("plus", 14., Theme::text_caption())))
-                .relative()
-                .children(crate::devtools::anchor_probe(if bg { "color-custom-bg" } else { "color-custom-text" }))
-                .on_mouse_down(
-                    MouseButton::Left,
-                    cx.listener(move |e, _, window, cx| {
-                        cx.stop_propagation();
-                        e.custom_pick = if open { None } else { Some((bg, block)) };
-                        if !open {
-                            e.color_field.update(cx, |f, cx| f.set_text("", cx));
-                            let h = e.color_field.focus_handle(cx);
-                            window.focus(&h, cx);
-                        } else {
-                            window.focus(&e.focus, cx);
-                        }
-                        cx.notify();
-                    }),
-                ),
+            swatch(
+                (key, slots),
+                open,
+                true,
+                div().flex().items_center().justify_center().child(icon(
+                    "plus",
+                    14.,
+                    Theme::text_caption(),
+                )),
+            )
+            .relative()
+            .children(crate::devtools::anchor_probe(if bg {
+                "color-custom-bg"
+            } else {
+                "color-custom-text"
+            }))
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |e, _, window, cx| {
+                    cx.stop_propagation();
+                    e.custom_pick = if open { None } else { Some((bg, block)) };
+                    if !open {
+                        e.color_field.update(cx, |f, cx| f.set_text("", cx));
+                        let h = e.color_field.focus_handle(cx);
+                        window.focus(&h, cx);
+                    } else {
+                        window.focus(&e.focus, cx);
+                    }
+                    cx.notify();
+                }),
+            ),
         );
         // The row keeps the swatches' spacing however few there are.
         for _ in shown + 1..slots {
@@ -2394,7 +2407,11 @@ impl Editor {
     // ---- floating text toolbar
 
     fn toolbar_focused(&self, window: &Window, cx: &App) -> bool {
-        toolbar_may_show(self.focus.is_focused(window), self.color_field.focus_handle(cx).is_focused(window), self.custom_pick.is_some())
+        toolbar_may_show(
+            self.focus.is_focused(window),
+            self.color_field.focus_handle(cx).is_focused(window),
+            self.custom_pick.is_some(),
+        )
     }
 
     fn toolbar(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -2930,7 +2947,11 @@ impl Editor {
             }
             _ => return None,
         };
-        if self.toolbar_hidden || self.dragging || self.tables.drag.is_some() || !self.toolbar_focused(window, cx) {
+        if self.toolbar_hidden
+            || self.dragging
+            || self.tables.drag.is_some()
+            || !self.toolbar_focused(window, cx)
+        {
             return None;
         }
         let (range_top, whole) = {
@@ -3440,7 +3461,10 @@ impl Editor {
                 .on_mouse_move(set_sub(None))
                 .on_mouse_down(MouseButton::Left, act(a))
         };
-        let toggle = |id: &'static str, ic: &'static str, label: &'static str, on: bool, a: BlockAct| plain(id, ic, label, a).switch(on);
+        let toggle =
+            |id: &'static str, ic: &'static str, label: &'static str, on: bool, a: BlockAct| {
+                plain(id, ic, label, a).switch(on)
+            };
         let has_caption = self.core.block(block).is_some_and(|b| matches!(&b.kind, BlockKind::Table(t) if t.caption.as_deref().is_some_and(|c| !c.trim().is_empty())));
         let m = Popover::new("block-menu")
             .menu()
@@ -3479,10 +3503,36 @@ impl Editor {
                 BlockAct::Delete,
             ))
             .child(separator_h().on_mouse_move(set_sub(None)))
-            .child(toggle("bm-hrow", "header-row", crate::settings::text("标题行"), hrow, BlockAct::HeaderRow))
-            .child(toggle("bm-hcol", "header-col", crate::settings::text("标题列"), hcol, BlockAct::HeaderCol))
-            .child(plain("bm-dist", "distribute-cols", crate::settings::text("均分列宽"), BlockAct::DistributeCols))
-            .child(plain("bm-caption", "caption", if has_caption { crate::settings::text("编辑标题") } else { crate::settings::text("添加标题") }, BlockAct::Caption))
+            .child(toggle(
+                "bm-hrow",
+                "header-row",
+                crate::settings::text("标题行"),
+                hrow,
+                BlockAct::HeaderRow,
+            ))
+            .child(toggle(
+                "bm-hcol",
+                "header-col",
+                crate::settings::text("标题列"),
+                hcol,
+                BlockAct::HeaderCol,
+            ))
+            .child(plain(
+                "bm-dist",
+                "distribute-cols",
+                crate::settings::text("均分列宽"),
+                BlockAct::DistributeCols,
+            ))
+            .child(plain(
+                "bm-caption",
+                "caption",
+                if has_caption {
+                    crate::settings::text("编辑标题")
+                } else {
+                    crate::settings::text("添加标题")
+                },
+                BlockAct::Caption,
+            ))
             .child(separator_h().on_mouse_move(set_sub(None)))
             .child(add_below_row(matches!(sub, Some(BlockSub::Add(_))), cx));
         let sub_el = (sub == Some(BlockSub::Indent)).then(|| {
@@ -3541,7 +3591,11 @@ impl Editor {
 
 /// Whether the floating or table toolbar stays up: the editor has focus, or its custom-colour hex
 /// field does while the picker is open (#726).
-fn toolbar_may_show(editor_focused: bool, color_field_focused: bool, custom_pick_open: bool) -> bool {
+fn toolbar_may_show(
+    editor_focused: bool,
+    color_field_focused: bool,
+    custom_pick_open: bool,
+) -> bool {
     editor_focused || (custom_pick_open && color_field_focused)
 }
 
@@ -3557,7 +3611,10 @@ fn bar_left(at: Pixels, w: Pixels, pane: Bounds<Pixels>, margin: Pixels) -> Pixe
 
 #[cfg(test)]
 mod tests {
-    use super::{Tool::{self, *}, bar_left, toolbar_items, toolbar_may_show};
+    use super::{
+        Tool::{self, *},
+        bar_left, toolbar_items, toolbar_may_show,
+    };
     use crate::design::toolbar::toolbar_layout;
     use gpui::{Bounds, point, px, size};
 
