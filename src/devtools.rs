@@ -2285,16 +2285,8 @@ fn start_recording(
 }
 
 // iOS: the simulator's host takes the picture (`xcrun simctl io <device> screenshot`)
-// when it reads this line in the console, status bar and keyboard included; the
-// pause gives it the time to.
-#[cfg(target_os = "ios")]
-fn capture(_: &mut Window, _: &mut App, path: &str) -> anyhow::Result<()> {
-    eprintln!("devtools: shot {path}");
-    std::thread::sleep(Duration::from_millis(1200));
-    Ok(())
-}
 
-#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+#[cfg(not(target_os = "macos"))]
 fn capture(window: &mut Window, cx: &mut App, path: &str) -> anyhow::Result<()> {
     window.render_offscreen(cx)?.save(path)?;
     Ok(())

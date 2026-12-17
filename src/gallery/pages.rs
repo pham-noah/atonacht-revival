@@ -4,9 +4,9 @@
 use super::*;
 use crate::design::focus::{Focusable, Roving, focusable};
 use crate::design::{
-    Badge, Button, ButtonGroup, ButtonGroupSeparator, ButtonSize, Card, Dialog, Field, Item, Kbd,
-    Label, MenuItem, MenuLabel, MenuSeparator, Popover, Radio, Segment, Segmented, Separator,
-    Slider, Switch, Textarea, Toast, ToastTone, Toggle, Toolbar, geo,
+    Badge, Button, ButtonSize, Card, Dialog, Field, Item, Kbd, Label, MenuItem, MenuLabel,
+    MenuSeparator, Popover, Radio, Segment, Segmented, Separator, Slider, Switch, Textarea, Toast,
+    ToastTone, geo,
 };
 
 const TYPES: [(&str, &str); 6] = [
@@ -2861,65 +2861,6 @@ fn text_toolbar(
     )
 }
 
-/// The same in an agent's panel: ending in |, 问 Codex, the primary button (editor/agent_note.rs).
-fn agent_toolbar(
-    id: &'static str,
-    host: &str,
-    cx: &mut Context<Gallery>,
-) -> crate::design::Toolbar {
-    const MARKS: [&str; 6] = [
-        "bold",
-        "strikethrough",
-        "italic",
-        "underline",
-        "link",
-        "code",
-    ];
-    let trigger = |k: usize, ic: &'static str| {
-        Button::ghost((id, k))
-            .sized(ButtonSize::Sm)
-            .editor_icon(ic)
-            .icon_end("chevron-down")
-    };
-    let mut bar = Toolbar::new(id)
-        .child(trigger(0, "type"))
-        .child(ButtonGroupSeparator::new())
-        .child(trigger(1, "align-left"))
-        .child(ButtonGroupSeparator::new());
-    for (i, ic) in MARKS.iter().enumerate() {
-        bar = bar.child(Toggle::new((id, 10 + i)).editor_icon(*ic));
-    }
-    let a = div()
-        .size(px(20.))
-        .rounded(px(2.))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_size(px(16.))
-        .text_color(color::foreground())
-        .child("A");
-    bar.child(
-        ButtonGroup::new()
-            .child(Button::ghost((id, 20usize)).sized(ButtonSize::Sm).child(a))
-            .child(
-                Button::ghost((id, 21usize))
-                    .sized(ButtonSize::Sm)
-                    .icon("chevron-down"),
-            ),
-    )
-    .child(ButtonGroupSeparator::new())
-    .child(
-        Button::ghost((id, 22usize))
-            .sized(ButtonSize::Sm)
-            .editor_icon("layout-grid"),
-    )
-    .child(ButtonGroupSeparator::new())
-    .child(
-        crate::agent_panel::ask_button((id, 23usize), host)
-            .on_click(says(cx, "问：选中的文字引用到对话里")),
-    )
-}
-
 pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> Div {
     use crate::design::toolbar::{HANDLE_NARROW_W, block_handle};
     use crate::design::{ButtonGroup, Toggle, ToggleSize};
@@ -3036,30 +2977,7 @@ pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> 
             "ToggleGroup（单选：方向键在组内走、↩ 选中）/ 连成一组、方向键直接选（RadioGroup）",
             groups,
         ))
-        .child(item("块手柄（点一下 = 菜单开着）", handles))
-        .child(item(
-            "Agent 面板里的工具条（最右是主按钮 问 Codex）",
-            agent_toolbar("tba", "Codex", cx),
-        ))
-        .child(item(
-            "Agent 面板 · 数据表选中格子 / 画板选中元素（问 Codex）",
-            div()
-                .flex()
-                .items_center()
-                .gap(px(16.))
-                .child(crate::agent_panel::table_ask_bar(
-                    "tb-agent-cells",
-                    "已选 6 个单元格".into(),
-                    crate::agent_panel::ask_button("tb-agent-cells-ask", "Codex")
-                        .on_click(says(cx, "问：选中的格子作为 Markdown 表格引用到对话里")),
-                ))
-                .child(
-                    crate::design::Toolbar::new("tb-agent-board").child(
-                        crate::agent_panel::ask_button("tb-agent-board-ask", "Codex")
-                            .on_click(says(cx, "问：选中元素的文字和 id 引用到对话里")),
-                    ),
-                ),
-        ));
+        .child(item("块手柄（点一下 = 菜单开着）", handles));
     let t = |id: &'static str| Toggle::new(id).editor_icon("bold");
     let still = row()
         .child(item(
@@ -3139,10 +3057,6 @@ pub fn toolbars(g: &mut Gallery, _w: &mut Window, cx: &mut Context<Gallery>) -> 
         .child(item(
             "工具条 · A▾ 展开",
             text_toolbar("tbs2", [false; 6], Some(2), None, cx),
-        ))
-        .child(item(
-            "Agent 面板 · 在 Claude 里",
-            agent_toolbar("tbc", "Claude", cx),
         ))
         .child(item(
             "块手柄 · 普通 / 菜单开着 / 空行 + / + 菜单开着",

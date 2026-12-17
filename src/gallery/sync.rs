@@ -1,5 +1,5 @@
-//! The Sync page of the components gallery, stubbed inert with the cloud
-//! runtime (see `crate::cloud`): hosted sync is not part of this build.
+//! The gallery's Sync page: GitHub sync lives in the app's own Sync page
+//! (src/sync.rs); this one only says so.
 
 use super::*;
 

@@ -1,5 +1,5 @@
-//! The objects a library is made of (cloud-sync.md §2): the contract between
-//! this engine and the service, mirrored in `cloud/shared/objects.ts`.
+//! The objects a library is made of: the content-addressed format the
+//! local history store (`crate::objects`) keeps.
 //!
 //! Every object is named by a git-style SHA-1 over `"<kind> <length>\0"` and
 //! its bytes, so a blob's id is [`blob_sha`] and a file on disk can be
@@ -13,7 +13,8 @@
 //! - tree: one directory, its [`Item`]s sorted by name, compact JSON.
 //! - commit: a [`Commit`], compact JSON.
 
-use super::super::{Error, Result, Sha, blob_sha};
+use crate::remote::{Error, Result, Sha};
+use crate::sync_base::blob_sha;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -221,114 +222,13 @@ impl Chunks {
     }
 }
 
-/// How objects are stored: as themselves (a plain library, ids SHA-1 of the bytes), or sealed
-/// under the library's keys (an encrypted one, cloud-e2ee.md §3; ids keyed, bytes envelopes).
-#[derive(Clone, Default)]
-pub enum Codec {
-    #[default]
-    Plain,
-    /// Sealed libraries need the e2ee vault, which the fork does not carry; kept so the
-    /// shape stays, never constructed here.
-    Sealed(()),
-}
-
-/// What reading an end-to-end encrypted library without its keys says (the service says it too, refusing a
-/// plaintext commit there): the folder is then marked encrypted, unlocked and synced again ([`super::local`]).
+/// How objects are stored: as themselves (a plain library, ids SHA-1 of the bytes). An object
+/// from an end-to-end encrypted library (`QX1` envelope) is refused on read.
 pub const ENCRYPTED: &str = "this folder is end-to-end encrypted";
 
-impl Codec {
-    pub fn sealed(&self) -> bool {
-        matches!(self, Codec::Sealed(_))
-    }
-    /// The epoch new objects are sealed in.
-    pub fn epoch(&self) -> Option<u32> {
-        match self {
-            Codec::Plain => None,
-            Codec::Sealed(()) => None,
-        }
-    }
-
-    /// `plain` as stored, and its id; `refs` (the ids it names) are readable in a sealed one.
-    pub fn seal<'a>(
-        &self,
-        kind: Kind,
-        plain: std::borrow::Cow<'a, [u8]>,
-        _refs: &[Sha],
-    ) -> (Sha, std::borrow::Cow<'a, [u8]>) {
-        match self {
-            Codec::Plain => (object_sha(kind, &plain), plain),
-            Codec::Sealed(()) => (object_sha(kind, &plain), plain),
-        }
-    }
-
-    /// Object `id` as stored → its contents, checked against the id.
-    pub fn open(&self, id: &str, kind: Kind, stored: Vec<u8>) -> Result<Vec<u8>> {
-        match self {
-            Codec::Plain if object_sha(kind, &stored) == id => Ok(stored),
-            Codec::Plain if stored.starts_with(b"QX1 ") => Err(Error::Other(ENCRYPTED.into())),
-            Codec::Plain => Err(Error::Other(format!("object {id} came back different"))),
-            Codec::Sealed(()) => Err(Error::Other(ENCRYPTED.into())),
-        }
-    }
-
-    /// Files past this are chunked: 32 MB plain, 1 MiB sealed (§3.3).
-    pub fn chunk_threshold(&self) -> u64 {
-        if self.sealed() {
-            1024 * 1024
-        } else {
-            CHUNK_THRESHOLD
-        }
-    }
-    pub fn chunk_size(&self) -> u64 {
-        if self.sealed() {
-            1024 * 1024
-        } else {
-            CHUNK_SIZE
-        }
-    }
-}
-
-/// [`file_objects`], sealed by `codec`: the item keeps the plaintext's blob id in `sha` and names
-/// the sealed blob (`id`) or chunk list (`chunks`) with its epoch.
-pub fn file_objects_in<'a>(
-    codec: &Codec,
-    name: &str,
-    bytes: &'a [u8],
-) -> (Item, Vec<(Sha, Kind, std::borrow::Cow<'a, [u8]>)>) {
-    if !codec.sealed() {
-        return file_objects(name, bytes);
-    }
-    let sha = blob_sha(bytes);
-    let e = codec.epoch();
-    if (bytes.len() as u64) <= codec.chunk_threshold() {
-        let (id, env) = codec.seal(Kind::Blob, bytes.into(), &[]);
-        let item = Item {
-            id: Some(id.clone()),
-            e,
-            ..Item::file(name, sha, bytes.len() as u64, None)
-        };
-        return (item, vec![(id, Kind::Blob, env)]);
-    }
-    let mut out = vec![];
-    let mut list = Chunks {
-        size: bytes.len() as u64,
-        sha: sha.clone(),
-        chunks: vec![],
-    };
-    for part in bytes.chunks(codec.chunk_size() as usize) {
-        let (id, env) = codec.seal(Kind::Blob, part.into(), &[]);
-        list.chunks.push(id.clone());
-        out.push((id, Kind::Blob, env));
-    }
-    let (ls, env) = codec.seal(Kind::Chunks, list.encode().into(), &list.chunks);
-    out.push((ls.clone(), Kind::Chunks, env));
-    (
-        Item {
-            e,
-            ..Item::file(name, sha, bytes.len() as u64, Some(ls))
-        },
-        out,
-    )
+/// `plain` as stored, and its id.
+fn seal(kind: Kind, plain: &[u8]) -> (Sha, Vec<u8>) {
+    (object_sha(kind, plain), plain.to_vec())
 }
 
 /// A file's tree item and the objects that hold it: one blob, or past
@@ -431,11 +331,6 @@ impl Node {
     /// Encodes the opened trees bottom-up, adding each to `out` (id, bytes);
     /// the root's id. Directories that emptied are dropped, as in git.
     pub fn write(&self, out: &mut Vec<(Sha, Vec<u8>)>) -> Sha {
-        self.write_in(&Codec::Plain, out)
-    }
-
-    /// [`write`](Self::write), each tree sealed by `codec` (stored as it gives them).
-    pub fn write_in(&self, codec: &Codec, out: &mut Vec<(Sha, Vec<u8>)>) -> Sha {
         let items: Vec<Item> = self
             .items
             .iter()
@@ -445,19 +340,12 @@ impl Node {
                     name: name.clone(),
                     ..d.clone()
                 },
-                Slot::Open(n) => Item {
-                    e: codec.epoch(),
-                    ..Item::dir(name, n.write_in(codec, out))
-                },
+                Slot::Open(n) => Item::dir(name, n.write(out)),
             })
             .collect();
         let bytes = encode_tree(&items);
-        let refs = items
-            .iter()
-            .map(|i| i.stored().0.to_string())
-            .collect::<Vec<_>>();
-        let (sha, stored) = codec.seal(Kind::Tree, bytes.into(), &refs);
-        out.push((sha.clone(), stored.into_owned()));
+        let (sha, stored) = seal(Kind::Tree, &bytes);
+        out.push((sha.clone(), stored));
         sha
     }
 }

@@ -2916,7 +2916,7 @@ impl Store {
                     if !ignore.fs_exists() {
                         let _ = write_atomic(
                             &ignore,
-                            crate::remote::engine::atonacht_gitignore().as_bytes(),
+                            crate::folder_dir::atonacht_gitignore().as_bytes(),
                         );
                     }
                 }
@@ -8549,7 +8549,7 @@ impl Store {
     }
 
     /// The folder's object store, when it has one to read (P4a).
-    fn objects(&self) -> Option<crate::objects::Objects> {
+    pub fn objects(&self) -> Option<crate::objects::Objects> {
         if self.flat
             || !crate::objects::wanted()
             || !self.history_base().join(crate::objects::DIR).fs_exists()
@@ -11727,7 +11727,7 @@ mod tests {
         let m = s.take_outside_merge(&id).unwrap();
         assert_eq!((m.conflicts, m.by.as_str()), (0, "另一个程序"));
         let rel = s.index[&id].rel.clone();
-        assert!(crate::remote::cloud::conflict::load(&local_data_dir(), s.key(), &rel).is_empty());
+        assert!(crate::conflict::load(&local_data_dir(), s.key(), &rel).is_empty());
         assert!(
             s.versions(&id).iter().any(|v| s
                 .version_text(&id, &v.name)
@@ -11742,7 +11742,7 @@ mod tests {
     /// each put the file right. None of this needs a Git history.
     #[test]
     fn an_agents_change_merges_or_raises_a_bar_named_after_it() {
-        use crate::remote::cloud::conflict::{self, Pick};
+        use crate::conflict::{self, Pick};
         let lib = Lib::new("outside-agent");
         let mut s = lib.open();
         let id = s
@@ -19518,18 +19518,6 @@ mod tests {
             crate::vfs::create_dir_all(to.parent().unwrap()).unwrap();
             crate::vfs::copy(from, to).unwrap();
         }
-        // 思源导入.
-        let siyuan = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/siyuan/data");
-        s.begin_batch().unwrap();
-        crate::siyuan::import(
-            &mut s,
-            &crate::siyuan::open(&siyuan).unwrap(),
-            None,
-            &Default::default(),
-            &mut crate::siyuan::StaticTables,
-        )
-        .unwrap();
-        s.end_batch().unwrap();
         // A board's pictures, as inserting one keeps it.
         let mut board = crate::whiteboard::Board::default();
         let path = crate::paths::portable_in(&assets.join("p.png"), &lib.0);

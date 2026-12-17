@@ -348,7 +348,7 @@ impl Workspace {
         crate::devtools::rows_begin(window);
 
         // Not in a phone's drawer: folders aren't added there.
-        let add = (!self.drawer(window) && !crate::cloud::sync_first()).then(|| {
+        let add = (!self.drawer(window)).then(|| {
             crate::ui::header_icon("section-add", "folder-plus")
                 .tip(
                     if cfg!(target_family = "wasm") {
@@ -495,53 +495,46 @@ impl Workspace {
             .flex()
             .flex_col()
             // also a phone's drawer, over who is signed in: one tap to 设置 rather than two through the menu (#624)
-            .when(
-                self.batch.is_none()
-                    && (!matches!(
-                        crate::cloud::Cloud::status(cx).account,
-                        fdl_core::remote::cloud::status::AccountState::SignedIn { .. }
-                    ) || cfg!(mobile)),
-                |d| {
-                    d.child(footer_slot(
-                        // 日记: today's note, made the first time it is asked for.
-                        footer_row(
-                            "ft-daily",
-                            "sticky-note",
-                            crate::settings::tr("日记", "Daily note"),
-                        )
-                        .on_click(cx.listener(|w, _, window, cx| w.open_daily_note(window, cx))),
-                    ))
-                    .child(footer_slot(
-                        // 任务 / 日历 / 看板: one dataset, three views of it.
-                        footer_row(
-                            "ft-tasks",
-                            "list-todo",
-                            crate::settings::tr("任务", "Tasks"),
-                        )
-                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Tasks, cx))),
-                    ))
-                    .child(footer_slot(
-                        footer_row(
-                            "ft-calendar",
-                            "ft-date",
-                            crate::settings::tr("日历", "Calendar"),
-                        )
-                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Calendar, cx))),
-                    ))
-                    .child(footer_slot(
-                        footer_row("ft-board", "board", crate::settings::tr("看板", "Board"))
-                            .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Board, cx))),
-                    ))
-                    .child(footer_slot(
-                        footer_row(
-                            "ft-settings",
-                            "settings-gear",
-                            crate::settings::tr("设置", "Settings"),
-                        )
-                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Settings, cx))),
-                    ))
-                },
-            )
+            .when(self.batch.is_none(), |d| {
+                d.child(footer_slot(
+                    // 日记: today's note, made the first time it is asked for.
+                    footer_row(
+                        "ft-daily",
+                        "sticky-note",
+                        crate::settings::tr("日记", "Daily note"),
+                    )
+                    .on_click(cx.listener(|w, _, window, cx| w.open_daily_note(window, cx))),
+                ))
+                .child(footer_slot(
+                    // 任务 / 日历 / 看板: one dataset, three views of it.
+                    footer_row(
+                        "ft-tasks",
+                        "list-todo",
+                        crate::settings::tr("任务", "Tasks"),
+                    )
+                    .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Tasks, cx))),
+                ))
+                .child(footer_slot(
+                    footer_row(
+                        "ft-calendar",
+                        "ft-date",
+                        crate::settings::tr("日历", "Calendar"),
+                    )
+                    .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Calendar, cx))),
+                ))
+                .child(footer_slot(
+                    footer_row("ft-board", "board", crate::settings::tr("看板", "Board"))
+                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Board, cx))),
+                ))
+                .child(footer_slot(
+                    footer_row(
+                        "ft-settings",
+                        "settings-gear",
+                        crate::settings::tr("设置", "Settings"),
+                    )
+                    .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Settings, cx))),
+                ))
+            })
             // 批量操作 toolbar: 创建副本 | 移动到 | 删除.
             .when(self.batch.is_some(), |d| {
                 d.child(
@@ -1185,21 +1178,6 @@ impl Workspace {
         } else {
             0.
         };
-        // a synced top-level folder that is up to date: hovered, a cloud beside its "…" (cloud/ui/sidebar.rs)
-        let cloud = (float && heading && !touch)
-            .then(|| crate::shared_store::top_of_row(&e.id))
-            .flatten()
-            .and_then(|k| {
-                self.cloud_hover(
-                    k,
-                    if menu_open {
-                        1.
-                    } else {
-                        self.folder_drag.reveal(&e.id)
-                    },
-                    cx,
-                )
-            });
         let give = if float {
             (if folder && !touch {
                 52.
@@ -1207,10 +1185,6 @@ impl Workspace {
                 0.
             } else {
                 28.
-            } + if cloud.is_some() {
-                crate::cloud::ui::sidebar::CLOUD_W
-            } else {
-                0.
             }) * if menu_open {
                 1.
             } else {
@@ -1291,31 +1265,8 @@ impl Workspace {
         // A group heading stands out to the left of its rows (Codex's Projects): its name starts
         // where 我的文档's does, left of every row's icon, with a small chevron right after it
         // that only folds (the name opens the folder's page).
-        if heading && crate::cloud::Cloud::is_fake(cx) {
-            crate::cloud::Cloud::lend_fake(&self.store.top_folders(), cx)
-        }
         let title = if heading && self.rename.as_ref().is_none_or(|r| r.id != e.id) {
             let open = self.expanded.contains(&e.id);
-            // cloud sync: the name says where the folder's sync stands; a mark after the chevron only when it wants a look
-            let top = crate::shared_store::top_of_row(&e.id).map(str::to_string);
-            let _sync_tip = top
-                .as_deref()
-                .and_then(|k| crate::cloud::Cloud::folder(k, cx))
-                .and_then(crate::cloud::ui::sidebar::tip);
-            let _mark = top.as_deref().and_then(|k| self.cloud_mark(k, cx));
-            // on its first download: the name shimmers as the page's skeleton cards do, until it is here
-            let coming = top
-                .as_deref()
-                .and_then(|k| crate::cloud::Cloud::folder(k, cx))
-                .is_some_and(|f| {
-                    matches!(
-                        f.state,
-                        fdl_core::remote::cloud::status::SyncState::Syncing {
-                            phase: fdl_core::remote::cloud::status::Phase::FirstDownload,
-                            ..
-                        }
-                    )
-                });
             let name = div()
                 .pl(px(2.))
                 .min_w_0()
@@ -1327,17 +1278,6 @@ impl Workspace {
                 .text_ellipsis()
                 .text_color(Theme::sidebar_section())
                 .font_weight(FontWeight::SEMIBOLD)
-                .when(coming, |d| {
-                    d.opacity(0.35 + 0.5 * crate::cloud::ui::mobile::shimmer(0.))
-                        .child(
-                            canvas(
-                                |_, _, _| {},
-                                |_, _, window, _| window.request_animation_frame(),
-                            )
-                            .absolute()
-                            .size_0(),
-                        )
-                })
                 .child(ui_text(display_title(&e.title)));
             div()
                 .flex_1()
@@ -1600,34 +1540,6 @@ impl Workspace {
             .child(title)
             // edits from another device wait for a pick here (设置 › 同步 › 待确认的改动): the sync status's warning dot
             // on the folders on the way too, and the top-level folder's heading, so one deep in a folded folder shows
-            .children(
-                (crate::cloud::Cloud::any_conflict(cx)
-                    && if heading {
-                        crate::shared_store::top_of_row(&e.id)
-                            .and_then(|k| self.store.top_path(k))
-                            .is_some_and(|d| crate::cloud::Cloud::conflict_under(&d, cx))
-                    } else if folder {
-                        self.store
-                            .folder_dir(Some(&e.id))
-                            .is_some_and(|d| crate::cloud::Cloud::conflict_under(&d, cx))
-                    } else {
-                        self.store
-                            .file_path(note.unwrap_or(&e.id))
-                            .is_some_and(|p| crate::cloud::Cloud::has_conflict(&p, cx))
-                    })
-                .then(|| {
-                    div()
-                        .id(SharedString::from(format!("conflict-dot-{}", e.id)))
-                        .flex_none()
-                        .mr(px(10. + give))
-                        .flex()
-                        .items_center()
-                        .tip(crate::settings::tr("有改动待确认", "Edits to review"), None)
-                        .child(
-                            crate::design::StatusDot::new().color(crate::design::color::warning()),
-                        )
-                }),
-            )
             // A folder's "…" and "+" sit in the same columns as the header's 批量操作
             // and 新建: "…" manages the folder, "+" makes things in it (文件夹 is the
             // menu's last entry, so a separate new-folder button would be a third entry).
@@ -1638,8 +1550,7 @@ impl Workspace {
                     .bottom_0()
                     .right_0()
                     .flex()
-                    .items_center()
-                    .children(cloud);
+                    .items_center();
                 d.child(if folder && touch {
                     end.child(self.add_button(e, key, cx).mr(px(4.)))
                 } else if folder {

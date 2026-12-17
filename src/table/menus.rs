@@ -387,65 +387,16 @@ pub(crate) fn find_bar(v: &TableView, cx: &Context<TableView>) -> Option<AnyElem
 }
 
 /// Rows are ticked: how many, and what can be done with them. In an agent's panel also cells or
-/// columns picked, with 问 Codex at the right end (`crate::agent_panel`; the desktop has none).
+/// nothing with no rows ticked.
 pub(crate) fn selection_bar(
     v: &TableView,
-    t: &Table,
+    _t: &Table,
     cx: &Context<TableView>,
 ) -> Option<AnyElement> {
     let n = v.rows_sel.len();
-    let agent = crate::agent_panel::available();
-    let ask = || {
-        crate::agent_panel::ask_button("tb-sel-ask", crate::agent_panel::host_name()).on_click(
-            cx.listener(|v, _, _, cx| {
-                if let Some(p) = ask_pick(v, cx) {
-                    cx.emit(TableEvent::Ask(p));
-                }
-            }),
-        )
-    };
     let sep = || div().w(px(1.)).h(px(16.)).bg(Theme::line_divider());
     if n == 0 {
-        if !agent {
-            return None;
-        }
-        // cells or columns picked: what they are, and 问 Codex
-        let what = if !v.col_sel.is_empty() {
-            let k = v.col_sel.len();
-            crate::localized_count!(
-                k,
-                "已选 {k} 列",
-                "{k} column selected",
-                "{k} columns selected"
-            )
-        } else {
-            let k = t.view(v.view).map_or(0, |view| {
-                v.sel_cells(t, &v.cols(t, view))
-                    .iter()
-                    .map(Vec::len)
-                    .sum::<usize>()
-            });
-            if k < 2 {
-                return None;
-            }
-            crate::localized_count!(
-                k,
-                "已选 {k} 个单元格",
-                "{k} cell selected",
-                "{k} cells selected"
-            )
-        };
-        return Some(
-            div()
-                .absolute()
-                .bottom(px(16.))
-                .left_0()
-                .right_0()
-                .flex()
-                .justify_center()
-                .child(crate::agent_panel::table_ask_bar("tb-cellbar", what, ask()))
-                .into_any_element(),
-        );
+        return None;
     }
     let btn = |id: &'static str, glyph: &'static str, text: &str, danger: bool| {
         ghost_btn(id, glyph, label(text)).variant(if danger {
@@ -501,64 +452,10 @@ pub(crate) fn selection_bar(
                                 cx.notify();
                             },
                         )),
-                    )
-                    .when(agent, |d| d.child(sep()).child(ask())),
+                    ),
             )
             .into_any_element(),
     )
-}
-
-/// The selection as 问 Codex quotes it (`agent_panel::TablePick`): ticked rows with the columns in
-/// sight, else the columns picked down every row of the view, else the cell range.
-pub(crate) fn ask_pick(v: &TableView, cx: &App) -> Option<crate::agent_panel::TablePick> {
-    let st = v.state.read(cx);
-    let base = &st.doc.base;
-    let t = base.table(v.table)?;
-    let view = t.view(v.view)?;
-    let cols = v.cols(t, view);
-    let show = |r: RecId, f: FieldId| {
-        t.record(r)
-            .zip(t.field(f))
-            .map(|(r, f)| field::display_in(base, f, r.get(f.id)))
-            .unwrap_or_default()
-    };
-    let name = |f: &FieldId| t.field(*f).map(|f| f.name.clone()).unwrap_or_default();
-    let in_view = || v.result.records.iter().map(|i| t.records[*i].id);
-    let (fields, rows): (Vec<FieldId>, Vec<RecId>) = if !v.rows_sel.is_empty() {
-        (
-            cols.ids.clone(),
-            in_view().filter(|r| v.rows_sel.contains(r)).collect(),
-        )
-    } else if !v.col_sel.is_empty() {
-        (
-            cols.ids
-                .iter()
-                .copied()
-                .filter(|f| v.col_sel.contains(f))
-                .collect(),
-            in_view().collect(),
-        )
-    } else {
-        let cells = v.sel_cells(t, &cols);
-        (
-            cells.first()?.iter().map(|c| c.1).collect(),
-            cells
-                .iter()
-                .filter_map(|r| r.first().map(|c| c.0))
-                .collect(),
-        )
-    };
-    if fields.is_empty() || rows.is_empty() {
-        return None;
-    }
-    Some(crate::agent_panel::TablePick {
-        table: t.name.clone(),
-        header: fields.iter().map(name).collect(),
-        rows: rows
-            .into_iter()
-            .map(|r| (r, fields.iter().map(|f| show(r, *f)).collect()))
-            .collect(),
-    })
 }
 
 /// Delete the ticked rows, or else the rows of the selected cells.

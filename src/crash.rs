@@ -1,10 +1,7 @@
 //! 崩溃报告: when Quiet crashes, a small record of where (docs/design/TELEMETRY.md, 第 10 节).
 //! Written always, into `<log dir>/crashes/` (logging::dir), so a user can attach it to an issue;
-//! sent on the next launch, in the background, to telemetry.quiet.md/v1/crash unless
-//! 设置 › 网络与隐私 › 发送崩溃报告 is off (or `DO_NOT_TRACK`, `QUIET_NO_TELEMETRY`,
-//! `QUIET_NO_CRASH_REPORTS`). A record holds the version, the system and architecture, the thread,
+//! Kept on this machine only: nothing is sent anywhere. A record holds the version, the system and architecture, the thread,
 //! the panic's message with anything that could be the user's taken out, the stack as
-//! "module + offset" (the shipped build has no symbols: services/stats/symbolicate.mjs resolves
 //! them with the release's debug files), and the last few things done (`crumb`: fixed names such
 //! as `open.board`, never a document, title or file name). No path, no account, no content.
 //!
@@ -22,7 +19,6 @@ use std::ffi::c_void;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicPtr, AtomicUsize, Ordering};
 
-const URL: &str = "https://telemetry.quiet.md/v1/crash";
 /// Records kept on disk, sent or not; the oldest go.
 const KEEP: usize = 30;
 
@@ -38,10 +34,6 @@ fn testing() -> bool {
     fdl_core::app_dirs::env_var_os("CRASH_URL").is_some()
 }
 
-fn url() -> String {
-    fdl_core::app_dirs::env_var("CRASH_URL").unwrap_or_else(|| URL.to_string())
-}
-
 fn version() -> String {
     if testing()
         && let Some(v) = fdl_core::app_dirs::env_var("CRASH_VERSION")
@@ -49,37 +41,6 @@ fn version() -> String {
         return v;
     }
     env!("CARGO_PKG_VERSION").to_string()
-}
-
-/// Whether records may be sent: the switch on, and a real copy in real use.
-pub(crate) fn on() -> bool {
-    if cfg!(any(target_family = "wasm", target_os = "ios")) {
-        return false;
-    }
-    let set = |k: &str| {
-        std::env::var(k)
-            .is_ok_and(|v| !v.is_empty() && v != "0" && !v.eq_ignore_ascii_case("false"))
-    };
-    if set("DO_NOT_TRACK")
-        || fdl_core::app_dirs::env_present("NO_TELEMETRY")
-        || fdl_core::app_dirs::env_present("NO_CRASH_REPORTS")
-        || set("CI")
-    {
-        return false;
-    }
-    if !testing() {
-        if std::env::var_os("FDL_SCRIPT").is_some()
-            || fdl_core::app_dirs::env_var_os("HOME").is_some()
-            || cfg!(debug_assertions)
-            || cfg!(feature = "devtools")
-        {
-            return false;
-        }
-        if std::env::current_exe().is_ok_and(|e| e.to_string_lossy().contains("dist-preview")) {
-            return false;
-        }
-    }
-    crate::settings::prefs().crash_reports
 }
 
 // ---- 面包屑 ----
@@ -930,116 +891,32 @@ fn clean_code(c: &str) -> String {
         .collect()
 }
 
-// ---- 上报 ----
-
-/// This computer's random id for crash reports (not the usage statistics' one).
-fn install_id() -> String {
-    let f = dir().join(".id");
-    if let Ok(s) = std::fs::read_to_string(&f)
-        && uuid::Uuid::parse_str(s.trim()).is_ok()
-    {
-        return s.trim().to_string();
-    }
-    let id = uuid::Uuid::new_v4().to_string();
-    let _ = std::fs::create_dir_all(dir());
-    let _ = std::fs::write(&f, &id);
-    id
+/// At launch: keep the newest crash records, and (devtools builds) crash on purpose if asked.
+pub fn init(cx: &mut gpui::App) {
+    #[cfg(not(target_family = "wasm"))]
+    prune_old();
+    #[cfg(feature = "devtools")]
+    test_crash(cx);
+    let _ = cx;
 }
 
-/// What goes over the network: the record without its pid.
-pub(crate) fn payload(record: &Value, id: &str) -> Value {
-    let mut r = record.clone();
-    if let Some(o) = r.as_object_mut() {
-        o.remove("pid");
-        o.insert("id".into(), json!(id));
-    }
-    r
-}
-
-/// Reads the system's reports, sends what is not sent yet (renamed `….sent.json` once accepted),
-/// and keeps the newest `KEEP` records. Off the main thread.
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-fn send_all() {
+#[cfg(not(target_family = "wasm"))]
+fn prune_old() {
     #[cfg(target_os = "macos")]
-    import_ips();
+    let _ = import_ips();
     let d = dir();
-    let mut files: Vec<PathBuf> = std::fs::read_dir(&d)
-        .map(|r| {
-            r.flatten()
-                .map(|e| e.path())
-                .filter(|p| p.extension().is_some_and(|e| e == "json"))
-                .collect()
-        })
-        .unwrap_or_default();
+    let Ok(rd) = std::fs::read_dir(&d) else {
+        return;
+    };
+    let mut files: Vec<PathBuf> = rd
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|e| e == "json"))
+        .collect();
     files.sort();
     for old in files.iter().take(files.len().saturating_sub(KEEP)) {
         let _ = std::fs::remove_file(old);
     }
-    if !on() {
-        return;
-    }
-    let id = install_id();
-    for f in files.iter().rev().take(KEEP) {
-        if f.to_string_lossy().ends_with(".sent.json") {
-            continue;
-        }
-        let Some(rec) = std::fs::read(f)
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
-        else {
-            continue;
-        };
-        let body = payload(&rec, &id);
-        let mut c = crate::update::curl_command(testing());
-        c.args([
-            "--max-time",
-            "20",
-            "-X",
-            "POST",
-            "-H",
-            "content-type: application/json",
-            "--data-binary",
-            "@-",
-            &url(),
-        ])
-        .stdin(std::process::Stdio::piped())
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null());
-        let Ok(mut child) = c.spawn() else { return };
-        if let Some(mut stdin) = child.stdin.take() {
-            use std::io::Write;
-            let _ = stdin.write_all(body.to_string().as_bytes());
-        }
-        if !child.wait().is_ok_and(|s| s.success()) {
-            return;
-        }
-        let _ = std::fs::rename(f, f.with_extension("sent.json"));
-        crate::logging::write(&format!(
-            "crash report sent: {}",
-            f.file_name()
-                .map(|n| n.to_string_lossy())
-                .unwrap_or_default()
-        ));
-    }
-}
-
-/// Twenty seconds after launch: the crashes of earlier runs go out.
-pub fn init(cx: &mut gpui::App) {
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-    cx.spawn(async |cx| {
-        cx.background_executor()
-            .timer(std::time::Duration::from_secs(if testing() {
-                3
-            } else {
-                20
-            }))
-            .await;
-        let _ = cx.background_executor().spawn(async { send_all() }).await;
-    })
-    .detach();
-    #[cfg(feature = "devtools")]
-    test_crash(cx);
-    let _ = cx;
 }
 
 /// `QUIET_CRASH_TEST=panic|thread|abort|segv` (devtools builds): crashes on purpose a few

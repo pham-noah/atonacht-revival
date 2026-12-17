@@ -4,8 +4,8 @@
 //! with §5). The callers parse, print, sync; nothing here prints.
 
 use crate::file_diff::{FileDiff, file_diff};
+use crate::file_version::FileVersion;
 use crate::git_export::{Commit, Source};
-use crate::remote::cloud::api::FileVersion;
 use anyhow::Result;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -533,10 +533,10 @@ pub struct Revert {
 
 /// The folder's files now (path → blob id), as a history names them.
 pub fn on_disk(root: &Path, keep: &dyn Fn(&str) -> bool) -> BTreeMap<String, String> {
-    let dir = crate::remote::engine::Dir(root.to_path_buf());
-    let list = crate::remote::engine::Folder::list(&dir).unwrap_or_default();
+    let dir = crate::folder_dir::Dir(root.to_path_buf());
+    let list = crate::folder_dir::Folder::list(&dir).unwrap_or_default();
     list.into_iter()
-        .filter(|l| crate::remote::engine::synced(&l.path) && keep(&l.path))
+        .filter(|l| crate::folder_dir::synced(&l.path) && keep(&l.path))
         .filter_map(|l| {
             crate::vfs::read(root.join(&l.path))
                 .ok()
@@ -553,11 +553,11 @@ pub fn write(root: &Path, writes: &[(String, Option<Vec<u8>>)]) -> Result<()> {
     if let Some(l) = crate::writers::library_of(root) {
         crate::writers::watch(root, &l)
     }
-    let dir = crate::remote::engine::Dir(root.to_path_buf());
+    let dir = crate::folder_dir::Dir(root.to_path_buf());
     for (p, b) in writes {
         match b {
-            Some(b) => crate::remote::engine::Folder::write(&dir, p, b),
-            None => crate::remote::engine::Folder::remove(&dir, p),
+            Some(b) => crate::folder_dir::Folder::write(&dir, p, b),
+            None => crate::folder_dir::Folder::remove(&dir, p),
         }
         .map_err(|e| anyhow::anyhow!("{p}: {e}"))?;
     }

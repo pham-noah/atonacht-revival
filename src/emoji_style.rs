@@ -252,7 +252,7 @@ mod tests {
         .unwrap();
         #[cfg(target_os = "linux")]
         ts.add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
-            "../web/fonts/Inter-Regular.ttf"
+            "../assets/fonts/test/Inter-Regular.ttf"
         ))])
         .unwrap();
         ts.set_bitmap_emoji(Some(BitmapEmoji {

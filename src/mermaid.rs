@@ -40,18 +40,11 @@ const WIDTH_STEP: f32 = 40.;
 pub struct Diagram {
     pub image: Arc<Image>,
     pub size: (f32, f32),
-    /// The web: `image` as the browser drew it (`browser::raster`).
-    #[cfg(target_family = "wasm")]
-    pub raster: Option<Arc<RenderImage>>,
 }
 
 impl Diagram {
     /// What `img()` shows.
     pub fn source(&self) -> ImageSource {
-        #[cfg(target_family = "wasm")]
-        if let Some(r) = &self.raster {
-            return ImageSource::Render(r.clone());
-        }
         ImageSource::Image(self.image.clone())
     }
 }
@@ -128,9 +121,6 @@ fn hex(c: Hsla, under: Hsla) -> String {
 /// The web: the system's sans whatever the system, then its CJK, as the
 /// browser finds them (an SVG drawn as an image sees none of the page's fonts).
 fn font() -> String {
-    if cfg!(target_family = "wasm") {
-        return WEB_FONT.into();
-    }
     let ui = crate::theme::ui_family();
     let own = if cfg!(target_os = "macos") {
         "\"Helvetica Neue\", \"PingFang SC\""
@@ -147,9 +137,6 @@ fn font() -> String {
 }
 
 fn mono() -> String {
-    if cfg!(target_family = "wasm") {
-        return WEB_MONO.into();
-    }
     let own = if cfg!(target_os = "macos") {
         "Menlo, \"PingFang SC\""
     } else if cfg!(target_os = "windows") {
@@ -159,9 +146,6 @@ fn mono() -> String {
     };
     format!("{own}, monospace")
 }
-
-const WEB_FONT: &str = "system-ui, -apple-system, BlinkMacSystemFont, \"Segoe UI\", \"PingFang SC\", \"Hiragino Sans\", \"Microsoft YaHei\", \"Noto Sans\", \"Noto Sans CJK SC\", sans-serif";
-const WEB_MONO: &str = "ui-monospace, Menlo, Consolas, \"PingFang SC\", \"Microsoft YaHei\", \"Noto Sans Mono\", \"Noto Sans CJK SC\", monospace";
 
 pub fn style() -> Style {
     use crate::theme::Theme;
@@ -301,35 +285,13 @@ pub fn look(block: u64, source: &str, width: f32, cx: &mut App) -> Look {
     match start {
         Err(look) => look,
         Ok(last) => {
-            #[cfg(not(target_family = "wasm"))]
             let task = {
                 let (source, renderer) = (source.to_string(), cx.svg_renderer());
                 cx.background_executor()
                     .spawn(async move { draw(&source, &style, frame, &renderer) })
             };
-            // the web: the renderer's own module, fetched with the first diagram (crate::web_parts)
-            #[cfg(target_family = "wasm")]
-            let task = {
-                let source = source.to_string();
-                async move {
-                    crate::web_parts::mermaid(&source, &style, frame.core(false))
-                        .await
-                        .map(drawn)
-                        .map_err(message)
-                }
-            };
             cx.spawn(async move |cx| {
                 let done = match task.await {
-                    #[cfg(target_family = "wasm")]
-                    Ok(mut d) => {
-                        // resvg's picture stays for when the browser can't draw it
-                        d.raster = browser::raster(&d.image.bytes)
-                            .await
-                            .map_err(|e| log::warn!("mermaid: {e}"))
-                            .ok();
-                        Done::Ready(d)
-                    }
-                    #[cfg(not(target_family = "wasm"))]
                     Ok(d) => Done::Ready(d),
                     Err(m) => Done::Failed(m),
                 };
@@ -352,7 +314,6 @@ pub fn look(block: u64, source: &str, width: f32, cx: &mut App) -> Look {
 
 /// `source` as a diagram (any thread), Pele's text measured by the resvg
 /// that draws it, in the same fonts.
-#[cfg(not(target_family = "wasm"))]
 pub fn draw(
     source: &str,
     style: &Style,
@@ -383,64 +344,9 @@ fn drawn(d: fdl_core::diagram::Drawn) -> Diagram {
     Diagram {
         image: Arc::new(Image::from_bytes(ImageFormat::Svg, d.svg.into_bytes())),
         size: (d.width as f32, d.height as f32),
-        #[cfg(target_family = "wasm")]
-        raster: None,
     }
 }
 
-/// The browser's drawing of the SVG, in the system's fonts: the page's own text gets CJK
-/// the same way (gpui_web's canvas fallback). Its text is measured alike (crates/web-parts).
-#[cfg(target_family = "wasm")]
-mod browser {
-    use gpui::RenderImage;
-    use wasm_bindgen::JsCast;
-    use web_sys::{OffscreenCanvas, OffscreenCanvasRenderingContext2d};
-
-    fn context(w: u32, h: u32) -> Option<OffscreenCanvasRenderingContext2d> {
-        OffscreenCanvas::new(w, h)
-            .ok()?
-            .get_context("2d")
-            .ok()??
-            .dyn_into()
-            .ok()
-    }
-
-    /// The SVG drawn by the browser at its own pixel size, as GPUI's BGRA.
-    pub async fn raster(svg: &[u8]) -> Result<Arc<RenderImage>, String> {
-        let e = |e: wasm_bindgen::JsValue| format!("{e:?}");
-        let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(svg));
-        let opts = web_sys::BlobPropertyBag::new();
-        opts.set_type("image/svg+xml");
-        let blob =
-            web_sys::Blob::new_with_u8_array_sequence_and_options(&parts, &opts).map_err(e)?;
-        let url = web_sys::Url::create_object_url_with_blob(&blob).map_err(e)?;
-        let img = web_sys::HtmlImageElement::new().map_err(e)?;
-        img.set_src(&url);
-        let decoded = wasm_bindgen_futures::JsFuture::from(img.decode()).await;
-        let _ = web_sys::Url::revoke_object_url(&url);
-        decoded.map_err(e)?;
-        let (w, h) = (img.natural_width(), img.natural_height());
-        if w == 0 || h == 0 {
-            return Err("no size".into());
-        }
-        let c = context(w, h).ok_or("no canvas")?;
-        c.draw_image_with_html_image_element(&img, 0., 0.)
-            .map_err(e)?;
-        let mut px = c
-            .get_image_data(0., 0., w as f64, h as f64)
-            .map_err(e)?
-            .data()
-            .0;
-        for p in px.as_chunks_mut::<4>().0 {
-            p.swap(0, 2);
-        }
-        let buf = image::RgbaImage::from_raw(w, h, px).ok_or("bad size")?;
-        Ok(Arc::new(RenderImage::new(vec![image::Frame::new(buf)])))
-    }
-}
-
-/// Why a source draws nothing, as the block shows it: where (line:column), what, and the
-/// line with a caret under the spot.
 fn message(f: Failure) -> String {
     use crate::settings::tr;
     let (syntax, line, column, raw, snippet) = match f {

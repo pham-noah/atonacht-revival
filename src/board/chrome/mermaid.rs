@@ -106,25 +106,6 @@ pub(crate) fn open(me: &mut BoardView, window: &mut Window, cx: &mut Context<Boa
         _sub: sub,
         preview,
     });
-    // the web: Mermaid's part comes after the dialog opens the first time (crate::web_parts);
-    // the preview is drawn again once it's in
-    #[cfg(target_family = "wasm")]
-    cx.spawn(async move |me, cx| {
-        if crate::web_parts::ready("mermaid").await.is_none() {
-            return;
-        }
-        let _ = me.update(cx, |me, cx| {
-            let Some(def) = me.mermaid.as_ref().map(|d| d.field.read(cx).text.clone()) else {
-                return;
-            };
-            let p = convert(me, &def);
-            if let Some(d) = &mut me.mermaid {
-                d.preview = p;
-            }
-            cx.notify();
-        });
-    })
-    .detach();
     cx.notify();
 }
 

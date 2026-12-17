@@ -11,22 +11,15 @@
 // On targets with no HTTP transport the bodies below are inert stubs, so their
 // parameters and imports legitimately go unused there.
 #![cfg_attr(
-    any(target_family = "wasm", target_os = "ios"),
+    all(),
     allow(unused_imports, unused_variables, dead_code, clippy::needless_return)
 )]
 use crate::app::Workspace;
 use crate::localized_format;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+use fdl_core::folder_dir::{self as engine, Dir, Options, Outcome};
 use fdl_core::remote::UreqHttp;
-use fdl_core::remote::device::Step;
-use fdl_core::remote::engine::{self, Dir, Options, Outcome};
 use fdl_core::remote::{Error, GitHub, SyncRemote};
 
-/// On targets with no HTTP transport (wasm, iOS), signing in and syncing cannot happen.
-#[cfg(any(target_family = "wasm", target_os = "ios"))]
-fn no_transport() -> String {
-    "Signing in and syncing are not available on this platform yet".into()
-}
 use gpui::{Context, Window};
 use std::path::{Path, PathBuf};
 
@@ -159,11 +152,6 @@ pub fn signin_available() -> bool {
 /// Whose token this is: the login GitHub answers with, or None when it cannot be asked (offline,
 /// or the token is gone). One request, only after a sync that worked.
 pub fn account(cfg: &Config) -> Option<String> {
-    #[cfg(any(target_family = "wasm", target_os = "ios"))]
-    {
-        return None;
-    }
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     {
         let http = UreqHttp::new(if cfg.proxy.is_empty() {
             None
@@ -177,11 +165,6 @@ pub fn account(cfg: &Config) -> Option<String> {
 
 /// The repositories this sign-in can reach, newest first — the sign-in page's picker list.
 pub fn repositories(cfg: &Config) -> std::result::Result<Vec<String>, Error> {
-    #[cfg(any(target_family = "wasm", target_os = "ios"))]
-    {
-        return Err(Error::Offline(no_transport()));
-    }
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     {
         let http = UreqHttp::new(if cfg.proxy.is_empty() {
             None
@@ -219,11 +202,6 @@ pub fn load_repos_once(_w: &Workspace, cx: &mut Context<Workspace>) {
 
 /// Make a private repository named `name` for this sign-in; its `owner/name` comes back.
 pub fn create_repository(cfg: &Config, name: &str) -> std::result::Result<String, Error> {
-    #[cfg(any(target_family = "wasm", target_os = "ios"))]
-    {
-        return Err(Error::Offline(no_transport()));
-    }
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     {
         let http = UreqHttp::new(if cfg.proxy.is_empty() {
             None
@@ -252,7 +230,6 @@ pub enum SigninStep {
     Gone(String),
 }
 
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
 fn signin_http() -> UreqHttp {
     let p = crate::settings::prefs();
     UreqHttp::new(if p.sync_proxy.trim().is_empty() {
@@ -265,11 +242,6 @@ fn signin_http() -> UreqHttp {
 /// Step one of the sign-in: get a code to show, and the page to open it on. The caller
 /// keeps the `device_code` and polls with it through [`signin_poll`].
 pub fn signin_begin() -> std::result::Result<SigninStep, Error> {
-    #[cfg(any(target_family = "wasm", target_os = "ios"))]
-    {
-        return Err(Error::Offline(no_transport()));
-    }
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     {
         use fdl_core::remote::device::{self, Step};
         Ok(match device::begin(&signin_http())? {
@@ -292,11 +264,7 @@ pub fn signin_begin() -> std::result::Result<SigninStep, Error> {
 
 /// Poll once: still waiting, approved, or gone.
 pub fn signin_poll(device_code: &str) -> std::result::Result<SigninStep, Error> {
-    #[cfg(any(target_family = "wasm", target_os = "ios"))]
-    {
-        return Err(Error::Offline(no_transport()));
-    }
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+    use fdl_core::remote::device::Step;
     {
         Ok(
             match fdl_core::remote::device::poll(&signin_http(), device_code)? {
@@ -358,11 +326,7 @@ pub fn run(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
     let first = run_once(root, cfg);
     match (&first, stored_refresh()) {
         (Err(Error::Auth(_)), r) if !r.is_empty() && !cfg.token.is_empty() => {
-            #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
             let refreshed = fdl_core::remote::device::refresh_token(&signin_http(), &r);
-            #[cfg(any(target_family = "wasm", target_os = "ios"))]
-            let refreshed: std::result::Result<(String, String), Error> =
-                Err(Error::Offline(no_transport()));
             match refreshed {
                 Ok((token, new_refresh)) if !token.is_empty() => {
                     store_token(&token);
@@ -381,11 +345,6 @@ pub fn run(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
 }
 
 fn run_once(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
-    #[cfg(any(target_family = "wasm", target_os = "ios"))]
-    {
-        return Err(Error::Offline(no_transport()));
-    }
-    #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     {
         let http = UreqHttp::new(if cfg.proxy.is_empty() {
             None

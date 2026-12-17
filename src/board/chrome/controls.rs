@@ -83,22 +83,6 @@ pub(crate) fn footer(me: &BoardView, cx: &mut Context<BoardView>) -> impl IntoEl
                 me.set_help_open(open, cx)
             })),
     );
-    // In an agent's panel, elements selected: 问 Codex beside help (`crate::agent_panel`; the desktop has none)
-    let ask = (crate::agent_panel::available()
-        && !zen
-        && !me.app_state().selected_element_ids.is_empty())
-    .then(|| {
-        bar("board-ask-bar").child(
-            crate::agent_panel::ask_button("board-ask", crate::agent_panel::host_name()).on_click(
-                cx.listener(|me, _, _, cx| {
-                    let items = ask_items(me);
-                    if !items.is_empty() {
-                        cx.emit(crate::board::BoardEvent::Ask(items));
-                    }
-                }),
-            ),
-        )
-    });
     // `ExitZenModeButton`: bottom right, where help was (`Footer.tsx`)
     let exit_zen = Button::outline("board-exit-zen")
         .sized(ButtonSize::Sm)
@@ -115,7 +99,6 @@ pub(crate) fn footer(me: &BoardView, cx: &mut Context<BoardView>) -> impl IntoEl
         .child(zoom)
         .when(!zen && !view, |d| d.child(undo))
         .child(div().flex_1())
-        .when_some(ask, |d, a| d.child(a))
         .map(|d| {
             if zen {
                 d.child(
@@ -146,40 +129,4 @@ pub(crate) fn scroll_back(cx: &mut Context<BoardView>) -> impl IntoElement {
         .flex()
         .justify_center()
         .child(b)
-}
-
-/// The selection as 问 Codex quotes it: each element's kind and id, and its words (a text's, the
-/// label bound to a shape or an arrow, a frame's name).
-pub(crate) fn ask_items(me: &BoardView) -> Vec<crate::agent_panel::BoardItem> {
-    use crate::board::selection::{SelectedOpts, get_selected_elements};
-    let elements = me.elements();
-    get_selected_elements(
-        elements,
-        &me.app_state().selected_element_ids,
-        SelectedOpts::default(),
-    )
-    .into_iter()
-    .map(|e| {
-        let label = || {
-            e.bound_elements
-                .iter()
-                .flatten()
-                .filter_map(|b| me.scene.get_element(&b.id))
-                .find(|x| !x.is_deleted && x.is_text())
-                .and_then(|x| x.text())
-                .map(|t| t.text.clone())
-        };
-        let text = e
-            .text()
-            .map(|t| t.text.clone())
-            .or_else(|| e.frame_name().map(str::to_string))
-            .or_else(label)
-            .unwrap_or_default();
-        crate::agent_panel::BoardItem {
-            id: e.id.clone(),
-            kind: e.ty().as_str().to_string(),
-            text,
-        }
-    })
-    .collect()
 }

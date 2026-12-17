@@ -12,11 +12,8 @@ categories = ["text-editors"]
 # `devtools`: the FDL_SCRIPT driver for tools/harness (`cargo build --release
 # --features devtools`). Off in release builds: shipped apps cannot be scripted.
 [features]
-default = ["webgl"]
+default = []
 devtools = ["embed-xiaolai"]
-# `webgl`: in the browser, drawing with WebGL2 where WebGPU won't start. The web client is also built
-# without it (web/build-cloud.sh, `--no-default-features`), 0.45 MB smaller, for browsers with WebGPU.
-webgl = ["gpui_web/webgl"]
 # `embed-xiaolai`: the board's CJK font (14 MB) compiled in instead of fetched
 # when first needed (src/font_downloads.rs). On with `devtools`, so harness
 # screenshots never depend on the network; off in shipped builds.
@@ -31,7 +28,6 @@ exclude = ["vendor", "tools/vendor-sync"]
 default-members = [".", "crates/core", "crates/cli"]
 
 [dependencies]
-# Mermaid drawn by pele-rs only natively (below): the web client fetches crates/web-parts for it.
 fdl_core = { path = "crates/core", default-features = false }
 anyhow = "1.0.104"
 async-lock = "3.4"
@@ -68,13 +64,11 @@ icu_locale_core = "2.4.0"
 # platform; its frames are shown with GPUI's `Window::paint_pixels`.
 vello_cpu = { version = "=0.3.0", default-features = false, features = ["std", "u8_pipeline", "multithreading"] }
 
-# The web build (wasm32, a live demo for the site) runs single-threaded on stable.
+# Equations (src/editor/math.rs) and Mermaid (src/mermaid.rs, fdl_core::diagram).
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
-# Equations (src/editor/math.rs) and Mermaid (src/mermaid.rs, fdl_core::diagram): the web
-# client fetches each as a module of its own the first time a page has one (crates/web-parts).
 katex-rs = { version = "0.3", default-features = false }
 fdl_core = { path = "crates/core", features = ["mermaid"] }
-# Cloud sync watches synced folders.
+# GitHub sync watches synced folders.
 notify = { version = "9.0.0", default-features = false, features = ["macos_fsevent"] }
 
 [target.'cfg(not(any(target_family = "wasm", target_os = "android")))'.dependencies]
@@ -102,26 +96,6 @@ jni = "0.21"
 android-native-keyring-store = "=2.0.0"
 keyring-core = "=1.1.0"
 
-[target.'cfg(target_family = "wasm")'.dependencies]
-gpui_platform = { path = "vendor/zed/crates/gpui_platform", default-features = false }
-gpui_web = { path = "vendor/zed/crates/gpui_web", default-features = false }
-futures = "0.3"
-uuid = { version = "1.28.0", features = ["v4", "js"] }
-sys-locale = { version = "0.3.2", features = ["js"] }
-wasm-bindgen = "0.2"
-web-sys = { version = "0.3", features = ["Blob", "BlobPropertyBag", "Cache", "CacheStorage", "Document", "Element", "Headers", "History", "HtmlImageElement", "ImageData", "Location", "MediaQueryList", "MessageEvent", "Navigator", "OffscreenCanvas", "OffscreenCanvasRenderingContext2d", "Performance", "PopStateEvent", "Request", "RequestInit", "Response", "ResponseInit", "ServiceWorker", "ServiceWorkerContainer", "Storage", "TextMetrics", "Url", "UrlSearchParams", "Window", "Worker", "WorkerOptions", "WorkerType", "XmlHttpRequest"] }
-js-sys = "0.3"
-wasm-bindgen-futures = "0.4"
-
-# The status bar's colour follows the look (`gpui_ios::ios::set_status_bar_style`).
-[target.'cfg(target_os = "ios")'.dependencies]
-gpui_ios = { path = "vendor/zed/crates/gpui_ios" }
-futures = "0.3"
-# Font downloads without curl (src/url_session.rs).
-objc2 = "0.6"
-block2 = "0.6"
-objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "block2", "NSArray", "NSData", "NSDate", "NSDictionary", "NSEnumerator", "NSError", "NSObject", "NSString", "NSURL", "NSURLRequest", "NSURLResponse", "NSURLSession"] }
-
 [target.'cfg(target_os = "macos")'.dependencies]
 core-graphics = "0.24"
 core-foundation = "=0.10.0"
@@ -130,7 +104,6 @@ objc = "0.2"
 # editor::text::tests drives the macOS text system directly.
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 gpui_apple = { path = "vendor/zed/crates/gpui_apple", features = ["font-kit"] }
-# The web's text system (cosmic-text, no system fonts) for the formula fonts test (src/editor/math.rs).
 gpui_wgpu = { path = "vendor/zed/crates/gpui_wgpu" }
 
 # A window-less text system for the bundled emoji font test (src/editor/emoji.rs)
@@ -238,18 +211,6 @@ opt-level = 3
 codegen-units = 16
 incremental = false
 
-# The web client and demo (web/build.sh, build-cloud.sh): smallest, then wasm-opt -Oz. A phone downloads it
-# all before the first screen: "z" makes the editor 7.10 → 6.19 MB as brotli (the sync worker 1.28 → 1.17),
-# about 5 s less on Slow 4G, for ~70 ms more starting and no change seen in scrolling frame times (12-11).
-[profile.web]
-inherits = "release"
-opt-level = "z"
-lto = "fat"
-codegen-units = 1
-strip = "symbols"
-debug = false
-panic = "abort"
-
 # `objc`'s msg_send! checks `feature = "cargo-clippy"`, which rustc no longer
 # knows about.
 [workspace.lints.rust]
@@ -265,8 +226,7 @@ large_enum_variant = "allow"
 field_reassign_with_default = "allow"
 wrong_self_convention = "allow"
 unusual_byte_groupings = "allow"
-# clippy.toml lists std calls that panic in a browser; only the wasm32 build
-# denies them (core's lib.rs and main.rs), since natively web_time is std.
+# clippy.toml lists std calls that panic in a browser.
 disallowed_methods = "allow"
 
 [lints]
