@@ -231,18 +231,18 @@ mod tests {
             return;
         }
         #[cfg(target_os = "macos")]
-        let (platform, family): (Arc<dyn gpui::PlatformTextSystem>, &str) =
-            (Arc::new(gpui_apple::AppleTextSystem::new()), "Helvetica");
+        let (platform, family): (Arc<dyn gpui::PlatformTextSystem>, &str) = (
+            Arc::new(gpui_platform_apple::AppleTextSystem::new()),
+            "Helvetica",
+        );
         #[cfg(target_os = "windows")]
         let (platform, family): (Arc<dyn gpui::PlatformTextSystem>, &str) = (
-            Arc::new(gpui_windows::DirectWriteTextSystem::new().unwrap()),
+            Arc::new(gpui_platform_windows::DirectWriteTextSystem::new().unwrap()),
             "Segoe UI",
         );
         #[cfg(target_os = "linux")]
         let (platform, family): (Arc<dyn gpui::PlatformTextSystem>, &str) = (
-            Arc::new(gpui_wgpu::CosmicTextSystem::new_without_system_fonts(
-                "Inter",
-            )),
+            Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts("Inter")),
             "Inter",
         );
         let ts = Arc::new(gpui::TextSystem::new(platform));

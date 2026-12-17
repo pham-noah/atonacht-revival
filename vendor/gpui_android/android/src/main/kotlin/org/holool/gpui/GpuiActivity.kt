@@ -55,11 +55,11 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
     private var configDirty = false
     private var lastSnapshot = ""
     private var backCallback: OnBackInvokedCallback? = null
-    // the window isn't drawn (the system splash stays) until GPUI's first frame, at most 2 s.
+    // quiet.md: the window isn't drawn (the system splash stays) until GPUI's first frame, at most 2 s.
     private var firstFrame = false
     private val shownAt = android.os.SystemClock.uptimeMillis()
     private val ime get() = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-    // links from ACTION_VIEW intents (the launch's, then onNewIntent's), kept until GPUI has started.
+    // quiet.md: links from ACTION_VIEW intents (the launch's, then onNewIntent's), kept until GPUI has started.
     private val pendingUrls = mutableListOf<String>()
     private fun takeUrl(i: Intent?) { if (i?.action == Intent.ACTION_VIEW) i.dataString?.let { pendingUrls += it } }
     private fun deliverUrls() { if (!started) return; val urls = pendingUrls.toList(); pendingUrls.clear(); urls.forEach { GpuiNative.openUrl(it) }; if (urls.isNotEmpty()) wake() }
@@ -136,7 +136,7 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
     /** Thread-safe wakeup; schedules one vsync rather than polling when idle. */
     fun wake(){if(Looper.myLooper()!=Looper.getMainLooper()){ui.post{wake()};return};if(!scheduled&&started&&surfaceLive&&resumed){scheduled=true;Choreographer.getInstance().postFrameCallback(this)}}
     override fun doFrame(frameTimeNanos:Long){scheduled=false;if(!started||!surfaceLive||!resumed)return;GpuiNative.frame();firstFrame=true;refreshInput()}
-    // the system's light/dark, the status and navigation bars' icons, haptics, the language, font scale.
+    // quiet.md: the system's light/dark, the status and navigation bars' icons, haptics, the language, font scale.
     private fun isNight()=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
     override fun onConfigurationChanged(config:Configuration){super.onConfigurationChanged(config);if(started){GpuiNative.appearance(isNight());GpuiNative.resize(view.width.coerceAtLeast(1),view.height.coerceAtLeast(1),resources.displayMetrics.density)};wake()}
     open fun languageTag():String=resources.configuration.locales[0].toLanguageTag()
@@ -159,14 +159,15 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
     // quiet.md: Back at the top goes to the background (Android 12+'s way for a launcher's activity), the app kept.
     private fun routeBack(){if(ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime())==true){hideKeyboard()}else if(started&&appHandlesBack){GpuiNative.back()}else toBackground()}
     fun toBackground(){runOnUiThread{moveTaskToBack(true)}}
-    // GPUI's prompt_for_paths / prompt_for_new_path through the system's document picker (Storage Access
-    // Framework). The app reads and writes paths: a picked document (a folder, recursively) is copied into the cache;
-    // a save target is a file in the cache whose every finished write is copied to the chosen document.
+    // quiet.md: GPUI's prompt_for_paths / prompt_for_new_path through the system's document picker (Storage Access
+    // Framework). The app reads and writes paths: a picked document is copied into the cache, a folder (recursively) into
+    // the app's files; a save target is a file in the cache whose every finished write is copied to the chosen document.
     private var saveName="Untitled"
     private val watching=mutableListOf<FileObserver>()
     // `types`: the extensions asked for, comma-separated (empty: any file); their MIME types narrow the picker
     fun pickFiles(folder:Boolean,multiple:Boolean,types:String){ui.post{
-        File(cacheDir,"picked").listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>86_400_000}?.forEach{it.deleteRecursively()}
+        // (a day-old pick of files goes; a picked folder never: it may be one of the app's folders, #740)
+        File(cacheDir,"picked").listFiles()?.filter{System.currentTimeMillis()-it.lastModified()>86_400_000&&it.listFiles()?.none{c->c.isDirectory}!=false}?.forEach{it.deleteRecursively()}
         val mimes=types.split(',').filter{it.isNotBlank()}.mapNotNull{MimeTypeMap.getSingleton().getMimeTypeFromExtension(it.trim().lowercase())}.distinct()
         val intent=if(folder)Intent(Intent.ACTION_OPEN_DOCUMENT_TREE) else Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,multiple)
             .apply{when{mimes.isEmpty()->setType("*/*");mimes.size==1->setType(mimes[0]);mimes.all{it.startsWith("image/")}->{setType("image/*");putExtra(Intent.EXTRA_MIME_TYPES,mimes.toTypedArray())};else->{setType("*/*");putExtra(Intent.EXTRA_MIME_TYPES,mimes.toTypedArray())}}}
@@ -190,7 +191,9 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
         }
         val uris=data.clipData?.let{c->(0 until c.itemCount).map{c.getItemAt(it).uri}}?:listOf(data.data!!)
         Thread{
-            val dir=File(cacheDir,"picked/"+System.nanoTime()).apply{mkdirs()}
+            // quiet.md: a picked folder is copied where the system doesn't clear (#740: added to the sidebar from the
+            // cache, it went with the edits made in it); picked files stay in the cache, read once and imported.
+            val dir=File(if(request==PICK_TREE)filesDir else cacheDir,"picked/"+System.nanoTime()).apply{mkdirs()}
             val paths=uris.mapNotNull{u->runCatching{if(request==PICK_TREE)copyTree(u,dir) else copyDocument(u,dir)}.onFailure{android.util.Log.w("GPUI","picker copy: $it")}.getOrNull()}
             ui.post{GpuiNative.picked(false,paths.joinToString("\n"));wake()}
         }.start()
@@ -229,7 +232,7 @@ open class GpuiActivity : Activity(), Choreographer.FrameCallback {
         observer.startWatching();watching.add(observer)
         ui.postDelayed({observer.stopWatching();watching.remove(observer)},600_000)
     }
-    /** a file the app hands to the system (`open_with_system`); an app shares it with a FileProvider (QuietActivity). */
+    /** quiet.md: a file the app hands to the system (`open_with_system`); an app shares it with a FileProvider (QuietActivity). */
     open fun openWithSystem(path:String){}
     fun setWindowTitle(title:String){setTitle(title)}
     fun openUrl(url:String){ui.post{runCatching{startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url)))}}}
@@ -253,7 +256,7 @@ internal class GpuiView(private val host:GpuiActivity):SurfaceView(host),Surface
         out.inputType=InputType.TYPE_CLASS_TEXT
         if(config.optString("action") in listOf("Enter","Unspecified",""))out.inputType=out.inputType or InputType.TYPE_TEXT_FLAG_MULTI_LINE
         if(config.optBoolean("autocorrect"))out.inputType=out.inputType or InputType.TYPE_TEXT_FLAG_AUTO_CORRECT
-        // never TYPE_TEXT_FLAG_NO_SUGGESTIONS: several Chinese, Japanese and Korean input methods take it as a
+        // quiet.md: never TYPE_TEXT_FLAG_NO_SUGGESTIONS: several Chinese, Japanese and Korean input methods take it as a
         // field without composition and type raw letters. Suggestions off asks for nothing.
         out.inputType=out.inputType or when(config.optString("capitalize")){"Words"->InputType.TYPE_TEXT_FLAG_CAP_WORDS;"Sentences"->InputType.TYPE_TEXT_FLAG_CAP_SENTENCES;"Characters"->InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS;else->0}
         // quiet.md: a digits-only field (a sign-in code) gets the number keyboard
@@ -274,18 +277,11 @@ internal class GpuiView(private val host:GpuiActivity):SurfaceView(host),Surface
         ime.updateSelection(this,selection.optInt("start"),selection.optInt("end"),marked?.optInt("start")?:-1,marked?.optInt("end")?:-1)
         connection?.update(next)
         if(previous.optBoolean("enabled")!=next.optBoolean("enabled")&&next.optBoolean("enabled")){ime.restartInput(this);host.showKeyboard()}
-        else {host.refreshInput()}
     }
     fun snapshotValue():JSONObject=snapshot
     fun edit(command:JSONObject):Boolean {val result=GpuiNative.edit(command.toString());host.refreshInput();host.wake();return result}
     override fun onTouchEvent(event:MotionEvent):Boolean {
         requestFocus()
-        // quiet.md (revival): show the soft keyboard on the gesture itself. The snapshot->showKeyboard
-        // path (enabled flip) never fired from here: enabling is already true when a touch lands, so
-        // no flip occurs, and SHOW_FORCED alone can't attach while the view has no window focus.
-        // A DOWN is a user gesture -- the one moment Android accepts the show -- and requestFocus()
-        // above has just run, so the IME has a focused editor to attach to.
-        if(event.actionMasked==MotionEvent.ACTION_DOWN&&snapshot.optBoolean("enabled"))host.showKeyboard()
         val action=event.actionMasked
         if(action==MotionEvent.ACTION_CANCEL){GpuiNative.touch(3,0,0f,0f,0f)}
         else if(action==MotionEvent.ACTION_MOVE){for(i in 0 until event.pointerCount)GpuiNative.touch(2,event.getPointerId(i),event.getX(i),event.getY(i),event.getPressure(i))}

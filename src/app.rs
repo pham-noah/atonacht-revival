@@ -5324,31 +5324,36 @@ struct SaveSafetyQa(Vec<(WindowHandle<Workspace>, String)>);
 impl Global for SaveSafetyQa {}
 
 #[cfg(feature = "devtools")]
-pub(crate) fn check_save_safety(phase: &str, cx: &mut App) {
+pub(crate) async fn check_save_safety(phase: &str, cx: &mut AsyncApp) {
     use crate::model::{Document, RichText};
     let doc = |title: &str| Document {
         title: RichText::plain(title),
         ..Default::default()
     };
     if phase == "setup" {
-        let mut store = cx.global::<SharedStore>().clone();
+        let mut store = cx.update(|cx| cx.global::<SharedStore>().clone());
         let mut windows = vec![];
         for name in ["A", "B", "C"] {
             let id = store.create_from(&doc(name)).unwrap();
             let open_id = id.clone();
             let handle = cx
-                .open_window(
-                    crate::devtools::parked(
-                        WindowOptions {
-                            focus: false,
-                            ..Default::default()
+                .update(|cx| {
+                    cx.open_window(
+                        crate::devtools::parked(
+                            WindowOptions {
+                                focus: false,
+                                ..Default::default()
+                            },
+                            cx,
+                        ),
+                        |window, cx| {
+                            cx.new(|cx| {
+                                Workspace::new_document_window(Some(open_id), None, window, cx)
+                            })
                         },
-                        cx,
-                    ),
-                    |window, cx| {
-                        cx.new(|cx| Workspace::new_document_window(Some(open_id), None, window, cx))
-                    },
-                )
+                    )
+                })
+                .await
                 .unwrap();
             handle
                 .update(cx, |ws, _, cx| {
@@ -5370,80 +5375,99 @@ pub(crate) fn check_save_safety(phase: &str, cx: &mut App) {
             }
             windows.push((handle, id));
         }
-        quit(cx);
-        for (handle, _) in &windows[..2] {
-            handle
-                .update(cx, |ws, _, _| {
-                    assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)))
-                })
-                .unwrap();
-        }
-        assert_eq!(store.load(&windows[2].1).unwrap().title.text, "local-C");
-        windows[0]
-            .0
-            .update(cx, |ws, window, cx| {
-                ws.resolve_save_failed(true, window, cx);
-                assert!(ws.unsaved);
-                ws.confirm = None;
-                ws.resolve_save_failed(false, window, cx);
-                assert!(!ws.unsaved);
-                assert_eq!(
-                    ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
-                    "disk-A"
-                );
-            })
-            .unwrap();
-        cx.set_global(SaveSafetyQa(windows));
-        eprintln!(
-            "save-safety: all windows checked; successful sibling saved; retry and reload checked"
-        );
+        cx.update(|cx| check_save_safety_setup(windows, store, cx));
     } else {
-        let windows = cx.global::<SaveSafetyQa>().0.clone();
-        windows[1]
-            .0
-            .update(cx, |ws, window, cx| {
-                assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)));
-                ws.after_save = None;
-                ws.save_failed_copy(window, cx);
-                assert!(!ws.unsaved);
-                assert_eq!(
-                    ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
-                    "disk-B"
-                );
-                assert!(
-                    ws.store
-                        .list()
-                        .iter()
-                        .any(|e| e.title.starts_with("local-B"))
-                );
+        cx.update(check_save_safety_after);
+    }
+}
+
+#[cfg(feature = "devtools")]
+fn check_save_safety_setup(
+    windows: Vec<(WindowHandle<Workspace>, String)>,
+    store: SharedStore,
+    cx: &mut App,
+) {
+    quit(cx);
+    for (handle, _) in &windows[..2] {
+        handle
+            .update(cx, |ws, _, _| {
+                assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)))
             })
             .unwrap();
-        windows[0]
-            .0
-            .update(cx, |ws, _, cx| {
-                ws.editor.as_ref().unwrap().update(cx, |e, cx| {
-                    e.receive_document(&crate::editor::core::Core::new(doc("after-reload")), cx)
-                });
-                ws.unsaved = true;
-                assert!(ws.flush(cx));
-                assert_eq!(
-                    ws.store
-                        .load(ws.current.as_ref().unwrap())
-                        .unwrap()
-                        .title
-                        .text,
-                    "after-reload"
-                );
-            })
+    }
+    assert_eq!(store.load(&windows[2].1).unwrap().title.text, "local-C");
+    windows[0]
+        .0
+        .update(cx, |ws, window, cx| {
+            ws.resolve_save_failed(true, window, cx);
+            assert!(ws.unsaved);
+            ws.confirm = None;
+            ws.resolve_save_failed(false, window, cx);
+            assert!(!ws.unsaved);
+            assert_eq!(
+                ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
+                "disk-A"
+            );
+        })
+        .unwrap();
+    cx.set_global(SaveSafetyQa(windows));
+    eprintln!(
+        "save-safety: all windows checked; successful sibling saved; retry and reload checked"
+    );
+}
+
+#[cfg(feature = "devtools")]
+fn check_save_safety_after(cx: &mut App) {
+    use crate::model::{Document, RichText};
+    let doc = |title: &str| Document {
+        title: RichText::plain(title),
+        ..Default::default()
+    };
+    let windows = cx.global::<SaveSafetyQa>().0.clone();
+    windows[1]
+        .0
+        .update(cx, |ws, window, cx| {
+            assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)));
+            ws.after_save = None;
+            ws.save_failed_copy(window, cx);
+            assert!(!ws.unsaved);
+            assert_eq!(
+                ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
+                "disk-B"
+            );
+            assert!(
+                ws.store
+                    .list()
+                    .iter()
+                    .any(|e| e.title.starts_with("local-B"))
+            );
+        })
+        .unwrap();
+    windows[0]
+        .0
+        .update(cx, |ws, _, cx| {
+            ws.editor.as_ref().unwrap().update(cx, |e, cx| {
+                e.receive_document(&crate::editor::core::Core::new(doc("after-reload")), cx)
+            });
+            ws.unsaved = true;
+            assert!(ws.flush(cx));
+            assert_eq!(
+                ws.store
+                    .load(ws.current.as_ref().unwrap())
+                    .unwrap()
+                    .title
+                    .text,
+                "after-reload"
+            );
+        })
+        .unwrap();
+    eprintln!(
+        "save-safety: PASS; remaining conflict blocked quit; copy preserved; edit after reload saved cleanly"
+    );
+    for (handle, _) in windows {
+        handle
+            .update(cx, |_, window, _| window.remove_window())
             .unwrap();
-        eprintln!(
-            "save-safety: PASS; remaining conflict blocked quit; copy preserved; edit after reload saved cleanly"
-        );
-        for (handle, _) in windows {
-            handle
-                .update(cx, |_, window, _| window.remove_window())
-                .unwrap();
-        }
     }
 }
 

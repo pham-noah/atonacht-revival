@@ -267,7 +267,7 @@ mod tests {
     #[core::prelude::v1::test]
     fn rtl_titles_keep_their_word_order() {
         use gpui::{FontRun, PlatformTextSystem};
-        let fonts = gpui_apple::AppleTextSystem::new();
+        let fonts = gpui_platform_apple::AppleTextSystem::new();
         let mut bad = vec![];
         for family in [".SystemUIFont", "PingFang SC", "Menlo"] {
             let font_id = fonts.font_id(&gpui::font(family)).unwrap();
@@ -342,9 +342,8 @@ mod tests {
     fn trailing_spaces_hang_without_pulling_last_word() {
         use gpui::PlatformTextSystem;
         use std::{borrow::Cow, sync::Arc};
-        let platform = Arc::new(gpui_wgpu::CosmicTextSystem::new_without_system_fonts(
-            "Inter",
-        ));
+        let platform =
+            Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts("Inter"));
         let ts = gpui::WindowTextSystem::new(Arc::new(gpui::TextSystem::new(platform)));
         ts.add_fonts(vec![Cow::Borrowed(include_bytes!(
             "../../assets/fonts/test/Inter-Regular.ttf"
