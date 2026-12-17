@@ -772,16 +772,15 @@ impl Editor {
                 self.changed_preserving_viewport(window, cx);
                 self.hold_long_table(table);
             }
-            Drag::Move {
-                started: true,
-                drop,
-                ..
-            } => {
+            Drag::Move { table, cols, started: true, drop, .. } => {
                 self.toolbar_hidden = false;
                 if let Some(d) = drop
                     && self.core.table_move_selected(d.to)
                 {
-                    self.changed(window, cx);
+                    self.changed_preserving_viewport(window, cx);
+                    if cols {
+                        self.hold_long_table(table);
+                    }
                 }
             }
             Drag::Fill { to: Some(to), .. } => {
