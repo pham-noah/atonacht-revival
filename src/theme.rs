@@ -1033,16 +1033,9 @@ pub const SIDEBAR_MIN_CONTENT: f32 = 540.0;
 // The web demo is framed as a macOS window, its traffic lights drawn by the page; the web client
 // (app.quiet.md) fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
 // none, so there its controls sit at the left as on Windows.
-/// Whether the window has traffic lights at its top left (macOS, and the web demo's drawn ones).
+/// Whether the window has traffic lights at its top left (macOS).
 pub fn traffic_lights() -> bool {
     cfg!(target_os = "macos")
-        || (cfg!(target_family = "wasm") && !crate::cloud::web_client() && !embedded())
-}
-fn embedded() -> bool {
-    #[cfg(target_family = "wasm")]
-    return crate::web::embedded();
-    #[cfg(not(target_family = "wasm"))]
-    return false;
 }
 pub fn traffic_lights_w() -> f32 {
     if traffic_lights() { 92.0 } else { 12.0 }

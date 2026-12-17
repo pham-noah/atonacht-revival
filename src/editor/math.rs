@@ -265,9 +265,6 @@ fn render_html(src: &str, display: bool) -> Result<Option<String>, Loading> {
 
 fn katex_out(src: &str, display: bool, mathml: bool) -> Result<Option<String>, Loading> {
     let expr = format!("\\displaystyle {}", src.trim());
-    #[cfg(target_family = "wasm")]
-    return crate::web_parts::katex(&expr, display, mathml).ok_or(Loading);
-    #[cfg(not(target_family = "wasm"))]
     {
         let mut settings = katex::types::Settings::default();
         settings.display_mode = display;
@@ -289,9 +286,6 @@ fn katex_out(src: &str, display: bool, mathml: bool) -> Result<Option<String>, L
 
 /// Changes when KaTeX's module comes in on the web: rows with equations lay out again.
 pub fn generation() -> u64 {
-    #[cfg(target_family = "wasm")]
-    return crate::web_parts::generation();
-    #[cfg(not(target_family = "wasm"))]
     0
 }
 
@@ -1567,21 +1561,23 @@ mod tests {
     }
 }
 
-/// The web's text system: cosmic-text with only the page's fonts (web/fonts) and KaTeX's, no
+/// A windowless text system: cosmic-text with only the bundled test fonts and KaTeX's, no
 /// system ones. The guide's 常用写法 (matrix and cases brackets: KaTeX_Size1–4, which have no
 /// 'm') panicked there and froze the page (docs/testing/web-e2e-cases.md C5b).
 #[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
 mod web_font_tests {
     #[core::prelude::v1::test]
-    fn guide_formulas_lay_out_in_the_web_fonts() {
+    fn guide_formulas_lay_out_in_the_bundled_fonts() {
         use std::borrow::Cow;
         let platform = std::sync::Arc::new(gpui_wgpu::CosmicTextSystem::new_without_system_fonts(
             "Inter",
         ));
         let ts = gpui::WindowTextSystem::new(std::sync::Arc::new(gpui::TextSystem::new(platform)));
         let mut fonts: Vec<Cow<'static, [u8]>> = vec![
-            Cow::Borrowed(include_bytes!("../../web/fonts/Inter-Regular.ttf")),
-            Cow::Borrowed(include_bytes!("../../web/fonts/JetBrainsMono-Regular.ttf")),
+            Cow::Borrowed(include_bytes!("../../assets/fonts/test/Inter-Regular.ttf")),
+            Cow::Borrowed(include_bytes!(
+                "../../assets/fonts/test/JetBrainsMono-Regular.ttf"
+            )),
         ];
         fonts.extend(
             crate::assets::all()

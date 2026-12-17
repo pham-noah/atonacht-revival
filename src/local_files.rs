@@ -159,32 +159,6 @@ impl Workspace {
         if let Some(kind) = url.strip_prefix(crate::home_shortcuts::PREFIX) {
             return self.home_shortcut(kind, window, cx);
         }
-        // End-to-end encryption's pairing codes (cloud-e2ee.md §6.3), scanned in the app (`cloud::scan_pair`) or
-        // by the system camera: another device's `pair?` to join it; a browser's `allow?p=<pairing>` to let it in
-        // (only if this account has it asking; the four digits still compared). Phones only: a computer scans nothing.
-        #[cfg(mobile)]
-        if let Some(rest) = url.get(10..).filter(|_| {
-            url.get(..10).is_some_and(|p| {
-                p.eq_ignore_ascii_case("atonacht://") || p.eq_ignore_ascii_case("quietmd://")
-            })
-        }) {
-            let act = if rest.starts_with("pair?") {
-                Some(crate::cloud::E2eeAct::JoinQr(url.to_string()))
-            } else if let Some(q) = rest.strip_prefix("allow?") {
-                q.split('&')
-                    .find_map(|kv| kv.strip_prefix("p="))
-                    .filter(|id| !id.is_empty())
-                    .map(|id| crate::cloud::E2eeAct::Allow(id.to_string()))
-            } else {
-                None
-            };
-            if let Some(act) = act {
-                // Settings › Sync is where the pairing's four digits show (its notices).
-                self.open_settings(crate::settings::Page::Sync, cx);
-                crate::cloud::Cloud::e2ee(act, cx);
-                return cx.notify();
-            }
-        }
         let missing = |w: &mut Self, msg: &str, cx: &mut Context<Self>| {
             w.show_toast_kind(ToastKind::Error, msg, cx);
             cx.notify();
@@ -313,20 +287,8 @@ impl Workspace {
             }
             Ok(Target::Trash) => self.show_view(crate::app::View::Trash, cx),
             // A connection link (a QR code scanned): Settings › Sync asks before connecting.
-            Ok(Target::Sync { connect }) => {
-                if let Some(link) = connect {
-                    crate::cloud::Cloud::offer(&link, cx)
-                }
-                // A phone signed out asks on its sign-in screen; signed in (or on a computer), on 设置 › 同步.
-                let signed_in = matches!(
-                    crate::cloud::Cloud::status(cx).account,
-                    fdl_core::remote::cloud::status::AccountState::SignedIn { .. }
-                );
-                if !crate::cloud::sync_first() || signed_in {
-                    self.open_settings(crate::settings::Page::Sync, cx)
-                }
-            }
-            // The system brought the app forward to hand it over: that was all.
+            Ok(Target::Sync { connect: _ }) => self.open_settings(crate::settings::Page::Sync, cx),
+
             Ok(Target::App) => {}
         }
     }

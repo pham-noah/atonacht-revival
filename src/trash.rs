@@ -959,7 +959,6 @@ impl Workspace {
             } => self.allow_app_link(&url, &scheme, always, cx),
             Confirm::ClearHistory(..) => self.clear_history(cx),
             Confirm::RestoreFolder => self.restore_folder(window, cx),
-            Confirm::Space(_) => {}
             Confirm::Convert { .. } => {}
             Confirm::Rollback(v) => crate::update::rollback(v, cx),
             Confirm::RemoveUnused(root, files) => self.remove_unused_assets(root, files, cx),
@@ -974,9 +973,6 @@ impl Workspace {
             Confirm::SaveFailed => self.resolve_save_failed(true, window, cx),
             Confirm::Migrate(_) => self.migrate_library(window, cx),
             Confirm::RemoveFromCloud(key, _) => self.remove_from_cloud(&key, cx),
-            Confirm::ClearBrowser(_) => crate::cloud::Cloud::sign_in(cx),
-            Confirm::DeleteAccount(_) => crate::cloud::Cloud::delete_account(cx),
-            Confirm::RotateKey => crate::cloud::Cloud::rotate_key(cx),
             Confirm::Import { what, target } => self.import_dropped(what, target, window, cx),
             Confirm::AddFolder(ask) => self.add_asked_folder(ask, window, cx),
             Confirm::NewFolder(f) => {
@@ -1179,7 +1175,6 @@ impl Workspace {
                 crate::settings::tr("清空", "Empty"),
                 true,
             ),
-            Confirm::Space(a) => { let (t, b, ok, danger) = a.text(); (t, b, Box::leak(ok.into_boxed_str()) as &str, danger) }
             Confirm::RestoreFolder => (
                 crate::settings::tr("恢复到此版本？", "Restore this version?").to_string(),
                 crate::settings::tr("文件夹的文件将回到那个版本时的样子；后来新建的文件保留。", "The folder's files go back to how they were then; files made since stay.").to_string(),
@@ -1257,51 +1252,11 @@ impl Workspace {
                 crate::settings::tr("移除", "Remove"),
                 false,
             ),
-            Confirm::RemoveFromCloud(_, name) if crate::cloud::web_client() => (
-                crate::localized_format!("从云端删除「{}」？", "Remove “{}” from the cloud?", name),
-                crate::settings::tr("云端的这个文件夹会删除，所有设备都不再同步它，这个浏览器里的副本也会移除；其他设备上已有的文件会保留。30 天内可以在 设置 › 同步 里找回。", "The folder is removed from the cloud and stops syncing on all your devices; the copy in this browser goes too, and files already on your other devices stay. You can restore it in Settings › Sync for 30 days.").to_string(),
-                crate::settings::tr("从云端删除", "Remove from Cloud"),
-                true,
-            ),
-            Confirm::RemoveFromCloud(_, name) if crate::cloud::sync_first() => (
-                crate::localized_format!("从云端删除「{}」？", "Remove “{}” from the cloud?", name),
-                crate::settings::tr("云端的这个文件夹会删除，所有设备都不再同步它，这台设备上的副本也会移除；其他设备上已有的文件会保留。30 天内可以在 设置 › 同步 里找回。", "The folder is removed from the cloud and stops syncing on all your devices; the copy on this device goes too, and files already on your other devices stay. You can restore it in Settings › Sync for 30 days.").to_string(),
-                crate::settings::tr("从云端删除", "Remove from Cloud"),
-                true,
-            ),
             Confirm::RemoveFromCloud(_, name) => (
-                crate::localized_format!("从云端删除「{}」？", "Remove “{}” from the cloud?", name),
-                crate::settings::tr("云端的这个文件夹会删除，别的电脑不再收到它的改动；这台电脑上的文件都会保留。30 天内可以在 设置 › 同步 里找回。", "The folder is removed from the cloud and your other computers stop getting its changes; the files on this computer stay. You can restore it in Settings › Sync for 30 days.").to_string(),
-                crate::settings::tr("从云端删除", "Remove from Cloud"),
+                crate::localized_format!("从侧栏移除「{}」？", "Remove “{}” from the sidebar?", name),
+                crate::settings::tr("只是从侧栏去掉，文件夹里的文件不会删除。以后重新打开这个文件夹，置顶、历史版本和回收站都还在。", "It only leaves the sidebar; nothing in the folder is deleted. Open the folder again later and its pins, history and Trash are still there.").to_string(),
+                crate::settings::tr("从侧栏移除", "Remove from Sidebar"),
                 true,
-            ),
-            Confirm::ClearBrowser(files) => {
-                let names = files.iter().take(3).cloned().collect::<Vec<_>>().join(crate::settings::tr("、", ", "));
-                let which = if files.len() > 3 { crate::localized_format!("{} 等 {} 个文件", "{} and others, {} files in all", names, files.len()) } else { names };
-                (
-                    crate::settings::tr("登录已失效", "You’ve been signed out").to_string(),
-                    crate::localized_format!("这个浏览器里有改动还没上传到云端：{}。重新登录会接着上传；也可以先下载这些文件，再清除这个浏览器里的副本。", "Some changes in this browser haven’t reached the cloud: {}. Sign in again to upload them, or download these files and then clear this browser’s copies.", which),
-                    crate::settings::tr("重新登录", "Sign in again"),
-                    false,
-                )
-            }
-            Confirm::DeleteAccount(email) if crate::cloud::sync_first() => (
-                crate::settings::tr("注销账号？", "Delete your account?").to_string(),
-                crate::localized_format!("{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回；用 Apple 登录的，也会解除对 Atonacht 的授权。这台设备上的文件仍在「文件」App 里。", "The account {} and every folder and version in the cloud are deleted right away and can’t be restored; if you signed in with Apple, Atonacht’s access is revoked too. Files on this device stay in the Files app.", email),
-                crate::settings::tr("注销账号", "Delete Account"),
-                true,
-            ),
-            Confirm::DeleteAccount(email) => (
-                crate::settings::tr("注销账号？", "Delete your account?").to_string(),
-                crate::localized_format!("{} 的账号和云端的所有文件夹、历史版本会立即删除，无法找回。这台电脑上的文件夹和文件都会保留。", "The account {} and every folder and version in the cloud are deleted right away and can’t be restored. Folders and files on this computer stay.", email),
-                crate::settings::tr("注销账号", "Delete Account"),
-                true,
-            ),
-            Confirm::RotateKey => (
-                crate::settings::tr("更换服务器密钥？", "Change the server key?").to_string(),
-                crate::settings::tr("旧的连接链接会立即失效，已经连接的设备不受影响。新的链接只显示一次。", "The old connection link stops working at once; devices already connected stay connected. The new link is shown only once.").to_string(),
-                crate::settings::tr("更换密钥", "Change Key"),
-                false,
             ),
             Confirm::Convert { markdown, losses, .. } => (
                 if *markdown { crate::settings::tr("转换为 Markdown？", "Convert to Markdown?") } else { crate::settings::tr("转换为 Atonacht 文档？", "Convert to a Atonacht document?") }.to_string(),
@@ -1336,8 +1291,7 @@ impl Workspace {
             }
             Confirm::NewFolder(_) => (
                 crate::settings::tr("新建文件夹", "New Folder").to_string(),
-                if matches!(crate::cloud::Cloud::status(cx).account, fdl_core::remote::cloud::status::AccountState::SignedIn { .. }) { crate::settings::tr("文件夹在云端，登录这个账号的设备都会同步它。", "The folder is in the cloud; every device signed in to this account syncs it.") }
-                else { crate::settings::tr("文件夹只保存在这个浏览器里。", "The folder is kept in this browser only.") }.to_string(),
+                crate::settings::tr("文件夹保存在这台设备上。", "The folder is kept on this device.").to_string(),
                 crate::settings::text("新建"),
                 false,
             ),
@@ -1414,10 +1368,7 @@ impl Workspace {
             .w(px({
                 let w: f32 = if matches!(
                     c,
-                    Confirm::SaveFailed
-                        | Confirm::Migrate(_)
-                        | Confirm::ClearBrowser(_)
-                        | Confirm::LibraryFailed { .. }
+                    Confirm::SaveFailed | Confirm::Migrate(_) | Confirm::LibraryFailed { .. }
                 ) {
                     520.
                 } else {
@@ -1477,24 +1428,6 @@ impl Workspace {
                                 w.dismiss_confirm(cx);
                             })),
                     )
-                    .when(matches!(c, Confirm::ClearBrowser(_)), |d| {
-                        d.child(
-                            Button::outline("confirm-download")
-                                .label(crate::settings::tr("下载这些文件", "Download these files"))
-                                .on_click(cx.listener(|_, _, _, cx| {
-                                    crate::cloud::Cloud::export_unsynced(cx)
-                                })),
-                        )
-                        .child(
-                            Button::destructive("confirm-clear")
-                                .label(crate::settings::tr("清除", "Clear"))
-                                .on_click(cx.listener(|w, _, _, cx| {
-                                    w.confirm = None;
-                                    crate::cloud::Cloud::forget_browser(cx);
-                                    cx.notify();
-                                })),
-                        )
-                    })
                     .when_some(
                         match c {
                             Confirm::RunFile(p) if crate::local_folders::can_reveal() => {

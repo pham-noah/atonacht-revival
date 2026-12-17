@@ -122,7 +122,6 @@ pub fn bind_keys(cx: &mut App) {
     #[cfg(target_family = "wasm")]
     {
         web::listen(cx);
-        crate::web_parts::init(cx);
     }
     if crate::shortcuts::mac() {
         cx.bind_keys([KeyBinding::new("cmd-up", GoUp, None)]);

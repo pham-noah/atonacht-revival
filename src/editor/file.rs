@@ -449,11 +449,6 @@ mod shell_thumb {
 
 /// Opens the file in Quick Look (scripted runs only log it).
 pub fn quick_look(p: &Path) {
-    // The web build: the browser shows it in a tab of its own (PDFs in its viewer).
-    #[cfg(target_family = "wasm")]
-    if !crate::devtools::scripted() {
-        return crate::web::show_file(p, None);
-    }
     if crate::devtools::scripted() || cfg!(target_family = "wasm") {
         eprintln!("quicklook {}", p.display());
         return;
@@ -1168,11 +1163,6 @@ impl Editor {
                 cx,
             );
         };
-        // The web build: the browser saves it (to its downloads, or where it asks).
-        #[cfg(target_family = "wasm")]
-        if !crate::devtools::scripted() {
-            return crate::web::show_file(&src, Some(&f.name));
-        }
         let picked = crate::devtools::take_pick().and_then(|p| p.into_iter().next());
         let dir = dirs::download_dir()
             .or_else(dirs::home_dir)

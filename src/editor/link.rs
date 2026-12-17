@@ -1334,7 +1334,7 @@ impl Editor {
                             }),
                         ),
                 ),
-                Tool::Turn | Tool::Color | Tool::More | Tool::Ask | Tool::Rule => {}
+                Tool::Turn | Tool::Color | Tool::More | Tool::Rule => {}
             }
         }
         Popover::new("tb-more-menu")

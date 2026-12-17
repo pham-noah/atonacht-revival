@@ -1,5 +1,5 @@
 use super::*;
-use crate::remote::cloud::object::{encode_tree, object_sha};
+use crate::object::{encode_tree, object_sha};
 
 struct Dir(crate::vfs::TestDir);
 impl Dir {
@@ -26,7 +26,7 @@ impl Dir {
 impl Objects {
     fn files_at(&self, commit: &str) -> Vec<String> {
         let mut out = vec![];
-        crate::remote::cloud::object::walk(
+        crate::object::walk(
             &self.commit(commit).unwrap().tree,
             "",
             &|s: &str| {
