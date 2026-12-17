@@ -721,75 +721,6 @@ mod win {
 
 // ---- macOS: the system's crash reports ----
 
-/// The system's reports of this app's crashes not read yet, as records (none for a pid a panic
-/// record already covers). Only Quiet's own bundle, on macOS (not the iOS simulator's).
-#[cfg(target_os = "macos")]
-fn import_ips() {
-    let from = fdl_core::app_dirs::env_var_os("CRASH_IPS_DIR")
-        .map(PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|h| h.join("Library/Logs/DiagnosticReports")));
-    let Some(from) = from else { return };
-    let Ok(list) = std::fs::read_dir(&from) else {
-        return;
-    };
-    let mine = dir();
-    let have: Vec<String> = std::fs::read_dir(&mine)
-        .map(|d| {
-            d.flatten()
-                .map(|e| e.file_name().to_string_lossy().into_owned())
-                .collect()
-        })
-        .unwrap_or_default();
-    let panicked_pids: Vec<String> = have
-        .iter()
-        .filter(|n| n.contains("-panic"))
-        .filter_map(|n| n.split('-').nth(1).map(str::to_string))
-        .collect();
-    let month = fdl_core::time::now().saturating_sub(30 * 86400);
-    for e in list.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if !(name.starts_with("atonacht") || name.starts_with("quiet_md"))
-            || !name.ends_with(".ips")
-        {
-            continue;
-        }
-        if e.metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .is_some_and(|d| d.as_secs() < month)
-        {
-            continue;
-        }
-        let Ok(text) = std::fs::read_to_string(e.path()) else {
-            continue;
-        };
-        let Some(r) = from_ips(&text) else { continue };
-        let incident = r
-            .get("rid")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        if have.iter().any(|h| h.contains(&incident)) {
-            continue;
-        }
-        if r.get("pid")
-            .and_then(Value::as_u64)
-            .is_some_and(|p| panicked_pids.contains(&p.to_string()))
-        {
-            continue;
-        }
-        save(
-            &mine.join(format!(
-                "{}-{}-ips-{incident}.json",
-                fdl_core::time::now(),
-                r.get("pid").and_then(Value::as_u64).unwrap_or(0)
-            )),
-            &Value::Object(r),
-        );
-    }
-}
-
 #[cfg(target_os = "macos")]
 /// One `.ips` (a JSON header line, then the report) as a record; None when it is not Quiet's.
 pub(crate) fn from_ips(text: &str) -> Option<serde_json::Map<String, Value>> {
@@ -902,8 +833,6 @@ pub fn init(cx: &mut gpui::App) {
 
 #[cfg(not(target_family = "wasm"))]
 fn prune_old() {
-    #[cfg(target_os = "macos")]
-    let _ = import_ips();
     let d = dir();
     let Ok(rd) = std::fs::read_dir(&d) else {
         return;
