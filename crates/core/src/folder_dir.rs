@@ -1488,65 +1488,70 @@ fn round(
                 }
                 // One file that won't come (gone from the service, a name this system refuses, a download
                 // failing round after round) is left out and named; the rest go on ([`State::missing`]).
-                let took = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
-                    // Not kept as a base nor compared: straight to the file, as it comes.
-                    if !known.contains_key(&sha)
-                        && !o.merger.mergeable(&p)
-                        && !(o.record_conflict.is_some() && state.mine.contains_key(&p))
-                    {
-                        folder.write_parts(&p, &mut |put| remote.blob_parts(&sha, put))?;
-                        return Ok(());
-                    }
-                    let batched = known.contains_key(&sha) && state.writing.contains(&p);
-                    let bytes = fetch(&sha, &mut known)?;
-                    // What it replaces here is a version of the folder's history first (one saved here a moment ago, not yet a commit).
-                    if let Some(root) = folder.root()
-                        && o.merger.mergeable(&p)
-                        && crate::objects::recording(root)
-                        && let Ok(here) = folder.read(&p)
-                        && here != bytes
-                    {
-                        crate::objects::before_sync(root, &p, &here)
-                    }
-                    if batched {
-                        folder.write_batched(&p, &bytes)?;
-                        keep_base_batched(dir, o, &p, &sha, &bytes)
-                    } else {
-                        folder.write(&p, &bytes)?;
-                        keep_base(dir, o, &p, &sha, &bytes)
-                    }
-                    // Our change, overwritten by another device that kept its own in a conflict: say so.
-                    if let (Some(record), Some((before, pushed))) =
-                        (o.record_conflict, state.mine.remove(&p))
-                        && base.get(&p) == Some(&pushed)
-                        && !merges_itself(&p)
-                        && overwritten
-                            .get_or_init(|| kept_mine(remote, state.commit.as_deref(), head.as_deref()))
-                            .contains(&p)
-                    {
-                        let ours = base_blob(dir, remote, &pushed)?;
-                        let before = match &before {
-                            Some(b) if o.merger.mergeable(&p) => Some(base_blob(dir, remote, b)?),
-                            _ => None,
-                        };
-                        let (merged, places) =
-                            match o.merger.merge(&p, before.as_deref(), &bytes, &ours) {
-                                Merged::Conflict { merged, places, .. } => (merged, places),
-                                Merged::Clean(_) => (vec![], vec![]),
-                            };
-                        if !merged.is_empty() {
-                            record(&Found {
-                                path: &p,
-                                merged: &merged,
-                                theirs: &ours,
-                                places: &places,
-                                reverse: true,
-                                commit: head.as_deref(),
-                            })?
+                let took =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+                        // Not kept as a base nor compared: straight to the file, as it comes.
+                        if !known.contains_key(&sha)
+                            && !o.merger.mergeable(&p)
+                            && !(o.record_conflict.is_some() && state.mine.contains_key(&p))
+                        {
+                            folder.write_parts(&p, &mut |put| remote.blob_parts(&sha, put))?;
+                            return Ok(());
                         }
-                    }
+                        let batched = known.contains_key(&sha) && state.writing.contains(&p);
+                        let bytes = fetch(&sha, &mut known)?;
+                        // What it replaces here is a version of the folder's history first (one saved here a moment ago, not yet a commit).
+                        if let Some(root) = folder.root()
+                            && o.merger.mergeable(&p)
+                            && crate::objects::recording(root)
+                            && let Ok(here) = folder.read(&p)
+                            && here != bytes
+                        {
+                            crate::objects::before_sync(root, &p, &here)
+                        }
+                        if batched {
+                            folder.write_batched(&p, &bytes)?;
+                            keep_base_batched(dir, o, &p, &sha, &bytes)
+                        } else {
+                            folder.write(&p, &bytes)?;
+                            keep_base(dir, o, &p, &sha, &bytes)
+                        }
+                        // Our change, overwritten by another device that kept its own in a conflict: say so.
+                        if let (Some(record), Some((before, pushed))) =
+                            (o.record_conflict, state.mine.remove(&p))
+                            && base.get(&p) == Some(&pushed)
+                            && !merges_itself(&p)
+                            && overwritten
+                                .get_or_init(|| {
+                                    kept_mine(remote, state.commit.as_deref(), head.as_deref())
+                                })
+                                .contains(&p)
+                        {
+                            let ours = base_blob(dir, remote, &pushed)?;
+                            let before = match &before {
+                                Some(b) if o.merger.mergeable(&p) => {
+                                    Some(base_blob(dir, remote, b)?)
+                                }
+                                _ => None,
+                            };
+                            let (merged, places) =
+                                match o.merger.merge(&p, before.as_deref(), &bytes, &ours) {
+                                    Merged::Conflict { merged, places, .. } => (merged, places),
+                                    Merged::Clean(_) => (vec![], vec![]),
+                                };
+                            if !merged.is_empty() {
+                                record(&Found {
+                                    path: &p,
+                                    merged: &merged,
+                                    theirs: &ours,
+                                    places: &places,
+                                    reverse: true,
+                                    commit: head.as_deref(),
+                                })?
+                            }
+                        }
                         Ok(())
-                }));
+                    }));
                 let why = match took {
                     Ok(Ok(())) => {
                         state.strikes.remove(&p);
@@ -1566,7 +1571,9 @@ fn round(
                             state.save(dir)?;
                             return Err(e);
                         }
-                        let (Error::Other(m) | Error::Offline(m)) = e else { unreachable!() };
+                        let (Error::Other(m) | Error::Offline(m)) = e else {
+                            unreachable!()
+                        };
                         Why::Failed(m)
                     }
                     Ok(Err(e)) => return Err(e),
