@@ -680,8 +680,55 @@ impl Editor {
                 e.quiet_blur();
                 e.restart_blink(window, cx)
             }),
-            cx.observe_window_activation(window, |e, window, cx| {
-                e.restart_blink(window, cx);
+            cx.subscribe_in(&find_field, window, |this, _, ev: &TextFieldEvent, window, cx| this.on_find_event(ev, window, cx)),
+            cx.subscribe_in(&replace_field, window, |this, _, ev: &TextFieldEvent, window, cx| match ev {
+                TextFieldEvent::Cancel => this.close_find(window, cx),
+                _ => cx.notify(),
+            }),
+            cx.subscribe_in(&color_field, window, |this, field, ev: &TextFieldEvent, window, cx| match ev {
+                TextFieldEvent::Submit => {
+                    let text = field.read(cx).text.clone();
+                    this.submit_custom_color(&text, window, cx);
+                }
+                TextFieldEvent::Cancel => { this.custom_pick = None; window.focus(&this.focus, cx); cx.notify() }
+                _ => cx.notify(),
+            }),
+            cx.subscribe_in(&link_field, window, |this, _, ev: &TextFieldEvent, window, cx| this.on_link_field(ev, false, window, cx)),
+            cx.subscribe_in(&link_text_field, window, |this, _, ev: &TextFieldEvent, window, cx| this.on_link_field(ev, true, window, cx)),
+            cx.subscribe_in(&eq_field, window, |this, field, ev: &TextFieldEvent, window, cx| {
+                let Some(Menu::Equation { block, offset }) = this.menu.clone() else { return };
+                match ev {
+                    TextFieldEvent::Changed => {
+                        let (src, at_end) = { let f = field.read(cx); (f.text.clone(), f.caret() == f.text.len()) };
+                        this.core.set_equation_source(Pos::new(block, offset), &src);
+                        // typing or pasting at the end of a long source keeps it in sight (#516)
+                        if at_end { crate::design::scroll::handle("equation-input").scroll_to_bottom(); }
+                        this.changed(window, cx);
+                    }
+                    TextFieldEvent::Cancel | TextFieldEvent::RightEdge => this.close_equation_editor(true, window, cx),
+                    TextFieldEvent::LeftEdge => this.close_equation_editor(false, window, cx),
+                    _ => {}
+                }
+            }),
+            cx.subscribe_in(&emoji_field, window, |this, _, ev: &TextFieldEvent, window, cx| this.on_emoji_field(ev, window, cx)),
+            cx.subscribe_in(&lang_field, window, |this, _, ev: &TextFieldEvent, window, cx| {
+                let Some(Menu::Lang { block, selected }) = this.menu.clone() else { return };
+                let n = menus::filter_languages(&this.lang_field.read(cx).query()).len();
+                match ev {
+                    TextFieldEvent::Changed => this.menu = Some(Menu::Lang { block, selected: 0 }),
+                    TextFieldEvent::Up if n > 0 => {
+                        this.menu = Some(Menu::Lang { block, selected: (selected + n - 1) % n })
+                    }
+                    TextFieldEvent::Down if n > 0 => this.menu = Some(Menu::Lang { block, selected: (selected + 1) % n }),
+                    TextFieldEvent::Submit => {
+                        if let Some(l) = menus::filter_languages(&this.lang_field.read(cx).query()).get(selected) {
+                            this.set_lang(block, l, window, cx);
+                        }
+                        return;
+                    }
+                    TextFieldEvent::Cancel => return this.close_menu_focus(window, cx),
+                    _ => {}
+                }
                 cx.notify();
             }),
             cx.subscribe_in(
