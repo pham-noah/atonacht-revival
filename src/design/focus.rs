@@ -68,6 +68,22 @@ pub fn ring(r: f32) -> Div {
         .border_color(super::color::focus_ring())
 }
 /// The ring's width (`ring-[3px]`).
+/// A `w` wide band of `c` round a box with corners `r`, from its outer edge (shadcn's `ring-N`, the
+/// focus ring and `aria-invalid`'s). GPUI places an absolute child from the padding box, so round a
+/// `bordered` box (1pt) it starts one further out.
+pub fn halo(r: f32, bordered: bool, c: Hsla, w: f32) -> Div {
+    let o = w + if bordered { 1. } else { 0. };
+    div()
+        .absolute()
+        .top(px(-o))
+        .left(px(-o))
+        .right(px(-o))
+        .bottom(px(-o))
+        .rounded(px(r + w))
+        .border(px(w))
+        .border_color(c)
+}
+
 pub const RING_W: f32 = 3.;
 
 /// The focus handle of the control `id` (a tab stop), kept while it is drawn.
