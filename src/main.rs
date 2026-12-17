@@ -112,6 +112,7 @@ mod l10n;
 mod loading;
 mod local_files;
 mod local_folders;
+mod lock_ui;
 mod logging;
 mod masonry;
 mod mermaid;

@@ -79,10 +79,11 @@ pub fn text(op: &str, v: &Value) -> String {
     match op {
         "ls" => {
             for e in v.as_array().into_iter().flatten() {
-                let mark = if e.get("pinned").is_some() {
-                    " pinned"
-                } else {
-                    ""
+                let mark = match (e.get("pinned").is_some(), e.get("locked").is_some()) {
+                    (true, true) => " pinned locked",
+                    (true, false) => " pinned",
+                    (false, true) => " locked",
+                    _ => "",
                 };
                 if e.get("top").is_some() {
                     // A top-level folder: where it is on disk, and whether it opens.
@@ -748,10 +749,11 @@ pub fn text(op: &str, v: &Value) -> String {
                 );
             }
             o += &format!(
-                "created {}, modified {}{}\n",
+                "created {}, modified {}{}{}\n",
                 s(v, "created"),
                 s(v, "modified"),
-                if v["pinned"] == true { ", pinned" } else { "" }
+                if v["pinned"] == true { ", pinned" } else { "" },
+                if v["locked"] == true { ", locked" } else { "" }
             );
             if v["disk"].is_string() {
                 o += &format!("on disk: {}\n", s(v, "disk"));
@@ -855,7 +857,7 @@ pub fn text(op: &str, v: &Value) -> String {
         "board_add" => o += &format!("added {}\n", refs(&v["added"])),
         "board_remove" => o += &format!("removed {} element(s)\n", s(v, "removed")),
         "create" | "mkdir" | "rename" | "mv" | "trash" | "restore" | "untrash" | "import"
-        | "pin" | "unpin" | "duplicate" | "guide_import" => {}
+        | "pin" | "unpin" | "lock" | "unlock" | "duplicate" | "guide_import" => {}
         _ => o += &format!("{}\n", serde_json::to_string_pretty(v).unwrap_or_default()),
     }
     o

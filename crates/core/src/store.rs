@@ -85,6 +85,10 @@ pub struct Meta {
     /// 阅读模式, remembered per document like the page width.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub reading: bool,
+    /// Locked: not to be edited, renamed, moved or deleted until unlocked (`Store::lock_of`); a
+    /// folder's holds for everything in it. Its files carry the system's mark too (`vfs::lock_flag`).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub locked: bool,
     /// The 文档信息 row under the title.
     #[serde(default, skip_serializing_if = "InfoRow::is_default")]
     pub info: InfoRow,
@@ -268,6 +272,7 @@ impl Default for Meta {
             order: 0,
             starred: 0,
             reading: false,
+            locked: false,
             info: InfoRow::default(),
             refs_hidden: false,
             kept: false,
@@ -649,6 +654,8 @@ pub struct Store {
     /// An editor's save that found its file changed outside and merged the two
     /// (`save_editor_since`): the merged document, for the editor to take up.
     outside: std::cell::RefCell<HashMap<String, OutsideMerge>>,
+    /// `Local::marked` as last read or written here (`None`: not read yet).
+    marks: std::cell::RefCell<Option<std::collections::BTreeSet<String>>>,
     /// FORMAT 6: where this computer saw each page's file (`meta::Here`).
     here: meta::Here,
     /// FORMAT 6: the day's clean-up (`clean_meta`) is due: `Some(false)`
@@ -972,6 +979,9 @@ pub fn modern_internal_prefix(path: &str) -> String {
 
 #[path = "across.rs"]
 mod across;
+#[path = "lock.rs"]
+mod lock;
+pub use lock::{Locked, LockedBy};
 #[path = "folders.rs"]
 mod folders;
 #[path = "guide_import.rs"]
@@ -1028,6 +1038,8 @@ struct Attached {
     catalogue_closed: bool,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     reading: bool,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    locked: bool,
     #[serde(default, skip_serializing_if = "InfoRow::is_default")]
     info: InfoRow,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
@@ -1069,6 +1081,7 @@ impl Attached {
             width: m.width,
             catalogue_closed: m.catalogue_closed,
             reading: m.reading,
+            locked: m.locked,
             info: m.info,
             refs_hidden: m.refs_hidden,
             kept: m.kept,
@@ -1099,6 +1112,7 @@ impl Attached {
             width: self.width,
             catalogue_closed: self.catalogue_closed,
             reading: self.reading,
+            locked: self.locked,
             info: self.info,
             refs_hidden: self.refs_hidden,
             kept: self.kept,
@@ -1125,6 +1139,10 @@ struct Local {
     /// 本机文件: their paths are this computer's.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     files: BTreeMap<String, Meta>,
+    /// The pages whose files this computer last left with the lock's mark (`Store::mark_locks`): what
+    /// tells a mark changed outside (the Finder's locked mark, `chflags`) from a lock another device set.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeSet::is_empty")]
+    marked: std::collections::BTreeSet<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     quick_note_size: Option<[f32; 2]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1277,7 +1295,16 @@ fn write_atomic_fill(
         if meta::crash_point() {
             anyhow::bail!("simulated crash before replacing {}", path.display())
         }
+        // A marked file keeps its mark through an atomic replace (`vfs::rename` would carry it,
+        // but this replaces without going through it).
+        let marked = crate::vfs::lock_flag(path);
+        if marked {
+            let _ = crate::vfs::set_lock_flag(path, false);
+        }
         replace(&tmp, path).with_context(|| format!("replacing {}", path.display()))?;
+        if marked {
+            let _ = crate::vfs::set_lock_flag(path, true);
+        }
         #[cfg(unix)]
         if sync_dir && let Some(parent) = path.parent() {
             sync_file(&crate::vfs::File::open(parent)?, flush)?;
@@ -2971,6 +2998,7 @@ impl Store {
             tables_kept: Default::default(),
             name_later: Default::default(),
             outside: Default::default(),
+            marks: Default::default(),
             here: Default::default(),
             clean_due: None,
             v4_stars: Default::default(),
@@ -5893,6 +5921,8 @@ impl Store {
             .map(|(k, _)| k.clone())
             .collect();
         ids.sort();
+        // Each page's lock mark as found (`mark_locks`).
+        let mut marks: Vec<(String, bool)> = vec![];
         if let Some(p) = progress {
             p.total
                 .fetch_add(ids.len(), std::sync::atomic::Ordering::Relaxed);
@@ -5932,6 +5962,11 @@ impl Store {
                 continue;
             }
             let md = crate::vfs::metadata(&p).ok();
+            if !m.local()
+                && let Some(md) = &md
+            {
+                marks.push((id.clone(), crate::vfs::lock_flag_of(md)));
+            }
             if !m.local()
                 && let Some(f) = md
                     .as_ref()
@@ -6067,6 +6102,13 @@ impl Store {
             self.inodes_due.set(true);
         }
         self.save_inodes();
+        if !found.partial {
+            for (id, on) in self.mark_locks(&marks, _lock.is_some()) {
+                if let Some(e) = out.iter_mut().find(|e| e.id == id) {
+                    e.meta.locked = on;
+                }
+            }
+        }
         subdocs::mark_notes(&self.folder_notes(), &mut out);
         let seen: HashSet<&str> = out.iter().map(|e| e.id.as_str()).collect();
         self.parsed.retain(|id, _| seen.contains(id.as_str()));
@@ -6569,6 +6611,7 @@ impl Store {
     /// line; this writes that text and leaves everything else alone.
     pub fn save_markdown_text(&mut self, id: &str, text: &str) -> Result<Meta> {
         anyhow::ensure!(self.is_markdown(id), "只有 Markdown 文档可以按文本保存");
+        self.ensure_unlocked(id)?;
         let _lock = self.begin_write()?;
         let path = self.path(id);
         let disk = crate::vfs::read_to_string(&path).ok();
@@ -6754,6 +6797,7 @@ impl Store {
     ) -> Result<Meta> {
         let _ = since;
         let _lock = self.begin_write()?;
+        self.ensure_unlocked(id)?;
         // Changed outside since the editor read it (an agent, a script, another app): neither side
         // is written over. The two are merged by block (`merge::merge3`, the read text the base);
         // where both changed the same blocks the editor's stay and a conflict record keeps theirs
@@ -6882,7 +6926,8 @@ impl Store {
     /// is for a Markdown file or 画板, whose title is only its name.
     pub fn follow_name(&mut self, id: &str, title: &str) -> Result<()> {
         let _lock = self.begin_write()?;
-        anyhow::ensure!(self.index.contains_key(id), "文档不存在");
+        anyhow::ensure!(self.index.contains_key(id), "the document does not exist");
+        self.ensure_unlocked(id)?;
         let title = if self.named_by_file(id) {
             title.trim().to_string()
         } else {
@@ -6930,6 +6975,9 @@ impl Store {
     /// `save_now`, a new id going into folder `parent`.
     fn save_in(&mut self, id: &str, doc: &Document, parent: Option<&str>) -> Result<Meta> {
         let new = !self.index.contains_key(id);
+        if !new {
+            self.ensure_unlocked(id)?;
+        }
         if new {
             let t = now();
             let dir = self.folder_rel(parent);
@@ -7581,6 +7629,7 @@ impl Store {
         if self.index.get(id).is_none_or(|m| m.folder.is_some()) {
             anyhow::bail!("no page {id}")
         }
+        self.ensure_unlocked(id)?;
         let path = self.path(id);
         let text = crate::vfs::read_to_string(&path)?;
         let Some(out) = edit(&text).filter(|o| *o != text) else {
@@ -7682,6 +7731,9 @@ impl Store {
     /// deletion takes it along (`None`: deleted itself). A folder takes what
     /// is in it along (deleting those afterwards does nothing more).
     pub fn delete(&mut self, id: &str, root: Option<&str>) -> Result<()> {
+        // Told as itself, not a warning: the window and the CLI say it as locked.
+        self.ensure_unlocked(id)?;
+        self.ensure_none_locked_in(id)?;
         let before = self.warnings.len();
         let (_, r) = self.delete_many(&[(id.to_string(), root.map(str::to_string))]);
         // One page: what went wrong is the error, not a warning.
@@ -7729,7 +7781,16 @@ impl Store {
                 continue;
             }
             if !self.index.contains_key(id) {
-                self.warnings.push("文档或文件夹不存在".into());
+                self.warnings
+                    .push("the document or folder does not exist".into());
+                continue;
+            }
+            // Locked, or a folder holding something locked: stays, as one that can't go does.
+            if let Err(e) = self
+                .ensure_unlocked(id)
+                .and_then(|()| self.ensure_none_locked_in(id))
+            {
+                self.warnings.push(e.to_string());
                 continue;
             }
             let ride = root.clone().unwrap_or_else(|| id.clone());
@@ -9067,6 +9128,7 @@ impl Store {
             return self.rename(&note, title);
         }
         let _lock = self.begin_write()?;
+        self.ensure_unlocked(id)?;
         let before = self.file_state(id);
         if self
             .index
@@ -9111,6 +9173,7 @@ impl Store {
             .get(id)
             .cloned()
             .ok_or_else(|| anyhow::anyhow!("文档不存在"))?;
+        self.ensure_unlocked(id)?;
         anyhow::ensure!(
             !self.flat
                 && m.folder.is_none()
@@ -15817,6 +15880,7 @@ mod tests {
             tables_kept: Default::default(),
             name_later: Default::default(),
             outside: Default::default(),
+            marks: Default::default(),
             here: Default::default(),
             clean_due: None,
             v4_stars: Default::default(),

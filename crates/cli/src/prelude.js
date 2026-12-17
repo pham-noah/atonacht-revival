@@ -48,6 +48,7 @@ class Doc {
   moveTo(folder, o = {}) { this._call("mv", { folder: folder ?? (o.before || o.after || o.to ? undefined : "/"), before: o.before, after: o.after, to: o.to }); }
   trash() { this._call("trash"); }
   pin(on = true) { this._call(on ? "pin" : "unpin"); }
+  lock(on = true) { this._call(on ? "lock" : "unlock"); }
   duplicate(title) { this._call("duplicate", { title }); }
   links() { return this._call("links"); }
   table(o = {}) { return this._call("table", { ...__t(o), view: o.view, where: o.where, any: o.any, sort: o.sort, group: o.group, fields: o.fields, stats: o.stats, as: o.as, limit: o.limit, offset: o.offset }); }
@@ -114,6 +115,7 @@ globalThis.lib = {
   move(path, folder, o = {}) { return __call("mv", { doc: path, folder, before: o.before, after: o.after, to: o.to }); },
   remove(path) { return __call("trash", { doc: path }); },
   pin(path, on = true) { return __call(on ? "pin" : "unpin", { doc: path }); },
+  lock(path, on = true) { return __call(on ? "lock" : "unlock", { doc: path }); },
   duplicate(path, title) { return __call("duplicate", { doc: path, title }); },
   info(path) { return __call("info", { doc: path }); },
   // every page's open (or o.status: solved, all) comments in a folder, the library's without one

@@ -217,6 +217,8 @@ pub struct BoardView {
     pub(crate) loading_focus: Option<crate::design::DialogFocus>,
     /// What exports are named after: the document's title (`set_title`).
     pub(crate) title: SharedString,
+    /// Its page is locked (lock_ui.rs): view mode on, and it stays on (`run::set_locked`).
+    pub locked: bool,
 }
 
 /// `BoardView::scope_stamp`: the content nonce, and each element of the
@@ -381,6 +383,7 @@ impl BoardView {
             loading: None,
             loading_focus: None,
             title: crate::settings::tr("画板", "Board").into(),
+            locked: false,
         };
         // the loaded scene is the baseline, not an undoable step
         v.store.schedule_action(CaptureUpdateAction::Never);

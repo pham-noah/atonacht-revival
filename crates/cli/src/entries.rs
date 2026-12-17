@@ -137,6 +137,30 @@ impl Session {
         Ok(v)
     }
 
+    /// `lock`/`unlock`: lock / unlock a document or a folder, a top-level folder as a whole too
+    /// (`Work/`). Locked, it is refused every change (`locked`) until unlocked.
+    pub(crate) fn lock_op(&mut self, on: bool, a: &Value) -> R<Value> {
+        let spec = need(a, "doc")?.to_string();
+        let (id, top, path, kind) = match self.item_at(&spec, arg(a, "rev")) {
+            Ok(it) => (it.id, false, it.path, it.kind),
+            Err(e) if e.code == "top_folder" => match self.locate(Some(spec.trim_end_matches('/')))
+            {
+                Ok(Some((k, None))) => {
+                    let path = self.full_path(&k, "");
+                    (k, true, path, "folder")
+                }
+                _ => return Err(e),
+            },
+            Err(e) => return Err(e),
+        };
+        self.pending.push(Pending::Lock {
+            id: id.clone(),
+            top,
+            on,
+        });
+        Ok(json!({ "path": path, "id": id, "kind": kind, "locked": on }))
+    }
+
     /// `quiet templates [--in FOLDER]`: the templates of a top-level folder (the one FOLDER is in,
     /// else every one's), each by its path, name and kind.
     pub(crate) fn templates(&mut self, a: &Value) -> R<Value> {
@@ -366,7 +390,7 @@ impl Session {
             .cloned()
             .ok_or_else(|| fail("not_found", it.path.clone()))?;
         let mut v = json!({ "path": it.path, "id": it.id, "kind": it.kind, "title": it.title, "folder": self.top_name(&it.top),
-            "created": crate::session::date_ms(e.meta.created * 1000), "modified": crate::session::date_ms(e.meta.modified * 1000), "pinned": e.meta.pinned });
+            "created": crate::session::date_ms(e.meta.created * 1000), "modified": crate::session::date_ms(e.meta.modified * 1000), "pinned": e.meta.pinned, "locked": e.meta.locked });
         if let Some(i) = &e.icon {
             v["icon"] = json!(i);
         }

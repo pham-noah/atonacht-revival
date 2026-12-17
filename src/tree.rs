@@ -508,6 +508,10 @@ impl Workspace {
         if !plain_folder && !self.takes_children(parent) {
             return;
         }
+        // Lock: nothing added to a locked folder, no child under a locked page (it would move into a folder)
+        if self.refuse_locked(parent, cx) {
+            return cx.notify();
+        }
         let p = parent.to_string();
         if !self.save_before(cx, move |w, window, cx| w.new_child(&p, window, cx)) {
             return;
@@ -567,6 +571,11 @@ impl Workspace {
     ) {
         self.row_menu = None;
         let ids: Vec<String> = ids.iter().map(|id| self.row_of(id)).collect();
+        // Lock: stays where it is
+        if ids.iter().any(|id| self.refuse_locked(id, cx)) {
+            self.doc_menu = false;
+            return cx.notify();
+        }
         let search = cx.new(|cx| {
             let mut f = TextField::new("搜索目标位置", cx);
             f.placeholder_color = Theme::text_placeholder();
@@ -619,6 +628,11 @@ impl Workspace {
     ) {
         use crate::tree_writes::{PendingMove, TreeWrite};
         let ids: Vec<String> = ids.iter().map(|id| self.row_of(id)).collect();
+        if ids.iter().any(|id| self.refuse_locked(id, cx))
+            || self.refuse_locked_folder(target.as_deref(), cx)
+        {
+            return cx.notify();
+        }
         let tree = Tree::new(&self.entries);
         // 上层优先: what a moved folder holds goes with it, not out of it.
         let picked = tree.outermost(&ids);
@@ -707,6 +721,12 @@ impl Workspace {
         let before = before.filter(|b| !ids.contains(b));
         if ids.is_empty() {
             return;
+        }
+        // Lock: nothing moves out of or into a locked folder, nor is a locked page moved
+        if ids.iter().any(|id| self.refuse_locked(id, cx))
+            || self.refuse_locked_folder(parent.as_deref(), cx)
+        {
+            return cx.notify();
         }
         let file_before = self.entries.to_vec();
         let mut moves: Vec<PendingMove> = ids

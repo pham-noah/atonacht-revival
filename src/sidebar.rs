@@ -899,6 +899,10 @@ impl Workspace {
 
     pub(crate) fn ask_batch_delete(&mut self, cx: &mut Context<Self>) {
         let ids = self.checked();
+        if ids.iter().any(|id| self.refuse_locked_delete(id, cx)) {
+            self.row_menu = None;
+            return cx.notify();
+        }
         if !ids.is_empty() {
             self.confirm = Some(Confirm::Delete { ids, batch: true });
             self.row_menu = None;
@@ -1041,7 +1045,7 @@ impl Workspace {
                         return;
                     };
                     let menu_h = row_menu_height(
-                        ROW_ITEMS + usize::from(w.takes_children(&id)),
+                        ROW_ITEMS + 1 + usize::from(w.takes_children(&id)),
                         ROW_DIVIDERS,
                     );
                     let (pos, corner) =
@@ -1070,7 +1074,7 @@ impl Workspace {
                         return;
                     };
                     let menu_h = row_menu_height(
-                        ROW_ITEMS + usize::from(w.takes_children(&kid)),
+                        ROW_ITEMS + 1 + usize::from(w.takes_children(&kid)),
                         ROW_DIVIDERS,
                     );
                     let (pos, corner) =
@@ -1816,6 +1820,8 @@ impl Workspace {
                 .on_hover(set_sub(false))
                 .on_click(cx.listener(move |w, _, _, cx| w.toggle_pin(&pin, cx))),
             )
+            // Lock / Unlock (lock_ui.rs): a page with children, as its folder
+            .child(self.lock_row("rm-lock", &m.id, cx).on_hover(set_sub(false)))
             .child(divider())
             .child(
                 item("rm-download", "export", crate::settings::text("下载"))
@@ -1843,7 +1849,8 @@ impl Workspace {
                     .on_hover(set_sub(false))
                     .on_click(cx.listener(move |w, _, _, cx| w.ask_delete(&del, cx))),
             );
-        let extra = usize::from(child);
+        // + Lock / Unlock, always there
+        let extra = usize::from(child) + 1;
         let menu_h = row_menu_height(ROW_ITEMS + extra, ROW_DIVIDERS);
         // From the "…" button: where `design::hang` put it (under the button, or above when there's no
         // room below). From a right-click: at the pointer.

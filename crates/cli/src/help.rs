@@ -31,6 +31,7 @@ pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonach
   atonacht-cli mv ITEM… FOLDER | atonacht-cli mv ITEM --before|--after ITEM | --start | --end [--in FOLDER]
   atonacht-cli duplicate ITEM [TITLE]           a copy beside it (\"TITLE 副本\")
   atonacht-cli pin|unpin ITEM…                  the sidebar's 置顶 list
+  atonacht-cli lock|unlock ITEM…                locked: no change to it (or in it) until unlocked
   atonacht-cli info ITEM                        文档信息: where, times, 字数, size
   atonacht-cli props DOC [--icon E] [--cover FILE] [--width W] [--reading on|off] [--refs on|off] …
   atonacht-cli export DOC --to FILE.md|FILE.svg [--all] [--force]   下载为
@@ -478,7 +479,7 @@ is written. Top-level await and return work; a returned value is printed.
 Any operation by its name with JSON arguments, as `lib.call` in a script.
 Operations: ls find load outline read blocks links check history trash_list
 info props settings assets (reading; props and settings also write);
-insert replace remove move set create mkdir rename mv trash pin unpin
+insert replace remove move set create mkdir rename mv trash pin unpin lock unlock
 duplicate restore untrash import replace_text tidy_spacing
 comments comment_add comment_reply comment_edit comment_react comment_solve
 comment_reopen comment_delete
@@ -543,6 +544,16 @@ copy still point where they pointed.
 list (`ls --json` says `pinned`). The file itself is not touched.
 
   atonacht-cli pin 工作/周报"),
+    (&["lock", "unlock"], "atonacht-cli lock ITEM… | atonacht-cli unlock ITEM…
+
+Lock / unlock: a locked document is not edited, renamed, moved or put in the trash
+(by Atonacht, atonacht-cli or an agent) until it is unlocked; writes fail with `locked`.
+A locked folder (FOLDER/, a top-level one too) holds everything in it, what goes
+in later too, and takes nothing new. The lock syncs; its files are marked
+read-only (macOS: locked) for other programs. `ls --json` says `locked`.
+
+  atonacht-cli lock 工作/合同
+  atonacht-cli unlock 工作/"),
     (&["guide", "skill"], "atonacht-cli guide
 atonacht-cli guide import [--in FOLDER] [--lang zh|en]
 

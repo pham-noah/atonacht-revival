@@ -319,6 +319,8 @@ const WRITES: &[&str] = &[
     "trash",
     "pin",
     "unpin",
+    "lock",
+    "unlock",
     "duplicate",
     "template_new",
     "template_save",
@@ -892,7 +894,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
             return Ok((calls, true));
         }
         // Several at once: one operation each, one commit.
-        ("rm" | "pin" | "unpin", _) => {
+        ("rm" | "pin" | "unpin" | "lock" | "unlock", _) => {
             if a.pos.is_empty() { return Err(fail("usage", format!("{cmd} needs a document or folder"))); }
             let op = if cmd == "rm" { "trash" } else { cmd };
             let calls = a.pos.iter().map(|p| { let mut v = json!({ "doc": p, "split": true }); put(&mut v, "rev", a.get("expect-rev")); (op.to_string(), v) }).collect();
