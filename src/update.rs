@@ -1759,7 +1759,7 @@ fn curl_to(args: &[&str], stdout: &dyn Fn() -> Result<Stdio, String>) -> Result<
 /// HTTPS only, redirects too, unless `testing` (a test server may be plain
 /// http); the proxy from the environment, as curl reads it, else the one
 /// Settings › Network & Privacy or the system names (a PAC script's too, `remote::proxy`).
-#[cfg_attr(target_os = "ios", allow(dead_code))]
+#[cfg_attr(target_os = "android", allow(dead_code))]
 pub(crate) fn curl_command(testing: bool) -> Command {
     curl_via(testing, curl_proxy().as_ref())
 }
