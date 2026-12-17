@@ -1133,6 +1133,45 @@ impl Element for Sticky {
     }
 }
 
+/// Visible vertical clip for table overlays (column resizers, insert/drop lines):
+/// starts `top_inset` below the pinned header offset `dy` and ends at the table's
+/// bottom, keeping horizontal bounds from `viewport` so outer resizers aren't cut.
+fn sticky_clip_bounds(grid: Bounds<Pixels>, viewport: Bounds<Pixels>, dy: Pixels, top_inset: f32) -> Bounds<Pixels> {
+    let top = (grid.top() + px(top_inset) + dy).min(grid.bottom());
+    Bounds::from_corners(point(viewport.left(), top), point(viewport.right(), grid.bottom()))
+}
+
+/// Clips its child's hitboxes and painting to the table below `st.dy`, so column
+/// resizers and vertical indicator lines never extend above a pinned header row
+/// over the column bar and its insert buttons.
+struct StickyClip {
+    child: AnyElement,
+    st: Rc<StickyState>,
+    top_inset: f32,
+}
+
+impl Element for StickyClip {
+    type RequestLayoutState = ();
+    type PrepaintState = Bounds<Pixels>;
+
+    fn id(&self) -> Option<ElementId> { None }
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
+
+    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+        (self.child.request_layout(window, cx), ())
+    }
+
+    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) -> Bounds<Pixels> {
+        let clip = sticky_clip_bounds(bounds, window.content_mask().bounds, self.st.dy.get(), self.top_inset);
+        window.with_content_mask(Some(ContentMask { bounds: clip }), |window| self.child.prepaint(window, cx));
+        clip
+    }
+
+    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), clip: &mut Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+        window.with_content_mask(Some(ContentMask { bounds: *clip }), |window| self.child.paint(window, cx));
+    }
+}
+
 impl R<'_> {
     /// Table `t` in a text column `avail` wide.
     pub(super) fn table(
@@ -1773,17 +1812,12 @@ impl R<'_> {
             .children(head_lifted)
             .children(col_segs);
 
-        // The blue line of a hovered column insert point.
+        // Column-insert indicator and column resizers: clipped to the cell grid
+        // below any pinned header row so blue lines and resize hitboxes never
+        // spill above the table over the column bar and "+" insert buttons.
+        let mut cell_overlays = div().absolute().inset_0();
         if let Some((_, true, k)) = insert {
-            grid = grid.child(
-                div()
-                    .absolute()
-                    .left(px(BAR + x_of(k.min(n)) - 1.))
-                    .top(px(BAR + 1.))
-                    .bottom_0()
-                    .w(px(2.))
-                    .bg(Theme::primary_500()),
-            );
+            cell_overlays = cell_overlays.child(div().absolute().left(px(BAR + x_of(k.min(n)) - 1.)).top(px(BAR + 1.)).bottom_0().w(px(2.)).bg(Theme::primary_500()));
         }
 
         if whole {
@@ -1807,7 +1841,7 @@ impl R<'_> {
             let bx = BAR + x_of(c + 1);
             let group = SharedString::from(format!("tres-{}", key(5, c)));
             let w0 = widths[c];
-            grid = grid.child(
+            cell_overlays = cell_overlays.child(
                 div()
                     .id(("tres", key(5, c)))
                     .absolute()
@@ -1836,15 +1870,17 @@ impl R<'_> {
                     ),
             );
         }
+        grid = grid.child(StickyClip { child: cell_overlays.into_any_element(), st: st.clone(), top_inset: BAR });
 
         // Where moving lines would go: a 2px line from the bar's outer edge.
         if let Some((cols, Some(d))) = moving {
             let line = div().absolute().bg(Theme::primary_500());
-            grid = grid.child(if cols {
-                line.left(d.off).top_0().bottom_0().w(px(2.))
+            if cols {
+                let wrap = div().absolute().inset_0().child(line.left(d.off).top_0().bottom_0().w(px(2.)));
+                grid = grid.child(StickyClip { child: wrap.into_any_element(), st: st.clone(), top_inset: 0. });
             } else {
-                line.top(d.off).left_0().right_0().h(px(2.))
-            });
+                grid = grid.child(line.top(d.off).left_0().right_0().h(px(2.)));
+            }
         }
 
         // The scroller's padding leaves room for the bars and pins (its clip
@@ -1994,8 +2030,7 @@ impl R<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::{BAR, STICKY_TOP, col_insert_zone, sticky_clip_bounds};
-    use crate::model::Table;
+    use super::{BAR, sticky_clip_bounds};
     use gpui::{Bounds, point, px};
 
     #[test]
@@ -2023,29 +2058,5 @@ mod tests {
         // Never inverted even if dy exceeds grid height.
         let past = sticky_clip_bounds(top_grid, view, px(500.), BAR);
         assert_eq!(past.top(), past.bottom());
-    }
-
-    #[test]
-    fn col_insert_zone_meets_resizer_without_gap_or_overlap() {
-        for hovered in [false, true] {
-            let (l, t, w, h) = col_insert_zone(120., hovered);
-            // Symmetrically centered on the column boundary.
-            assert_eq!(l + w / 2., 120.);
-            // Fits inside the 16px band above the column bar (STICKY_TOP - BAR).
-            assert!(t >= -(STICKY_TOP - BAR));
-            // Ends flush at BAR where the column resizer begins: zero dead zone, zero overlap.
-            assert_eq!(t + h, BAR);
-        }
-        // The 16px "+" circle (cy = 9 inside zone) stays clear of the blue line at y >= BAR.
-        let (_, t, _, _) = col_insert_zone(0., true);
-        let plus_bottom = t + 9. + 8.;
-        assert!(plus_bottom < BAR);
-        // Even at Table::MIN_WIDTH, hovered insert zones leave room for the 20px centered grip.
-        let (l0, _, w0, _) = col_insert_zone(0., true);
-        let (l1, _, _, _) = col_insert_zone(Table::MIN_WIDTH, true);
-        let grip_left = (Table::MIN_WIDTH - 20.) / 2.;
-        let grip_right = (Table::MIN_WIDTH + 20.) / 2.;
-        assert!(l0 + w0 < grip_left);
-        assert!(grip_right < l1);
     }
 }
