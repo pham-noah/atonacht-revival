@@ -4,8 +4,8 @@
 use crate::model::*;
 use crate::theme;
 use crate::themes::{self, Kind, LineStyle, Style};
-use gpui::Hsla;
 use fdl_core::vfs::PathExt as _;
+use gpui::Hsla;
 use std::fmt::Write;
 use std::path::PathBuf;
 
@@ -187,9 +187,14 @@ impl Values<'_> {
                 })
             }
             Kind::Font => {
-                let f = if key == "pre.font" { st.font(key) } else { themes::doc_font_in(st, key) };
+                let f = if key == "pre.font" {
+                    st.font(key)
+                } else {
+                    themes::doc_font_in(st, key)
+                };
                 // 第二字体 goes into every stack, so one is written out even where the family is the base's
-                (f != base.font(key) || themes::fallback_font().is_some()).then(|| font_stack(f, key == "pre.font"))
+                (f != base.font(key) || themes::fallback_font().is_some())
+                    .then(|| font_stack(f, key == "pre.font"))
             }
             Kind::Len | Kind::Weight => {
                 // the title and headings are one scale: a theme that sizes any of them gives all of their metrics (feishu's
@@ -312,10 +317,31 @@ impl Values<'_> {
         rule("em", vec![("color", color("em.color"))]);
         // inline code's stack is the template's own; with 第二字体 it takes it as `pre` does
         let code_font = themes::fallback_font().map(|_| font_stack(st.font("pre.font"), true));
-        rule("code", vec![("color", color("code.color")), ("font-family", code_font)]);
-        rule("a", vec![("text-decoration-color", color("a.underline-color"))]);
-        rule(".quote", vec![("color", color("quote.color")), ("font-style", st.flag("quote.italic").then(|| "italic".into()))]);
-        let hr = |s: &Style| (s.line("hr.style"), s.num("hr.width"), rgba8(s.color("hr.color")));
+        rule(
+            "code",
+            vec![("color", color("code.color")), ("font-family", code_font)],
+        );
+        rule(
+            "a",
+            vec![("text-decoration-color", color("a.underline-color"))],
+        );
+        rule(
+            ".quote",
+            vec![
+                ("color", color("quote.color")),
+                (
+                    "font-style",
+                    st.flag("quote.italic").then(|| "italic".into()),
+                ),
+            ],
+        );
+        let hr = |s: &Style| {
+            (
+                s.line("hr.style"),
+                s.num("hr.width"),
+                rgba8(s.color("hr.color")),
+            )
+        };
         if hr(st) != hr(base) {
             let style = match st.line("hr.style") {
                 LineStyle::Dotted => "dotted",
@@ -352,10 +378,16 @@ fn scaled(key: &str) -> bool {
 }
 
 /// Family `f` with fallbacks for what it lacks (CJK, or a monospace face).
-fn font_stack(f: &str, mono: bool) -> String { stack_with(f, mono, themes::fallback_font()) }
+fn font_stack(f: &str, mono: bool) -> String {
+    stack_with(f, mono, themes::fallback_font())
+}
 
 fn stack_with(f: &str, mono: bool, second: Option<&str>) -> String {
-    let fallback = if mono { "ui-monospace, Menlo, monospace" } else { "-apple-system, \"PingFang SC\", sans-serif" };
+    let fallback = if mono {
+        "ui-monospace, Menlo, monospace"
+    } else {
+        "-apple-system, \"PingFang SC\", sans-serif"
+    };
     let stack = match f {
         themes::SYSTEM => fallback.into(),
         ".AppleSystemUIFontMonospaced" => "ui-monospace, \"SF Mono\", Menlo, monospace".into(),
@@ -837,15 +869,29 @@ fn data_uri(src: &str) -> Option<String> {
     // In the library, as written; else where the page finds it (#751: another top folder, a picture a
     // .md links outside its vault, a path written on another computer), a picture's bytes alone.
     let (bytes, inside) = if remote {
-        (crate::editor::image::cached_remote(src).and_then(read), true)
+        (
+            crate::editor::image::cached_remote(src).and_then(read),
+            true,
+        )
     } else {
         match crate::store::export_path(src).and_then(read) {
             Some(b) => (Some(b), true),
-            None => (crate::store::image_path(src).filter(|p| p.fs_is_file()).and_then(read), false),
+            None => (
+                crate::store::image_path(src)
+                    .filter(|p| p.fs_is_file())
+                    .and_then(read),
+                false,
+            ),
         }
     };
-    let Some(bytes) = bytes else { return remote.then(|| src.replace('"', "%22")) };
-    let svg = |b: &[u8]| { let h = String::from_utf8_lossy(&b[..b.len().min(512)]); let h = h.trim_start_matches('\u{feff}').trim_start(); h.starts_with("<svg") || h.starts_with("<?xml") && h.contains("<svg") };
+    let Some(bytes) = bytes else {
+        return remote.then(|| src.replace('"', "%22"));
+    };
+    let svg = |b: &[u8]| {
+        let h = String::from_utf8_lossy(&b[..b.len().min(512)]);
+        let h = h.trim_start_matches('\u{feff}').trim_start();
+        h.starts_with("<svg") || h.starts_with("<?xml") && h.contains("<svg")
+    };
     let mime = match image::guess_format(&bytes) {
         Ok(f) => f.to_mime_type(),
         Err(_) if svg(&bytes) => "image/svg+xml",
@@ -1099,7 +1145,9 @@ mod tests {
         let dir = fdl_core::vfs::TestDir::new("html-outside-pic");
         std::fs::create_dir_all(&*dir).unwrap();
         let mut png = vec![];
-        image::DynamicImage::new_rgba8(2, 2).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+        image::DynamicImage::new_rgba8(2, 2)
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
         std::fs::write(dir.join("p.png"), &png).unwrap();
         std::fs::write(dir.join("secret.txt"), b"not a picture").unwrap();
         let uri = data_uri(&dir.join("p.png").to_string_lossy()).unwrap();
@@ -1248,10 +1296,22 @@ mod tests {
     /// 第二字体 sits right after the family in every stack, ahead of the platform's faces (as in the app).
     #[test]
     fn second_font_follows_the_family() {
-        assert_eq!(stack_with("Georgia", false, None), "\"Georgia\", -apple-system, \"PingFang SC\", sans-serif");
-        assert_eq!(stack_with("Georgia", false, Some("Songti SC")), "\"Georgia\", \"Songti SC\", -apple-system, \"PingFang SC\", sans-serif");
-        assert_eq!(stack_with(crate::themes::SYSTEM, false, Some("Songti SC")), "-apple-system, \"Songti SC\", \"PingFang SC\", sans-serif");
-        assert_eq!(stack_with("Menlo", true, Some("Songti SC")), "\"Menlo\", \"Songti SC\", ui-monospace, Menlo, monospace");
+        assert_eq!(
+            stack_with("Georgia", false, None),
+            "\"Georgia\", -apple-system, \"PingFang SC\", sans-serif"
+        );
+        assert_eq!(
+            stack_with("Georgia", false, Some("Songti SC")),
+            "\"Georgia\", \"Songti SC\", -apple-system, \"PingFang SC\", sans-serif"
+        );
+        assert_eq!(
+            stack_with(crate::themes::SYSTEM, false, Some("Songti SC")),
+            "-apple-system, \"Songti SC\", \"PingFang SC\", sans-serif"
+        );
+        assert_eq!(
+            stack_with("Menlo", true, Some("Songti SC")),
+            "\"Menlo\", \"Songti SC\", ui-monospace, Menlo, monospace"
+        );
     }
 
     /// 两端对齐随正文段落导出。

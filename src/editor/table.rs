@@ -300,7 +300,11 @@ impl Editor {
         self.toolbar_hidden = false;
         self.tables.danger = false;
         self.tables.insert = None;
-        let kind = if cols { CellSelKind::Cols } else { CellSelKind::Rows };
+        let kind = if cols {
+            CellSelKind::Cols
+        } else {
+            CellSelKind::Rows
+        };
         let head = if cols { (0, i) } else { (i, 0) };
         if !shift
             && self.core.cell_sel.is_some_and(|s| s.kind == kind)
@@ -359,7 +363,11 @@ impl Editor {
         self.slash = None;
         self.tables.danger = false;
         self.tables.insert = None;
-        let kind = if cols { CellSelKind::Cols } else { CellSelKind::Rows };
+        let kind = if cols {
+            CellSelKind::Cols
+        } else {
+            CellSelKind::Rows
+        };
         let held = self.core.cell_sel.is_some_and(|s| s.kind == kind)
             && self.core.cell_range().is_some_and(|(t, r)| {
                 t == table
@@ -772,7 +780,13 @@ impl Editor {
                 self.changed_preserving_viewport(window, cx);
                 self.hold_long_table(table);
             }
-            Drag::Move { table, cols, started: true, drop, .. } => {
+            Drag::Move {
+                table,
+                cols,
+                started: true,
+                drop,
+                ..
+            } => {
                 self.toolbar_hidden = false;
                 if let Some(d) = drop
                     && self.core.table_move_selected(d.to)
@@ -880,15 +894,27 @@ impl Editor {
 fn fill_knob(table: BlockId, filled: Option<Filled>, cx: &mut Context<Editor>) -> AnyElement {
     use fdl_core::table::fill::Fill;
     let size = 8.;
-    let knob = div().id(("table-fill", table.0)).absolute().right(px(-size / 2. - 0.5)).bottom(px(-size / 2. - 0.5)).size(px(size)).rounded(px(1.))
-        .bg(Theme::primary()).border_1().border_color(Theme::bg_body()).cursor(CursorStyle::Crosshair)
-        .on_mouse_down(MouseButton::Left, cx.listener(move |e, _, window, cx| {
-            cx.stop_propagation();
-            window.prevent_default();
-            e.tables.filled = None;
-            e.tables.drag = Some(Drag::Fill { table, to: None });
-            cx.notify();
-        }));
+    let knob = div()
+        .id(("table-fill", table.0))
+        .absolute()
+        .right(px(-size / 2. - 0.5))
+        .bottom(px(-size / 2. - 0.5))
+        .size(px(size))
+        .rounded(px(1.))
+        .bg(Theme::primary())
+        .border_1()
+        .border_color(Theme::bg_body())
+        .cursor(CursorStyle::Crosshair)
+        .on_mouse_down(
+            MouseButton::Left,
+            cx.listener(move |e, _, window, cx| {
+                cx.stop_propagation();
+                window.prevent_default();
+                e.tables.filled = None;
+                e.tables.drag = Some(Drag::Fill { table, to: None });
+                cx.notify();
+            }),
+        );
     let opts = filled.map(|f| {
         let item = |id: &'static str, glyph: &'static str, name: &str, mode: Fill| {
             crate::design::MenuItem::new(id)
@@ -1135,9 +1161,17 @@ impl Element for Sticky {
 /// Visible vertical clip for table overlays (column resizers, insert/drop lines):
 /// starts `top_inset` below the pinned header offset `dy` and ends at the table's
 /// bottom, keeping horizontal bounds from `viewport` so outer resizers aren't cut.
-fn sticky_clip_bounds(grid: Bounds<Pixels>, viewport: Bounds<Pixels>, dy: Pixels, top_inset: f32) -> Bounds<Pixels> {
+fn sticky_clip_bounds(
+    grid: Bounds<Pixels>,
+    viewport: Bounds<Pixels>,
+    dy: Pixels,
+    top_inset: f32,
+) -> Bounds<Pixels> {
     let top = (grid.top() + px(top_inset) + dy).min(grid.bottom());
-    Bounds::from_corners(point(viewport.left(), top), point(viewport.right(), grid.bottom()))
+    Bounds::from_corners(
+        point(viewport.left(), top),
+        point(viewport.right(), grid.bottom()),
+    )
 }
 
 /// Clips its child's hitboxes and painting to the table below `st.dy`, so column
@@ -1153,21 +1187,57 @@ impl Element for StickyClip {
     type RequestLayoutState = ();
     type PrepaintState = Bounds<Pixels>;
 
-    fn id(&self) -> Option<ElementId> { None }
-    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> {
+        None
+    }
 
-    fn request_layout(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, window: &mut Window, cx: &mut App) -> (LayoutId, ()) {
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
         (self.child.request_layout(window, cx), ())
     }
 
-    fn prepaint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, bounds: Bounds<Pixels>, _: &mut (), window: &mut Window, cx: &mut App) -> Bounds<Pixels> {
-        let clip = sticky_clip_bounds(bounds, window.content_mask().bounds, self.st.dy.get(), self.top_inset);
-        window.with_content_mask(Some(ContentMask { bounds: clip }), |window| self.child.prepaint(window, cx));
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Bounds<Pixels> {
+        let clip = sticky_clip_bounds(
+            bounds,
+            window.content_mask().bounds,
+            self.st.dy.get(),
+            self.top_inset,
+        );
+        window.with_content_mask(Some(ContentMask { bounds: clip }), |window| {
+            self.child.prepaint(window, cx)
+        });
         clip
     }
 
-    fn paint(&mut self, _: Option<&GlobalElementId>, _: Option<&InspectorElementId>, _: Bounds<Pixels>, _: &mut (), clip: &mut Bounds<Pixels>, window: &mut Window, cx: &mut App) {
-        window.with_content_mask(Some(ContentMask { bounds: *clip }), |window| self.child.paint(window, cx));
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut (),
+        clip: &mut Bounds<Pixels>,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        window.with_content_mask(Some(ContentMask { bounds: *clip }), |window| {
+            self.child.paint(window, cx)
+        });
     }
 }
 
@@ -1244,8 +1314,14 @@ impl R<'_> {
         // Only cells selected as cells have it (one cell too: Esc in a cell, #705): never the cell the
         // caret types in, which read as a stray blue dot (user report 2026-12-14, as 飞书). The 数据表
         // keeps its own on the selected cell.
-        let filled = ed.tables.filled.filter(|f| f.before.table == id && f.generation == ed.core.generation && ed.tables.drag.is_none());
-        let caret_in = !ed.core.in_block_mode() && ed.core.cell_of(ed.core.sel.head.block).is_some_and(|c| c.0 == id);
+        let filled = ed.tables.filled.filter(|f| {
+            f.before.table == id && f.generation == ed.core.generation && ed.tables.drag.is_none()
+        });
+        let caret_in = !ed.core.in_block_mode()
+            && ed
+                .core
+                .cell_of(ed.core.sel.head.block)
+                .is_some_and(|c| c.0 == id);
         // The whole table selected as a block (or inside a text range).
         let whole = self.selected.contains(&id)
             || (!ed.core.in_block_mode()
@@ -1611,20 +1687,31 @@ impl R<'_> {
                             e.bar_down(id, true, c, ev.position, ev.modifiers.shift, window, cx);
                         }),
                     )
-                    .when(moving.is_none(), |d| d.child(grip(true, on, gname, ("tcol-grip", key(6, c))).on_mouse_down(
-                        MouseButton::Left,
-                        cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
-                            cx.stop_propagation();
-                            e.grip_down(id, true, c, ev.position, window, cx);
-                        }),
-                    )));
+                    .when(moving.is_none(), |d| {
+                        d.child(
+                            grip(true, on, gname, ("tcol-grip", key(6, c))).on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |e, ev: &MouseDownEvent, window, cx| {
+                                    cx.stop_propagation();
+                                    e.grip_down(id, true, c, ev.position, window, cx);
+                                }),
+                            ),
+                        )
+                    });
                 if moving.is_none() {
                     let ks: &[usize] = if c + 1 == n { &[c, c + 1] } else { &[c] };
                     for &k in ks {
                         let bx = if k == c { 0. } else { widths[c] };
                         let hovered = insert == Some((id, true, k));
                         let (l, t, w, h) = col_insert_zone(bx, hovered);
-                        let zone = div().id(("tcol-ins", key(1, k))).absolute().left(px(l)).top(px(t)).w(px(w)).h(px(h)).cursor_control()
+                        let zone = div()
+                            .id(("tcol-ins", key(1, k)))
+                            .absolute()
+                            .left(px(l))
+                            .top(px(t))
+                            .w(px(w))
+                            .h(px(h))
+                            .cursor_control()
                             .when(hovered, |d| d.child(plus(w / 2., 9., key(1, k))));
                         seg = seg.child(
                             zone.tip_above(crate::settings::text("插入列"), None)
@@ -1816,7 +1903,15 @@ impl R<'_> {
         // spill above the table over the column bar and "+" insert buttons.
         let mut cell_overlays = div().absolute().inset_0();
         if let Some((_, true, k)) = insert {
-            cell_overlays = cell_overlays.child(div().absolute().left(px(BAR + x_of(k.min(n)) - 1.)).top(px(BAR + 1.)).bottom_0().w(px(2.)).bg(Theme::primary_500()));
+            cell_overlays = cell_overlays.child(
+                div()
+                    .absolute()
+                    .left(px(BAR + x_of(k.min(n)) - 1.))
+                    .top(px(BAR + 1.))
+                    .bottom_0()
+                    .w(px(2.))
+                    .bg(Theme::primary_500()),
+            );
         }
 
         if whole {
@@ -1856,27 +1951,48 @@ impl R<'_> {
                             .w(px(2.))
                             .h_full()
                             .when(resizing == Some(c), |d| d.bg(Theme::primary_500()))
-                            .when(ed.tables.drag.is_none() && !ed.dragging && insert.is_none(), |d| d.group_hover(group, |s| s.bg(Theme::primary_500()))),
+                            .when(
+                                ed.tables.drag.is_none() && !ed.dragging && insert.is_none(),
+                                |d| d.group_hover(group, |s| s.bg(Theme::primary_500())),
+                            ),
                     )
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |e, ev: &MouseDownEvent, _, cx| {
                             cx.stop_propagation();
                             e.tables.insert = None;
-                            e.tables.drag = Some(Drag::Resize { table: id, col: c, x0: f32::from(ev.position.x), w0, live: w0, avail });
+                            e.tables.drag = Some(Drag::Resize {
+                                table: id,
+                                col: c,
+                                x0: f32::from(ev.position.x),
+                                w0,
+                                live: w0,
+                                avail,
+                            });
                             cx.notify();
                         }),
                     ),
             );
         }
-        grid = grid.child(StickyClip { child: cell_overlays.into_any_element(), st: st.clone(), top_inset: BAR });
+        grid = grid.child(StickyClip {
+            child: cell_overlays.into_any_element(),
+            st: st.clone(),
+            top_inset: BAR,
+        });
 
         // Where moving lines would go: a 2px line from the bar's outer edge.
         if let Some((cols, Some(d))) = moving {
             let line = div().absolute().bg(Theme::primary_500());
             if cols {
-                let wrap = div().absolute().inset_0().child(line.left(d.off).top_0().bottom_0().w(px(2.)));
-                grid = grid.child(StickyClip { child: wrap.into_any_element(), st: st.clone(), top_inset: 0. });
+                let wrap = div()
+                    .absolute()
+                    .inset_0()
+                    .child(line.left(d.off).top_0().bottom_0().w(px(2.)));
+                grid = grid.child(StickyClip {
+                    child: wrap.into_any_element(),
+                    st: st.clone(),
+                    top_inset: 0.,
+                });
             } else {
                 grid = grid.child(line.top(d.off).left_0().right_0().h(px(2.)));
             }
@@ -1959,7 +2075,8 @@ impl R<'_> {
         // user report 2026-12-14); 表格菜单 › 添加标题 opens it, and it stays
         // while its field has the caret.
         let caption_text = t.caption.as_deref().unwrap_or_default();
-        let caption_active = !ed.read_only && (ed.caption_is_editing(id) || ed.tables.caption_open.is_some_and(|(o, _)| o == id));
+        let caption_active = !ed.read_only
+            && (ed.caption_is_editing(id) || ed.tables.caption_open.is_some_and(|(o, _)| o == id));
         let show_caption = root && (!caption_text.trim().is_empty() || caption_active);
         let caption_row = (show_caption && !self.ghost)
             .then(|| ed.caption_field(id))

@@ -819,7 +819,12 @@ fn node(n: &Handle, ctx: &Ctx, out: &mut Vec<Block>, para: &mut RichText) {
                 }
                 // Superscript / subscript text is wrapped in parentheses; an empty one is nothing (Gemini's
                 // citation marks: `<sup data-turn-source-index>` with no number in it, made "()" in every sentence).
-                "sup" | "sub" if { let mut t = String::new(); raw_text(n, &mut t); t.trim().is_empty() } => {}
+                "sup" | "sub"
+                    if {
+                        let mut t = String::new();
+                        raw_text(n, &mut t);
+                        t.trim().is_empty()
+                    } => {}
                 "sup" | "sub" => {
                     let c = inline_ctx(n, &t, &st, ctx);
                     para.push("(", c.marks.clone());
@@ -984,7 +989,16 @@ fn node(n: &Handle, ctx: &Ctx, out: &mut Vec<Block>, para: &mut RichText) {
                     // An empty paragraph is a blank line, but not the `<p></p>` a stray `</p>` leaves after a box of
                     // the page's own controls that ended its paragraph (Gemini's sources chip: a `<div>` holding a
                     // button, inside the `<p>`).
-                    let stray = n.children.borrow().is_empty() && prev_element(n).is_some_and(|p| tag(&p).as_deref() == Some("div") && { let mut t = String::new(); raw_text(&p, &mut t); t.trim().is_empty() } && find(&p, "img").is_none());
+                    let stray = n.children.borrow().is_empty()
+                        && prev_element(n).is_some_and(|p| {
+                            tag(&p).as_deref() == Some("div")
+                                && {
+                                    let mut t = String::new();
+                                    raw_text(&p, &mut t);
+                                    t.trim().is_empty()
+                                }
+                                && find(&p, "img").is_none()
+                        });
                     if out.len() == before && t == "p" && !stray {
                         let mut b = Block::text("");
                         b.align = bctx.align.unwrap_or_default();
@@ -1552,11 +1566,16 @@ fn prev_element(n: &Handle) -> Option<Handle> {
     n.parent.set(parent);
     let kids = p?.children.borrow().clone();
     let at = kids.iter().position(|c| std::rc::Rc::ptr_eq(c, n))?;
-    kids[..at].iter().rev().find(|c| match &c.data {
-        NodeData::Text { contents } => !contents.borrow().trim().is_empty(),
-        NodeData::Comment { .. } => false,
-        _ => true,
-    }).filter(|c| matches!(c.data, NodeData::Element { .. })).cloned()
+    kids[..at]
+        .iter()
+        .rev()
+        .find(|c| match &c.data {
+            NodeData::Text { contents } => !contents.borrow().trim().is_empty(),
+            NodeData::Comment { .. } => false,
+            _ => true,
+        })
+        .filter(|c| matches!(c.data, NodeData::Element { .. }))
+        .cloned()
 }
 
 /// Language from `language-x` / `lang-x` / `highlight-source-x` classes or a
@@ -2460,8 +2479,12 @@ pub fn link_def(line: &str) -> Option<(String, &str)> {
     let (url, used) = link_dest(rest)?;
     let after = &rest[used..];
     let title = after.trim();
-    let titled = title.is_empty() || (after.starts_with(char::is_whitespace) && link_title(title) == Some(title.len()));
-    (titled && !url.is_empty() && (link_ok(url) || relative_link(url) || url.starts_with("www.") || outside_link(url))).then(|| (ref_label(label), url))
+    let titled = title.is_empty()
+        || (after.starts_with(char::is_whitespace) && link_title(title) == Some(title.len()));
+    (titled
+        && !url.is_empty()
+        && (link_ok(url) || relative_link(url) || url.starts_with("www.") || outside_link(url)))
+    .then(|| (ref_label(label), url))
 }
 
 /// A reference link at the start of `s` to a definition of the text being read:
@@ -3135,7 +3158,15 @@ fn md_blocks(lines: &[&str], off: Off, mut spans: Option<&mut Vec<(usize, usize)
             i += n;
             continue;
         }
-        if off.file && let Some((alt, src, width, share, side)) = image_line(body).map(|(a, s)| { let (a, w) = alt_width(a); (md_inline(a).text, s.to_string(), w, None, None) }).or_else(|| html_image_line(body)).or_else(|| ref_image_line(body).map(|(a, s, w)| (a, s, w, None, None))) {
+        if off.file
+            && let Some((alt, src, width, share, side)) = image_line(body)
+                .map(|(a, s)| {
+                    let (a, w) = alt_width(a);
+                    (md_inline(a).text, s.to_string(), w, None, None)
+                })
+                .or_else(|| html_image_line(body))
+                .or_else(|| ref_image_line(body).map(|(a, s, w)| (a, s, w, None, None)))
+        {
             let caption = (off.alt && !alt.is_empty()).then_some(alt);
             let mut b = Block::new(
                 BlockKind::Image {
@@ -3498,7 +3529,10 @@ fn ref_image_line(s: &str) -> Option<(String, String, Option<f32>)> {
 fn image_line(s: &str) -> Option<(&str, &str)> {
     let rest = s.strip_prefix("![")?;
     // (the first `](` not escaped: `\]` is the alt's own bracket, as the writer escapes it)
-    let at = rest.match_indices("](").map(|(k, _)| k).find(|&k| !escaped(rest.as_bytes(), k))?;
+    let at = rest
+        .match_indices("](")
+        .map(|(k, _)| k)
+        .find(|&k| !escaped(rest.as_bytes(), k))?;
     let (alt, tail) = (&rest[..at], &rest[at + 1..]);
     let (src, used) = link_parens(tail)?;
     (!src.is_empty() && used == tail.len()).then_some((alt, src))
@@ -3524,9 +3558,22 @@ pub fn alt_width(alt: &str) -> (&str, Option<f32>) {
 /// (`auto`, percentages and the height are left to the picture itself), and its
 /// `align="left"` / `"right"` (as our own Markdown writes a picture set to one side, #763).
 #[allow(clippy::type_complexity)]
-fn html_image_line(s: &str) -> Option<(String, String, Option<f32>, Option<f32>, Option<crate::model::Align>)> {
-    if !s.get(..4)?.eq_ignore_ascii_case("<img") || !s.ends_with('>') { return None; }
-    let dom = html5ever::parse_document(RcDom::default(), Default::default()).from_utf8().read_from(&mut s.as_bytes()).ok()?;
+fn html_image_line(
+    s: &str,
+) -> Option<(
+    String,
+    String,
+    Option<f32>,
+    Option<f32>,
+    Option<crate::model::Align>,
+)> {
+    if !s.get(..4)?.eq_ignore_ascii_case("<img") || !s.ends_with('>') {
+        return None;
+    }
+    let dom = html5ever::parse_document(RcDom::default(), Default::default())
+        .from_utf8()
+        .read_from(&mut s.as_bytes())
+        .ok()?;
     let body = find(&dom.document, "body")?;
     let kids = body.children.borrow();
     let [img] = &kids[..] else { return None };
@@ -3535,8 +3582,21 @@ fn html_image_line(s: &str) -> Option<(String, String, Option<f32>, Option<f32>,
     }
     let src = attr(img, "src")?.trim().to_string();
     use crate::model::Align;
-    let side = attr(img, "align").and_then(|a| match a.trim().to_ascii_lowercase().as_str() { "left" => Some(Align::Left), "right" => Some(Align::Right), "center" | "middle" => Some(Align::Center), _ => None });
-    (!src.is_empty()).then(|| (attr(img, "alt").unwrap_or_default().trim().to_string(), src, width_px(img), width_share(img), side))
+    let side = attr(img, "align").and_then(|a| match a.trim().to_ascii_lowercase().as_str() {
+        "left" => Some(Align::Left),
+        "right" => Some(Align::Right),
+        "center" | "middle" => Some(Align::Center),
+        _ => None,
+    });
+    (!src.is_empty()).then(|| {
+        (
+            attr(img, "alt").unwrap_or_default().trim().to_string(),
+            src,
+            width_px(img),
+            width_share(img),
+            side,
+        )
+    })
 }
 
 /// `width="50%"` (as our own Markdown writes a picture set to 50%): its share of the column.
@@ -4504,11 +4564,15 @@ fn link_dest(s: &str) -> Option<(&str, usize)> {
     let (mut k, mut depth) = (0, 0usize);
     while k < b.len() {
         let c = b[k];
-        if c <= 0x20 || c == 0x7f { break }
+        if c <= 0x20 || c == 0x7f {
+            break;
+        }
         match c {
             b'(' if !escaped(b, k) => depth += 1,
             b')' if !escaped(b, k) => {
-                if depth == 0 { break }
+                if depth == 0 {
+                    break;
+                }
                 depth -= 1;
             }
             _ => {}
@@ -4521,12 +4585,21 @@ fn link_dest(s: &str) -> Option<(&str, usize)> {
 /// Optional CommonMark link title (`"…"`, `'…'` or `(…)`) at the start of `s`: bytes used.
 fn link_title(s: &str) -> Option<usize> {
     let b = s.as_bytes();
-    let close = match *b.first()? { b'"' => b'"', b'\'' => b'\'', b'(' => b')', _ => return None };
+    let close = match *b.first()? {
+        b'"' => b'"',
+        b'\'' => b'\'',
+        b'(' => b')',
+        _ => return None,
+    };
     let mut k = 1;
     while k < b.len() {
         let c = b[k];
-        if c == close && !escaped(b, k) { return Some(k + 1) }
-        if close == b')' && c == b'(' && !escaped(b, k) { return None }
+        if c == close && !escaped(b, k) {
+            return Some(k + 1);
+        }
+        if close == b')' && c == b'(' && !escaped(b, k) {
+            return None;
+        }
         k += 1;
     }
     None
@@ -4542,7 +4615,9 @@ fn link_parens(s: &str) -> Option<(&str, usize)> {
         r
     } else if after_ws.len() < tail.len() {
         let t = link_title(after_ws)?;
-        after_ws[t..].trim_start_matches([' ', '\t']).strip_prefix(')')?
+        after_ws[t..]
+            .trim_start_matches([' ', '\t'])
+            .strip_prefix(')')?
     } else {
         return None;
     };
@@ -4579,7 +4654,9 @@ fn link_at(s: &str) -> Option<(&str, &str, usize)> {
     }
     let close = close?;
     let (url, used) = link_parens(&s[close + 1..])?;
-    if url.is_empty() || !(link_ok(url) || relative_link(url) || url.starts_with("www.") || outside_link(url)) {
+    if url.is_empty()
+        || !(link_ok(url) || relative_link(url) || url.starts_with("www.") || outside_link(url))
+    {
         return None;
     }
     Some((&s[1..close], url, close + 1 + used))
@@ -5087,7 +5164,9 @@ mod tests {
     #[test]
     fn citation_marks_with_nothing_in_them_leave_nothing() {
         // Gemini's answer: an empty `<sup>` for each citation, its sources chip a `<div>` (a button) inside the `<p>`
-        let x = xml("<p>主要事务如下：<source-footnote><sup class=\"superscript\" data-turn-source-index=\"1\"><!----></sup></source-footnote><sources-carousel-inline>   <source-inline-chip><div class=\"source-inline-chip-container\"><button><span class=\"source-title\">中国新闻网</span></button></div></source-inline-chip></sources-carousel-inline></p><p>x<sup>2</sup></p>");
+        let x = xml(
+            "<p>主要事务如下：<source-footnote><sup class=\"superscript\" data-turn-source-index=\"1\"><!----></sup></source-footnote><sources-carousel-inline>   <source-inline-chip><div class=\"source-inline-chip-container\"><button><span class=\"source-title\">中国新闻网</span></button></div></source-inline-chip></sources-carousel-inline></p><p>x<sup>2</sup></p>",
+        );
         assert_eq!(x, "<title></title>\n<p>主要事务如下：</p>\n<p>x(2)</p>\n");
     }
 
@@ -5650,30 +5729,73 @@ mod code_paste_tests {
     fn angle_bracket_link_and_image_destinations() {
         use super::{image_line, link_at, link_def};
         // #747: CommonMark `<…>` destinations may hold spaces and parentheses, with optional titles.
-        assert_eq!(image_line("![Image](<./My Images/example.png>)"), Some(("Image", "./My Images/example.png")));
-        assert_eq!(image_line("![Pic]( <./My Images/a (1).png> \"Title ) here\" )"), Some(("Pic", "./My Images/a (1).png")));
-        assert_eq!(image_line("![Pic](<./My Images/a.png> 'single')"), Some(("Pic", "./My Images/a.png")));
-        assert_eq!(image_line("![Pic](<./My Images/a.png> (paren))"), Some(("Pic", "./My Images/a.png")));
-        assert_eq!(image_line("![Pic](https://example.com/a_(1).png)"), Some(("Pic", "https://example.com/a_(1).png")));
+        assert_eq!(
+            image_line("![Image](<./My Images/example.png>)"),
+            Some(("Image", "./My Images/example.png"))
+        );
+        assert_eq!(
+            image_line("![Pic]( <./My Images/a (1).png> \"Title ) here\" )"),
+            Some(("Pic", "./My Images/a (1).png"))
+        );
+        assert_eq!(
+            image_line("![Pic](<./My Images/a.png> 'single')"),
+            Some(("Pic", "./My Images/a.png"))
+        );
+        assert_eq!(
+            image_line("![Pic](<./My Images/a.png> (paren))"),
+            Some(("Pic", "./My Images/a.png"))
+        );
+        assert_eq!(
+            image_line("![Pic](https://example.com/a_(1).png)"),
+            Some(("Pic", "https://example.com/a_(1).png"))
+        );
         // Two images on one line are not a lone image block.
-        assert_eq!(image_line("![a](<./My Images/a.png>) ![b](<./My Images/b.png>)"), None);
+        assert_eq!(
+            image_line("![a](<./My Images/a.png>) ![b](<./My Images/b.png>)"),
+            None
+        );
         // Invalid `<…>` destinations: unclosed, unescaped `<`, line break, trailing garbage without space.
         assert_eq!(image_line("![a](<./My Images/a.png)"), None);
         assert_eq!(image_line("![a](<./My <Images/a.png>)"), None);
         assert_eq!(image_line("![a](<./My\nImages/a.png>)"), None);
         assert_eq!(image_line("![a](<./My Images/a.png>extra)"), None);
 
-        assert_eq!(link_at("[Local document](<./My Documents/example.md>)"), Some(("Local document", "./My Documents/example.md", 45)));
-        assert_eq!(link_at("[Doc](<./My Documents/a (1).md> \"T )\") tail"), Some(("Doc", "./My Documents/a (1).md", 38)));
-        assert_eq!(link_at("[Rust](https://en.wikipedia.org/wiki/Rust_(programming_language))"), Some(("Rust", "https://en.wikipedia.org/wiki/Rust_(programming_language)", 65)));
+        assert_eq!(
+            link_at("[Local document](<./My Documents/example.md>)"),
+            Some(("Local document", "./My Documents/example.md", 45))
+        );
+        assert_eq!(
+            link_at("[Doc](<./My Documents/a (1).md> \"T )\") tail"),
+            Some(("Doc", "./My Documents/a (1).md", 38))
+        );
+        assert_eq!(
+            link_at("[Rust](https://en.wikipedia.org/wiki/Rust_(programming_language))"),
+            Some((
+                "Rust",
+                "https://en.wikipedia.org/wiki/Rust_(programming_language)",
+                65
+            ))
+        );
         assert_eq!(link_at("[Doc](<./My <Docs/a.md>)"), None);
         assert_eq!(link_at("[Doc](<./My\nDocs/a.md>)"), None);
         assert_eq!(link_at("[Doc](<./My Docs/a.md>extra)"), None);
-        assert_eq!(link_at("[Doc](<https://example.com/a\\>b>)"), Some(("Doc", "https://example.com/a\\>b", 33)));
-        assert_eq!(link_at("[Doc](<https://example.com/a\\\\>)"), Some(("Doc", "https://example.com/a\\\\", 32)));
+        assert_eq!(
+            link_at("[Doc](<https://example.com/a\\>b>)"),
+            Some(("Doc", "https://example.com/a\\>b", 33))
+        );
+        assert_eq!(
+            link_at("[Doc](<https://example.com/a\\\\>)"),
+            Some(("Doc", "https://example.com/a\\\\", 32))
+        );
 
-        assert_eq!(link_def("[doc]: <./My Documents/example.md> \"Title\""), Some(("doc".into(), "./My Documents/example.md")));
-        assert_eq!(link_def("[img]: <./My Images/a (1).png>"), Some(("img".into(), "./My Images/a (1).png")));
+        assert_eq!(
+            link_def("[doc]: <./My Documents/example.md> \"Title\""),
+            Some(("doc".into(), "./My Documents/example.md"))
+        );
+        assert_eq!(
+            link_def("[img]: <./My Images/a (1).png>"),
+            Some(("img".into(), "./My Images/a (1).png"))
+        );
         assert_eq!(link_def("[bad]: <./My <Docs/a.md>"), None);
         assert_eq!(link_def("[bad]: <./My Docs/a.md>extra"), None);
     }

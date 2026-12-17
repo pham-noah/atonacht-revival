@@ -77,9 +77,19 @@ pub struct PageLayout {
 /// run under: it did, so with the column open a wide table's last column sat behind it and its
 /// scroller never brought it out (user report, 2026-12-16).
 pub fn bleed(l: &PageLayout, column: f32) -> (f32, f32) {
-    let outline = match l.cat { CatMode::Pinned(u) => u.min(RESPONSE_MAX), _ => 0. };
-    let (left, right) = if l.right { (0., outline) } else { (outline, 0.) };
-    ((l.ml - PAD - left).max(0.), (l.mr - column - PAD - right).max(0.))
+    let outline = match l.cat {
+        CatMode::Pinned(u) => u.min(RESPONSE_MAX),
+        _ => 0.,
+    };
+    let (left, right) = if l.right {
+        (0., outline)
+    } else {
+        (outline, 0.)
+    };
+    (
+        (l.ml - PAD - left).max(0.),
+        (l.mr - column - PAD - right).max(0.),
+    )
 }
 
 /// `cat`: the outline's measured width, `None` when there's none to show.
@@ -98,21 +108,52 @@ pub fn page_layout(
     // A phone (iOS, narrow pane): the text takes the width, with the system's
     // usual side margin. The outline opens from the top bar's button instead, floating over the text.
     if crate::theme::compact(o) {
-        let mode = if cat.is_some() && pinned { CatMode::Forced } else { CatMode::None };
-        return PageLayout { ml: COMPACT_PAD, mr: COMPACT_PAD, content: o - 2. * COMPACT_PAD, cat: mode, right, column: 0. };
+        let mode = if cat.is_some() && pinned {
+            CatMode::Forced
+        } else {
+            CatMode::None
+        };
+        return PageLayout {
+            ml: COMPACT_PAD,
+            mr: COMPACT_PAD,
+            content: o - 2. * COMPACT_PAD,
+            cat: mode,
+            right,
+            column: 0.,
+        };
     }
     let centered = |cat| {
         let m = max.map_or(PAD, |w| ((o - w) / 2.).max(PAD));
-        PageLayout { ml: m, mr: m, content: o - 2. * m, cat, right, column: 0. }
+        PageLayout {
+            ml: m,
+            mr: m,
+            content: o - 2. * m,
+            cat,
+            right,
+            column: 0.,
+        }
     };
     if !pinned {
         return centered(CatMode::Unpinned);
     }
-    let Some(w) = cat else { return centered(CatMode::None) };
+    let Some(w) = cat else {
+        return centered(CatMode::None);
+    };
     match max {
         None if o - w - GAP - PAD >= EDITOR_MIN => {
-            let (ml, mr) = if right { (PAD, w + GAP) } else { (w + GAP, PAD) };
-            PageLayout { ml, mr, content: o - w - GAP - PAD, cat: CatMode::Pinned(w), right, column: 0. }
+            let (ml, mr) = if right {
+                (PAD, w + GAP)
+            } else {
+                (w + GAP, PAD)
+            };
+            PageLayout {
+                ml,
+                mr,
+                content: o - w - GAP - PAD,
+                cat: CatMode::Pinned(w),
+                right,
+                column: 0.,
+            }
         }
         // what is left starts PAD short of GAP past the outline: the column's own margin makes up the rest
         Some(max) if o - (w + GAP - PAD) - 2. * PAD >= max.min(EDITOR_MIN) => {
@@ -120,8 +161,19 @@ pub fn page_layout(
             let room = o - start;
             let content = max.min(room - 2. * PAD);
             let near = start + (room - content) / 2.;
-            let (ml, mr) = if right { (o - near - content, near) } else { (near, o - near - content) };
-            PageLayout { ml, mr, content, cat: CatMode::Pinned(w), right, column: 0. }
+            let (ml, mr) = if right {
+                (o - near - content, near)
+            } else {
+                (near, o - near - content)
+            };
+            PageLayout {
+                ml,
+                mr,
+                content,
+                cat: CatMode::Pinned(w),
+                right,
+                column: 0.,
+            }
         }
         _ => centered(CatMode::Forced),
     }
@@ -1323,7 +1375,9 @@ impl Editor {
 
 #[cfg(test)]
 mod tests {
-    use super::{CAT_MIN, CatMode, EDITOR_MIN, GAP, PAD, UNFOLD, bleed, cat_width, entries, page_layout};
+    use super::{
+        CAT_MIN, CatMode, EDITOR_MIN, GAP, PAD, UNFOLD, bleed, cat_width, entries, page_layout,
+    };
     use crate::model::*;
 
     #[test]

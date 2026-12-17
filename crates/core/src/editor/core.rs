@@ -2387,7 +2387,10 @@ impl Core {
             // An inline equation right before the caret (#765): the first Backspace selects it so
             // it isn't wiped out in one keystroke; the second Backspace deletes the selection.
             if self.equation_source(Pos::new(p.block, start)).is_some() {
-                self.sel = Selection { anchor: p, head: Pos::new(p.block, start) };
+                self.sel = Selection {
+                    anchor: p,
+                    head: Pos::new(p.block, start),
+                };
                 self.pending_marks = None;
                 self.break_coalescing();
                 return;
@@ -5021,7 +5024,9 @@ impl Core {
     /// "$$" + Enter makes a display equation).
     pub fn markdown_enter_shortcut(&mut self) -> bool {
         self.typing.md_shortcuts
-            && (self.markdown_divider() || self.markdown_display_equation().is_some() || self.markdown_block_trigger(true))
+            && (self.markdown_divider()
+                || self.markdown_display_equation().is_some()
+                || self.markdown_block_trigger(true))
     }
 
     /// A paragraph of only `$$` + Enter becomes a centred display equation
@@ -5044,7 +5049,15 @@ impl Core {
         self.break_coalescing();
         self.turn_one(p.block, BlockKind::Text);
         let mut ins = RichText::default();
-        ins.push(EQUATION, Marks { inline: Some(crate::docxml::to_inline(InlineKind::Equation(String::new()))), ..Marks::default() });
+        ins.push(
+            EQUATION,
+            Marks {
+                inline: Some(crate::docxml::to_inline(
+                    InlineKind::Equation(String::new()),
+                )),
+                ..Marks::default()
+            },
+        );
         if let Some(b) = self.block_mut(p.block) {
             b.text = ins;
             b.align = Align::Center;
@@ -8321,7 +8334,10 @@ mod tests {
         assert!(c.markdown_enter_shortcut());
         c.set_equation_source(Pos::new(b, 0), "E = mc^2");
         let out_xml = xml(&c);
-        assert_eq!(out_xml, "<title>T</title>\n<p align=\"center\"><latex>E = mc^2</latex></p>\n");
+        assert_eq!(
+            out_xml,
+            "<title>T</title>\n<p align=\"center\"><latex>E = mc^2</latex></p>\n"
+        );
         let reparsed_xml = crate::docxml::parse(&out_xml).unwrap();
         assert_eq!(crate::docxml::serialize(&reparsed_xml), out_xml);
         let md = crate::markdown::write_file(&c.doc, "", None);
@@ -8353,7 +8369,10 @@ mod tests {
         assert_eq!(c.markdown_display_equation(), None);
         assert!(!c.markdown_enter_shortcut());
         // Non-empty paragraph (extra text before or after `$$`): must not trigger.
-        for (src, off) in [("<title>T</title><p>$$x</p>", 2), ("<title>T</title><p>x$$</p>", 3)] {
+        for (src, off) in [
+            ("<title>T</title><p>$$x</p>", 2),
+            ("<title>T</title><p>x$$</p>", 3),
+        ] {
             let mut c = doc(src);
             c.sel = Selection::caret(Pos::new(id(&c, 1), off));
             assert_eq!(c.markdown_display_equation(), None, "{src}");
@@ -8724,7 +8743,13 @@ mod tests {
         // First Backspace selects the equation without changing the document or pushing an undo step.
         assert_eq!(xml(&c), before);
         assert_eq!(c.undo.len(), undo_len);
-        assert_eq!(c.sel, Selection { anchor: Pos::new(b, 1 + EQUATION.len()), head: Pos::new(b, 1) });
+        assert_eq!(
+            c.sel,
+            Selection {
+                anchor: Pos::new(b, 1 + EQUATION.len()),
+                head: Pos::new(b, 1)
+            }
+        );
         // Second Backspace deletes the selected equation; one undo brings it back.
         c.backspace();
         assert_eq!(xml(&c), "<title>T</title>\n<p>ab</p>\n");
@@ -8735,7 +8760,10 @@ mod tests {
         let mut c2 = doc("<title>T</title><p>a</p>");
         let b2 = id(&c2, 1);
         c2.sel = Selection::caret(Pos::new(b2, 1));
-        c2.insert_doc_link(&InlineDocLink { id: "d1".into(), title: "Note".into() });
+        c2.insert_doc_link(&InlineDocLink {
+            id: "d1".into(),
+            title: "Note".into(),
+        });
         assert_eq!(c2.sel.head.offset, 1 + EQUATION.len());
         c2.backspace();
         assert_eq!(xml(&c2), "<title>T</title>\n<p>a</p>\n");
