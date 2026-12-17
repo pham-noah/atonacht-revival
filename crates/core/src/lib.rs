@@ -14,6 +14,8 @@ pub mod changes;
 pub mod clip_html;
 pub mod comments;
 pub mod conflict;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+pub mod control;
 pub mod daily;
 pub mod data_images;
 pub mod dates;

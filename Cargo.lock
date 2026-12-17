@@ -1706,6 +1706,7 @@ dependencies = [
  "icu_segmenter",
  "keyring",
  "keyring-core",
+ "libc",
  "markup5ever_rcdom",
  "miniz_oxide 0.9.1",
  "pele-rs",
@@ -1725,7 +1726,7 @@ dependencies = [
  "ureq",
  "uuid",
  "web-time",
- "windows-sys 0.101.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
