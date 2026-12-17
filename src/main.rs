@@ -97,6 +97,7 @@ mod focus;
 mod folder_card;
 mod folder_page;
 mod folder_table;
+mod folder_zip;
 mod folders;
 mod font_classes;
 mod font_downloads;

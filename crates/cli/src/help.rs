@@ -433,7 +433,7 @@ in; -1…1 places it), 页宽, 阅读模式, 显示引用列表, the pinned 目�
 atonacht-cli export BOARD --to FILE.svg|FILE.excalidraw
 
 下载为 → Markdown: 仅文本, or with --all 所有内容 (pictures, files and each
-画板's SVG and .excalidraw in FILE.assets/ beside it). A 画板 exports as SVG or
+画板's SVG and .excalidraw in assets/ beside it). A 画板 exports as SVG or
 Excalidraw. An existing file needs --force. PDF and printing need the app; a
 数据库 exports with `atonacht-cli table DOC --as csv`."),
     (&["window", "windows"], "atonacht-cli window front | fullscreen [--exit] | center [--screen N] | size WxH

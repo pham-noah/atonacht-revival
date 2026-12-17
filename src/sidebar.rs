@@ -1692,6 +1692,7 @@ impl Workspace {
         let tpl = doc.clone();
         let pdf = doc.clone();
         let new_window = doc.clone();
+        let zip_dir = doc.clone();
         let sub_doc = m.id.clone();
         let sub_bounds = self.row_sub_bounds.clone();
         let menu = Popover::new("row-menu")
@@ -1753,15 +1754,22 @@ impl Workspace {
                 })),
             )
             // the web and a phone have one window and no file manager: neither of these
-            .when(!cfg!(any(target_family = "wasm", mobile)), |d| {
-                d.child(
-                    item("rm-window", "copy", crate::settings::text("在新窗口中打开"))
-                        .on_hover(set_sub(false))
-                        .on_click(cx.listener(move |w, _, window, cx| {
-                            w.open_in_new_window(new_window.clone(), window, cx)
-                        })),
-                )
-            })
+            .when(
+                !cfg!(any(
+                    target_family = "wasm",
+                    target_os = "android",
+                    target_os = "ios"
+                )),
+                |d| {
+                    d.child(
+                        item("rm-window", "copy", crate::settings::text("在新窗口中打开"))
+                            .on_hover(set_sub(false))
+                            .on_click(cx.listener(move |w, _, window, cx| {
+                                w.open_in_new_window(new_window.clone(), window, cx)
+                            })),
+                    )
+                },
+            )
             .child(
                 item("rm-copy", "copy", crate::settings::text("创建副本"))
                     .on_hover(set_sub(false))
@@ -1834,6 +1842,22 @@ impl Workspace {
                         }
                         cx.notify();
                     })),
+            )
+            // 导出为压缩包… for a folder (folder_zip.rs)
+            .when(
+                crate::folder_zip::offered() && self.folder_zip_takes(&zip_dir),
+                |c| {
+                    c.child(
+                        item("rm-zip", "export", crate::folder_zip::label())
+                            .on_hover(set_sub(false))
+                            .on_click(cx.listener(move |w, _, window, cx| {
+                                let id = w.row_of(&zip_dir);
+                                if let Some(dir) = w.store.file_path(&id).filter(|p| p.is_dir()) {
+                                    w.export_folder_zip(dir, window, cx);
+                                }
+                            })),
+                    )
+                },
             )
             .child(
                 item("rm-rename", "pen-line", crate::settings::text("重命名"))

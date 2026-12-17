@@ -52,6 +52,9 @@ pub struct Options<'a> {
     pub attach: Option<&'a Attach>,
     /// `original`'s link definitions (`paste::link_defs`), which its blocks read alone link by (#598).
     pub refs: Option<&'a std::collections::HashMap<String, String>>,
+    /// The folder an export (`assets`) is written in: a copy there never takes the name of a
+    /// different file already there (an earlier export's), which gets ` (2)`; the same file is used again.
+    pub out_dir: Option<&'a Path>,
 }
 
 /// Where and how an Obsidian vault keeps new attachments (`.obsidian/app.json`):
@@ -225,8 +228,13 @@ fn not_front_matter(text: String) -> String {
 }
 
 /// 下载为 → Markdown, written out: the text to `path`; with `all` (所有内容) a 画板's SVG and
-/// `.excalidraw` and the pictures and files of `library` it uses go into `<name>.assets/`
-/// beside it. How many of those could not be copied (each loses only itself).
+/// `.excalidraw` and the pictures and files of `library` it uses go into `assets/` beside it,
+/// as a folder's own pictures are kept (by the library's names: `<uuid>.png`, `<8 hex>-name.png`;
+/// another file there already of that name leaves it, the copy taking ` (2)`). How many of
+/// those could not be copied (each loses only itself).
+/// The folder beside an exported Markdown file its pictures and files go in (`export_to`).
+pub const EXPORT_ASSETS: &str = "assets";
+
 pub fn export_to(
     doc: &Document,
     path: &Path,
@@ -234,22 +242,17 @@ pub fn export_to(
     all: bool,
     library: &Path,
 ) -> anyhow::Result<usize> {
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("doc")
-        .to_string();
-    let assets = format!("{stem}.assets");
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let out = export(
         doc,
         &Options {
             sub_pages,
-            assets: all.then_some(assets.as_str()),
+            assets: all.then_some(EXPORT_ASSETS),
             library_dir: Some(library),
+            out_dir: Some(&dir),
             ..Default::default()
         },
     );
-    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut missing = out.missing;
     crate::vfs::write(path, &out.text)?;
     for (rel, text) in &out.generated {
@@ -865,18 +868,28 @@ impl Writer<'_> {
             // otherwise its words.
             BlockKind::Board(bd) => match self.opts.assets.filter(|_| !self.opts.in_place) {
                 Some(dir) => {
-                    let n = self.generated.len() / 2 + 1;
-                    let (svg, file) = (
-                        format!("{dir}/board-{n}.svg"),
-                        format!("{dir}/board-{n}.excalidraw"),
-                    );
                     let root = self
                         .opts
                         .library_dir
                         .map(Path::to_path_buf)
                         .unwrap_or_else(crate::store::Store::active_dir);
-                    self.generated.push((svg.clone(), bd.svg_in(&root)));
-                    self.generated.push((file.clone(), bd.file_json_in(&root)));
+                    let (svg_text, json) = (bd.svg_in(&root), bd.file_json_in(&root));
+                    // numbered past the boards written already, here and by an earlier export to the folder
+                    let mut n = self.generated.len() / 2 + 1;
+                    let (svg, file) = loop {
+                        let (svg, file) = (
+                            format!("{dir}/board-{n}.svg"),
+                            format!("{dir}/board-{n}.excalidraw"),
+                        );
+                        if !self.taken(&svg, Some(svg_text.as_bytes()), None)
+                            && !self.taken(&file, Some(json.as_bytes()), None)
+                        {
+                            break (svg, file);
+                        }
+                        n += 1;
+                    };
+                    self.generated.push((svg.clone(), svg_text));
+                    self.generated.push((file.clone(), json));
                     format!("[![]({})]({})", link_target(&svg), link_target(&file))
                 }
                 None => bd
@@ -1119,12 +1132,34 @@ impl Writer<'_> {
             .unwrap_or_default();
         let mut rel = format!("{dir}/{stem}{ext}");
         let mut n = 1;
-        while self.files.iter().any(|(_, r)| *r == rel) {
+        while self.taken(&rel, None, Some(&path)) {
             n += 1;
-            rel = format!("{dir}/{stem}-{n}{ext}");
+            rel = format!("{dir}/{stem} ({n}){ext}");
         }
         self.files.push((path, rel.clone()));
         rel
+    }
+
+    /// Whether an export's file `rel` is spoken for: by another of this export's, or in `out_dir` by a
+    /// file that isn't the same as what goes there (`bytes`, or the file `src`).
+    fn taken(&self, rel: &str, bytes: Option<&[u8]>, src: Option<&Path>) -> bool {
+        if self.files.iter().any(|(_, r)| r == rel) || self.generated.iter().any(|(r, _)| r == rel)
+        {
+            return true;
+        }
+        let Some(at) = self
+            .opts
+            .out_dir
+            .map(|d| d.join(rel))
+            .filter(|p| p.fs_exists())
+        else {
+            return false;
+        };
+        let theirs = crate::vfs::read(&at).ok();
+        let ours = bytes.map(<[u8]>::to_vec).or_else(|| {
+            src.and_then(|s| crate::store::read_bounded(s, crate::store::EXPORT_FILE_LIMIT).ok())
+        });
+        theirs.is_none() || theirs != ours
     }
 }
 
@@ -4638,6 +4673,69 @@ mod tests {
         assert!(plain.files.is_empty());
         assert!(!plain.text.contains("out.assets"));
         crate::vfs::remove_dir_all(root).unwrap();
+    }
+
+    /// 下载为 → Markdown with 所有内容: the pictures in `assets/` beside the file by the library's names; a second
+    /// export to the folder uses the same picture again, and a different file of that name there stays, the copy taking ` (2)`.
+    #[test]
+    fn exports_put_pictures_in_assets_beside_the_file() {
+        let root = crate::vfs::TestDir::new("atonacht-export-assets");
+        let out = root.join("out");
+        crate::vfs::create_dir_all(root.join(".assets")).unwrap();
+        crate::vfs::create_dir_all(&out).unwrap();
+        crate::vfs::write(root.join(".assets/6191bdf9-map.png"), b"map").unwrap();
+        let doc = Document {
+            blocks: vec![Block::new(
+                BlockKind::Image {
+                    src_kind: "path".into(),
+                    src: ".assets/6191bdf9-map.png".into(),
+                    width: None,
+                    height: None,
+                    caption: None,
+                    crop: None,
+                    share: None,
+                },
+                RichText::default(),
+            )],
+            ..Default::default()
+        };
+        assert_eq!(
+            export_to(&doc, &out.join("A.md"), &[], true, &root).unwrap(),
+            0
+        );
+        assert!(
+            crate::vfs::read_to_string(out.join("A.md"))
+                .unwrap()
+                .contains("](assets/6191bdf9-map.png)")
+        );
+        assert_eq!(
+            crate::vfs::read(out.join("assets/6191bdf9-map.png")).unwrap(),
+            b"map"
+        );
+        export_to(&doc, &out.join("B.md"), &[], true, &root).unwrap();
+        assert!(
+            crate::vfs::read_to_string(out.join("B.md"))
+                .unwrap()
+                .contains("](assets/6191bdf9-map.png)")
+        );
+        crate::vfs::write(out.join("assets/6191bdf9-map.png"), b"someone else's").unwrap();
+        export_to(&doc, &out.join("C.md"), &[], true, &root).unwrap();
+        assert!(
+            crate::vfs::read_to_string(out.join("C.md"))
+                .unwrap()
+                .contains("](assets/6191bdf9-map%20%282%29.png)"),
+            "{}",
+            crate::vfs::read_to_string(out.join("C.md")).unwrap()
+        );
+        assert_eq!(
+            crate::vfs::read(out.join("assets/6191bdf9-map.png")).unwrap(),
+            b"someone else's"
+        );
+        assert_eq!(
+            crate::vfs::read(out.join("assets/6191bdf9-map (2).png")).unwrap(),
+            b"map"
+        );
+        let _ = crate::vfs::remove_dir_all(&root);
     }
 
     /// Obsidian's footnotes: `[^id]` reads as a footnote (drawn as a superscript), its
