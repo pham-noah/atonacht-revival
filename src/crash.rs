@@ -721,43 +721,6 @@ mod win {
 
 // ---- macOS: the system's crash reports ----
 
-        if e.metadata()
-            .and_then(|m| m.modified())
-            .ok()
-            .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-            .is_some_and(|d| d.as_secs() < month)
-        {
-            continue;
-        }
-        let Ok(text) = std::fs::read_to_string(e.path()) else {
-            continue;
-        };
-        let Some(r) = from_ips(&text) else { continue };
-        let incident = r
-            .get("rid")
-            .and_then(Value::as_str)
-            .unwrap_or("")
-            .to_string();
-        if have.iter().any(|h| h.contains(&incident)) {
-            continue;
-        }
-        if r.get("pid")
-            .and_then(Value::as_u64)
-            .is_some_and(|p| panicked_pids.contains(&p.to_string()))
-        {
-            continue;
-        }
-        save(
-            &mine.join(format!(
-                "{}-{}-ips-{incident}.json",
-                fdl_core::time::now(),
-                r.get("pid").and_then(Value::as_u64).unwrap_or(0)
-            )),
-            &Value::Object(r),
-        );
-    }
-}
-
 #[cfg(target_os = "macos")]
 /// One `.ips` (a JSON header line, then the report) as a record; None when it is not Quiet's.
 pub(crate) fn from_ips(text: &str) -> Option<serde_json::Map<String, Value>> {
