@@ -436,7 +436,7 @@ pub(crate) fn row_face(e: &Entry) -> Div {
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .text_size(px(13.))
-                .child(ui_text(crate::settings::display_title(&e.title))),
+                .child(ui_text(crate::settings::display_title(&e.title)).strut()),
         )
 }
 
