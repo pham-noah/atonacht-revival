@@ -57,8 +57,10 @@ SelectTasksLabel2=Make Atonacht easier to reach.
 FinishedLabel=Atonacht is ready. A quiet place for your notes.
 
 [Tasks]
+Name: "startmenu"; Description: "Create a Start Menu shortcut"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
-Name: "addtopath"; Description: "Add the atonacht-cli command to PATH (for the terminal and AI agents)"
+Name: "contextmenu"; Description: "Add ""Open with Quiet"" to the folder context menu"
+Name: "addtopath"; Description: "Add the quiet command to PATH (for the terminal and AI agents)"
 
 [Files]
 Source: "{#AppSource}\atonacht.exe"; DestDir: "{app}"; Flags: ignoreversion
@@ -73,6 +75,7 @@ Source: "..\..\THIRD_PARTY.md"; DestDir: "{app}"
 [InstallDelete]
 Type: files; Name: "{userprograms}\Atonacht.lnk"; Check: not IsStage
 Type: files; Name: "{userdesktop}\Quiet.md.lnk"; Check: not IsStage
+Type: files; Name: "{userprograms}\Quiet.lnk"; Tasks: not startmenu; Check: not IsStage
 
 [UninstallDelete]
 Type: files; Name: "{app}\registration"
@@ -80,8 +83,8 @@ Type: files; Name: "{app}\registration"
 Type: filesandordirs; Name: "{app}\.update-old-*"
 
 [Icons]
-Name: "{userprograms}\Atonacht"; Filename: "{app}\atonacht.exe"; WorkingDir: "{app}"; Check: not IsStage
-Name: "{userdesktop}\Atonacht"; Filename: "{app}\atonacht.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsStage
+Name: "{userprograms}\Quiet"; Filename: "{app}\quiet_md.exe"; WorkingDir: "{app}"; Tasks: startmenu; Check: not IsStage
+Name: "{userdesktop}\Quiet"; Filename: "{app}\quiet_md.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsStage
 
 ; "Open with" for Markdown files and folders (not the default app): they are edited in place.
 [Registry]
@@ -95,20 +98,12 @@ Root: HKA; Subkey: "Software\Classes\.markdown\OpenWithProgids"; ValueType: stri
 Root: HKA; Subkey: "Software\Classes\Applications\atonacht.exe\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\Applications\atonacht.exe\SupportedTypes"; ValueType: string; ValueName: ".markdown"; ValueData: ""; Check: not IsStage
 ; Folders: "Open with Quiet" in the Explorer's context menu, listed under 本机文件.
-Root: HKA; Subkey: "Software\Classes\Directory\shell\Atonacht"; ValueType: string; ValueName: ""; ValueData: "Open with Atonacht"; Flags: uninsdeletekey; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\Directory\shell\Atonacht"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
-; atonacht:// links (`quiet open`): they only navigate, see crates/core/src/app_url.rs.
-Root: HKA; Subkey: "Software\Classes\atonacht"; ValueType: string; ValueName: ""; ValueData: "URL:Atonacht link"; Flags: uninsdeletekey; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\atonacht"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
-
-; Legacy registrations (pre-rename builds): keep old ProgID/scheme working.
-Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown"; ValueType: string; ValueName: ""; ValueData: "Markdown"; Flags: uninsdeletekey; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\QuietMd.Markdown\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: ""; ValueData: "URL:Atonacht link"; Flags: uninsdeletekey; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: ""; ValueData: "Open with Quiet"; Flags: uninsdeletekey; Tasks: contextmenu; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\quiet_md.exe,0"; Tasks: contextmenu; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd\command"; ValueType: string; ValueName: ""; ValueData: """{app}\quiet_md.exe"" ""%1"""; Tasks: contextmenu; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: none; Flags: deletekey dontcreatekey; Tasks: not contextmenu; Check: not IsStage
+; quietmd:// links (`quiet open`): they only navigate, see crates/core/src/app_url.rs.
+Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: ""; ValueData: "URL:Quiet link"; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
