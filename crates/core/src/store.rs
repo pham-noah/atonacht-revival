@@ -4475,12 +4475,7 @@ impl Store {
         let mentions: Option<&dyn Fn(&str) -> Option<String>> =
             (base.is_none() && !self.flat).then_some(&mention);
         // A file in an Obsidian vault (in this library) puts new attachments where the vault does (#513).
-        let attach = dir
-            .and_then(|d| {
-                d.ancestors()
-                    .find(|v| v.starts_with(&self.top_dir) && v.join(".obsidian").fs_is_dir())
-            })
-            .map(crate::markdown::Attach::of);
+        let attach = dir.and_then(|d| self.vault_attach(d));
         let out = crate::markdown::write_file_with(
             doc,
             front,
@@ -4503,6 +4498,13 @@ impl Store {
             ""
         };
         (format!("{bom}{}", out.text), out.files)
+    }
+
+    /// Where a Markdown file in folder `dir` of an Obsidian vault in this library puts the attachments it is given.
+    fn vault_attach(&self, dir: &Path) -> Option<crate::markdown::Attach> {
+        dir.ancestors()
+            .find(|v| v.starts_with(&self.top_dir) && v.join(".obsidian").fs_is_dir())
+            .map(crate::markdown::Attach::of)
     }
 
     /// Take the library's write lock and adopt what other copies wrote since
@@ -6508,7 +6510,9 @@ impl Store {
     /// in, or a clash the other side kept), as a version first: what the desktop's sync does in the
     /// engine (`objects::before_sync`), for a client that writes the synced files itself (the web's
     /// library worker, before it seeds them). As every snapshot: only with 本机版本历史 on.
-    pub fn keep_replaced(&self, id: &str, previous: &str) { self.keep_version(id, previous, true, true) }
+    pub fn keep_replaced(&self, id: &str, previous: &str) {
+        self.keep_version(id, previous, true, true)
+    }
 
     pub(crate) fn keep_version(&self, id: &str, previous: &str, force: bool, budget: bool) {
         // As a save keeps them: not a 本机文件's, a 数据表 its own way.
@@ -7241,25 +7245,46 @@ impl Store {
             Some(yaml) => crate::markdown::framed_front(yaml, front),
             None => front.to_string(),
         };
-        let text = format!(
-            "{front}{}",
-            crate::markdown::write_file_with(
-                doc,
-                "",
-                &crate::markdown::Options {
-                    library_dir: Some(&self.top_dir),
-                    dir: file.parent(),
-                    ..Default::default()
-                }
-            )
-            .text
+        // In an Obsidian vault its pictures and attachments go where the vault keeps them, as a save puts them (#513).
+        let attach = file.parent().and_then(|d| self.vault_attach(d));
+        let out = crate::markdown::write_file_with(
+            doc,
+            "",
+            &crate::markdown::Options {
+                library_dir: Some(&self.top_dir),
+                dir: file.parent(),
+                attach: attach.as_ref(),
+                ..Default::default()
+            },
         );
-        if let Err(e) = self
-            .write_file(&self.path(&id), text.as_bytes())
+        let text = format!("{front}{}", out.text);
+        let copy = |dir: &Path| -> Result<()> {
+            for (src, rel) in &out.files {
+                let to = crate::paths::resolve(rel, dir);
+                if !to.fs_exists() {
+                    if let Some(d) = to.parent() {
+                        crate::vfs::create_dir_all(d)?;
+                    }
+                    crate::vfs::copy(src, &to)?;
+                }
+            }
+            Ok(())
+        };
+        if let Err(e) = file
+            .parent()
+            .map_or(Ok(()), copy)
+            .and_then(|_| self.write_file(&file, text.as_bytes()))
             .and_then(|_| self.save_index())
         {
             self.index.remove(&id);
             return Err(e);
+        }
+        if !out.files.is_empty() {
+            self.copied
+                .borrow_mut()
+                .entry(id.clone())
+                .or_default()
+                .extend(out.files.iter().cloned());
         }
         self.record_file_change(&id, None);
         drop(lock);
@@ -11571,7 +11596,7 @@ mod tests {
                 md.replace("\nend\n", "\nthe end\n").replace(
                     "![[red.png|300]]",
                     "<img src=\"../attachments/red.png\" width=\"120\">",
-                ) + "\n![](Embeds.assets/Embeds-1.png)\n"
+                ) + "\n![](assets/Embeds-1.png)\n"
             } else {
                 // In a vault in the library: linked as the vault links, the pasted one copied where it keeps attachments (#513).
                 let name = text
@@ -12146,8 +12171,8 @@ mod tests {
         crate::vfs::write(&pasted, b"p").unwrap();
         crate::vfs::write(&picked, b"q").unwrap();
         // Something already there keeps its name.
-        crate::vfs::create_dir_all(dir.join("Plan.assets")).unwrap();
-        crate::vfs::write(dir.join("Plan.assets/Plan-1.png"), b"old").unwrap();
+        crate::vfs::create_dir_all(dir.join("assets")).unwrap();
+        crate::vfs::write(dir.join("assets/Plan-1.png"), b"old").unwrap();
         let id = s.open_local(&file).unwrap();
         let mut d = s.load_for_edit(&id, false).unwrap();
         let image = |src: &std::path::Path| {
@@ -12173,33 +12198,28 @@ mod tests {
             crate::vfs::read_to_string(dir.fs_canonicalize().unwrap().join("Plan.md")).unwrap();
         assert_eq!(
             text,
-            "text\n\n![](Plan.assets/Plan-2.png)\n\n![](Plan.assets/截图说明.png)\n"
+            "text\n\n![](assets/Plan-2.png)\n\n![](assets/截图说明.png)\n"
         );
         assert_eq!(
-            crate::vfs::read(dir.join("Plan.assets/Plan-2.png")).unwrap(),
+            crate::vfs::read(dir.join("assets/Plan-2.png")).unwrap(),
             b"p"
         );
         assert_eq!(
-            crate::vfs::read(dir.join("Plan.assets/Plan-1.png")).unwrap(),
+            crate::vfs::read(dir.join("assets/Plan-1.png")).unwrap(),
             b"old"
         );
         // The next autosave (the editor still points at the library copy) makes no new copy.
         d.blocks.push(crate::model::Block::text("more"));
         s.save(&id, &d).unwrap();
-        assert_eq!(
-            crate::vfs::read_dir(dir.join("Plan.assets"))
-                .unwrap()
-                .count(),
-            3
-        );
+        assert_eq!(crate::vfs::read_dir(dir.join("assets")).unwrap().count(), 3);
         assert!(
             crate::vfs::read_to_string(dir.join("Plan.md"))
                 .unwrap()
-                .contains("Plan.assets/Plan-2.png")
+                .contains("assets/Plan-2.png")
         );
         // Reopened, the links point at the copies.
         let again = s.load(&id).unwrap();
-        assert!(again.blocks.iter().any(|b| matches!(&b.kind, crate::model::BlockKind::Image { src, .. } if src.replace('\\', "/").ends_with("Plan.assets/截图说明.png"))));
+        assert!(again.blocks.iter().any(|b| matches!(&b.kind, crate::model::BlockKind::Image { src, .. } if src.replace('\\', "/").ends_with("assets/截图说明.png"))));
     }
 
     #[test]
@@ -17242,6 +17262,35 @@ mod tests {
         let text = crate::vfs::read_to_string(lib.0.join("Plain/Doc.md")).unwrap();
         assert!(text.ends_with("![](img/diagram.png)\n"), "{text}");
         assert!(lib.0.join("Plain/img/diagram.png").fs_is_file());
+        // A new Markdown file (导入 Markdown, a note made from a page) puts them there on its first write too.
+        let fresh = Document {
+            title: RichText::plain("Imported"),
+            blocks: vec![img(&pasted)],
+            ..Default::default()
+        };
+        let made = s
+            .create_markdown_in(
+                &fresh,
+                "",
+                s.index
+                    .get(&plain)
+                    .and_then(|m| m.parent.clone())
+                    .as_deref(),
+            )
+            .unwrap();
+        let text = crate::vfs::read_to_string(s.path(&made)).unwrap();
+        let link = text
+            .lines()
+            .find(|l| l.starts_with("![](img/Pasted%20image%2020"))
+            .unwrap_or_else(|| panic!("{text}"));
+        let rel = link
+            .trim_start_matches("![](")
+            .trim_end_matches(')')
+            .replace("%20", " ");
+        assert!(
+            lib.0.join("Plain").join(&rel).fs_is_file() && !text.contains(".assets"),
+            "{text}"
+        );
     }
 
     #[test]

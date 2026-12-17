@@ -527,12 +527,12 @@ mod b64 {
 mod tests {
     use super::*;
 
-/// By name another app on this computer, never in a browser: `Chrome on macOS` is every Mac's Chrome.
-#[test]
-fn browsers_of_one_name_are_not_one_computer() {
-    assert!(same_computer("my-macbook", "my-macbook", false));
-    assert!(!same_computer("Chrome on macOS", "Chrome on macOS", true));
-    assert!(!same_computer("", "", false));
-    assert!(!same_computer("PC", "Mac", false));
-}
+    /// By name another app on this computer, never in a browser: `Chrome on macOS` is every Mac's Chrome.
+    #[test]
+    fn browsers_of_one_name_are_not_one_computer() {
+        assert!(same_computer("my-macbook", "my-macbook", false));
+        assert!(!same_computer("Chrome on macOS", "Chrome on macOS", true));
+        assert!(!same_computer("", "", false));
+        assert!(!same_computer("PC", "Mac", false));
+    }
 }
