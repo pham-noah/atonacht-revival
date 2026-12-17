@@ -1701,6 +1701,7 @@ dependencies = [
  "anyhow",
  "base64 0.22.1",
  "dirs 7.0.0",
+ "flate2",
  "gix",
  "html5ever",
  "icu_segmenter",

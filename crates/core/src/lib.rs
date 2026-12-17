@@ -74,3 +74,5 @@ pub mod versions;
 pub mod vfs;
 pub mod whiteboard;
 pub mod writers;
+#[cfg(not(target_family = "wasm"))]
+pub mod zip_export;

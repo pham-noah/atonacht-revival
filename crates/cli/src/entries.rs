@@ -912,12 +912,9 @@ impl Session {
                 v["missing"] = json!(missing);
                 if all {
                     v["assets"] = json!(
-                        to.with_file_name(format!(
-                            "{}.assets",
-                            to.file_stem().and_then(|s| s.to_str()).unwrap_or("doc")
-                        ))
-                        .display()
-                        .to_string()
+                        to.with_file_name(fdl_core::markdown::EXPORT_ASSETS)
+                            .display()
+                            .to_string()
                     );
                 }
             }
