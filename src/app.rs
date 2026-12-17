@@ -4135,6 +4135,7 @@ impl Workspace {
                                 }
                             })),
                     )
+<<<<<<< HEAD
                     // 评论 (comments.md 5): the column beside the page (a phone's sheet), with how many are open
                     .when_some(
                         self.current
@@ -4172,11 +4173,13 @@ impl Workspace {
                             )
                         },
                     )
+=======
+>>>>>>> 52150f98 (feat(comments): no 评论 in the top bar (飞书's, the user 12-14: people who never comment shouldn't see it) — a page with open comments shows 展开评论's tab floating at the right edge while the pane is folded (also 需要时打开, and a narrow pane or phone, where it opens the sheet), a page without comments, or with resolved ones only, shows none (历史评论 in 「…」); 全文评论 moves to the document's 「…」 menu beside 历史评论; the first comment comes from the selection toolbar, the block and right-click menus, ⌘⌥M or 「…」› 全文评论. A margin mark at the tab's height slips below it: under it, its corner showed blue past the tab's rounded one. Guides; harness comment_states.py)
                     .when(self.current.is_some(), |d| {
                         d.child(
                             // No tooltip while its dropdown is open; the menu hangs
                             // from this button's right edge.
-                            seg("doc-more", "ellipsis")
+                            seg("doc-more", "ellipsis").children(crate::devtools::anchor_probe("doc-more"))
                                 .relative()
                                 .has_popup()
                                 .selected(self.doc_menu)

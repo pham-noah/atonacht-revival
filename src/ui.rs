@@ -1263,8 +1263,7 @@ pub fn crumb_page() -> Hsla {
     crate::design::color::foreground()
 }
 
-/// A page header's icon button (search, new, more): `Button::ghost`, header-tall and at least as
-/// wide; one with a label (评论's count) grows to fit it, as far from its edges as the glyph alone.
+/// A page header's icon button (search, new, more): `Button::ghost`, header-tall and at least as wide.
 pub fn header_icon(id: &'static str, name: &'static str) -> crate::design::Button {
     crate::design::Button::ghost(id)
         .icon(name)
@@ -1272,10 +1271,13 @@ pub fn header_icon(id: &'static str, name: &'static str) -> crate::design::Butto
         .min_w(px(crate::app::HEADER_ACTIONS_H))
         .no_drag()
 }
+<<<<<<< HEAD
 /// `header_icon`'s side room around a label: the glyph's own inset in the square.
 pub fn header_label_px() -> Pixels {
     px((crate::app::HEADER_ACTIONS_H - 16.) / 2.)
 }
+=======
+>>>>>>> 52150f98 (feat(comments): no 评论 in the top bar (飞书's, the user 12-14: people who never comment shouldn't see it) — a page with open comments shows 展开评论's tab floating at the right edge while the pane is folded (also 需要时打开, and a narrow pane or phone, where it opens the sheet), a page without comments, or with resolved ones only, shows none (历史评论 in 「…」); 全文评论 moves to the document's 「…」 menu beside 历史评论; the first comment comes from the selection toolbar, the block and right-click menus, ⌘⌥M or 「…」› 全文评论. A margin mark at the tab's height slips below it: under it, its corner showed blue past the tab's rounded one. Guides; harness comment_states.py)
 
 /// 展开侧栏 in a page's header, with the sidebar hidden. Without traffic lights it takes the place
 /// of the sidebar's 收起侧栏 (`sidebar_header`) at its size, so the icon stays put as the sidebar opens
