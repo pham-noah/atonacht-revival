@@ -824,11 +824,7 @@ impl Writer<'_> {
             BlockKind::Image { src, caption, .. } => match self.opts.assets {
                 Some(dir) => {
                     let alt = caption.clone().unwrap_or_default();
-                    format!(
-                        "![{}]({})",
-                        escape(&alt),
-                        self.image(src, dir).replace(' ', "%20")
-                    )
+                    format!("![{}]({})", escape(&alt), link_target(&self.image(src, dir)))
                 }
                 None => String::new(),
             },
@@ -3582,18 +3578,9 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
             continue;
         }
         // A bare address reads back as this link (in bold or the like too): written so again.
-        // (an address with `)` in it, as written in a link, `%29`, is the same address)
-        let bare = m
-            .link
-            .as_ref()
-            .map(|url| url.replace("%29", ")"))
-            .is_some_and(|url| {
-                !m.code
-                    && !body.contains(char::is_whitespace)
-                    && (url == body
-                        && (body.starts_with("https://") || body.starts_with("http://"))
-                        || body.starts_with("www.") && url == format!("https://{body}"))
-            });
+        // (an address with `(` or `)` in it, as written in a link, `%28`/`%29`, is the same address)
+        let bare = m.link.as_ref().map(|url| url.replace("%28", "(").replace("%29", ")")).is_some_and(|url| !m.code && !body.contains(char::is_whitespace)
+            && (url == body && (body.starts_with("https://") || body.starts_with("http://")) || body.starts_with("www.") && url == format!("https://{body}")));
         // (an address in it written as a link: no words of one after for the next run to look at)
         let mut wrapped = false;
         let mut x = if bare {
@@ -3614,12 +3601,7 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
             format!("{tick}{pad}{body}{pad}{tick}")
         } else {
             // Embeds, and footnotes (`[^1]`, a definition's `[^1]:`), stay as written: escaped they would be text.
-            static EMBED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-                regex::Regex::new(
-                    r"!\[\[[^\[\]\r\n]+\]\]|!\[[^\[\]\r\n]*\]\([^()\r\n]+\)|\[\^[^\[\]\^\\\s]+\]",
-                )
-                .unwrap()
-            });
+            static EMBED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| regex::Regex::new(r"!\[\[[^\[\]\r\n]+\]\]|!\[[^\[\]\r\n]*\]\((?:<[^<>\r\n]*>[^()\r\n]*|[^()\r\n]+)\)|\[\^[^\[\]\^\\\s]+\]").unwrap());
             let mut escaped = String::new();
             let mut end = 0;
             // `[^1](x)` would read back as a link: that one is escaped.
@@ -3654,10 +3636,8 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
             x = format!("**{x}**");
         }
         if let Some(url) = m.link.as_ref().filter(|_| !bare) {
-            x = format!("[{x}]({})", url.replace(' ', "%20").replace(')', "%29"));
-            if lead.is_empty() {
-                bang(&mut out)
-            }
+            x = format!("[{x}]({})", link_target(url));
+            if lead.is_empty() { bang(&mut out) }
         }
         // Bold right after bold (italic after italic, a strike after one) that differs inside stays
         // open (`**d<u>中</u>**`): closed and opened again, the delimiters would run together into
@@ -3756,23 +3736,8 @@ fn run_on(out: &mut String, from: usize, next: &str) -> Option<usize> {
         url.clone()
     };
     // (a `!` before would make it a picture)
-    if out.ends_with('!')
-        && out
-            .bytes()
-            .rev()
-            .skip(1)
-            .take_while(|&c| c == b'\\')
-            .count()
-            % 2
-            == 0
-    {
-        out.insert(out.len() - 1, '\\')
-    }
-    out.push_str(&format!(
-        "[{}]({})",
-        escape(&url),
-        href.replace(' ', "%20").replace(')', "%29")
-    ));
+    if out.ends_with('!') && out.bytes().rev().skip(1).take_while(|&c| c == b'\\').count() % 2 == 0 { out.insert(out.len() - 1, '\\') }
+    out.push_str(&format!("[{}]({})", escape(&url), link_target(&href)));
     // (where the link ends: no words of an address before it)
     let end = out.len();
     out.push_str(&rest);
@@ -7776,5 +7741,34 @@ fn lost_in(bs: &[Block], cell: bool, out: &mut std::collections::BTreeSet<Loss>)
             }
         }
         lost_in(&b.children, cell, out);
+    }
+
+    /// #747: CommonMark `<…>` link and image destinations with spaces and parentheses
+    /// parse, resolve on disk, preserve untouched on save, and export round-trip stably.
+    #[test]
+    fn angle_bracket_paths_with_spaces_parse_resolve_and_round_trip() {
+        let src = "[Local document](<./My Documents/example.md>)\n\n![Image](<./My Images/example.png>)\n\n![With parens](<./My Images/a (1).png> \"Title )\")\n\nSee ![Inline](<./My Images/a (1).png>) here.\n";
+        let doc = parse_file(src, "t", None);
+        assert_eq!(doc.blocks[0].text.text, "Local document");
+        assert_eq!(doc.blocks[0].text.runs[0].marks.link.as_deref(), Some("./My Documents/example.md"));
+        assert!(matches!(&doc.blocks[1].kind, BlockKind::Image { src, caption, .. } if src == "./My Images/example.png" && caption.as_deref() == Some("Image")));
+        assert!(matches!(&doc.blocks[2].kind, BlockKind::Image { src, caption, .. } if src == "./My Images/a (1).png" && caption.as_deref() == Some("With parens")));
+        assert_eq!(doc.blocks[3].text.text, "See ![Inline](<./My Images/a (1).png>) here.");
+        assert!(doc.blocks[3].text.runs.iter().all(|r| r.marks.link.is_none()));
+        // Saving with `original` preserves the `<…>` form verbatim.
+        assert_eq!(write_file_with(&doc, "", &Options { original: Some(src), ..Default::default() }).text, src);
+        // Fresh export encodes spaces and parentheses and round-trips stably.
+        let md = write_file(&doc, "", None);
+        assert_eq!(md, "[Local document](./My%20Documents/example.md)\n\n![Image](./My%20Images/example.png)\n\n![With parens](./My%20Images/a%20%281%29.png)\n\nSee ![Inline](<./My Images/a (1).png>) here.\n");
+        assert_eq!(write_file(&parse_file(&md, "t", None), "", None), md);
+        // With a base directory, relative `<…>` image paths resolve to disk.
+        let root = std::env::temp_dir().join(format!("quiet-md-angle-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("My Images")).unwrap();
+        let img = root.join("My Images/example.png");
+        std::fs::write(&img, b"png").unwrap();
+        let resolved = parse_file("![Image](<./My Images/example.png>)\n", "t", Some(&root));
+        assert!(matches!(&resolved.blocks[0].kind, BlockKind::Image { src, .. } if Path::new(src) == img));
+        let _ = std::fs::remove_dir_all(&root);
     }
 }
