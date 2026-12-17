@@ -1942,8 +1942,6 @@ pub(crate) struct FileDrop {
     xml: usize,
     /// CSV / TSV: each becomes a 数据库.
     csv: usize,
-    /// 思源笔记 exports (`.sy.zip`).
-    sy: usize,
     dirs: usize,
     other: usize,
     at: Point<Pixels>,
@@ -1976,7 +1974,7 @@ const ART_H: f32 = 168.;
 
 impl FileDrop {
     fn new(paths: Vec<std::path::PathBuf>) -> Self {
-        let (mut md, mut xml, mut csv, mut sy, mut dirs, mut other) = (0, 0, 0, 0, 0, 0);
+        let (mut md, mut xml, mut csv, mut dirs, mut other) = (0, 0, 0, 0, 0);
         for p in &paths {
             if p.fs_is_dir() {
                 dirs += 1;
@@ -1986,8 +1984,6 @@ impl FileDrop {
                 xml += 1;
             } else if crate::transfer::is_csv_path(p) {
                 csv += 1;
-            } else if crate::transfer::is_siyuan_zip(p) {
-                sy += 1;
             } else {
                 other += 1;
             }
@@ -1997,7 +1993,6 @@ impl FileDrop {
             md,
             xml,
             csv,
-            sy,
             dirs,
             other,
             at: point(px(0.), px(0.)),
@@ -2026,7 +2021,7 @@ impl FileDrop {
     }
 
     fn importable(&self) -> usize {
-        self.md + self.xml + self.csv + self.sy + self.dirs
+        self.md + self.xml + self.csv + self.dirs
     }
 
     /// The pointer went somewhere else that takes the drop (the sidebar).
@@ -2066,15 +2061,6 @@ impl FileDrop {
                 self.csv
             ));
         }
-        if self.sy > 0 {
-            parts.push(crate::localized_count!(
-                self.sy,
-                "{} 个思源笔记导出包",
-                "{} SiYuan export",
-                "{} SiYuan exports",
-                self.sy
-            ));
-        }
         if self.dirs > 0 {
             parts.push(crate::localized_count!(
                 self.dirs,
@@ -2102,8 +2088,6 @@ impl FileDrop {
             Some("XML")
         } else if self.csv > 0 {
             Some("CSV")
-        } else if self.sy > 0 {
-            Some("SY")
         } else {
             None
         }
@@ -2259,7 +2243,6 @@ impl Workspace {
                     || crate::local_files::is_markdown_path(p)
                     || p.extension().is_some_and(|x| x.eq_ignore_ascii_case("xml"))
                     || crate::transfer::is_csv_path(p)
-                    || crate::transfer::is_siyuan_zip(p)
             })
             .cloned()
             .collect();

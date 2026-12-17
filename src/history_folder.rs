@@ -1,6 +1,6 @@
 //! 版本历史 of a whole top-level folder (its 「…」 menus): the same drawer as a page's, listing the
 //! folder's changes newest first — who made each and which files it touched — read from the
-//! folder's history (`history_ops`, the cloud's for a synced folder). A change selected shows its
+//! folder's local history (`history_ops` over the folder's objects). A change selected shows its
 //! files (one opens that page with its 版本历史 at that change) and offers 撤回这一轮 / 撤回这次改动
 //! (what it did undone, later edits kept) and 恢复到此版本 (the folder's files as they were then,
 //! files made since kept, after asking). 导出为 Git 仓库 writes the history as a Git repository.
@@ -16,7 +16,7 @@ use crate::theme::Theme;
 use crate::ui::ToastKind;
 use fdl_core::history_ops as ops;
 use gpui::{prelude::FluentBuilder, *};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::Arc;
 
 /// How many of the folder's changes the drawer lists.
@@ -54,13 +54,8 @@ impl Workspace {
             delta: HashMap::new(),
             error: None,
             list_scroll: ScrollHandle::new(),
-            cloud: vec![],
-            cloud_from: None,
             past: None,
-            authors: HashMap::new(),
-            expanded: HashSet::new(),
             blocked: None,
-            pending: None,
             folder: Some(Folder {
                 key: key.to_string(),
                 root: root.clone(),
@@ -71,11 +66,16 @@ impl Workspace {
                 busy: false,
             }),
         });
-        let task = crate::cloud::Cloud::folder_history(key, root, cx);
+        let objects = self.store.with(None, |s| Ok(s.objects())).ok().flatten();
         let want = key.to_string();
+        let root2 = root.clone();
         cx.spawn_in(window, async move |this, cx| {
-            let past = match task.await {
-                Ok(p) => Arc::new(p),
+            let past = match objects {
+                Some(o) => ops::Hist::open(Box::new(o), root2).map(Arc::new),
+                None => Err(anyhow::anyhow!("no local history kept for this folder")),
+            };
+            let past = match past {
+                Ok(p) => p,
                 Err(e) => {
                     let _ = this.update(cx, |w, cx| {
                         w.folder_history_failed(&want, e.to_string(), cx)
@@ -120,8 +120,8 @@ impl Workspace {
                     }
                     Err(e) => {
                         h.error = Some(crate::localized_format!(
-                            "读不到云端版本：{}",
-                            "Couldn’t read the cloud versions: {}",
+                            "读不到本机历史版本：{}",
+                            "Couldn’t read this folder’s local history: {}",
                             e
                         ))
                     }
@@ -147,8 +147,8 @@ impl Workspace {
             f.read = true
         }
         h.error = Some(crate::localized_format!(
-            "读不到云端版本：{}",
-            "Couldn’t read the cloud versions: {}",
+            "读不到本机历史版本：{}",
+            "Couldn’t read this folder’s local history: {}",
             e
         ));
         cx.notify();
@@ -198,10 +198,11 @@ impl Workspace {
                 cx,
             );
         };
+        let _ = commit;
         self.close_history(cx);
         self.open(&id, window, cx);
         if self.current.as_deref() == Some(id.as_str()) {
-            self.open_history_at(&id, commit, window, cx)
+            self.open_history(&id, window, cx)
         }
     }
 

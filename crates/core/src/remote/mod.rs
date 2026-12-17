@@ -1,44 +1,31 @@
-//! Git sync without git (docs/design/sync.md §2.1, way a): the library folder
-//! is not a work tree; a GitHub repository is the remote, reached through its
-//! REST API, and every sync is pull → merge here → push one commit whose
-//! parent is the remote's head. History stays linear and nothing is rewritten.
+//! Git sync without git (docs/design/sync.md §2.1, way a): a GitHub
+//! repository is the remote, reached through its REST API. The local
+//! folder side of a sync lives in `crate::folder_dir`.
 //!
-//! - [`Http`]: one request, one response. [`CurlHttp`] runs the system curl
-//!   on desktop; iOS will bring its own (NSURLSession).
-//! - [`SyncRemote`]: what sync needs of a remote. [`GitHub`] is the real one,
-//!   [`FakeRemote`] an in-memory one for tests and UI work.
-//! - [`engine`]: one [`sync`](engine::sync) of a folder against a remote.
-//! - [`Gh`]: a mirror's GitHub repository and credential through an installed
-//!   GitHub CLI, for `quiet sync mirror`; no process is started per commit.
-//! - [`cloud`]: Quiet's own hosted sync (docs/design/cloud-sync.md): the
-//!   object format, the API's types, [`cloud::QuietCloud`] and an in-memory
-//!   server, [`cloud::FakeCloud`].
+//! - [`Http`]: one request, one response. [`CurlHttp`]/[`UreqHttp`] are the
+//!   desktop transports.
+//! - [`SyncRemote`]: what sync needs of a remote. [`GitHub`] is the real
+//!   one, [`FakeRemote`] an in-memory one for tests.
 
-pub mod cloud;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+#[cfg(not(target_family = "wasm"))]
 mod curl;
 pub mod device;
-pub mod engine;
 mod fake;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-mod gh;
-mod github;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+pub mod github;
+#[cfg(not(target_family = "wasm"))]
 pub mod proxy;
 mod tar;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+#[cfg(not(target_family = "wasm"))]
 mod ureq_http;
 
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+#[cfg(not(target_family = "wasm"))]
 pub use curl::CurlHttp;
 pub use fake::FakeRemote;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
-pub use gh::{Gh, GhCommand, GhRepo, GhStatus, SystemGh};
 pub use github::GitHub;
-#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+#[cfg(not(target_family = "wasm"))]
 pub use ureq_http::UreqHttp;
 
-/// A commit's or blob's id: 40 hex digits.
+/// A git object id as hex.
 pub type Sha = String;
 
 /// Why a remote call failed, sorted by what the person can do about it, so

@@ -44,12 +44,11 @@ pub(super) enum Tool {
     Color,
     Comment,
     More,
-    Ask,
     Rule,
 }
 
 /// Which go into 更多 where the pane is too narrow for the bar (#697), first to last: those least
-/// reached for and with a key of their own first. T▾, A▾, 更多 and 问 Codex stay on it.
+/// reached for and with a key of their own first. T▾, A▾ and 更多 stay on it.
 const TOOL_FOLDS: [Tool; 9] = [
     Tool::Equation,
     Tool::Code,
@@ -64,8 +63,8 @@ const TOOL_FOLDS: [Tool; 9] = [
 
 /// The selection toolbar's items (design::toolbar) with their widths, and those folded into 更多 so it
 /// is at most `room` wide: T▾, |, ≡▾, |, six marks and 转为公式, A▾, |, 评论, 更多; Markdown documents drop ≡▾
-/// and A▾ (and the rule after ≡▾). In an agent's panel `agent` ends it with |, 问 Codex (agent_note.rs).
-fn toolbar_items(md: bool, agent: bool, room: f32) -> (Vec<(Tool, f32)>, Vec<Tool>) {
+/// and A▾ (and the rule after ≡▾).
+fn toolbar_items(md: bool, room: f32) -> (Vec<(Tool, f32)>, Vec<Tool>) {
     use crate::design::toolbar::w;
     use Tool::*;
     let all = [
@@ -84,10 +83,8 @@ fn toolbar_items(md: bool, agent: bool, room: f32) -> (Vec<(Tool, f32)>, Vec<Too
         (Rule, w::SEPARATOR),
         (Comment, w::TOGGLE),
         (More, w::BUTTON),
-        (Rule, w::SEPARATOR),
-        (Ask, crate::agent_panel::ASK_W),
     ];
-    let n = if agent { all.len() } else { all.len() - 2 };
+    let n = all.len();
     let has = |t: Tool| !md || !matches!(t, Align | Color);
     let mut folded: Vec<Tool> = vec![];
     loop {
@@ -2446,9 +2443,7 @@ impl Editor {
         let view_top = viewport.top();
         // Keep the bar inside the pane on both sides: a selection near the right
         // edge used to push it, and its dropdowns, past the window (#95).
-        let agent = self.agent_buttons();
-        let (items, folded) =
-            toolbar_items(self.markdown, agent, f32::from(viewport.size.width) - 16.);
+        let (items, folded) = toolbar_items(self.markdown, f32::from(viewport.size.width) - 16.);
         let (at_x, tw) = toolbar_layout(&items.iter().map(|i| i.1).collect::<Vec<_>>());
         let on = |t: Tool| items.iter().any(|i| i.0 == t);
         let x_of = |t: Tool| items.iter().position(|i| i.0 == t).map_or(0., |i| at_x[i]);
@@ -2721,20 +2716,7 @@ impl Editor {
                             cx.notify();
                         }),
                     ),
-            )
-            .when(agent, |d| {
-                d.child(sep()).child(
-                    crate::agent_panel::ask_button("tb-ask", crate::agent_panel::host_name())
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|e, _, _, cx| {
-                                cx.stop_propagation();
-                                e.ask_agent(cx);
-                            }),
-                        ),
-                )
-            });
-
+            );
         let drop_el: Option<AnyElement> = match dropdown {
             Some(Menu::TurnInto) => {
                 let mut list = Popover::new("tb-turn-menu")
@@ -3607,13 +3589,13 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn a_narrow_pane_folds_the_toolbar_into_more() {
-        let at = |md, agent, room: f32| {
-            let (v, folded) = toolbar_items(md, agent, room);
+        let at = |md, room: f32| {
+            let (v, folded) = toolbar_items(md, room);
             let w = toolbar_layout(&v.iter().map(|i| i.1).collect::<Vec<_>>()).1;
             (v.into_iter().map(|i| i.0).collect::<Vec<Tool>>(), folded, w)
         };
         // room for all of it: as it always was
-        let (all, none, full) = at(false, false, 2000.);
+        let (all, none, full) = at(false, 2000.);
         assert_eq!(
             all,
             [
@@ -3622,22 +3604,22 @@ mod tests {
             ]
         );
         assert!(none.is_empty());
-        assert_eq!(at(false, false, full).0, all, "just enough");
+        assert_eq!(at(false, full).0, all, "just enough");
         assert_eq!(
-            at(false, false, full - 1.).1,
+            at(false, full - 1.).1,
             [Equation],
             "one point short: one goes"
         );
         // the narrowest window, the sidebar closed
-        let (v, folded, w) = at(false, false, 480. - 16.);
+        let (v, folded, w) = at(false, 480. - 16.);
         assert_eq!(folded, [Link, Code, Equation], "in the bar's order");
         assert!(w <= 464. && v.contains(&Bold));
         // every width down to the least: it fits, nothing is lost, no rule at an end or beside another
-        for (md, agent) in [(false, false), (true, false), (false, true), (true, true)] {
-            let (all, ..) = at(md, agent, 2000.);
-            let least = at(md, agent, 0.).2;
+        for md in [false, true] {
+            let (all, ..) = at(md, 2000.);
+            let least = at(md, 0.).2;
             for room in (least.ceil() as i32)..700 {
-                let (v, folded, w) = at(md, agent, room as f32);
+                let (v, folded, w) = at(md, room as f32);
                 assert!(w <= room as f32, "{w} in {room}");
                 let mut both: Vec<Tool> = v
                     .iter()
@@ -3667,12 +3649,12 @@ mod tests {
     /// What never leaves the bar, the order things leave it in, and widths no pane has.
     #[core::prelude::v1::test]
     fn the_narrow_toolbar_keeps_its_anchors() {
-        for (md, agent) in [(false, false), (true, false), (false, true), (true, true)] {
-            let (v, folded) = toolbar_items(md, agent, 0.);
+        for md in [false, true] {
+            let (v, folded) = toolbar_items(md, 0.);
             let stay: Vec<Tool> = v.iter().map(|i| i.0).filter(|t| *t != Rule).collect();
-            let want: Vec<Tool> = [Turn, Color, More, Ask]
+            let want: Vec<Tool> = [Turn, Color, More]
                 .into_iter()
-                .filter(|t| !(md && *t == Color) && (agent || *t != Ask))
+                .filter(|t| !(md && *t == Color))
                 .collect();
             assert_eq!(stay, want);
             assert!(
@@ -3680,12 +3662,12 @@ mod tests {
                 "a Markdown page never had it"
             );
             for room in [-50., f32::NEG_INFINITY] {
-                assert_eq!(toolbar_items(md, agent, room).1, folded, "{room}");
+                assert_eq!(toolbar_items(md, room).1, folded, "{room}");
             }
             // narrower never brings one back
             let mut gone: Vec<Tool> = vec![];
             for room in (0..900).rev() {
-                let now = toolbar_items(md, agent, room as f32).1;
+                let now = toolbar_items(md, room as f32).1;
                 assert!(
                     gone.iter().all(|t| now.contains(t)),
                     "{room}: {gone:?} then {now:?}"

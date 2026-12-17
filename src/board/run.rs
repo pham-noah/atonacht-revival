@@ -1100,15 +1100,7 @@ pub(crate) fn mermaid_scene(
     use super::mermaid::Parsed;
     use super::types::{FileData, ImageStatus};
     let m = me.m.clone();
-    #[cfg(not(target_family = "wasm"))]
     let parse = |d: &str| super::mermaid::parse_mermaid_to_excalidraw(d, m.clone());
-    // the web: in Mermaid's own part, fetched with the dialog (`chrome::mermaid::open`)
-    #[cfg(target_family = "wasm")]
-    let parse = |d: &str| {
-        crate::web_parts::mermaid_board(d, m.clone()).unwrap_or_else(|| {
-            Err(crate::settings::tr("正在载入 Mermaid…", "Loading Mermaid…").into())
-        })
-    };
     let parsed = match parse(def) {
         Err(e) if quotes && def.contains('"') => parse(&def.replace('"', "'")).map_err(|_| e),
         r => r,

@@ -5,10 +5,10 @@
                            contain it). Seconds to a minute once warm.
   check.py [--base REV]    before pushing to main (the pre-push hook runs this): what the files changed since
                            REV (default: where HEAD left origin/main) need: clippy and the workspace's tests in
-                           the `quick` profile, the guide round trips, the web build's clippy, the web and cloud
-                           scripts' tests. One to two minutes once warm; the nightly full CI covers the rest.
-  check.py --full          before a release and on CI: everything, release profile, both feature sets,
-                           the web build; locally also FDL_FUZZ_SEEDS=2000 random_edits.
+                           the `quick` profile and the guide round trips. One to two minutes once warm;
+                           the nightly full CI covers the rest.
+  check.py --full          before a release and on CI: everything, release profile, both feature sets;
+                           locally also FDL_FUZZ_SEEDS=2000 random_edits.
 """
 import argparse
 import os
@@ -48,22 +48,9 @@ def round_trips(profile, pkgs):
         cargo("test", *profile, "--locked", "--no-fail-fast", *pkgs, "library_round_trips", "--", "--ignored",
               env={**os.environ, "FDL_ROUNDTRIP_DIR": str(Path(library).resolve())})
 
-def web_scripts():
-    # The web sync worker's own script (web/*.test.mjs, node's test runner).
-    try: run(["node", "--test", *map(str, sorted(Path("web").glob("*.test.mjs")))])
-    except OSError: print("Skipping the web script tests: no node", file=sys.stderr)
-
 def installed(target):
     try: return target in subprocess.run(["rustup", "target", "list", "--installed"], capture_output=True, text=True).stdout.split()
     except OSError: return False
-def wasm_installed(): return installed("wasm32-unknown-unknown")
-
-def ios():
-    # The iOS app's code for the simulator (packaging/ios), on a Mac with the target: lint only, no app.
-    if sys.platform == "darwin" and installed("aarch64-apple-ios-sim"):
-        cargo("clippy", "--locked", "--target", "aarch64-apple-ios-sim", "-p", "atonacht", "-p", "fdl_core", "--", "-D", "warnings",
-              env={**os.environ, "IPHONEOS_DEPLOYMENT_TARGET": "17.0"})
-
 def report():
     for t, cmd in sorted(times, reverse=True)[:6]: print(f"  {t:6.0f}s  {cmd}", file=sys.stderr)
     if failed:
@@ -81,14 +68,6 @@ if args.full:
     cargo("clippy", "--release", "--workspace", "--locked", "--all-targets", "--", "-D", "warnings")
     # The harness build (script driver compiled in) must stay clean too.
     cargo("clippy", "--release", "--workspace", "--locked", "--all-targets", "--features", "devtools", "--", "-D", "warnings")
-    # The website's demo builds the app for wasm32 (web/README.md); clippy.toml's panicking std calls are
-    # denied there in source. Unused-on-the-web code would warn, so no -D warnings.
-    if wasm_installed():
-        cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "atonacht")
-        cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "-p", "quiet_web_sync")
-    else: print("Skipping the web (wasm32) check: rustup target add wasm32-unknown-unknown", file=sys.stderr)
-    ios()
-    web_scripts()
     # CI runs its own longer fuzz steps; a release checked here also gets the long edit fuzz.
     if not os.environ.get("CI"):
         cargo("test", "--release", "--workspace", "--locked", "random_edits", env={**os.environ, "FDL_FUZZ_SEEDS": os.environ.get("FDL_FUZZ_SEEDS", "2000")})
@@ -101,26 +80,23 @@ if not base: sys.exit("check.py: no base to compare with (pass --base REV, or --
 changed = set(git("diff", "--name-only", base).splitlines()) | set(git("ls-files", "--others", "--exclude-standard").splitlines())
 changed.discard("")
 
-ALL = ["fdl_core", "atonacht", "atonacht_cli", "quiet_web_sync"]
-crates, guides, wasm, web, cloud, vendor_sync = set(), False, False, False, False, False
+ALL = ["fdl_core", "atonacht", "atonacht_cli"]
+crates, guides, vendor_sync = set(), False, False
 for f in changed:
     top = f.split("/")[0]
     if top == "shared-mock": crates |= {"atonacht", "fdl_core"}; guides = True  # build.rs embeds the guides
     elif f.endswith(".md") or top in ("docs", "site", "services", ".github", "marketing"): pass
-    elif top == "cloud": cloud = True
-    elif f.startswith("crates/core/"): crates |= set(ALL); guides = wasm = True
+    elif f.startswith("crates/core/"): crates |= set(ALL); guides = True
     elif f.startswith("crates/cli/"): crates.add("atonacht_cli")
-    elif f.startswith("crates/web-sync/"): crates.add("quiet_web_sync"); wasm = True
-    elif top in ("src", "tests", "assets") or f == "build.rs": crates.add("atonacht"); wasm = True
+    elif top in ("src", "tests", "assets") or f == "build.rs": crates.add("atonacht")
     elif f.startswith("tools/vendor-sync/"): vendor_sync = True
-    elif f.startswith("web/") and not f.startswith("web/fonts/"): web = True
     elif top in ("tools", "scripts") and f not in ("scripts/check.py", "scripts/check.sh"): pass
     # The toolchain, the lockfile, the vendored crates, this script: everything.
     elif top in ("vendor", "Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml", ".cargo", "scripts"):
-        crates |= set(ALL); guides = wasm = web = True
-    else: crates |= {"atonacht", "fdl_core", "atonacht_cli"}  # anything else may be compiled in (packaging/, skills/, web/fonts/…)
+        crates |= set(ALL); guides = True
+    else: crates |= {"atonacht", "fdl_core", "atonacht_cli"}  # anything else may be compiled in (packaging/, skills/…)
 print(f"check: {len(changed)} files changed since {base[:8]} → {', '.join(sorted(crates)) or 'no Rust'}"
-      + (", guides" if guides else "") + (", web" if web else "") + (", cloud" if cloud else ""), file=sys.stderr)
+      + (", guides" if guides else ""), file=sys.stderr)
 
 # The `quick` profile (Cargo.toml): the workspace at opt-level 1 and incremental, dependencies optimised.
 profile = ["--profile", "quick"]
@@ -138,18 +114,6 @@ if args.dev is not None:
 if crates: cargo("test", *profile, "--locked", "--no-fail-fast", *pkgs)
 if guides: round_trips(profile, pkgs)
 guide_assets()
-# The web build's clippy (see --full); a push to main lints it on CI too, a few minutes later.
-if wasm and wasm_installed():
-    if "atonacht" in crates: cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "--bin", "atonacht")
-    if "quiet_web_sync" in crates: cargo("clippy", "--locked", "--target", "wasm32-unknown-unknown", "-p", "quiet_web_sync")
-if wasm and "atonacht" in crates: ios()
-if web: web_scripts()
 if vendor_sync:
     cargo("test", "--locked", "--manifest-path", "tools/vendor-sync/Cargo.toml", "--target-dir", "target/tools", "--no-fail-fast")
-# The cloud service's tests (vitest in workerd, seconds); `npm ci` first where they were never installed.
-if cloud:
-    try:
-        if Path("cloud/node_modules").is_dir() or run(["npm", "ci", "--silent", "--no-audit", "--no-fund"], cwd="cloud"):
-            run(["npm", "test", "--silent"], cwd="cloud")
-    except OSError: print("Skipping the cloud tests: no npm", file=sys.stderr)
 report()

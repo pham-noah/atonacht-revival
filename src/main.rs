@@ -1,18 +1,12 @@
 #![recursion_limit = "512"]
 #![cfg_attr(target_os = "windows", windows_subsystem = "windows")]
-// std calls that panic in a browser (clippy.toml); natively web_time is std, so only here.
-#![cfg_attr(target_family = "wasm", deny(clippy::disallowed_methods))]
 
 pub(crate) const APP_ID: &str = "com.phamnoah.atonacht";
 
 mod agent_connect;
-mod agent_panel;
 #[cfg(unix)]
 mod big_alloc;
 mod board;
-mod cloud;
-#[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
-mod mirror_settings;
 mod usage;
 #[cfg(unix)]
 #[global_allocator]
@@ -31,8 +25,6 @@ mod shared_store;
 mod sync;
 #[cfg(target_os = "windows")]
 mod toast;
-#[cfg(target_family = "wasm")]
-mod web;
 /// Without the `devtools` feature (release builds) nothing reads FDL_SCRIPT;
 /// only the built-in release self-test (`selftest.rs`) runs unattended.
 #[cfg(not(feature = "devtools"))]
@@ -75,7 +67,11 @@ mod devtools {
     }
     pub fn before_windows() {}
 }
+#[cfg(target_os = "android")]
+mod android;
+mod app;
 mod assets_page;
+mod autostart;
 mod comments_page;
 mod copy_path;
 mod crash;
@@ -85,18 +81,38 @@ mod disk_watch;
 mod docinfo;
 mod docmenu;
 mod editor;
+#[allow(dead_code, unused_imports)]
+mod editor_theme;
+#[allow(dead_code, unused_imports)]
+mod editor_ui;
 mod emoji_style;
+mod entries;
+mod external_link;
+#[allow(dead_code, unused_imports)]
+mod feishu_theme;
+mod file_history;
+mod focus;
+mod folder_card;
 mod folder_page;
 mod folder_table;
+mod folders;
+mod font_classes;
+mod font_downloads;
+mod fonts;
+mod gallery;
 mod highlight;
 mod history;
-#[cfg(not(target_family = "wasm"))]
 mod history_folder;
+mod home_shortcuts;
 mod html;
-mod import_sources;
 mod input;
+mod l10n;
+mod loading;
+mod local_files;
+mod local_folders;
 mod logging;
 mod masonry;
+mod mermaid;
 mod modes;
 #[cfg(target_os = "macos")]
 mod native_header;
@@ -108,59 +124,15 @@ mod on_top;
 mod page_keys;
 mod phone;
 mod phone_nav;
+mod pin_drag;
 mod printing;
+mod profile;
+mod profile_ui;
 mod reduce_motion;
 mod regions;
 mod reminders;
 mod search;
-#[cfg(not(target_family = "wasm"))]
 mod selftest;
-mod siyuan;
-mod spelling;
-mod tree_keys;
-mod typewriter;
-mod zoom;
-#[cfg(target_family = "wasm")]
-mod selftest {
-    pub fn active() -> bool {
-        false
-    }
-    pub fn start(_: &mut gpui::Window, _: &mut gpui::App) {}
-}
-#[cfg(target_os = "android")]
-mod android;
-mod app;
-mod autostart;
-#[allow(dead_code, unused_imports)]
-mod editor_theme;
-#[allow(dead_code, unused_imports)]
-mod editor_ui;
-mod entries;
-mod external_link;
-#[allow(dead_code, unused_imports)]
-mod feishu_theme;
-mod file_history;
-mod focus;
-mod folder_card;
-mod folders;
-mod font_classes;
-mod font_downloads;
-mod fonts;
-mod gallery;
-mod home_shortcuts;
-#[cfg(target_os = "ios")]
-mod ios_auth;
-#[cfg(target_os = "ios")]
-#[cfg(target_os = "ios")]
-mod ios_scan;
-mod l10n;
-mod loading;
-mod local_files;
-mod local_folders;
-mod mermaid;
-mod pin_drag;
-mod profile;
-mod profile_ui;
 mod settings;
 mod shortcuts;
 mod sidebar;
@@ -169,6 +141,7 @@ mod sidebar_drop;
 mod sidebar_slide;
 #[cfg(any(windows, target_os = "linux", test))]
 mod single_instance;
+mod spelling;
 mod table;
 mod tabs;
 mod tasks_page;
@@ -180,15 +153,12 @@ mod transfer;
 mod trash;
 mod tray;
 mod tree;
+mod tree_keys;
 mod tree_writes;
+mod typewriter;
 mod ui;
 mod update;
-#[cfg(target_os = "ios")]
-mod url_session;
-#[cfg(target_family = "wasm")]
-mod web_panel;
-#[cfg(target_family = "wasm")]
-mod web_parts;
+mod zoom;
 
 use fdl_core::{docxml, lang, markdown, model, palette, paste, store, time, whiteboard};
 
@@ -316,19 +286,12 @@ fn start(
     }
     // The top-level folder in front brings its own look (W21).
     settings::top_switched(cx);
-    // The web build has no global shortcut to register; a scripted run takes ⌘⇧N but registers none.
-    if !cfg!(target_family = "wasm") {
-        quick_note::install(cx, !scripted);
-    }
+    // A scripted run takes ⌘⇧N but registers no global shortcut.
+    quick_note::install(cx, !scripted);
     app::set_menus(cx);
     update::init(cx);
-    cloud::init(cx);
     usage::init(cx);
     crash::init(cx);
-    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
-    if !scripted {
-        agent_connect::prefetch_panel_web();
-    }
     devtools::before_windows();
     // Started at login (autostart, #486): no window, only the tray icon or the Dock, unless something
     // needs saying (the library couldn't be made) or there is nowhere else to find it (no tray).
@@ -368,11 +331,6 @@ fn start(
     }
     incoming.deliver(cx);
     local_folders::follow_folder_list(cx);
-    // In an agent's panel: what the page asks for and what the host is told (agent_panel.rs).
-    #[cfg(target_family = "wasm")]
-    if agent_panel::embedded() {
-        agent_panel::start(cx);
-    }
 }
 
 /// Fonts, keys, preferences and theme: the same for the desktop and the web build.
@@ -408,11 +366,6 @@ pub(crate) fn init_app(cx: &mut App) {
         .detach();
 }
 
-#[cfg(target_family = "wasm")]
-fn main() {
-    web::main()
-}
-
 /// The `quiet` command line when this binary runs as it: the app ships one binary, not two
 /// (docs/performance/size-2026-12-10.md). macOS: `Contents/MacOS/quiet` is a link to this one,
 /// so the name it was started by says so. Windows: quiet.exe (crates/cli-shim), a console
@@ -432,7 +385,6 @@ fn cli_args() -> Option<Vec<String>> {
     (named || rest.first().is_some_and(|a| a == "--cli")).then_some(rest)
 }
 
-#[cfg(not(target_family = "wasm"))]
 fn main() {
     // The restart into an update's helper (Windows), started by the copy that quits.
     #[cfg(windows)]
@@ -484,14 +436,6 @@ fn main() {
     // side by side; only files opened go to one running, `single_instance`).
     // `Store` rereads an index another copy rewrote before writing its own,
     // and `guides` seeds a new library only once.
-    // The store asks the system whether a library is in iCloud through this.
-    #[cfg(target_os = "macos")]
-    store::set_ubiquity_probe(import_sources::ubiquitous);
-    // Other devices' conflict notes name this one "iPhone" / "iPad", not "iOS 15df".
-    #[cfg(target_os = "ios")]
-    if let Some(m) = ios_auth::device_model() {
-        store::set_device_name(&m)
-    }
     let root = store::Store::legacy_dir();
     let fixed = fdl_core::app_dirs::env_var_os("HOME").is_some();
     logging::write(&format!("library {}", root.display()));
@@ -509,8 +453,7 @@ fn main() {
     // opening the top-level folders (the guides come in the current format,
     // so a new library has nothing to upgrade) run beside GPUI's own
     // start-up, which takes longer; `start` waits for them.
-    // iOS holds only the account's cloud folders (`cloud::sync_first`): no library of its own, no guides.
-    let local = !cloud::sync_first() || fixed;
+    let local = true;
     // FDL_SEED: a script on an empty library starts as a first launch does (tools/harness/sidebar_open.py)
     let seed = local
         && (fixed || !existed)

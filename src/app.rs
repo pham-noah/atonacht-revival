@@ -34,7 +34,6 @@ actions!(
         OpenFolder,
         ImportDoc,
         ImportFolder,
-        ImportFromApps,
         ToggleSidebar,
         RevealInSidebar,
         FocusSearch,
@@ -127,10 +126,6 @@ fn menu_bar(markdown: bool) -> Vec<Menu> {
                 MenuItem::separator(),
                 MenuItem::action(tr("导入为文档…", "Import as Document…"), ImportDoc),
                 MenuItem::action(tr("导入文件夹…", "Import Folder…"), ImportFolder),
-                MenuItem::action(
-                    tr("从其他应用导入…", "Import from Another App…"),
-                    ImportFromApps,
-                ),
                 MenuItem::separator(),
                 MenuItem::action(tr("任务", "Tasks"), OpenTasks),
                 MenuItem::action(tr("日历", "Calendar"), OpenCalendar),
@@ -506,16 +501,6 @@ pub enum Confirm {
     RemoveFolder(String, String),
     /// 管理空间's 清空回收站 for one top-level folder (key, name, how many items), then 检查未使用资源 there.
     EmptyTrashOf(String, String, usize),
-    /// The web client's session ended (signed out elsewhere, run out, the account deleted) with
-    /// these files not in the cloud: 重新登录 / 下载这些文件 / 清除 this browser's copies.
-    #[cfg_attr(not(target_family = "wasm"), allow(dead_code))]
-    ClearBrowser(Vec<String>),
-    /// Settings › Sync's 注销账号 (the account's email): everything in the cloud is deleted.
-    DeleteAccount(String),
-    /// Settings › Sync's 更换密钥 for a server of one's own: the old link stops working.
-    RotateKey,
-    /// A 云端空间 ask (clear / purge / remove / separate): its words and its danger.
-    Space(crate::cloud::ui::space::Ask),
     /// 恢复到此版本 on a folder's history: put its files back as they were.
     RestoreFolder,
     /// 从云端删除 on a phone (folder key, name): the cloud's copy is removed for good.
@@ -806,7 +791,6 @@ pub struct Workspace {
     /// 导出 Markdown 设置.
     pub export_md: Option<crate::transfer::ExportMd>,
     /// 从其他应用导入… while open.
-    pub import_apps: Option<crate::transfer::ImportApps>,
     /// 编辑 / 阅读 dropdown, and the mode button's last-frame bounds.
     pub mode_menu: bool,
     pub mode_btn_bounds: Rc<Cell<Option<Bounds<Pixels>>>>,
@@ -838,13 +822,7 @@ pub struct Workspace {
 /// Windows (toast.rs), the desktop's on Linux (GPUI's, over D-Bus). Until 0.2.11 only macOS had one:
 /// elsewhere 日期提醒 came due without a word.
 pub(crate) fn notify_system(title: &str, body: &str, cx: &mut App) {
-    if crate::devtools::scripted()
-        || cfg!(any(
-            target_family = "wasm",
-            target_os = "ios",
-            target_os = "android"
-        ))
-    {
+    if crate::devtools::scripted() || cfg!(any(target_family = "wasm", target_os = "android")) {
         return eprintln!("notification: {title} / {body}");
     }
     crate::logging::write(&format!("notification: {title}"));
@@ -1226,30 +1204,6 @@ impl Workspace {
         if !quick {
             Workspace::start_sync_tick(cx);
         }
-        // iOS: a tap on the status bar takes the page shown back to its top.
-        #[cfg(target_os = "ios")]
-        {
-            let (tx, mut rx) = futures::channel::mpsc::unbounded::<()>();
-            let shake = tx.clone();
-            gpui_ios::ios::on_status_bar_tap(move || {
-                crate::phone::TO_TOP.store(true, std::sync::atomic::Ordering::Relaxed);
-                tx.unbounded_send(()).ok();
-            });
-            // And a shake undoes, as it does in every iOS text view.
-            gpui_ios::ios::on_shake(move || {
-                crate::phone::SHAKEN.store(true, std::sync::atomic::Ordering::Relaxed);
-                shake.unbounded_send(()).ok();
-            });
-            cx.spawn(async move |this, cx| {
-                use futures::StreamExt;
-                while rx.next().await.is_some() {
-                    if this.update(cx, |_, cx| cx.notify()).is_err() {
-                        break;
-                    }
-                }
-            })
-            .detach();
-        }
         // Files written from outside: one look at the disk for all windows (`disk_poll`).
         crate::disk_poll::start(cx);
         // 日期提醒: one look for all windows, each reminder posted once.
@@ -1398,7 +1352,6 @@ impl Workspace {
             sidebar_drop: None,
             move_dlg: None,
             export_md: None,
-            import_apps: None,
             focus: cx.focus_handle(),
             save_task: None,
             view_state_task: None,
@@ -4386,26 +4339,6 @@ impl Render for Workspace {
             crate::phone::haptic(crate::phone::Haptic::Light);
             window.dispatch_action(Box::new(crate::editor::keymap::Undo), cx);
         }
-        // iOS: the status bar's text is light over the dark look, dark over the light one.
-        #[cfg(target_os = "ios")]
-        {
-            use std::sync::atomic::{AtomicU8, Ordering};
-            static SHOWN: AtomicU8 = AtomicU8::new(u8::MAX);
-            // The image viewer is a black room whatever the look.
-            let dark = (theme::dark()
-                || self.view == View::Doc
-                    && self
-                        .editor
-                        .as_ref()
-                        .is_some_and(|e| e.read(cx).viewer_open())) as u8;
-            if SHOWN.swap(dark, Ordering::Relaxed) != dark {
-                gpui_ios::ios::set_status_bar_style(if dark == 1 {
-                    gpui_ios::StatusBarContentStyle::Light
-                } else {
-                    gpui_ios::StatusBarContentStyle::Dark
-                });
-            }
-        }
         // Android: the same for the status and navigation bars' icons.
         #[cfg(target_os = "android")]
         {
@@ -4620,7 +4553,6 @@ impl Render for Workspace {
         self.dialog_focus.sync(
             self.export_md.is_some()
                 || self.doc_info.is_some()
-                || self.import_apps.is_some()
                 || self.comments_page.is_some()
                 || self.assets_page.is_some(),
             window,
@@ -4645,7 +4577,6 @@ impl Render for Workspace {
         let main = self.end_panes(main, behind, window, cx);
         let move_dlg = self.render_move_dialog(cx);
         let export_md = self.render_export_md(cx);
-        let import_apps = self.render_import_apps(cx);
         // Only the note stands out: a white plane flush with the window's top,
         // right and bottom edges. The sidebar sits sunken on the window
         // surface beside it; a faint shade along the plane's left edge parts
@@ -4726,10 +4657,6 @@ impl Render for Workspace {
         // The first listing still running, or fading out (`loading`): its layer over the page.
         crate::loading::drawn(cx);
         // The web page's skeleton goes once the sidebar is drawn as it will stay (not its loading rows).
-        #[cfg(target_family = "wasm")]
-        if !crate::loading::phase(cx).moving() || crate::loading::remote(cx) {
-            crate::web::drawn();
-        }
         let load = crate::loading::phase(cx);
         if load.moving() {
             window.request_animation_frame();
@@ -4943,9 +4870,6 @@ impl Render for Workspace {
         .on_action(cx.listener(|w, _: &OpenFolder, window, cx| w.open_folder_dialog(window, cx)))
         .on_action(cx.listener(|w, _: &ImportFolder, window, cx| w.open_import_folder(window, cx)))
         .on_action(
-            cx.listener(|w, _: &ImportFromApps, window, cx| w.open_import_apps(None, window, cx)),
-        )
-        .on_action(
             cx.listener(|w, _: &crate::focus::ToggleFocus, window, cx| w.toggle_focus(window, cx)),
         )
         .on_action(
@@ -5135,9 +5059,6 @@ impl Render for Workspace {
         .on_action(cx.listener(|w, _: &OpenFolder, window, cx| w.open_folder_dialog(window, cx)))
         .on_action(cx.listener(|w, _: &ImportFolder, window, cx| w.open_import_folder(window, cx)))
         .on_action(
-            cx.listener(|w, _: &ImportFromApps, window, cx| w.open_import_apps(None, window, cx)),
-        )
-        .on_action(
             cx.listener(|w, _: &crate::focus::ToggleFocus, window, cx| w.toggle_focus(window, cx)),
         )
         .on_action(
@@ -5316,13 +5237,10 @@ impl Render for Workspace {
                 return;
             }
             // Esc cancels a confirmation dialog.
-            if ev.keystroke.key == "escape"
-                && (w.confirm.is_some() || w.export_md.is_some() || w.import_apps.is_some())
-            {
+            if ev.keystroke.key == "escape" && (w.confirm.is_some() || w.export_md.is_some()) {
                 w.confirm = None;
                 w.after_save = None;
                 w.export_md = None;
-                w.import_apps = None;
                 cx.stop_propagation();
                 cx.notify();
                 return;
@@ -5406,7 +5324,6 @@ impl Render for Workspace {
         .children(avatar_crop)
         .children(move_dlg)
         .children(export_md)
-        .children(import_apps)
         .children(search)
         .children(resize_overlay)
         .children(folder_drag_overlay)
@@ -5640,26 +5557,15 @@ mod menu_tests {
         out
     }
 
-    /// 文件's import group has what the in-window 导入 menus have: 从其他应用导入… (思源笔记,
-    /// Obsidian, Typora…) next to 导入文件夹.
+    /// 文件's import group: 导入文件夹… next to 导入为文档….
     #[test]
-    fn the_file_menu_imports_from_other_apps() {
+    fn the_file_menu_imports_a_folder() {
         let file = names(&menu_bar(false));
         let at = |n: &str| {
             file.iter()
                 .position(|d| d == n)
                 .unwrap_or_else(|| panic!("{n}"))
         };
-        assert_eq!(
-            at(tr("从其他应用导入…", "Import from Another App…")),
-            at(tr("导入文件夹…", "Import Folder…")) + 1
-        );
-        assert!(
-            !file
-                .iter()
-                .any(|d| d == "导入思源笔记…" || d == "Import from SiYuan…"),
-            "思源笔记 is one of the apps now"
-        );
         assert_eq!(
             at(tr("导入文件夹…", "Import Folder…")),
             at(tr("导入为文档…", "Import as Document…")) + 1

@@ -179,11 +179,4 @@ codesign --verify --deep --strict "$mount/Atonacht.app" && [ -L "$mount/Applicat
 hdiutil detach -quiet "$mount"; rmdir "$mount"
 [ $check = 0 ] || { echo "$dmg: the app inside does not verify" >&2; exit 1; }
 (cd "$out" && shasum -a 256 "$(basename "$dmg")" > "$(basename "$dmg").sha256")
-# The dSYM to the private symbols bucket, where services/stats/symbolicate.mjs reads the crash reports'
-# stacks against it (macos-aarch64 / macos-x86_64, as the reports name the arch). SKIP_SYMBOLS=1 leaves it.
-if [ "$SIGNING_IDENTITY" != - ] && [ "${SKIP_SYMBOLS:-0}" != 1 ]; then
-  # Not $(case …) inline: macOS's bash 3.2 reads the pattern's ) as the substitution's end (0.2.11's first build).
-  symbols_arch=$arch; [ "$arch" = arm64 ] && symbols_arch=aarch64
-  scripts/upload-symbols.sh "$version" "macos-$symbols_arch" "$out/dSYM-atonacht-$version-macos-$arch.zip"
-fi
 printf 'Release artifacts: %s (download), %s (in-app update)\nDebug symbols (keep, do not publish): %s\n' "$dmg" "$archive" "$out/dSYM-atonacht-$version-macos-$arch.zip"

@@ -231,7 +231,6 @@ impl Editor {
                     TableEvent::LibraryChanged => cx.emit(EditorEvent::LibraryChanged),
                     TableEvent::NoteSaved(n) => cx.emit(EditorEvent::NoteSaved(n.clone())),
                     TableEvent::Toast(msg) => e.toast_kind(crate::ui::ToastKind::Info, msg, cx),
-                    TableEvent::Ask(p) => e.ask_table(id, p.clone(), cx),
                 },
             );
             self.datatables.views.insert(id, (view, sub));
@@ -336,7 +335,6 @@ impl Editor {
                 TableEvent::LibraryChanged => cx.emit(EditorEvent::LibraryChanged),
                 TableEvent::NoteSaved(n) => cx.emit(EditorEvent::NoteSaved(n.clone())),
                 TableEvent::Toast(msg) => e.toast_kind(crate::ui::ToastKind::Info, msg, cx),
-                TableEvent::Ask(p) => e.ask_table(id, p.clone(), cx),
                 TableEvent::Shown => {}
             },
         );
