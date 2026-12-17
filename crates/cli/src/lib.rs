@@ -19,6 +19,8 @@ mod output;
 mod session;
 mod table_schema;
 mod tables;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod window;
 
 use std::collections::HashMap;
 use std::io::{IsTerminal, Read};
@@ -85,6 +87,7 @@ const FLAGS: &[&str] = &[
     "exact",
     "qr",
     "chinese",
+    "exit",
 ];
 
 pub fn parse(raw: Vec<String>) -> R<Args> {
@@ -1001,6 +1004,9 @@ pub fn execute(raw: Vec<String>, mut input: Input, out: &mut String) -> R<()> {
         }
         // The sidebar's list, which may be empty: no library to open first.
         "folders" => return app_control::folders(&a, out),
+        // Atonacht's windows, through the running app's own channel: no library to open.
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        "window" | "windows" => return window::window(&a, out),
         _ => {}
     }
     let json_out = a.has("json");

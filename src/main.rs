@@ -8,6 +8,8 @@ mod agent_connect;
 mod big_alloc;
 mod board;
 mod usage;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod window_control;
 #[cfg(unix)]
 #[global_allocator]
 static ALLOC: big_alloc::Alloc = big_alloc::Alloc;
@@ -518,6 +520,9 @@ fn main() {
         #[cfg(target_os = "macos")]
         set_app_icon();
         init_app(cx);
+        // `atonacht window`: the CLI's own channel to the windows
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        window_control::listen(cx);
         // The settings may have been read before the system could take the long-press items.
         home_shortcuts::install();
         #[cfg(target_os = "android")]

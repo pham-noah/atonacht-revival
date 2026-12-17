@@ -51,6 +51,7 @@ pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonach
 
   atonacht-cli folders [add PATH | remove NAME | rename NAME NEW | order NAME…]   the sidebar's top-level folders
   atonacht-cli open DOC[#REF] | --folder F | --trash   show it in Atonacht, at that block
+  atonacht-cli window front|fullscreen|center|size WxH|move X,Y|maximize|minimize|status   Atonacht's window
 
   atonacht-cli run [FILE|-] [-e CODE]           a JavaScript script, as one transaction
   atonacht-cli call OP [JSON]                   any operation by name (what run's lib calls)
@@ -434,6 +435,29 @@ atonacht-cli export BOARD --to FILE.svg|FILE.excalidraw
 画板's SVG and .excalidraw in FILE.assets/ beside it). A 画板 exports as SVG or
 Excalidraw. An existing file needs --force. PDF and printing need the app; a
 数据库 exports with `atonacht-cli table DOC --as csv`."),
+    (&["window", "windows"], "atonacht-cli window front | fullscreen [--exit] | center [--screen N] | size WxH
+atonacht-cli window move X,Y [--screen N] | maximize | minimize | status [--json]
+
+Atonacht's window, as the user would arrange it. `front` brings Atonacht forward
+without changing what it shows, starting it when it isn't running; every other
+command needs it running (not_running, exit 1). The rest act on the front
+window, or the one --window names: its number in `status` (1 is the front
+one), its id, or words of its title.
+`size` and `move` are in points (what the system's display settings call the
+screen's size), `move` from the top-left of the window's screen, or of screen
+N (1 the main one; `status` lists them). `center` uses the screen's free part,
+without the menu bar and Dock. `fullscreen --exit` leaves full screen; size,
+move and center ask for that first (bad_state). Each prints the window as it
+is afterwards, as `status` does: number (* in front), size, place, screen,
+fullscreen or maximized, title. On Wayland an app may not place its windows:
+move and center fail with unsupported. --dry-run prints the request only.
+This talks to the running app over a channel of its own that only your user
+can open; a web page's `atonacht://` link can't move windows.
+
+  atonacht-cli window front
+  atonacht-cli window size 1280x800 && atonacht-cli window center
+  atonacht-cli window move 0,0 --screen 2
+  atonacht-cli window status --json"),
     (&["batch"], "atonacht-cli batch [JSON|-]
 
 A JSON list of operations, [{\"op\": NAME, \"args\": {…}}, …] (the names
