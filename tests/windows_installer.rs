@@ -1,4 +1,4 @@
-//! Contract tests for the Windows Inno Setup installer script (`packaging/windows/quiet-md.iss`).
+//! Contract tests for the Windows Inno Setup installer script (`packaging/windows/atonacht.iss`).
 
 use std::collections::HashMap;
 
@@ -48,7 +48,7 @@ fn params(line: &str) -> HashMap<String, String> {
 
 #[test]
 fn windows_installer_tasks_control_start_menu_and_context_menu() {
-    let script = include_str!("../packaging/windows/quiet-md.iss");
+    let script = include_str!("../packaging/windows/atonacht.iss");
     let secs = sections(script);
 
     // Inno Setup remembers previous task choices on upgrade by default (UsePreviousTasks=yes).
@@ -100,7 +100,7 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
         .collect();
     let start_icon = icons
         .iter()
-        .find(|p| p.get("name").is_some_and(|n| n == r"{userprograms}\Quiet"))
+        .find(|p| p.get("name").is_some_and(|n| n == r"{userprograms}\Atonacht"))
         .expect("Start Menu shortcut in [Icons]");
     assert_eq!(
         start_icon.get("tasks").map(String::as_str),
@@ -122,7 +122,7 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
         deletes
             .iter()
             .any(|p| p.get("type").map(String::as_str) == Some("files")
-                && p.get("name").map(String::as_str) == Some(r"{userprograms}\Quiet.lnk")
+                && p.get("name").map(String::as_str) == Some(r"{userprograms}\Atonacht.lnk")
                 && p.get("tasks").map(String::as_str) == Some("not startmenu")
                 && p.get("check").map(String::as_str) == Some("not IsStage")),
         "unchecking startmenu on upgrade must remove existing Quiet.lnk"
