@@ -1792,7 +1792,8 @@ struct CurlProxy {
     direct: bool,
 }
 
-/// None when the environment names a proxy (curl takes that one itself) or there is none.
+/// None when there is none. The environment's is passed too, as `remote::proxy` tidied it (#767:
+/// curl read `HTTPS_PROXY=" http://127.0.0.1:7892"` itself and refused the space), skipping NO_PROXY's hosts.
 fn curl_proxy() -> Option<CurlProxy> {
     #[cfg(any(target_family = "wasm", target_os = "ios"))]
     {
@@ -1800,17 +1801,36 @@ fn curl_proxy() -> Option<CurlProxy> {
     }
     #[cfg(not(any(target_family = "wasm", target_os = "ios")))]
     {
-        use fdl_core::remote::proxy;
-        let r = proxy::route();
-        if r.from == proxy::Source::Env {
-            return None;
-        }
-        r.proxies.first().map(|url| CurlProxy {
-            url: url.clone(),
-            bypass: r.bypass.clone(),
-            direct: r.direct,
-        })
+        curl_proxy_of(
+            &fdl_core::remote::proxy::route(),
+            ["no_proxy", "NO_PROXY"]
+                .iter()
+                .find_map(|k| std::env::var(k).ok()),
+        )
     }
+}
+
+#[cfg(not(any(target_family = "wasm", target_os = "ios")))]
+fn curl_proxy_of(
+    r: &fdl_core::remote::proxy::Route,
+    no_proxy: Option<String>,
+) -> Option<CurlProxy> {
+    let env = r.from == fdl_core::remote::proxy::Source::Env;
+    let bypass = match no_proxy.map(|n| {
+        n.split(',')
+            .map(str::trim)
+            .filter(|h| !h.is_empty())
+            .collect::<Vec<_>>()
+            .join(",")
+    }) {
+        Some(n) if env && !n.is_empty() => n,
+        _ => r.bypass.clone(),
+    };
+    r.proxies.first().map(|url| CurlProxy {
+        url: url.clone(),
+        bypass,
+        direct: r.direct,
+    })
 }
 
 /// Whether the automatic check may use the connection: not while offline,
@@ -2600,6 +2620,50 @@ fn start_installer(_: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
+    /// #767: an environment proxy written with a space (`HTTPS_PROXY=" http://127.0.0.1:7892"`) reaches
+    /// curl tidied, as `-x`, with NO_PROXY's hosts as `--noproxy`; curl no longer reads the variable itself.
+    #[test]
+    fn environment_proxy_goes_to_curl_tidied() {
+        use super::{curl_proxy_of, curl_via};
+        use fdl_core::remote::proxy::{Route, Source, url_of};
+        let env = Route {
+            proxies: vec![url_of(" http://127.0.0.1:7892 ")],
+            direct: false,
+            bypass: "localhost,127.0.0.1,::1".into(),
+            from: Source::Env,
+        };
+        let p = curl_proxy_of(&env, Some(" example.com , .corp ,".into())).unwrap();
+        assert_eq!(
+            (p.url.as_str(), p.bypass.as_str(), p.direct),
+            ("http://127.0.0.1:7892", "example.com,.corp", false)
+        );
+        assert_eq!(
+            curl_proxy_of(&env, None).unwrap().bypass,
+            "localhost,127.0.0.1,::1"
+        );
+        let args: Vec<String> = curl_via(false, Some(&p))
+            .get_args()
+            .map(|a| a.to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            args.windows(2)
+                .any(|w| w[0] == "-x" && w[1] == "http://127.0.0.1:7892"),
+            "{args:?}"
+        );
+        // a setting's or the system's keeps its own bypass list; none: no proxy
+        let set = Route {
+            from: Source::Setting,
+            ..env.clone()
+        };
+        assert_eq!(
+            curl_proxy_of(&set, Some("example.com".into()))
+                .unwrap()
+                .bypass,
+            "localhost,127.0.0.1,::1"
+        );
+        assert!(curl_proxy_of(&Route::direct(), None).is_none());
+    }
+
     use super::{
         EVERY, LOOK_EVERY, Manifest, Policy, backoff, download_verified, drop_newer, every, newer,
         newest_staged, offers, part_name, policy_comment, required_version, signed, stage_package,

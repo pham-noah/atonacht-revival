@@ -6,7 +6,7 @@ use crate::fail::{R, fail};
 
 pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonacht library
 
-  atonacht-cli ls [FOLDER] [-r] [--kind doc|md|board|table|folder] [--sort path|place|modified|created|title]
+  atonacht-cli ls [FOLDER] [-r] [--kind doc|md|board|table|folder] [--sort path|place|modified|created|title] [--paths]
   atonacht-cli find WORDS… [--in FOLDER] [--limit N]
   atonacht-cli outline DOC                      headings with refs and sizes
   atonacht-cli read DOC[#REF] [--section] [--as md|text|xml|json] [--max-chars N]
@@ -31,6 +31,7 @@ pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonach
   atonacht-cli mv ITEM… FOLDER | atonacht-cli mv ITEM --before|--after ITEM | --start | --end [--in FOLDER]
   atonacht-cli duplicate ITEM [TITLE]           a copy beside it (\"TITLE 副本\")
   atonacht-cli pin|unpin ITEM…                  the sidebar's 置顶 list
+  atonacht-cli lock|unlock ITEM…                locked: no change to it (or in it) until unlocked
   atonacht-cli info ITEM                        文档信息: where, times, 字数, size
   atonacht-cli props DOC [--icon E] [--cover FILE] [--width W] [--reading on|off] [--refs on|off] …
   atonacht-cli export DOC --to FILE.md|FILE.svg [--all] [--force]   下载为
@@ -51,6 +52,7 @@ pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonach
 
   atonacht-cli folders [add PATH | remove NAME | rename NAME NEW | order NAME…]   the sidebar's top-level folders
   atonacht-cli open DOC[#REF] | --folder F | --trash   show it in Atonacht, at that block
+  atonacht-cli window front|fullscreen|center|size WxH|move X,Y|maximize|minimize|status   Atonacht's window
 
   atonacht-cli run [FILE|-] [-e CODE]           a JavaScript script, as one transaction
   atonacht-cli call OP [JSON]                   any operation by name (what run's lib calls)
@@ -60,7 +62,8 @@ pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonach
   atonacht-cli guide import [--in FOLDER] [--lang zh|en]   the 开始指南 as a new folder
   atonacht-cli help COMMAND                     one command in detail
 
-Writes take --dry-run (show the diff, write nothing) and --expect-rev REV.
+Writes take --dry-run (show the diff, write nothing) and --expect-rev REV. A
+write that would change nothing fails (no_match, no_change) and writes nothing.
 Paths start with a top-level folder: the first part is one of the folders Atonacht
 has open on this computer (`atonacht-cli ls` lists them), e.g. Atonacht Notes/工作/周报.
 DOC is such a path (extension optional), a path or title only one document
@@ -68,7 +71,8 @@ has, or an id. REF is what outline/blocks print (#3~k7f2: position and
 fingerprint), a position (#2.1) or a heading's text. New things go to the
 --in folder, else the first folder. Global: --library DIR (that folder on its
 own, paths starting in it), --json (or --format json): output and errors as
-JSON. Exit codes: 0 done; 2 usage, bad_args; 3 not_found, ambiguous, stale_ref;
+JSON. Exit codes: 0 done; 2 usage, bad_args; 3 not_found,
+no_match, no_change, ambiguous, bad_ref, stale_ref;
 4 stale_rev, conflict; 1 the rest (io, confirm, exists, bad_kind…).
 
 atonacht-cli ships inside Atonacht (https://github.com/pham-noah/atonacht-revival). On macOS, Settings › 连接
@@ -80,15 +84,18 @@ skill: npx skills add pham-noah/atonacht-revival.";
 
 /// (names, usage and notes).
 const COMMANDS: &[(&[&str], &str)] = &[
-    (&["ls"], "atonacht-cli ls [FOLDER] [-r] [--kind doc|md|board|table|folder] [--sort path|place|modified|created|title]
+    (&["ls"], "atonacht-cli ls [FOLDER] [-r] [--kind doc|md|board|table|folder] [--sort path|place|modified|created|title] [--paths]
 
 Lists a folder; with none, the top-level folders: those Atonacht has open, where each
 is on disk and whether it opens (two of one name: use its key, which --json
 shows, as the first part of a path). -r goes into subfolders. Each line:
 path, [kind], last modified. --sort place: the sidebar's order (as dragged);
-modified and created: newest first; the default is by path.
+modified and created: newest first; the default is by path. --paths: only
+each one's name as other commands take it (no extension, no date), one a line;
+--json gives it as arg.
 
-  atonacht-cli ls 工作 -r --kind doc"),
+  atonacht-cli ls 工作 -r --kind doc
+  atonacht-cli ls 工作 --kind doc --paths | while read -r d; do atonacht-cli outline \"$d\"; done"),
     (&["find", "search"], "atonacht-cli find WORDS… [--in FOLDER] [--limit N]
 
 Documents holding every word (any case) in their title or text, best first,
@@ -160,6 +167,7 @@ another document: in its own top-level folder first, then in the others (several
 there: ambiguous; write [[id]]).
 
   atonacht-cli insert 周报 --after '#3~k7f2' --md '- [ ] 补测试'
+  atonacht-cli insert 周报 --after '## 本周进展' --md '- 发布了 0.2.8'
   atonacht-cli insert 方案 --end-of 风险 --md '- 许可证需要审核，见 [[法务/清单]]'"),
     (&["replace"], "atonacht-cli replace DOC#REF [--section] --md TEXT|-
 
@@ -182,6 +190,7 @@ highlight (--highlight, the --bg colors). none clears one. A Markdown page
 keeps no numbering, colors or alignment (bad_kind). On a table, --nowrap turns
 自动换行 off for columns COLS (numbers from 1: 2,3; or all): their text keeps to
 one line, cut with an ellipsis; --wrap turns it back on. Markdown pages keep it.
+A block already so fails with no_change.
 
   atonacht-cli set 发布计划#'#7~p2ka' --done
   atonacht-cli set 周报#'本周进展' --seq-auto
@@ -191,7 +200,11 @@ one line, cut with an ellipsis; --wrap turns it back on. Markdown pages keep it.
 
 查找和替换 › 全部替换: every hit of FIND in the title and text (any case, as the
 find box), replaced, as one change; inline objects are left alone. --regex:
-FIND is a regular expression and WITH may use $1, ${name}.
+FIND is a regular expression and WITH may use $1, ${name}. Text matches as it
+reads: bold, italic, links and inline code need no Markdown, and keep their
+style. A FIND with Markdown marks (**粗**) that matches only as text is
+replaced so, with a note on stderr. No hit: no_match (exit 3), with the
+closest text and its refs, nothing written.
 
   atonacht-cli replace-text 周报 v1.2 v1.3
   atonacht-cli replace-text 周报 '(\\d+)月' '$1 月' --regex"),
@@ -431,9 +444,32 @@ in; -1…1 places it), 页宽, 阅读模式, 显示引用列表, the pinned 目�
 atonacht-cli export BOARD --to FILE.svg|FILE.excalidraw
 
 下载为 → Markdown: 仅文本, or with --all 所有内容 (pictures, files and each
-画板's SVG and .excalidraw in FILE.assets/ beside it). A 画板 exports as SVG or
+画板's SVG and .excalidraw in assets/ beside it). A 画板 exports as SVG or
 Excalidraw. An existing file needs --force. PDF and printing need the app; a
 数据库 exports with `atonacht-cli table DOC --as csv`."),
+    (&["window", "windows"], "atonacht-cli window front | fullscreen [--exit] | center [--screen N] | size WxH
+atonacht-cli window move X,Y [--screen N] | maximize | minimize | status [--json]
+
+Atonacht's window, as the user would arrange it. `front` brings Atonacht forward
+without changing what it shows, starting it when it isn't running; every other
+command needs it running (not_running, exit 1). The rest act on the front
+window, or the one --window names: its number in `status` (1 is the front
+one), its id, or words of its title.
+`size` and `move` are in points (what the system's display settings call the
+screen's size), `move` from the top-left of the window's screen, or of screen
+N (1 the main one; `status` lists them). `center` uses the screen's free part,
+without the menu bar and Dock. `fullscreen --exit` leaves full screen; size,
+move and center ask for that first (bad_state). Each prints the window as it
+is afterwards, as `status` does: number (* in front), size, place, screen,
+fullscreen or maximized, title. On Wayland an app may not place its windows:
+move and center fail with unsupported. --dry-run prints the request only.
+This talks to the running app over a channel of its own that only your user
+can open; a web page's `atonacht://` link can't move windows.
+
+  atonacht-cli window front
+  atonacht-cli window size 1280x800 && atonacht-cli window center
+  atonacht-cli window move 0,0 --screen 2
+  atonacht-cli window status --json"),
     (&["batch"], "atonacht-cli batch [JSON|-]
 
 A JSON list of operations, [{\"op\": NAME, \"args\": {…}}, …] (the names
@@ -454,7 +490,7 @@ is written. Top-level await and return work; a returned value is printed.
 Any operation by its name with JSON arguments, as `lib.call` in a script.
 Operations: ls find load outline read blocks links check history trash_list
 info props settings assets (reading; props and settings also write);
-insert replace remove move set create mkdir rename mv trash pin unpin
+insert replace remove move set create mkdir rename mv trash pin unpin lock unlock
 duplicate restore untrash import replace_text tidy_spacing
 comments comment_add comment_reply comment_edit comment_react comment_solve
 comment_reopen comment_delete
@@ -519,6 +555,16 @@ copy still point where they pointed.
 list (`ls --json` says `pinned`). The file itself is not touched.
 
   atonacht-cli pin 工作/周报"),
+    (&["lock", "unlock"], "atonacht-cli lock ITEM… | atonacht-cli unlock ITEM…
+
+Lock / unlock: a locked document is not edited, renamed, moved or put in the trash
+(by Atonacht, atonacht-cli or an agent) until it is unlocked; writes fail with `locked`.
+A locked folder (FOLDER/, a top-level one too) holds everything in it, what goes
+in later too, and takes nothing new. The lock syncs; its files are marked
+read-only (macOS: locked) for other programs. `ls --json` says `locked`.
+
+  atonacht-cli lock 工作/合同
+  atonacht-cli unlock 工作/"),
     (&["guide", "skill"], "atonacht-cli guide
 atonacht-cli guide import [--in FOLDER] [--lang zh|en]
 

@@ -90,7 +90,7 @@ pub(super) fn step(
         "mirror" => {
             let id = ws.current.clone().unwrap();
             cx.defer(move |cx| {
-                cx.open_window(
+                let open = cx.open_window(
                     crate::devtools::parked(
                         WindowOptions {
                             focus: false,
@@ -101,8 +101,11 @@ pub(super) fn step(
                     |window, cx| {
                         cx.new(|cx| Workspace::new_document_window(Some(id), None, window, cx))
                     },
-                )
-                .unwrap();
+                );
+                cx.spawn(async move |_| {
+                    open.await.unwrap();
+                })
+                .detach();
             });
         }
         "external" => {

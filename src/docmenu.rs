@@ -56,6 +56,7 @@ enum Item {
     IndentAll,
     Move,
     Pin,
+    Lock,
     Child,
     Window,
     Copy,
@@ -68,6 +69,7 @@ enum Item {
     Print,
     Info,
     History,
+    PageComment,
     Comments,
     Delete,
     Shortcuts,
@@ -102,18 +104,32 @@ fn items(page: Page, child: bool) -> Vec<Item> {
         Page::Doc => vec![
             &[Setup, View],
             top,
-            &[Find, Rule, Move, Pin],
+            &[Find, Rule, Move, Pin, Lock],
             child,
             &[
-                Rule, Window, Copy, Template, Rule, CopyMenu, Export, Rule, Info, History,
-                Comments, Rule, Delete, Rule, Shortcuts,
+                Rule,
+                Window,
+                Copy,
+                Template,
+                Rule,
+                CopyMenu,
+                Export,
+                Rule,
+                Info,
+                History,
+                PageComment,
+                Comments,
+                Rule,
+                Delete,
+                Rule,
+                Shortcuts,
             ],
         ],
         // a board isn't the page: no page setup, no find in its text, its own shortcut help (`?`)
         Page::Board => vec![
             &[View],
             top,
-            &[Rule, Move, Pin],
+            &[Rule, Move, Pin, Lock],
             child,
             &[
                 Rule, Window, Copy, Template, Rule, CopyMenu, Export, Rule, Info, History, Rule,
@@ -124,7 +140,7 @@ fn items(page: Page, child: bool) -> Vec<Item> {
         Page::BoardFile => vec![
             top_rule,
             &[
-                Move, Pin, Rule, Window, Copy, Template, Rule, CopyMenu, Export, Rule, Info,
+                Move, Pin, Lock, Rule, Window, Copy, Template, Rule, CopyMenu, Export, Rule, Info,
                 History, Rule, Delete,
             ],
         ],
@@ -132,7 +148,7 @@ fn items(page: Page, child: bool) -> Vec<Item> {
         Page::Table => vec![
             top_rule,
             &[
-                Move, Pin, Rule, Window, Copy, Template, Rule, CopyMenu, Rule, History, Rule,
+                Move, Pin, Lock, Rule, Window, Copy, Template, Rule, CopyMenu, Rule, History, Rule,
                 Delete,
             ],
         ],
@@ -765,6 +781,11 @@ impl Workspace {
                     w.close_doc_menu(cx);
                 }))
                 .into_any_element(),
+                // Lock / Unlock (lock_ui.rs)
+                Item::Lock => self
+                    .lock_row("dm-lock", &id, cx)
+                    .on_hover(hover_sub(stay))
+                    .into_any_element(),
                 Item::Child => menu_item(
                     "dm-child",
                     "plus",
@@ -931,6 +952,24 @@ impl Workspace {
                     w.close_doc_menu(cx);
                     if let Some(id) = w.current.clone() {
                         w.open_history(&id, window, cx)
+                    }
+                }))
+                .into_any_element(),
+                // 全文评论: a comment on the whole page, in the box at its end (the top bar has no 评论: the
+                // floating tab shows only on a page with comments, 飞书's)
+                Item::PageComment => menu_item(
+                    "dm-page-comment",
+                    "comment",
+                    crate::settings::tr("全文评论", "Comment on page"),
+                    false,
+                    false,
+                )
+                .children(crate::devtools::anchor_probe("dm-page-comment"))
+                .on_hover(hover_sub(stay))
+                .on_click(cx.listener(|w, _, window, cx| {
+                    w.close_doc_menu(cx);
+                    if let Some(ed) = w.editor.clone() {
+                        ed.update(cx, |e, cx| e.start_page_comment(window, cx));
                     }
                 }))
                 .into_any_element(),
@@ -1250,6 +1289,32 @@ impl Workspace {
             }))
             .into_any_element(),
         ];
+        // Lock / Unlock (lock_ui.rs); locked through its folder: says so, and unlocks that
+        let (lock_id, locked) = (id.to_string(), self.lock_of(id));
+        tiles.push(
+            tile(
+                "ds-lock",
+                "lock",
+                if locked.is_some() {
+                    crate::settings::tr("解锁", "Unlock")
+                } else {
+                    crate::settings::tr("锁定", "Lock")
+                }
+                .into(),
+                locked.is_some(),
+            )
+            .on_click(cx.listener(move |w, _, window, cx| {
+                w.close_doc_menu(cx);
+                match w.lock_of(&lock_id) {
+                    None => w.set_locked(&lock_id, true, window, cx),
+                    Some(crate::store::LockedBy::Own) => w.set_locked(&lock_id, false, window, cx),
+                    Some(_) => {
+                        w.refuse_locked(&lock_id, cx);
+                    }
+                }
+            }))
+            .into_any_element(),
+        );
         if !board {
             tiles.push(
                 tile(

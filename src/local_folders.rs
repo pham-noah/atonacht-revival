@@ -690,6 +690,20 @@ impl Workspace {
                 })
                 // the top-level folder itself: no path from it to copy
                 .children(crate::copy_path::items(&m.id, false, cx))
+                // 导出为压缩包… (folder_zip.rs)
+                .when(crate::folder_zip::offered(), |c| {
+                    let zid = m.id.clone();
+                    c.child(
+                        crate::design::MenuItem::new("rr-zip")
+                            .label(crate::folder_zip::label())
+                            .on_click(cx.listener(move |w, _, window, cx| {
+                                let dir = w.store.top_path(&zid).unwrap_or_default();
+                                w.export_folder_zip(dir, window, cx);
+                            })),
+                    )
+                })
+                // Lock / Unlock the whole top-level folder (lock_ui.rs)
+                .child(self.lock_row("rr-lock", &m.id, cx))
                 .child(crate::design::MenuSeparator::new());
         }
         menu = menu.when(!missing, |menu| {

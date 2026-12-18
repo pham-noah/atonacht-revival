@@ -193,6 +193,7 @@ impl Store {
         };
         anyhow::ensure!(!self.flat && !to.flat, "旧格式的文档库没有真实文件夹");
         anyhow::ensure!(self.index_has(id), "文档或文件夹不存在");
+        self.ensure_unlocked(id)?;
         let m = self.index[id].clone();
         anyhow::ensure!(!m.local(), "单独打开的文件只能复制进文件夹");
         to.validate_folder(None, parent)?;

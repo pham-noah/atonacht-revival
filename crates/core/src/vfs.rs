@@ -1,9 +1,5 @@
 //! File access for the engine and the app. Desktop builds use the real file
-//! system (`std::fs` re-exported as is); the web build (wasm32, the site's
-//! live demo) keeps a library in memory, seeded from a bundle at startup, and
-//! forgets edits on reload. In an agent's panel the memory is a mirror of the
-//! user's real files behind a [`Backend`] (integrations/codex/PANEL.md): each
-//! change under it is made there first, and a lock taken there.
+//! system (`std::fs` re-exported as is).
 //!
 //! Path queries go through [`PathExt`] (`p.fs_exists()` for `p.exists()`, and
 //! so on) and kinds through [`KindExt`], since `Path`'s own methods always ask
@@ -16,37 +12,210 @@ use std::path::{Path, PathBuf};
 pub use std::fs::*;
 
 // The calls that change a library tell `writers` who changed what (shadowing `std::fs`'s).
+// A file with the lock mark (`lock_flag`) is Atonacht's own to change: what decides whether it may
+// is the library (`store::Locked`); here the mark is lifted for the change and put back after.
 #[cfg(not(target_family = "wasm"))]
 pub fn write<P: AsRef<Path>, C: AsRef<[u8]>>(p: P, contents: C) -> io::Result<()> {
-    std::fs::write(p.as_ref(), contents)?;
-    crate::writers::saw(crate::writers::Op::Write(p.as_ref().to_path_buf()));
+    let p = p.as_ref();
+    let marked = lock_flag(p);
+    if marked {
+        set_lock_flag(p, false)?;
+    }
+    let r = std::fs::write(p, contents);
+    if marked {
+        let _ = set_lock_flag(p, true);
+    }
+    r?;
+    crate::writers::saw(crate::writers::Op::Write(p.to_path_buf()));
     Ok(())
 }
+/// A copy never carries the mark: a locked page's copy is a page of its own.
 #[cfg(not(target_family = "wasm"))]
 pub fn copy<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<u64> {
+    if lock_flag(to.as_ref()) {
+        set_lock_flag(to.as_ref(), false)?;
+    }
     let n = std::fs::copy(from, to.as_ref())?;
+    if lock_flag(to.as_ref()) {
+        set_lock_flag(to.as_ref(), false)?;
+    }
     crate::writers::saw(crate::writers::Op::Write(to.as_ref().to_path_buf()));
     Ok(n)
 }
 #[cfg(not(target_family = "wasm"))]
 pub fn rename<P: AsRef<Path>, Q: AsRef<Path>>(from: P, to: Q) -> io::Result<()> {
-    std::fs::rename(from.as_ref(), to.as_ref())?;
+    let (from, to) = (from.as_ref(), to.as_ref());
+    let (a, b) = (lock_flag(from), lock_flag(to));
+    if a {
+        set_lock_flag(from, false)?;
+    }
+    if b && let Err(e) = set_lock_flag(to, false) {
+        if a {
+            let _ = set_lock_flag(from, true);
+        }
+        return Err(e);
+    }
+    let r = std::fs::rename(from, to);
+    match &r {
+        Ok(()) => {
+            if a || b {
+                let _ = set_lock_flag(to, true);
+            }
+        }
+        Err(_) => {
+            if a {
+                let _ = set_lock_flag(from, true);
+            }
+            if b {
+                let _ = set_lock_flag(to, true);
+            }
+        }
+    }
+    r?;
     crate::writers::saw(crate::writers::Op::Rename(
-        from.as_ref().to_path_buf(),
-        to.as_ref().to_path_buf(),
+        from.to_path_buf(),
+        to.to_path_buf(),
     ));
     Ok(())
 }
 #[cfg(not(target_family = "wasm"))]
 pub fn remove_file<P: AsRef<Path>>(p: P) -> io::Result<()> {
-    std::fs::remove_file(p.as_ref())?;
-    crate::writers::saw(crate::writers::Op::Remove(p.as_ref().to_path_buf()));
+    let p = p.as_ref();
+    let marked = lock_flag(p);
+    if marked {
+        set_lock_flag(p, false)?;
+    }
+    if let Err(e) = std::fs::remove_file(p) {
+        if marked {
+            let _ = set_lock_flag(p, true);
+        }
+        return Err(e);
+    }
+    crate::writers::saw(crate::writers::Op::Remove(p.to_path_buf()));
     Ok(())
 }
 #[cfg(not(target_family = "wasm"))]
 pub fn remove_dir_all<P: AsRef<Path>>(p: P) -> io::Result<()> {
-    std::fs::remove_dir_all(p.as_ref())?;
-    crate::writers::saw(crate::writers::Op::Remove(p.as_ref().to_path_buf()));
+    let p = p.as_ref();
+    if let Err(e) = std::fs::remove_dir_all(p) {
+        // Marked files inside (macOS refuses to remove those): unmarked, then once more.
+        if !unmark_under(p) {
+            return Err(e);
+        }
+        std::fs::remove_dir_all(p)?;
+    }
+    crate::writers::saw(crate::writers::Op::Remove(p.to_path_buf()));
+    Ok(())
+}
+
+/// Takes the lock mark off every file under `dir`; whether there was one.
+#[cfg(not(target_family = "wasm"))]
+fn unmark_under(dir: &Path) -> bool {
+    let mut any = false;
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return false;
+    };
+    for e in rd.flatten() {
+        let Ok(t) = e.file_type() else { continue };
+        if t.is_dir() {
+            any |= unmark_under(&e.path());
+        } else if t.is_file() && lock_flag(&e.path()) {
+            any |= set_lock_flag(&e.path(), false).is_ok();
+        }
+    }
+    any
+}
+
+/// The lock mark on a file as the system keeps it, the one other programs go by: macOS's
+/// user-immutable flag (`chflags uchg`, the Finder's locked mark, which also refuses renaming and
+/// deleting it); Windows' read-only attribute; elsewhere no write permission at all. Folders
+/// never carry it here (a locked folder is the library's to keep, `store::Locked`). The web
+/// build has none.
+#[cfg(not(target_family = "wasm"))]
+pub fn lock_flag_of(m: &Metadata) -> bool {
+    if !m.is_file() {
+        return false;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        m.st_flags() & UF_IMMUTABLE != 0
+    }
+    #[cfg(windows)]
+    {
+        m.permissions().readonly()
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        m.permissions().mode() & 0o222 == 0
+    }
+}
+#[cfg(target_os = "macos")]
+const UF_IMMUTABLE: u32 = 0x2;
+
+/// Whether the file at `path` carries the lock mark (`lock_flag_of`).
+#[cfg(not(target_family = "wasm"))]
+pub fn lock_flag(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_ok_and(|m| lock_flag_of(&m))
+}
+
+/// Puts the lock mark on the file at `path`, or takes it off.
+#[cfg(not(target_family = "wasm"))]
+pub fn set_lock_flag(path: &Path, on: bool) -> io::Result<()> {
+    let m = std::fs::symlink_metadata(path)?;
+    if !m.is_file() || lock_flag_of(&m) == on {
+        return Ok(());
+    }
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::macos::fs::MetadataExt;
+        use std::os::unix::ffi::OsStrExt;
+        unsafe extern "C" {
+            fn chflags(path: *const std::ffi::c_char, flags: u32) -> i32;
+        }
+        let c = std::ffi::CString::new(path.as_os_str().as_bytes())
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        let flags = if on {
+            m.st_flags() | UF_IMMUTABLE
+        } else {
+            m.st_flags() & !UF_IMMUTABLE
+        };
+        // SAFETY: `c` is a NUL-terminated path that outlives the call.
+        if unsafe { chflags(c.as_ptr(), flags) } == 0 {
+            Ok(())
+        } else {
+            Err(io::Error::last_os_error())
+        }
+    }
+    #[cfg(windows)]
+    {
+        let mut p = m.permissions();
+        #[allow(clippy::permissions_set_readonly_false)]
+        p.set_readonly(on);
+        std::fs::set_permissions(path, p)
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = m.permissions().mode();
+        std::fs::set_permissions(
+            path,
+            std::fs::Permissions::from_mode(if on { mode & !0o222 } else { mode | 0o200 }),
+        )
+    }
+}
+
+#[cfg(target_family = "wasm")]
+pub fn lock_flag_of(_: &Metadata) -> bool {
+    false
+}
+#[cfg(target_family = "wasm")]
+pub fn lock_flag(_: &Path) -> bool {
+    false
+}
+#[cfg(target_family = "wasm")]
+pub fn set_lock_flag(_: &Path, _: bool) -> io::Result<()> {
     Ok(())
 }
 
@@ -290,7 +459,10 @@ impl Drop for TestDir {
         #[cfg(not(target_family = "wasm"))]
         crate::objects::settle(&self.root);
         #[cfg(not(target_family = "wasm"))]
-        let _ = std::fs::remove_dir_all(&self.root); // not `writers`' copy: nobody watches a test's end
+        #[cfg(not(target_family = "wasm"))]
+        if std::fs::remove_dir_all(&self.root).is_err() && unmark_under(&self.root) {
+            let _ = std::fs::remove_dir_all(&self.root);
+        }
         #[cfg(target_family = "wasm")]
         let _ = remove_dir_all(&self.root);
     }

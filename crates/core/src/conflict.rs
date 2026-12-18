@@ -40,6 +40,11 @@ pub struct Conflict {
     /// while it was edited here, and the editor's save merged the two (`Store::save_editor_since`).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub outside: bool,
+    /// Made because the side that lost couldn't go to this folder's 版本历史 (none here: 本机版本历史
+    /// off, the CLI): kept even against another app on this computer, which otherwise goes to the
+    /// later write with no record (`moot`). Without it that version would be gone (12-17).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub unkept: bool,
 }
 
 /// One place where ours was kept: `len` blocks from `start` among the
@@ -127,6 +132,7 @@ pub fn from_found(
         time,
         reverse: false,
         outside: false,
+        unkept: false,
     }
 }
 
@@ -324,8 +330,19 @@ fn moot(c: &Conflict, own: &[String]) -> bool {
         || own.contains(&c.theirs_device_id)
         || own.iter().any(own_meta)
         || (!c.outside
-            && !c.theirs_device.is_empty()
-            && c.theirs_device == crate::store::device().label())
+            && !c.unkept
+            && same_computer(
+                &c.theirs_device,
+                &crate::store::device().label(),
+                cfg!(target_family = "wasm"),
+            ))
+}
+
+/// Whether a device named `theirs` is another app on this computer, named `ours`, by name. Never in a
+/// browser: its name is the browser's and the system's (`Chrome on macOS`), the same on every Mac with
+/// Chrome, and two browsers of one account are two devices (SY-006 in a real browser, 12-17).
+pub fn same_computer(theirs: &str, ours: &str, browser: bool) -> bool {
+    !browser && !theirs.is_empty() && theirs == ours
 }
 
 fn read_dir_records(d: &Path, own: &[String]) -> Vec<(PathBuf, Conflict)> {
@@ -503,5 +520,19 @@ mod b64 {
         base64::engine::general_purpose::STANDARD
             .decode(s)
             .map_err(serde::de::Error::custom)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// By name another app on this computer, never in a browser: `Chrome on macOS` is every Mac's Chrome.
+    #[test]
+    fn browsers_of_one_name_are_not_one_computer() {
+        assert!(same_computer("sida-m5-pro", "sida-m5-pro", false));
+        assert!(!same_computer("Chrome on macOS", "Chrome on macOS", true));
+        assert!(!same_computer("", "", false));
+        assert!(!same_computer("PC", "Mac", false));
     }
 }

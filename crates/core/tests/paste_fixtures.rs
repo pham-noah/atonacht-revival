@@ -155,6 +155,17 @@ fn clean(blocks: &[Block], at: &str, problems: &mut Vec<String>) {
         {
             problems.push(format!("{here}: a line break inside: {:?}", b.text.text));
         }
+        // an empty superscript (Gemini's citation marks, with nothing in them) is no "()"
+        if b.kind.has_text()
+            && !matches!(b.kind, BlockKind::Code { .. })
+            && b.text.text.match_indices("()").any(|(i, _)| {
+                !b.text.text[..i]
+                    .ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | ')' | '>' | '$'))
+                    && !b.text.text[i + 2..].starts_with(" =>")
+            })
+        {
+            problems.push(format!("{here}: empty parentheses: {:?}", b.text.text));
+        }
         if b.kind.has_text()
             && !matches!(b.kind, BlockKind::Code { .. })
             && b.text

@@ -1,0 +1,26 @@
+atonacht: detach the timer task so dropping the handle cannot cancel it
+
+diff --git a/crates/gpui/src/platform_scheduler.rs b/crates/gpui/src/platform_scheduler.rs
+index e74c08ff..ac17db36 100644
+--- a/crates/gpui/src/platform_scheduler.rs
++++ b/crates/gpui/src/platform_scheduler.rs
+@@ -131,7 +131,7 @@ impl Scheduler for PlatformScheduler {
+ 
+         // Create a runnable that will send the completion signal
+         let location = std::panic::Location::caller();
+-        let (runnable, _task) = async_task::Builder::new()
++        let (runnable, task) = async_task::Builder::new()
+             .metadata(RunnableMeta {
+                 location,
+                 spawned: gpui_scheduler::SpawnTime(Instant::now()),
+@@ -145,6 +145,10 @@ impl Scheduler for PlatformScheduler {
+                 },
+             );
+         runnable.schedule();
++        // atonacht: detach. Dropping the task handle cancels it (async-task), so the
++        // timer future never ran and the oneshot never fired — the release self-test
++        // hung on its first `cx.background_executor().timer(..).await`.
++        task.detach();
+ 
+         Timer::new(rx)
+     }

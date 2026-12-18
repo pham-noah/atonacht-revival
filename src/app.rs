@@ -1666,7 +1666,7 @@ impl Workspace {
     }
 
     pub fn query(&self, cx: &App) -> String {
-        self.search.read(cx).text.trim().to_lowercase()
+        crate::search::clean_query(&self.search.read(cx).text, false)
     }
 
     pub fn open(&mut self, id: &str, window: &mut Window, cx: &mut Context<Self>) {
@@ -1980,6 +1980,8 @@ impl Workspace {
             .as_ref()
             .filter(|m| m.html())
             .and_then(|_| self.store.file_path(id));
+        // Lock (lock_ui.rs): read-only whatever the mode, its board in view mode, its table taking no edits
+        let locked = self.lock_of(id).is_some();
         let editor = cx.new(|cx| {
             let mut e = Editor::new(doc, modified, width, window, cx);
             e.cat_pinned = pinned;
@@ -1997,7 +1999,9 @@ impl Workspace {
             if let Some(m) = &meta {
                 e.created = m.created;
                 e.info = m.info;
-                if !e.board_file && !e.table_file {
+                if locked {
+                    e.set_locked(true, m.reading || m.html(), cx);
+                } else if !e.board_file && !e.table_file {
                     e.set_read_only(m.reading || m.html(), cx);
                 }
                 // a build without 数据库 shows a table file's page as a placeholder, not to be edited
@@ -2033,6 +2037,15 @@ impl Workspace {
                     }
                 }
                 EditorEvent::Mode(reading) => this.set_mode(*reading, window, cx),
+                EditorEvent::Unlock => {
+                    if let Some(id) = this.current.clone() {
+                        if this.lock_of(&id) == Some(crate::store::LockedBy::Own) {
+                            this.set_locked(&id, false, window, cx)
+                        } else {
+                            this.refuse_locked(&id, cx);
+                        }
+                    }
+                }
                 EditorEvent::Info(info) => this.set_info_row(*info),
                 EditorEvent::Save => {
                     if !this.flush(cx) {
@@ -2271,10 +2284,15 @@ impl Workspace {
 
     /// Ask before 删除: a confirmation, then the 回收站.
     pub fn ask_delete(&mut self, id: &str, cx: &mut Context<Self>) {
-        crate::phone::haptic(crate::phone::Haptic::Warning);
         self.row_menu = None;
         self.doc_menu = false;
         self.doc_sub = None;
+        // Lock: kept (and so is a folder holding something locked)
+        let row = self.row_of(id);
+        if self.refuse_locked_delete(&row, cx) {
+            return cx.notify();
+        }
+        crate::phone::haptic(crate::phone::Haptic::Warning);
         // A document with children goes with them, folder and all.
         self.confirm = Some(Confirm::Delete {
             ids: vec![self.row_of(id)],
@@ -2697,6 +2715,11 @@ impl Workspace {
         if crate::shared_store::top_of_row(id).is_some_and(|k| !self.store.can_rename_folder_top(k))
         {
             return;
+        }
+        // Lock: keeps its name (a page with children, its folder's too)
+        if self.refuse_locked(id, cx) || self.refuse_locked(&self.note_or(id), cx) {
+            self.row_menu = None;
+            return cx.notify();
         }
         let Some(title) = self
             .entries
@@ -3945,6 +3968,8 @@ impl Workspace {
         }
         let record_more = self.more_btn_bounds.clone();
         let doc_open = self.doc_menu;
+        // Lock: the lock by the title, a click unlocking it (lock_ui.rs)
+        let lock = self.render_lock_button(cx);
         div()
             .id("top-bar")
             .relative()
@@ -4039,6 +4064,14 @@ impl Workspace {
                                     }),
                             ),
                     )
+                    .children(lock.map(|b| {
+                        div()
+                            .relative()
+                            .flex_none()
+                            .ml(px(-8.))
+                            .child(b)
+                            .children(crate::devtools::anchor_probe("doc-lock"))
+                    }))
                     .when_some(save_error, |d, error| {
                         d.child(
                             div()
@@ -4135,48 +4168,12 @@ impl Workspace {
                                 }
                             })),
                     )
-                    // 评论 (comments.md 5): the column beside the page (a phone's sheet), with how many are open
-                    .when_some(
-                        self.current
-                            .is_some()
-                            .then(|| {
-                                self.editor.as_ref().map(|e| {
-                                    let e = e.read(cx);
-                                    (e.open_comments(), e.comments_shown())
-                                })
-                            })
-                            .flatten(),
-                        |d, (n, shown)| {
-                            d.child(
-                                seg("doc-comments", "comment")
-                                    .selected(shown)
-                                    .children(crate::devtools::anchor_probe("doc-comments"))
-                                    .when(n > 0, |b| {
-                                        b.label(n.to_string()).px(crate::ui::header_label_px())
-                                    })
-                                    .tip(
-                                        if shown {
-                                            crate::settings::tr("收起评论", "Hide comments")
-                                        } else if n > 0 {
-                                            crate::settings::tr("展开评论", "Show comments")
-                                        } else {
-                                            crate::settings::tr("评论", "Comments")
-                                        },
-                                        None,
-                                    )
-                                    .on_click(cx.listener(|w, _, window, cx| {
-                                        if let Some(e) = w.editor.clone() {
-                                            e.update(cx, |e, cx| e.toggle_comments(window, cx));
-                                        }
-                                    })),
-                            )
-                        },
-                    )
                     .when(self.current.is_some(), |d| {
                         d.child(
                             // No tooltip while its dropdown is open; the menu hangs
                             // from this button's right edge.
                             seg("doc-more", "ellipsis")
+                                .children(crate::devtools::anchor_probe("doc-more"))
                                 .relative()
                                 .has_popup()
                                 .selected(self.doc_menu)
@@ -5360,31 +5357,36 @@ struct SaveSafetyQa(Vec<(WindowHandle<Workspace>, String)>);
 impl Global for SaveSafetyQa {}
 
 #[cfg(feature = "devtools")]
-pub(crate) fn check_save_safety(phase: &str, cx: &mut App) {
+pub(crate) async fn check_save_safety(phase: &str, cx: &mut AsyncApp) {
     use crate::model::{Document, RichText};
     let doc = |title: &str| Document {
         title: RichText::plain(title),
         ..Default::default()
     };
     if phase == "setup" {
-        let mut store = cx.global::<SharedStore>().clone();
+        let mut store = cx.update(|cx| cx.global::<SharedStore>().clone());
         let mut windows = vec![];
         for name in ["A", "B", "C"] {
             let id = store.create_from(&doc(name)).unwrap();
             let open_id = id.clone();
             let handle = cx
-                .open_window(
-                    crate::devtools::parked(
-                        WindowOptions {
-                            focus: false,
-                            ..Default::default()
+                .update(|cx| {
+                    cx.open_window(
+                        crate::devtools::parked(
+                            WindowOptions {
+                                focus: false,
+                                ..Default::default()
+                            },
+                            cx,
+                        ),
+                        |window, cx| {
+                            cx.new(|cx| {
+                                Workspace::new_document_window(Some(open_id), None, window, cx)
+                            })
                         },
-                        cx,
-                    ),
-                    |window, cx| {
-                        cx.new(|cx| Workspace::new_document_window(Some(open_id), None, window, cx))
-                    },
-                )
+                    )
+                })
+                .await
                 .unwrap();
             handle
                 .update(cx, |ws, _, cx| {
@@ -5406,80 +5408,99 @@ pub(crate) fn check_save_safety(phase: &str, cx: &mut App) {
             }
             windows.push((handle, id));
         }
-        quit(cx);
-        for (handle, _) in &windows[..2] {
-            handle
-                .update(cx, |ws, _, _| {
-                    assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)))
-                })
-                .unwrap();
-        }
-        assert_eq!(store.load(&windows[2].1).unwrap().title.text, "local-C");
-        windows[0]
-            .0
-            .update(cx, |ws, window, cx| {
-                ws.resolve_save_failed(true, window, cx);
-                assert!(ws.unsaved);
-                ws.confirm = None;
-                ws.resolve_save_failed(false, window, cx);
-                assert!(!ws.unsaved);
-                assert_eq!(
-                    ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
-                    "disk-A"
-                );
-            })
-            .unwrap();
-        cx.set_global(SaveSafetyQa(windows));
-        eprintln!(
-            "save-safety: all windows checked; successful sibling saved; retry and reload checked"
-        );
+        cx.update(|cx| check_save_safety_setup(windows, store, cx));
     } else {
-        let windows = cx.global::<SaveSafetyQa>().0.clone();
-        windows[1]
-            .0
-            .update(cx, |ws, window, cx| {
-                assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)));
-                ws.after_save = None;
-                ws.save_failed_copy(window, cx);
-                assert!(!ws.unsaved);
-                assert_eq!(
-                    ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
-                    "disk-B"
-                );
-                assert!(
-                    ws.store
-                        .list()
-                        .iter()
-                        .any(|e| e.title.starts_with("local-B"))
-                );
+        cx.update(check_save_safety_after);
+    }
+}
+
+#[cfg(feature = "devtools")]
+fn check_save_safety_setup(
+    windows: Vec<(WindowHandle<Workspace>, String)>,
+    store: SharedStore,
+    cx: &mut App,
+) {
+    quit(cx);
+    for (handle, _) in &windows[..2] {
+        handle
+            .update(cx, |ws, _, _| {
+                assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)))
             })
             .unwrap();
-        windows[0]
-            .0
-            .update(cx, |ws, _, cx| {
-                ws.editor.as_ref().unwrap().update(cx, |e, cx| {
-                    e.receive_document(&crate::editor::core::Core::new(doc("after-reload")), cx)
-                });
-                ws.unsaved = true;
-                assert!(ws.flush(cx));
-                assert_eq!(
-                    ws.store
-                        .load(ws.current.as_ref().unwrap())
-                        .unwrap()
-                        .title
-                        .text,
-                    "after-reload"
-                );
-            })
+    }
+    assert_eq!(store.load(&windows[2].1).unwrap().title.text, "local-C");
+    windows[0]
+        .0
+        .update(cx, |ws, window, cx| {
+            ws.resolve_save_failed(true, window, cx);
+            assert!(ws.unsaved);
+            ws.confirm = None;
+            ws.resolve_save_failed(false, window, cx);
+            assert!(!ws.unsaved);
+            assert_eq!(
+                ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
+                "disk-A"
+            );
+        })
+        .unwrap();
+    cx.set_global(SaveSafetyQa(windows));
+    eprintln!(
+        "save-safety: all windows checked; successful sibling saved; retry and reload checked"
+    );
+}
+
+#[cfg(feature = "devtools")]
+fn check_save_safety_after(cx: &mut App) {
+    use crate::model::{Document, RichText};
+    let doc = |title: &str| Document {
+        title: RichText::plain(title),
+        ..Default::default()
+    };
+    let windows = cx.global::<SaveSafetyQa>().0.clone();
+    windows[1]
+        .0
+        .update(cx, |ws, window, cx| {
+            assert!(ws.unsaved && matches!(ws.confirm, Some(Confirm::SaveFailed)));
+            ws.after_save = None;
+            ws.save_failed_copy(window, cx);
+            assert!(!ws.unsaved);
+            assert_eq!(
+                ws.editor.as_ref().unwrap().read(cx).core.doc.title.text,
+                "disk-B"
+            );
+            assert!(
+                ws.store
+                    .list()
+                    .iter()
+                    .any(|e| e.title.starts_with("local-B"))
+            );
+        })
+        .unwrap();
+    windows[0]
+        .0
+        .update(cx, |ws, _, cx| {
+            ws.editor.as_ref().unwrap().update(cx, |e, cx| {
+                e.receive_document(&crate::editor::core::Core::new(doc("after-reload")), cx)
+            });
+            ws.unsaved = true;
+            assert!(ws.flush(cx));
+            assert_eq!(
+                ws.store
+                    .load(ws.current.as_ref().unwrap())
+                    .unwrap()
+                    .title
+                    .text,
+                "after-reload"
+            );
+        })
+        .unwrap();
+    eprintln!(
+        "save-safety: PASS; remaining conflict blocked quit; copy preserved; edit after reload saved cleanly"
+    );
+    for (handle, _) in windows {
+        handle
+            .update(cx, |_, window, _| window.remove_window())
             .unwrap();
-        eprintln!(
-            "save-safety: PASS; remaining conflict blocked quit; copy preserved; edit after reload saved cleanly"
-        );
-        for (handle, _) in windows {
-            handle
-                .update(cx, |_, window, _| window.remove_window())
-                .unwrap();
-        }
     }
 }
 

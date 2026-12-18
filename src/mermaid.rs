@@ -8,7 +8,7 @@
 //! of its own (crates/web-parts), fetched the first time a page has a diagram,
 //! not with the client; there the browser measures (canvas `measureText`) and
 //! draws it (the SVG as an `<img>`) in the system's own fonts, CJK included, as
-//! with the rest of the page's CJK text (gpui_web's canvas fallback). A diagram
+//! with the rest of the page's CJK text (gpui_platform_web's canvas fallback). A diagram
 //! that runs across turns to run down when the text column is too narrow for
 //! it. Nothing goes over the network but that module; every platform draws.
 //! Results are kept in memory by source, look and width.

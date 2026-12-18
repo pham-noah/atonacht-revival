@@ -436,7 +436,7 @@ pub(crate) fn row_face(e: &Entry) -> Div {
                 .whitespace_nowrap()
                 .text_ellipsis()
                 .text_size(px(13.))
-                .child(ui_text(crate::settings::display_title(&e.title))),
+                .child(ui_text(crate::settings::display_title(&e.title)).strut()),
         )
 }
 
@@ -968,6 +968,18 @@ impl Workspace {
             (was, now)
         });
         let cancel = cancel || reorder || tops.as_ref().is_some_and(|(was, now)| was == now);
+        // Lock: a locked page (or one in a locked folder) goes back where it was, and so does one dropped into a locked folder
+        let cancel = cancel
+            || (top.is_none()
+                && self
+                    .folder_drag
+                    .active
+                    .as_ref()
+                    .map(|d| (d.id.clone(), d.parent.clone()))
+                    .is_some_and(|(id, parent)| {
+                        self.refuse_locked(&id, cx)
+                            || self.refuse_locked_folder(parent.as_deref(), cx)
+                    }));
         let Some(d) = self.folder_drag.active.as_mut() else {
             return;
         };
@@ -1081,6 +1093,9 @@ impl Workspace {
 
     /// Put `id` last in `folder` (a drop on a folder card), saved like a sidebar drop.
     pub(crate) fn move_into_folder(&mut self, id: &str, folder: &str, cx: &mut Context<Self>) {
+        if self.refuse_locked(id, cx) || self.refuse_locked(folder, cx) {
+            return cx.notify();
+        }
         let mut movement = PendingMove {
             id: id.to_string(),
             parent: Some(folder.to_string()),
@@ -1110,6 +1125,9 @@ impl Workspace {
             .iter()
             .find(|e| e.id == id)
             .and_then(|e| e.meta.parent.clone());
+        if self.refuse_locked(id, cx) || self.refuse_locked_folder(parent.as_deref(), cx) {
+            return cx.notify();
+        }
         let mut movement = PendingMove {
             id: id.to_string(),
             parent,

@@ -899,6 +899,10 @@ impl Workspace {
 
     pub(crate) fn ask_batch_delete(&mut self, cx: &mut Context<Self>) {
         let ids = self.checked();
+        if ids.iter().any(|id| self.refuse_locked_delete(id, cx)) {
+            self.row_menu = None;
+            return cx.notify();
+        }
         if !ids.is_empty() {
             self.confirm = Some(Confirm::Delete { ids, batch: true });
             self.row_menu = None;
@@ -1041,7 +1045,7 @@ impl Workspace {
                         return;
                     };
                     let menu_h = row_menu_height(
-                        ROW_ITEMS + usize::from(w.takes_children(&id)),
+                        ROW_ITEMS + 1 + usize::from(w.takes_children(&id)),
                         ROW_DIVIDERS,
                     );
                     let (pos, corner) =
@@ -1070,7 +1074,7 @@ impl Workspace {
                         return;
                     };
                     let menu_h = row_menu_height(
-                        ROW_ITEMS + usize::from(w.takes_children(&kid)),
+                        ROW_ITEMS + 1 + usize::from(w.takes_children(&kid)),
                         ROW_DIVIDERS,
                     );
                     let (pos, corner) =
@@ -1259,7 +1263,10 @@ impl Workspace {
                     Theme::sidebar_text()
                 })
                 .when(heading, |d| d.font_weight(FontWeight::SEMIBOLD))
-                .child(ui_text(display_title(&e.title)))
+                // On the name's own font's baseline (`strut`): GPUI's follows the tallest font in the part
+                // shown, so a name cut just before or after a full-width bracket or a Latin letter
+                // jumped half a point up or down as a hover moved the cut.
+                .child(ui_text(display_title(&e.title)).strut())
                 .into_any_element(),
         };
         // A group heading stands out to the left of its rows (Codex's Projects): its name starts
@@ -1278,7 +1285,7 @@ impl Workspace {
                 .text_ellipsis()
                 .text_color(Theme::sidebar_section())
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(ui_text(display_title(&e.title)));
+                .child(ui_text(display_title(&e.title)).strut());
             div()
                 .flex_1()
                 .min_w_0()
@@ -1688,6 +1695,7 @@ impl Workspace {
         let tpl = doc.clone();
         let pdf = doc.clone();
         let new_window = doc.clone();
+        let zip_dir = doc.clone();
         let sub_doc = m.id.clone();
         let sub_bounds = self.row_sub_bounds.clone();
         let menu = Popover::new("row-menu")
@@ -1749,15 +1757,22 @@ impl Workspace {
                 })),
             )
             // the web and a phone have one window and no file manager: neither of these
-            .when(!cfg!(any(target_family = "wasm", mobile)), |d| {
-                d.child(
-                    item("rm-window", "copy", crate::settings::text("在新窗口中打开"))
-                        .on_hover(set_sub(false))
-                        .on_click(cx.listener(move |w, _, window, cx| {
-                            w.open_in_new_window(new_window.clone(), window, cx)
-                        })),
-                )
-            })
+            .when(
+                !cfg!(any(
+                    target_family = "wasm",
+                    target_os = "android",
+                    target_os = "ios"
+                )),
+                |d| {
+                    d.child(
+                        item("rm-window", "copy", crate::settings::text("在新窗口中打开"))
+                            .on_hover(set_sub(false))
+                            .on_click(cx.listener(move |w, _, window, cx| {
+                                w.open_in_new_window(new_window.clone(), window, cx)
+                            })),
+                    )
+                },
+            )
             .child(
                 item("rm-copy", "copy", crate::settings::text("创建副本"))
                     .on_hover(set_sub(false))
@@ -1816,6 +1831,8 @@ impl Workspace {
                 .on_hover(set_sub(false))
                 .on_click(cx.listener(move |w, _, _, cx| w.toggle_pin(&pin, cx))),
             )
+            // Lock / Unlock (lock_ui.rs): a page with children, as its folder
+            .child(self.lock_row("rm-lock", &m.id, cx).on_hover(set_sub(false)))
             .child(divider())
             .child(
                 item("rm-download", "export", crate::settings::text("下载"))
@@ -1828,6 +1845,22 @@ impl Workspace {
                         }
                         cx.notify();
                     })),
+            )
+            // 导出为压缩包… for a folder (folder_zip.rs)
+            .when(
+                crate::folder_zip::offered() && self.folder_zip_takes(&zip_dir),
+                |c| {
+                    c.child(
+                        item("rm-zip", "export", crate::folder_zip::label())
+                            .on_hover(set_sub(false))
+                            .on_click(cx.listener(move |w, _, window, cx| {
+                                let id = w.row_of(&zip_dir);
+                                if let Some(dir) = w.store.file_path(&id).filter(|p| p.is_dir()) {
+                                    w.export_folder_zip(dir, window, cx);
+                                }
+                            })),
+                    )
+                },
             )
             .child(
                 item("rm-rename", "pen-line", crate::settings::text("重命名"))
@@ -1843,7 +1876,8 @@ impl Workspace {
                     .on_hover(set_sub(false))
                     .on_click(cx.listener(move |w, _, _, cx| w.ask_delete(&del, cx))),
             );
-        let extra = usize::from(child);
+        // + Lock / Unlock, always there
+        let extra = usize::from(child) + 1;
         let menu_h = row_menu_height(ROW_ITEMS + extra, ROW_DIVIDERS);
         // From the "…" button: where `design::hang` put it (under the button, or above when there's no
         // room below). From a right-click: at the pointer.

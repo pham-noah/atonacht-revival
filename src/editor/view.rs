@@ -49,6 +49,8 @@ pub enum EditorEvent {
     HideRefs,
     /// Switch to 阅读模式 (true) / 编辑模式 (false), e.g. "E" while reading.
     Mode(bool),
+    /// The locked reminder's Unlock (lock_ui.rs).
+    Unlock,
     /// 选择要展示的文档信息 / 隐藏文档信息 changed the info row.
     Info(crate::store::InfoRow),
     /// A 创建副本 button was clicked.
@@ -396,6 +398,9 @@ pub struct Editor {
     /// Where the outline floating over the text was drawn last frame (window coords): no block
     /// handle shows under it, and the pointer over it hovers no block.
     pub(super) cat_rect: Rc<Cell<Option<Bounds<Pixels>>>>,
+    /// Where the unpinned outline button was drawn last frame (window coords): hovering it hides
+    /// any overlapping block handle so the button is always clickable (#781).
+    pub(super) cat_pin_rect: Rc<Cell<Option<Bounds<Pixels>>>>,
     /// Headings folded in the catalogue only.
     pub(super) cat_collapsed: std::collections::HashSet<BlockId>,
     pub(super) cat_active: Option<BlockId>,
@@ -467,6 +472,9 @@ pub struct Editor {
     /// 版本历史 preview: this snapshot is not the live document. Only the
     /// hint text differs from 阅读模式.
     pub preview: bool,
+    /// Lock (lock_ui.rs): the page is locked, so read-only whatever the mode; its board stays in
+    /// view mode, a table file's table takes no edits, and the reminder offers Unlock.
+    pub locked: bool,
     /// The 版本历史 drawer is open: Esc closes it (the window's capture
     /// handler never sees Esc — the editor's key binding takes it first).
     pub history_drawer: bool,
@@ -680,10 +688,119 @@ impl Editor {
                 e.quiet_blur();
                 e.restart_blink(window, cx)
             }),
-            cx.observe_window_activation(window, |e, window, cx| {
-                e.restart_blink(window, cx);
-                cx.notify();
-            }),
+            cx.subscribe_in(
+                &find_field,
+                window,
+                |this, _, ev: &TextFieldEvent, window, cx| this.on_find_event(ev, window, cx),
+            ),
+            cx.subscribe_in(
+                &replace_field,
+                window,
+                |this, _, ev: &TextFieldEvent, window, cx| match ev {
+                    TextFieldEvent::Cancel => this.close_find(window, cx),
+                    _ => cx.notify(),
+                },
+            ),
+            cx.subscribe_in(
+                &color_field,
+                window,
+                |this, field, ev: &TextFieldEvent, window, cx| match ev {
+                    TextFieldEvent::Submit => {
+                        let text = field.read(cx).text.clone();
+                        this.submit_custom_color(&text, window, cx);
+                    }
+                    TextFieldEvent::Cancel => {
+                        this.custom_pick = None;
+                        window.focus(&this.focus, cx);
+                        cx.notify()
+                    }
+                    _ => cx.notify(),
+                },
+            ),
+            cx.subscribe_in(
+                &link_field,
+                window,
+                |this, _, ev: &TextFieldEvent, window, cx| {
+                    this.on_link_field(ev, false, window, cx)
+                },
+            ),
+            cx.subscribe_in(
+                &link_text_field,
+                window,
+                |this, _, ev: &TextFieldEvent, window, cx| this.on_link_field(ev, true, window, cx),
+            ),
+            cx.subscribe_in(
+                &eq_field,
+                window,
+                |this, field, ev: &TextFieldEvent, window, cx| {
+                    let Some(Menu::Equation { block, offset }) = this.menu.clone() else {
+                        return;
+                    };
+                    match ev {
+                        TextFieldEvent::Changed => {
+                            let (src, at_end) = {
+                                let f = field.read(cx);
+                                (f.text.clone(), f.caret() == f.text.len())
+                            };
+                            this.core.set_equation_source(Pos::new(block, offset), &src);
+                            // typing or pasting at the end of a long source keeps it in sight (#516)
+                            if at_end {
+                                crate::design::scroll::handle("equation-input").scroll_to_bottom();
+                            }
+                            this.changed(window, cx);
+                        }
+                        TextFieldEvent::Cancel | TextFieldEvent::RightEdge => {
+                            this.close_equation_editor(true, window, cx)
+                        }
+                        TextFieldEvent::LeftEdge => this.close_equation_editor(false, window, cx),
+                        _ => {}
+                    }
+                },
+            ),
+            cx.subscribe_in(
+                &emoji_field,
+                window,
+                |this, _, ev: &TextFieldEvent, window, cx| this.on_emoji_field(ev, window, cx),
+            ),
+            cx.subscribe_in(
+                &lang_field,
+                window,
+                |this, _, ev: &TextFieldEvent, window, cx| {
+                    let Some(Menu::Lang { block, selected }) = this.menu.clone() else {
+                        return;
+                    };
+                    let n = menus::filter_languages(&this.lang_field.read(cx).query()).len();
+                    match ev {
+                        TextFieldEvent::Changed => {
+                            this.menu = Some(Menu::Lang { block, selected: 0 })
+                        }
+                        TextFieldEvent::Up if n > 0 => {
+                            this.menu = Some(Menu::Lang {
+                                block,
+                                selected: (selected + n - 1) % n,
+                            })
+                        }
+                        TextFieldEvent::Down if n > 0 => {
+                            this.menu = Some(Menu::Lang {
+                                block,
+                                selected: (selected + 1) % n,
+                            })
+                        }
+                        TextFieldEvent::Submit => {
+                            if let Some(l) =
+                                menus::filter_languages(&this.lang_field.read(cx).query())
+                                    .get(selected)
+                            {
+                                this.set_lang(block, l, window, cx);
+                            }
+                            return;
+                        }
+                        TextFieldEvent::Cancel => return this.close_menu_focus(window, cx),
+                        _ => {}
+                    }
+                    cx.notify();
+                },
+            ),
             cx.subscribe_in(
                 &number_field,
                 window,
@@ -1024,6 +1141,7 @@ impl Editor {
             cat_rows: vec![],
             cat_list_top: Rc::default(),
             cat_rect: Rc::default(),
+            cat_pin_rect: Rc::default(),
             cat_collapsed: Default::default(),
             cat_active: None,
             cat_shown_active: None,
@@ -1059,6 +1177,7 @@ impl Editor {
             doc_id: String::new(),
             ro_doc: None,
             preview: false,
+            locked: false,
             history_drawer: false,
             diff_marks: None,
             conflict_bars: vec![],
@@ -2873,6 +2992,111 @@ impl Editor {
         self.changed(window, cx);
     }
 
+    fn on_page_up(&mut self, _: &k::PageUp, window: &mut Window, cx: &mut Context<Self>) {
+        self.page_key(false, false, window, cx)
+    }
+    fn on_page_down(&mut self, _: &k::PageDown, window: &mut Window, cx: &mut Context<Self>) {
+        self.page_key(true, false, window, cx)
+    }
+    fn on_select_page_up(
+        &mut self,
+        _: &k::SelectPageUp,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.page_key(false, true, window, cx)
+    }
+    fn on_select_page_down(
+        &mut self,
+        _: &k::SelectPageDown,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.page_key(true, true, window, cx)
+    }
+
+    /// PageUp / PageDown (#758): the page moves a screen less two lines, and the caret goes to where
+    /// it was on the screen (Shift: the selection's end with it), as a browser's text does; with
+    /// the page already at its top or end, to the document's start or end.
+    fn page_key(&mut self, down: bool, extend: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.guard(window, cx) {
+            return;
+        }
+        self.list_menu_key(ListKey::CloseAndPass, window, cx);
+        self.core.clear_block_sel();
+        let vp = self.list.viewport_bounds();
+        let h = self.core.sel.head;
+        let caret = self
+            .cache
+            .borrow()
+            .get(&h.block)
+            .map(|l| {
+                let p = if self.caret_row_end == Some((h.block, h.offset)) {
+                    l.position_at_row_end(h.offset)
+                } else {
+                    l.position_for(h.offset)
+                };
+                point(p.x, p.y + px(4.))
+            })
+            .filter(|p| vp.contains(p));
+        let x = self.goal_x.or(caret.map(|p| p.x)).unwrap_or(vp.left());
+        // (a caret out of sight: the line nearest the edge the page comes in from)
+        let at = point(
+            x,
+            caret.map_or(
+                if down {
+                    vp.top() + px(8.)
+                } else {
+                    vp.bottom() - px(8.)
+                },
+                |p| p.y,
+            ),
+        );
+        let before = self.list.scroll_px_offset_for_scrollbar().y;
+        let step = (vp.size.height - px(48.)).max(px(48.));
+        self.list.scroll_by(if down { step } else { -step });
+        cx.notify();
+        // The page is laid out at its new place the frame after next.
+        cx.on_next_frame(window, move |_, window, cx| {
+            cx.on_next_frame(window, move |e, window, cx| {
+                e.page_land(down, extend, at, before, window, cx)
+            })
+        });
+    }
+
+    fn page_land(
+        &mut self,
+        down: bool,
+        extend: bool,
+        at: Point<Pixels>,
+        before: Pixels,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let moved = (self.list.scroll_px_offset_for_scrollbar().y - before).abs() >= px(1.);
+        let p = if moved { self.pos_at(at) } else { None };
+        match p {
+            Some((p, row_end)) => {
+                self.set_caret(p, extend);
+                self.caret_row_end = row_end.then_some((p.block, p.offset));
+                self.goal_x = Some(at.x);
+            }
+            None if down => {
+                let Some(id) = self.core.units().last().map(|u| u.id) else {
+                    return;
+                };
+                let len = self.core.len_of(id);
+                self.set_caret(Pos::new(id, len), extend);
+                self.goal_x = None;
+            }
+            None => {
+                self.set_caret(Pos::new(TITLE, 0), extend);
+                self.goal_x = None;
+            }
+        }
+        self.changed(window, cx);
+    }
+
     fn on_doc_start(&mut self, _: &k::DocStart, window: &mut Window, cx: &mut Context<Self>) {
         if !self.guard(window, cx) {
             return;
@@ -3086,6 +3310,12 @@ impl Editor {
             self.core.break_coalescing();
         } else {
             self.sync_typing();
+            if let Some(p) = self.core.markdown_display_equation() {
+                self.vim
+                    .note_inserted_key(fdl_core::editor::vim::InsertKey::Enter);
+                self.changed(window, cx);
+                return self.open_equation_editor(p, window, cx);
+            }
             if !self.core.markdown_enter_shortcut() {
                 self.core.enter();
             }
@@ -3286,6 +3516,18 @@ impl Editor {
             // Vim: Esc goes back to Normal, never into a block selection.
             self.discard_marked();
             self.vim.enter_normal(&mut self.core);
+        } else if let Some((table, r, c)) = self
+            .core
+            .cell_of(self.core.sel.head.block)
+            .filter(|_| self.core.sel.is_collapsed())
+        {
+            // In a table cell, as 飞书: Esc selects the cell itself (the cell outlined, its 填充柄 at the corner).
+            self.core.select_cells(super::table::CellSel {
+                table,
+                anchor: (r, c),
+                head: (r, c),
+                kind: super::table::CellSelKind::Range,
+            });
         } else {
             let h = self.core.sel.head.block;
             self.core.select_block(h);
@@ -4208,6 +4450,10 @@ impl Editor {
             .on_action(guard(cx, Self::on_select_line_start))
             .on_action(guard(cx, Self::on_select_line_end))
             .on_action(guard(cx, Self::on_doc_start))
+            .on_action(guard(cx, Self::on_page_up))
+            .on_action(guard(cx, Self::on_page_down))
+            .on_action(guard(cx, Self::on_select_page_up))
+            .on_action(guard(cx, Self::on_select_page_down))
             .on_action(guard(cx, Self::on_doc_end))
             .on_action(guard(cx, Self::on_select_to_doc_start))
             .on_action(guard(cx, Self::on_select_to_doc_end))
@@ -4413,7 +4659,6 @@ impl Editor {
         window.focus(&self.focus, cx);
         self.cm.text_sel = None;
         self.hide_peek(cx);
-        self.tables.quiet_caption = None;
         let was = (showing && self.core.sel.is_collapsed()).then_some(self.core.sel.head);
         self.touch.menu = false;
         self.touch_down(ev, window, cx);
@@ -5033,8 +5278,14 @@ impl Editor {
         {
             return;
         }
-        // Over the floating outline: no block under it is hovered (its handle would sit on the panel).
-        if self.cat_rect.get().is_some_and(|r| r.contains(&p)) {
+        // Over the floating outline or the outline button (#781): no block under it is hovered so
+        // the deferred block handle never sits on top of the outline panel or toggle button.
+        if self.cat_rect.get().is_some_and(|r| r.contains(&p))
+            || self
+                .cat_pin_rect
+                .get()
+                .is_some_and(|r| r.dilate(px(2.)).contains(&p))
+        {
             if self.hover.take().is_some() {
                 cx.notify();
             }
@@ -5059,6 +5310,14 @@ impl Editor {
             || matches!(self.menu, Some(Menu::Block { .. }) | Some(Menu::Add { .. }))
         {
             return;
+        }
+        if self
+            .cat_pin_rect
+            .get()
+            .is_some_and(|r| r.dilate(px(2.)).contains(&p))
+        {
+            self.hover = None;
+            return cx.notify();
         }
         let near = self.block_bounds.borrow().get(&id).is_some_and(|b| {
             Bounds::from_corners(
@@ -5247,6 +5506,13 @@ impl Editor {
             BlockAct::HeaderRow => self.core.table_toggle_header_row(block),
             BlockAct::HeaderCol => self.core.table_toggle_header_col(block),
             BlockAct::DistributeCols => self.core.table_distribute(block),
+            BlockAct::Caption => {
+                self.core.clear_block_sel();
+                self.core.cell_sel = None;
+                self.tables.caption_open = Some((block, false));
+                self.focus_caption(block, super::caption::CaptionKind::Table, window, cx);
+                return;
+            }
         }
         window.focus(&self.focus, cx);
         self.changed(window, cx);
@@ -5400,6 +5666,8 @@ pub enum BlockAct {
     HeaderRow,
     HeaderCol,
     DistributeCols,
+    /// A table's 添加标题 / 编辑标题: its caption line opens with the caret in it.
+    Caption,
 }
 
 impl EntityInputHandler for Editor {

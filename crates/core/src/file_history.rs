@@ -183,6 +183,15 @@ impl Store {
                 "文件状态已改变，未执行撤销或重做：{}",
                 c.id
             );
+            // Locked: what is locked is not renamed, moved or deleted back either, nor put into a locked folder.
+            if from.is_some() {
+                self.ensure_unlocked(&c.id)?;
+            }
+            if let Some(t) = to
+                && from.as_ref().is_none_or(|f| f.parent != t.parent)
+            {
+                self.ensure_open_folder(t.parent.as_deref())?;
+            }
             if let Some(expected) = from {
                 let m = &self.index[&c.id];
                 if to.as_ref().is_none_or(|t| t.place() != expected.place()) {

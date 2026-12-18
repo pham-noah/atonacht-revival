@@ -158,7 +158,7 @@ pub(crate) fn render(
             div()
                 .id("board-mermaid-scroll")
                 .size_full()
-                .px(px(g.area_pad))
+                .px(px(g.area_px))
                 .py(px(8.))
                 .overflow_y_scroll()
                 .cursor_text()

@@ -267,7 +267,7 @@ mod tests {
     #[core::prelude::v1::test]
     fn rtl_titles_keep_their_word_order() {
         use gpui::{FontRun, PlatformTextSystem};
-        let fonts = gpui_apple::AppleTextSystem::new();
+        let fonts = gpui_platform_apple::AppleTextSystem::new();
         let mut bad = vec![];
         for family in [".SystemUIFont", "PingFang SC", "Menlo"] {
             let font_id = fonts.font_id(&gpui::font(family)).unwrap();
@@ -333,6 +333,50 @@ mod tests {
         assert_eq!(x_for_index(&l, text, px(0.)..px(20.), 0), Some(px(20.)));
         assert_eq!(x_for_index(&l, text, px(0.)..px(20.), 4), Some(px(0.)));
         assert_eq!(x_for_index(&l, text, px(20.)..px(40.), 4), Some(px(40.)));
+    }
+
+    /// Trailing ASCII spaces hang past `wrap_width` instead of pulling the preceding
+    /// word/character onto a new line (vendor patch 0132, #764).
+    #[cfg(any(target_os = "macos", target_os = "linux"))]
+    #[core::prelude::v1::test]
+    fn trailing_spaces_hang_without_pulling_last_word() {
+        use gpui::PlatformTextSystem;
+        use std::{borrow::Cow, sync::Arc};
+        let platform =
+            Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts("Inter"));
+        let ts = gpui::WindowTextSystem::new(Arc::new(gpui::TextSystem::new(platform)));
+        ts.add_fonts(vec![Cow::Borrowed(include_bytes!(
+            "../../assets/fonts/test/Inter-Regular.ttf"
+        ))])
+        .unwrap();
+        let shape = |s: &str, w: Option<f32>| {
+            let run = gpui::TextRun {
+                len: s.len(),
+                font: gpui::font("Inter"),
+                color: gpui::black(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            ts.shape_text(s.to_string().into(), px(16.), &[run], w.map(px), None)
+                .unwrap()
+                .remove(0)
+        };
+        let plain = "alpha beta.";
+        let padded = "alpha beta.        ";
+        let plain_w = f32::from(shape(plain, None).width());
+        let padded_w = f32::from(shape(padded, None).width());
+        assert!(
+            padded_w > plain_w + 10.,
+            "trailing spaces should widen the unwrapped line"
+        );
+        // Width fits `plain` with 2px to spare, while `padded` overflows: neither should wrap.
+        let wrap_w = plain_w + 2.;
+        assert!(shape(plain, Some(wrap_w)).wrap_boundaries().is_empty());
+        assert!(shape(padded, Some(wrap_w)).wrap_boundaries().is_empty());
+        // Spaces followed by another word still wrap cleanly onto the next line.
+        let next = "alpha        beta";
+        assert_eq!(shape(next, Some(wrap_w)).wrap_boundaries().len(), 1);
     }
 
     #[core::prelude::v1::test]
