@@ -340,7 +340,6 @@ mod tests {
     #[cfg(any(target_os = "macos", target_os = "linux"))]
     #[core::prelude::v1::test]
     fn trailing_spaces_hang_without_pulling_last_word() {
-        use gpui::PlatformTextSystem;
         use std::{borrow::Cow, sync::Arc};
         let platform =
             Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts("Inter"));
