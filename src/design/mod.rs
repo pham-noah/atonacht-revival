@@ -543,9 +543,10 @@ pub struct Geo {
     pub field_sm_h: f32,
     pub field_sm_r: f32,
     pub field_px: f32,
-    /// Multi-line boxes.
+    /// Multi-line boxes: corners, side and top / bottom padding (`.cn-textarea` px-2.5 py-2).
     pub area_r: f32,
-    pub area_pad: f32,
+    pub area_px: f32,
+    pub area_py: f32,
     /// Menus: corners, padding; rows: height, corners, side padding, icon gap; a rule's inset.
     pub menu_r: f32,
     pub menu_pad: f32,
@@ -632,7 +633,8 @@ pub const G: Geo = Geo {
     field_sm_r: R - 2.,
     field_px: 10.,
     area_r: R - 2.,
-    area_pad: 10.,
+    area_px: 10.,
+    area_py: 8.,
     menu_r: R - 2.,
     menu_pad: 4.,
     menu_row_h: 32.,

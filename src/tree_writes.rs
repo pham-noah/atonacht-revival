@@ -103,18 +103,22 @@ struct Crossed {
 }
 
 fn move_failed(e: &anyhow::Error) -> String {
-    crate::localized_format!(
-        "移动失败：{}",
-        "Moving the document failed: {}",
-        crate::settings::diagnostic(&e.to_string())
-    )
+    crate::lock_ui::message(e).unwrap_or_else(|| {
+        crate::localized_format!(
+            "移动失败：{}",
+            "Moving the document failed: {}",
+            crate::settings::diagnostic(&e.to_string())
+        )
+    })
 }
 fn rename_failed(e: &anyhow::Error) -> String {
-    crate::localized_format!(
-        "重命名失败：{}",
-        "Renaming failed: {}",
-        crate::settings::diagnostic(&e.to_string())
-    )
+    crate::lock_ui::message(e).unwrap_or_else(|| {
+        crate::localized_format!(
+            "重命名失败：{}",
+            "Renaming failed: {}",
+            crate::settings::diagnostic(&e.to_string())
+        )
+    })
 }
 fn name_not_followed(e: &anyhow::Error) -> String {
     crate::localized_format!(

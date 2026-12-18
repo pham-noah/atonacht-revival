@@ -1263,18 +1263,13 @@ pub fn crumb_page() -> Hsla {
     crate::design::color::foreground()
 }
 
-/// A page header's icon button (search, new, more): `Button::ghost`, header-tall and at least as
-/// wide; one with a label (评论's count) grows to fit it, as far from its edges as the glyph alone.
+/// A page header's icon button (search, new, more): `Button::ghost`, header-tall and at least as wide.
 pub fn header_icon(id: &'static str, name: &'static str) -> crate::design::Button {
     crate::design::Button::ghost(id)
         .icon(name)
         .h(px(crate::app::HEADER_ACTIONS_H))
         .min_w(px(crate::app::HEADER_ACTIONS_H))
         .no_drag()
-}
-/// `header_icon`'s side room around a label: the glyph's own inset in the square.
-pub fn header_label_px() -> Pixels {
-    px((crate::app::HEADER_ACTIONS_H - 16.) / 2.)
 }
 
 /// 展开侧栏 in a page's header, with the sidebar hidden. Without traffic lights it takes the place
@@ -1420,7 +1415,7 @@ mod truncate_tests {
     #[test]
     fn rtl_title_truncation_keeps_leading_words() {
         use gpui::{FontRun, PlatformTextSystem, px};
-        let fonts = gpui_apple::AppleTextSystem::new();
+        let fonts = gpui_platform_apple::AppleTextSystem::new();
         let font_id = fonts.font_id(&gpui::font(".SystemUIFont")).unwrap();
         let text = "ملاحظات طويلة باللغة العربية في الشريط الجانبي";
         let full = fonts.layout_line(

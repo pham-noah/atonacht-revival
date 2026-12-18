@@ -21,7 +21,8 @@ pub struct Options<'a> {
     pub base: Option<&'a Path>,
     /// In place, outside the library: the file's name (no extension). The
     /// library's own images and attachments it uses are copied beside it,
-    /// into `<name>.assets/`.
+    /// into `assets/` (as 下载为 › Markdown and 导出为压缩包 put them), a pasted
+    /// picture named `<name>-<n>`.
     pub name: Option<&'a str>,
     /// Copies already made: library file → path relative to the .md file.
     pub copied: Option<&'a std::collections::HashMap<PathBuf, String>>,
@@ -51,6 +52,9 @@ pub struct Options<'a> {
     pub attach: Option<&'a Attach>,
     /// `original`'s link definitions (`paste::link_defs`), which its blocks read alone link by (#598).
     pub refs: Option<&'a std::collections::HashMap<String, String>>,
+    /// The folder an export (`assets`) is written in: a copy there never takes the name of a
+    /// different file already there (an earlier export's), which gets ` (2)`; the same file is used again.
+    pub out_dir: Option<&'a Path>,
 }
 
 /// Where and how an Obsidian vault keeps new attachments (`.obsidian/app.json`):
@@ -224,8 +228,13 @@ fn not_front_matter(text: String) -> String {
 }
 
 /// 下载为 → Markdown, written out: the text to `path`; with `all` (所有内容) a 画板's SVG and
-/// `.excalidraw` and the pictures and files of `library` it uses go into `<name>.assets/`
-/// beside it. How many of those could not be copied (each loses only itself).
+/// `.excalidraw` and the pictures and files of `library` it uses go into `assets/` beside it,
+/// as a folder's own pictures are kept (by the library's names: `<uuid>.png`, `<8 hex>-name.png`;
+/// another file there already of that name leaves it, the copy taking ` (2)`). How many of
+/// those could not be copied (each loses only itself).
+/// The folder beside an exported Markdown file its pictures and files go in (`export_to`).
+pub const EXPORT_ASSETS: &str = "assets";
+
 pub fn export_to(
     doc: &Document,
     path: &Path,
@@ -233,22 +242,17 @@ pub fn export_to(
     all: bool,
     library: &Path,
 ) -> anyhow::Result<usize> {
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("doc")
-        .to_string();
-    let assets = format!("{stem}.assets");
+    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let out = export(
         doc,
         &Options {
             sub_pages,
-            assets: all.then_some(assets.as_str()),
+            assets: all.then_some(EXPORT_ASSETS),
             library_dir: Some(library),
+            out_dir: Some(&dir),
             ..Default::default()
         },
     );
-    let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut missing = out.missing;
     crate::vfs::write(path, &out.text)?;
     for (rel, text) in &out.generated {
@@ -417,27 +421,31 @@ impl Writer<'_> {
         }
     }
 
-    /// Two neighbouring pieces Obsidian's lines can hold apart either way (`lines`).
-    /// (Where the two lines would read as something else together, a table's first rows, they stay a blank line apart.)
+    /// Two neighbouring pieces Obsidian's lines can hold apart either way (`lines`): two
+    /// paragraphs, or a paragraph and an HTML block on the lines beside it (`<div>` under a
+    /// line, a line under `<!-- … -->`), as Obsidian keeps them.
+    /// (Where the two would read as something else together, a table's first rows, a line
+    /// taken into a `<div>` above it, they stay a blank line apart.)
     fn soft(&self, a: &Piece, b: &Piece) -> bool {
+        let line = |p: &Piece| p.para && !p.text.contains('\n') || p.html;
         if !(self.opts.file
             && self.opts.attach.is_some_and(|x| x.lines)
-            && a.para
-            && b.para
-            && !a.text.contains('\n')
-            && !b.text.contains('\n'))
+            && line(a)
+            && line(b)
+            && (a.para || b.para))
         {
             return false;
         }
         // Two lines of words alone are two paragraphs.
-        let plain = |s: &str| {
-            s.chars().next().is_some_and(char::is_alphanumeric)
-                && !s.ends_with(' ')
-                && s.chars().all(|c| {
+        let plain = |p: &Piece| {
+            p.para
+                && p.text.chars().next().is_some_and(char::is_alphanumeric)
+                && !p.text.ends_with(' ')
+                && p.text.chars().all(|c| {
                     c.is_alphanumeric() || !c.is_ascii() || " ,.;:!?()'\"%/-+=#@".contains(c)
                 })
         };
-        if plain(&a.text) && plain(&b.text) {
+        if plain(a) && plain(b) {
             return true;
         }
         let read = |s: String| -> Vec<String> {
@@ -761,12 +769,14 @@ impl Writer<'_> {
             // A width Markdown has no room for: an `<img>` line, as GitHub writes one (and as it is read).
             // In a file that writes Obsidian's `![alt|300](…)`, that.
             // In an Obsidian vault, a picture without a caption is linked the way the vault links.
+            // A picture set to one side: an `<img align>` line, below, whatever else the file writes (#763).
             BlockKind::Image {
                 src,
                 caption,
                 width,
                 ..
             } if self.opts.in_place
+                && b.align == Align::Center
                 && self.opts.base.is_none()
                 && caption.as_deref().is_none_or(str::is_empty)
                 && let (Some(a), Some(dir)) = (self.opts.attach, self.opts.dir)
@@ -782,7 +792,10 @@ impl Writer<'_> {
                 caption,
                 width: Some(w),
                 ..
-            } if self.opts.in_place && self.opts.original.is_some_and(pipe_widths) => {
+            } if self.opts.in_place
+                && b.align == Align::Center
+                && self.opts.original.is_some_and(pipe_widths) =>
+            {
                 format!(
                     "![{}|{}]({})",
                     escape(caption.as_deref().unwrap_or_default()),
@@ -793,9 +806,14 @@ impl Writer<'_> {
             BlockKind::Image {
                 src,
                 caption,
-                width: Some(w),
+                width,
+                share,
                 ..
-            } if self.opts.in_place => {
+            } if self.opts.in_place
+                && (width.is_some()
+                    || share.is_some()
+                    || matches!(b.align, Align::Left | Align::Right)) =>
+            {
                 let attr = |s: &str| {
                     s.replace('&', "&amp;")
                         .replace('"', "&quot;")
@@ -808,10 +826,20 @@ impl Writer<'_> {
                     .filter(|c| !c.is_empty())
                     .map(|c| format!(" alt=\"{}\"", attr(c)))
                     .unwrap_or_default();
+                // set to a share of the page (50%): so, as GitHub reads it too
+                let width = match (share, width) {
+                    (Some(r), _) => format!(" width=\"{}%\"", (r * 100.).round()),
+                    (None, Some(w)) => format!(" width=\"{}\"", w.round()),
+                    (None, None) => String::new(),
+                };
+                let side = match b.align {
+                    Align::Left => " align=\"left\"",
+                    Align::Right => " align=\"right\"",
+                    _ => "",
+                };
                 format!(
-                    "<img src=\"{}\"{alt} width=\"{}\">",
-                    attr(&self.keep(src, true)),
-                    w.round()
+                    "<img src=\"{}\"{alt}{width}{side}>",
+                    attr(&self.keep(src, true))
                 )
             }
             BlockKind::Image { src, caption, .. } if self.opts.in_place => {
@@ -827,7 +855,7 @@ impl Writer<'_> {
                     format!(
                         "![{}]({})",
                         escape(&alt),
-                        self.image(src, dir).replace(' ', "%20")
+                        link_target(&self.image(src, dir))
                     )
                 }
                 None => String::new(),
@@ -840,18 +868,28 @@ impl Writer<'_> {
             // otherwise its words.
             BlockKind::Board(bd) => match self.opts.assets.filter(|_| !self.opts.in_place) {
                 Some(dir) => {
-                    let n = self.generated.len() / 2 + 1;
-                    let (svg, file) = (
-                        format!("{dir}/board-{n}.svg"),
-                        format!("{dir}/board-{n}.excalidraw"),
-                    );
                     let root = self
                         .opts
                         .library_dir
                         .map(Path::to_path_buf)
                         .unwrap_or_else(crate::store::Store::active_dir);
-                    self.generated.push((svg.clone(), bd.svg_in(&root)));
-                    self.generated.push((file.clone(), bd.file_json_in(&root)));
+                    let (svg_text, json) = (bd.svg_in(&root), bd.file_json_in(&root));
+                    // numbered past the boards written already, here and by an earlier export to the folder
+                    let mut n = self.generated.len() / 2 + 1;
+                    let (svg, file) = loop {
+                        let (svg, file) = (
+                            format!("{dir}/board-{n}.svg"),
+                            format!("{dir}/board-{n}.excalidraw"),
+                        );
+                        if !self.taken(&svg, Some(svg_text.as_bytes()), None)
+                            && !self.taken(&file, Some(json.as_bytes()), None)
+                        {
+                            break (svg, file);
+                        }
+                        n += 1;
+                    };
+                    self.generated.push((svg.clone(), svg_text));
+                    self.generated.push((file.clone(), json));
                     format!("[![]({})]({})", link_target(&svg), link_target(&file))
                 }
                 None => bd
@@ -976,7 +1014,7 @@ impl Writer<'_> {
         }
     }
 
-    /// Where a library file goes beside a 本机文件: `<name>.assets/<name>-<n>.<ext>`
+    /// Where a library file goes beside a 本机文件: `assets/<name>-<n>.<ext>`
     /// for an image (pasted ones are named by a uuid), the attachment's own
     /// name otherwise; never over a file already there.
     fn beside(&mut self, src: &Path, base: &Path, name: &str, image: bool) -> String {
@@ -988,7 +1026,7 @@ impl Writer<'_> {
         {
             return rel.clone();
         }
-        let dir = format!("{}.assets", name.replace('/', "_"));
+        let dir = "assets";
         let ext = src
             .extension()
             .map(|e| format!(".{}", e.to_string_lossy()))
@@ -1094,12 +1132,34 @@ impl Writer<'_> {
             .unwrap_or_default();
         let mut rel = format!("{dir}/{stem}{ext}");
         let mut n = 1;
-        while self.files.iter().any(|(_, r)| *r == rel) {
+        while self.taken(&rel, None, Some(&path)) {
             n += 1;
-            rel = format!("{dir}/{stem}-{n}{ext}");
+            rel = format!("{dir}/{stem} ({n}){ext}");
         }
         self.files.push((path, rel.clone()));
         rel
+    }
+
+    /// Whether an export's file `rel` is spoken for: by another of this export's, or in `out_dir` by a
+    /// file that isn't the same as what goes there (`bytes`, or the file `src`).
+    fn taken(&self, rel: &str, bytes: Option<&[u8]>, src: Option<&Path>) -> bool {
+        if self.files.iter().any(|(_, r)| r == rel) || self.generated.iter().any(|(r, _)| r == rel)
+        {
+            return true;
+        }
+        let Some(at) = self
+            .opts
+            .out_dir
+            .map(|d| d.join(rel))
+            .filter(|p| p.fs_exists())
+        else {
+            return false;
+        };
+        let theirs = crate::vfs::read(&at).ok();
+        let ours = bytes.map(<[u8]>::to_vec).or_else(|| {
+            src.and_then(|s| crate::store::read_bounded(s, crate::store::EXPORT_FILE_LIMIT).ok())
+        });
+        theirs.is_none() || theirs != ours
     }
 }
 
@@ -1969,6 +2029,8 @@ fn wiki_walk(blocks: &mut [Block], find: &mut dyn FnMut(&str) -> Option<PathBuf>
             share: None,
         };
         b.text = RichText::default();
+        // centred, as any picture is read (a side would be written back as `<img align>`, #763)
+        b.align = Align::Center;
     }
 }
 
@@ -3468,7 +3530,11 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
             }
             // (an empty one has no Markdown: `$$` is words, or opens one that takes in what follows)
             Some(src) if src.trim().is_empty() => String::new(),
-            Some(src) => t.text[r].chars().map(|_| format!("${src}$")).collect(),
+            // (spaces just inside the `$`s would make it words: `$ x $` reads as text, #752)
+            Some(src) => t.text[r]
+                .chars()
+                .map(|_| format!("${}$", src.trim()))
+                .collect(),
             None => match &m.inline {
                 Some(Inline {
                     kind: InlineKind::Footnote(id),
@@ -3582,11 +3648,11 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
             continue;
         }
         // A bare address reads back as this link (in bold or the like too): written so again.
-        // (an address with `)` in it, as written in a link, `%29`, is the same address)
+        // (an address with `(` or `)` in it, as written in a link, `%28`/`%29`, is the same address)
         let bare = m
             .link
             .as_ref()
-            .map(|url| url.replace("%29", ")"))
+            .map(|url| url.replace("%28", "(").replace("%29", ")"))
             .is_some_and(|url| {
                 !m.code
                     && !body.contains(char::is_whitespace)
@@ -3615,10 +3681,7 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
         } else {
             // Embeds, and footnotes (`[^1]`, a definition's `[^1]:`), stay as written: escaped they would be text.
             static EMBED: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
-                regex::Regex::new(
-                    r"!\[\[[^\[\]\r\n]+\]\]|!\[[^\[\]\r\n]*\]\([^()\r\n]+\)|\[\^[^\[\]\^\\\s]+\]",
-                )
-                .unwrap()
+                regex::Regex::new(r"!\[\[[^\[\]\r\n]+\]\]|!\[[^\[\]\r\n]*\]\((?:<[^<>\r\n]*>[^()\r\n]*|[^()\r\n]+)\)|\[\^[^\[\]\^\\\s]+\]").unwrap()
             });
             let mut escaped = String::new();
             let mut end = 0;
@@ -3654,7 +3717,7 @@ fn inline(t: &RichText, files: &mut impl FnMut(&InlineKind) -> Option<String>) -
             x = format!("**{x}**");
         }
         if let Some(url) = m.link.as_ref().filter(|_| !bare) {
-            x = format!("[{x}]({})", url.replace(' ', "%20").replace(')', "%29"));
+            x = format!("[{x}]({})", link_target(url));
             if lead.is_empty() {
                 bang(&mut out)
             }
@@ -3768,15 +3831,184 @@ fn run_on(out: &mut String, from: usize, next: &str) -> Option<usize> {
     {
         out.insert(out.len() - 1, '\\')
     }
-    out.push_str(&format!(
-        "[{}]({})",
-        escape(&url),
-        href.replace(' ', "%20").replace(')', "%29")
-    ));
+    out.push_str(&format!("[{}]({})", escape(&url), link_target(&href)));
     // (where the link ends: no words of an address before it)
     let end = out.len();
     out.push_str(&rest);
     Some(end)
+}
+
+/// What a document holds that a Markdown file of it (`write_file`, read back
+/// by `parse_file`) does not: 转换为 Markdown lists these before going ahead.
+/// Measured on what the two actually do (see the test), leaving aside what
+/// is not the writer's formatting: fold state, column widths (fitted to the
+/// text on reading), empty paragraphs and whitespace.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
+pub enum Loss {
+    IconCover,
+    Colors,
+    LineBreaks,
+    Align,
+    Indent,
+    HeadingNumbers,
+    DeepHeadings,
+    CodeOptions,
+    Callout,
+    Grid,
+    Table,
+    ImageSize,
+    Files,
+    Objects,
+    Board,
+    DataTable,
+    Countdown,
+    SubPages,
+    Unknown,
+    /// The other way: a Markdown file's front matter, which a document has no place for.
+    FrontMatter,
+}
+
+pub fn losses(doc: &Document) -> Vec<Loss> {
+    let mut out = std::collections::BTreeSet::new();
+    if doc.icon.is_some() || doc.cover.is_some() {
+        out.insert(Loss::IconCover);
+    }
+    lost_in(&doc.blocks, false, &mut out);
+    out.into_iter().collect()
+}
+
+/// `b` written as Markdown reads back as it was.
+fn round_trips(b: &Block) -> bool {
+    let mut d = Document {
+        title: RichText::plain("t"),
+        icon: None,
+        cover: None,
+        blocks: vec![b.clone()],
+        props: None,
+        comments: vec![],
+    };
+    // 评论 are kept beside a Markdown file (`comments::Sidecar`), not in it.
+    crate::comments::strip(&mut d, |_| true);
+    // an image's `href` (a link) and `src` (a file) read back alike
+    let xml = |d: &Document| crate::docxml::serialize(d).replace(" href=", " src=");
+    xml(&parse_file(&write_file(&d, "", None), "t", None)) == xml(&d)
+}
+
+fn lost_in(bs: &[Block], cell: bool, out: &mut std::collections::BTreeSet<Loss>) {
+    for b in bs {
+        // What the Markdown writer keeps (`> [!tip]`, `<u>`, an image's width …) loses nothing.
+        if !cell && round_trips(b) {
+            continue;
+        }
+        let mut add = |l| {
+            out.insert(l);
+        };
+        if b.bg.is_some() {
+            add(Loss::Colors);
+        }
+        // An image reads back centred; table cells take their column's alignment,
+        // which has no justified form.
+        // An image keeps its side as `<img align>` (#763); only justified, which it can't be, is lost.
+        let image = matches!(b.kind, BlockKind::Image { .. });
+        if !cell
+            && if image {
+                b.align == Align::Justify
+            } else {
+                b.align != Align::Left
+            }
+        {
+            add(Loss::Align);
+        }
+        if cell && b.align == Align::Justify {
+            add(Loss::Align);
+        }
+        match &b.kind {
+            BlockKind::Text if !b.children.is_empty() => add(Loss::Indent),
+            BlockKind::Heading { level, seq_auto } => {
+                if *seq_auto {
+                    add(Loss::HeadingNumbers);
+                }
+                if *level > 6 {
+                    add(Loss::DeepHeadings);
+                }
+                if !b.children.is_empty() {
+                    add(Loss::Indent);
+                }
+            }
+            BlockKind::Code {
+                caption,
+                wrap,
+                show_code,
+                lines,
+                ..
+            } if caption.is_some()
+                || *wrap != crate::model::code_wrap()
+                || *show_code
+                || !*lines =>
+            {
+                add(Loss::CodeOptions)
+            }
+            BlockKind::Callout { .. } => add(Loss::Callout),
+            BlockKind::Grid | BlockKind::Column { .. } => add(Loss::Grid),
+            BlockKind::Table(t) => {
+                let rich = |c: &TableCell| {
+                    c.colspan > 1
+                        || c.rowspan > 1
+                        || c.bg.is_some()
+                        || c.valign.is_some()
+                        || c.blocks
+                            .iter()
+                            .filter(|b| {
+                                !b.text.text.trim().is_empty() || !matches!(b.kind, BlockKind::Text)
+                            })
+                            .count()
+                            > 1
+                        || c.blocks
+                            .iter()
+                            .any(|b| !matches!(b.kind, BlockKind::Text) || !b.children.is_empty())
+                };
+                if t.header_rows != 1 || t.header_col || t.rows.iter().flatten().any(rich) {
+                    add(Loss::Table);
+                }
+                for c in t.rows.iter().flatten() {
+                    lost_in(&c.blocks, true, out);
+                }
+            }
+            BlockKind::Image {
+                width,
+                height,
+                crop,
+                ..
+            } if width.is_some() || height.is_some() || crop.is_some() => add(Loss::ImageSize),
+            BlockKind::File(_) => add(Loss::Files),
+            BlockKind::Board(_) => add(Loss::Board),
+            BlockKind::DataTable(_) => add(Loss::DataTable),
+            BlockKind::Countdown(_) => add(Loss::Countdown),
+            BlockKind::SubPageList => add(Loss::SubPages),
+            BlockKind::Raw { .. } => add(Loss::Unknown),
+            _ => {}
+        }
+        if !matches!(b.kind, BlockKind::Code { .. }) {
+            if b.text.text.contains('\n') {
+                out.insert(Loss::LineBreaks);
+            }
+            for (_, m) in b.text.spans() {
+                if m.text_color.is_some() || m.bg_color.is_some() {
+                    out.insert(Loss::Colors);
+                }
+                match m.inline.as_ref().map(|i| &i.kind) {
+                    None | Some(InlineKind::Equation(_)) => {}
+                    Some(InlineKind::File(_)) => {
+                        out.insert(Loss::Files);
+                    }
+                    Some(_) => {
+                        out.insert(Loss::Objects);
+                    }
+                }
+            }
+        }
+        lost_in(&b.children, cell, out);
+    }
 }
 
 #[cfg(test)]
@@ -4152,6 +4384,29 @@ mod tests {
             save(&|d| d.blocks.push(Block::text("新的一行"))),
             "# 标题\n\n第一段。\n\n第二段。\n\n- a\n- b\n\n最后一段\n新的一行\n"
         );
+        // An HTML block under a line, a line under a comment: one line break apart, as Obsidian keeps
+        // them, written new or edited; a line a `<div>` above would take in stays a blank line below it.
+        for (md, out) in [
+            ("第一行\n<div>\nhi\n</div>\n\n下一段\n", None),
+            ("第一行\n<!-- c -->\n下一行\n", None),
+            (
+                "前\n\n<div>x</div>\n\n后\n",
+                Some("前\n<div>x</div>\n\n后\n"),
+            ),
+        ] {
+            let mut d = parse_file(md, "t", None);
+            assert_eq!(write_file_with(&d, "", &opts(None)).text, out.unwrap_or(md));
+            d.blocks.insert(1, Block::text("新"));
+            let edited = write_file_with(&d, "", &opts(Some(md))).text;
+            assert_eq!(
+                edited,
+                out.unwrap_or(md)
+                    .replacen('\n', "\n新\n", 1)
+                    .replacen("新\n\n", "新\n", 1),
+                "{md:?}"
+            );
+            assert_eq!(texts(&parse_file(&edited, "t", None)), texts(&d));
+        }
         // Words that would open or close another block on the next line still read back.
         let words = [
             "===",
@@ -4291,6 +4546,71 @@ mod tests {
 
     use super::*;
 
+    /// `losses` names something exactly when a Markdown file of the block
+    /// reads back as something else (fold state, column widths, empty
+    /// paragraphs and spacing aside), for every block in the fixture and
+    /// for the inline objects and plain blocks it lacks.
+    #[test]
+    fn losses_are_what_markdown_drops() {
+        let fixture = crate::vfs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/all-blocks.xml"),
+        )
+        .unwrap();
+        let extra = "<title>t</title>\n<table>\n  <thead>\n    <tr><th><p>A</p></th><th><p>B</p></th></tr>\n  </thead>\n  <tbody>\n    <tr><td><p>1 <b>x</b></p></td><td><p>2 <latex>y</latex></p></td></tr>\n  </tbody>\n</table>\n\
+            <img src=\"https://x/y.png\" caption=\"c\"/>\n<img src=\"https://x/y.png\" align=\"left\"/>\n<img src=\"https://x/y.png\" width=\"20\"/>\n<p>a <a href=\"https://q.com\">q</a> <latex>a\\b</latex> <code>c</code></p>\n<p>a<u>u</u></p>\n<p><span text-color=\"red\">r</span></p>\n\
+            <p><source path=\".assets/a.pdf\" name=\"a.pdf\"/></p>\n<figure><source path=\".assets/a.pdf\" name=\"a.pdf\"/></figure>\n<p>x<time date=\"1700000000000\"/></p>\n<p>x<cite type=\"user\" user-id=\"ou_1\"/></p>\n<p>x<button action=\"OpenLink\" href=\"https://a.b\">去</button></p>\n\
+            <pre lang=\"go\" wrap=\"true\"><code>x</code></pre>\n<blockquote>\n  <p>q<span background-color=\"light-yellow\">h</span></p>\n</blockquote>\n<ul>\n  <li>a\n    <p>b\n      <p>c</p>\n    </p>\n  </li>\n</ul>\n<countdown duration=\"60\" start-time=\"0\"/>\n<sub-page-list/>\n<callout emoji=\"🐱\" background-color=\"light-purple\" border-color=\"purple\"><p>猫</p></callout>\n<img src=\"https://x/y.png\" width=\"20\" crop=\"0.1,0.1,0.9,0.9\"/>\n<p>纯文本 <b>粗</b> <em>斜</em> <del>删</del></p>\n";
+        let blocks: Vec<Block> = [fixture.as_str(), extra]
+            .iter()
+            .flat_map(|x| crate::docxml::parse(x).unwrap().blocks)
+            .collect();
+        let norm = |d: &Document| {
+            let mut x = crate::docxml::serialize(d);
+            for (re, to) in [
+                (r"<p>[ \t]+", "<p>"),
+                (r"[ \t]+</p>", "</p>"),
+                (r"(?m)^\s*<p></p>\n", ""),
+                (r" href=", " src="),
+                (r"<img path=", "<img src="),
+                (r#" folded="true""#, ""),
+                (r"<colgroup>.*?</colgroup>\n\s*", ""),
+            ] {
+                x = regex::Regex::new(re)
+                    .unwrap()
+                    .replace_all(&x, to)
+                    .into_owned();
+            }
+            x
+        };
+        let mut seen = std::collections::BTreeSet::new();
+        for b in blocks {
+            let mut d = Document {
+                title: RichText::plain("t"),
+                icon: None,
+                cover: None,
+                blocks: vec![b],
+                props: None,
+                comments: vec![],
+            };
+            // 评论 go to the sidecar, not the text.
+            crate::comments::strip(&mut d, |_| true);
+            let back = parse_file(&write_file(&d, "", None), "t", None);
+            let lost = losses(&d);
+            assert_eq!(
+                norm(&d) != norm(&back),
+                !lost.is_empty(),
+                "{lost:?}\n{}\nread back as\n{}",
+                norm(&d),
+                norm(&back)
+            );
+            seen.extend(lost);
+        }
+        // Every kind of loss is met above, except the document's icon and cover.
+        assert_eq!(seen.len(), Loss::Unknown as usize, "{seen:?}");
+        let doc = crate::docxml::parse(&fixture).unwrap();
+        assert!(losses(&doc).contains(&Loss::IconCover));
+    }
+
     #[test]
     fn inline_attachments_export_links_and_copies_including_tables() {
         let root = crate::vfs::TestDir::new("quiet-export");
@@ -4353,6 +4673,69 @@ mod tests {
         assert!(plain.files.is_empty());
         assert!(!plain.text.contains("out.assets"));
         crate::vfs::remove_dir_all(root).unwrap();
+    }
+
+    /// 下载为 → Markdown with 所有内容: the pictures in `assets/` beside the file by the library's names; a second
+    /// export to the folder uses the same picture again, and a different file of that name there stays, the copy taking ` (2)`.
+    #[test]
+    fn exports_put_pictures_in_assets_beside_the_file() {
+        let root = crate::vfs::TestDir::new("atonacht-export-assets");
+        let out = root.join("out");
+        crate::vfs::create_dir_all(root.join(".assets")).unwrap();
+        crate::vfs::create_dir_all(&out).unwrap();
+        crate::vfs::write(root.join(".assets/6191bdf9-map.png"), b"map").unwrap();
+        let doc = Document {
+            blocks: vec![Block::new(
+                BlockKind::Image {
+                    src_kind: "path".into(),
+                    src: ".assets/6191bdf9-map.png".into(),
+                    width: None,
+                    height: None,
+                    caption: None,
+                    crop: None,
+                    share: None,
+                },
+                RichText::default(),
+            )],
+            ..Default::default()
+        };
+        assert_eq!(
+            export_to(&doc, &out.join("A.md"), &[], true, &root).unwrap(),
+            0
+        );
+        assert!(
+            crate::vfs::read_to_string(out.join("A.md"))
+                .unwrap()
+                .contains("](assets/6191bdf9-map.png)")
+        );
+        assert_eq!(
+            crate::vfs::read(out.join("assets/6191bdf9-map.png")).unwrap(),
+            b"map"
+        );
+        export_to(&doc, &out.join("B.md"), &[], true, &root).unwrap();
+        assert!(
+            crate::vfs::read_to_string(out.join("B.md"))
+                .unwrap()
+                .contains("](assets/6191bdf9-map.png)")
+        );
+        crate::vfs::write(out.join("assets/6191bdf9-map.png"), b"someone else's").unwrap();
+        export_to(&doc, &out.join("C.md"), &[], true, &root).unwrap();
+        assert!(
+            crate::vfs::read_to_string(out.join("C.md"))
+                .unwrap()
+                .contains("](assets/6191bdf9-map%20%282%29.png)"),
+            "{}",
+            crate::vfs::read_to_string(out.join("C.md")).unwrap()
+        );
+        assert_eq!(
+            crate::vfs::read(out.join("assets/6191bdf9-map.png")).unwrap(),
+            b"someone else's"
+        );
+        assert_eq!(
+            crate::vfs::read(out.join("assets/6191bdf9-map (2).png")).unwrap(),
+            b"map"
+        );
+        let _ = crate::vfs::remove_dir_all(&root);
     }
 
     /// Obsidian's footnotes: `[^id]` reads as a footnote (drawn as a superscript), its
@@ -4761,18 +5144,22 @@ mod tests {
             ),
             Block::new(BlockKind::Todo { done: true }, RichText::plain("done")),
             Block::new(BlockKind::Text, eq),
-            Block::new(
-                BlockKind::Image {
-                    src_kind: "path".into(),
-                    src: ".assets/a b.png".into(),
-                    width: None,
-                    height: None,
-                    caption: None,
-                    crop: None,
-                    share: None,
-                },
-                RichText::default(),
-            ),
+            {
+                let mut b = Block::new(
+                    BlockKind::Image {
+                        src_kind: "path".into(),
+                        src: ".assets/a b.png".into(),
+                        width: None,
+                        height: None,
+                        caption: None,
+                        crop: None,
+                        share: None,
+                    },
+                    RichText::default(),
+                );
+                b.align = Align::Center;
+                b
+            },
         ];
         let md = clipboard(Some("T"), &blocks, &root);
         let img = root
@@ -5011,6 +5398,26 @@ mod tests {
         let base = Path::new(if cfg!(windows) { "C:/notes" } else { "/notes" });
         let doc = parse_file(src, "page", Some(base));
         assert_eq!(write_file(&doc, front_matter(src).0, Some(base)), src);
+    }
+
+    /// #752: an equation in a heading, after Chinese with no space or with spaces inside its
+    /// `$`s, came back from a .md file as `$…$` words.
+    #[test]
+    fn inline_math_after_cjk_round_trips() {
+        let xml = "<title>T</title><h1>这是一号标题 <latex> 4^3 </latex></h1><h2>这是<latex>3^2</latex>标题</h2><p>价格$5和$6</p>";
+        let doc = crate::docxml::parse(xml).unwrap();
+        let md = write_file(&doc, "", None);
+        let back = crate::docxml::serialize(&parse_file(&md, "T", None));
+        assert!(
+            back.contains("<h1>这是一号标题 <latex>4^3</latex></h1>"),
+            "{md}\n{back}"
+        );
+        assert!(
+            back.contains("<h2>这是<latex>3^2</latex>标题</h2>"),
+            "{md}\n{back}"
+        );
+        assert!(back.contains("<p>价格$5和$6</p>"), "{md}\n{back}");
+        assert_eq!(write_file(&parse_file(&md, "T", None), "", None), md);
     }
 
     #[test]
@@ -5860,7 +6267,7 @@ mod tests {
     #[test]
     fn a_pictures_caption_may_hold_brackets() {
         let doc = crate::docxml::parse(
-            "<title></title><img path=\"/lib/.assets/a b.png\" caption=\"]((\" align=\"left\"/>",
+            "<title></title><img path=\"/lib/.assets/a b.png\" caption=\"]((\" align=\"center\"/>",
         )
         .unwrap();
         let md = write_file(&doc, "", None);
@@ -6836,6 +7243,29 @@ mod tests {
         assert_relative(&out);
         let a = root.join("files").join("a.png");
         assert!(read(&out).blocks.iter().any(|b| matches!(&b.kind, BlockKind::Image { src, width: Some(w), .. } if Path::new(src) == a && *w == 120.)));
+        // Set to one side, it stays there (#763): `<img align>`, read back to the same side; centred again, `![](…)`.
+        doc.blocks[1].align = Align::Right;
+        let out = write_file_with(&doc, "", &opts(src)).text;
+        assert!(
+            out.contains("<img src=\"../files/a.png\" width=\"120\" align=\"right\">"),
+            "{out}"
+        );
+        assert!(read(&out).blocks.iter().any(|b| b.align == Align::Right
+            && matches!(&b.kind, BlockKind::Image { width: Some(w), .. } if *w == 120.)));
+        if let BlockKind::Image { width, .. } = &mut doc.blocks[1].kind {
+            *width = None;
+        }
+        doc.blocks[1].align = Align::Left;
+        let out = write_file_with(&doc, "", &opts(src)).text;
+        assert!(
+            out.contains("<img src=\"../files/a.png\" align=\"left\">"),
+            "{out}"
+        );
+        let again = read(&out);
+        assert!(again.blocks.iter().any(|b| b.align == Align::Left && matches!(&b.kind, BlockKind::Image { src, width: None, .. } if Path::new(src) == a)), "{:?}", again.blocks);
+        assert!(!crate::markdown::losses(&doc).contains(&Loss::Align));
+        doc.blocks[1].align = Align::Center;
+        assert!(!write_file_with(&doc, "", &opts(src)).text.contains("<img"));
         // Written fresh (an import into the library): the width as `<img>`, the rest as `![](…)`, both relative.
         let out = write_file_with(
             &read(src),
@@ -6888,7 +7318,7 @@ mod tests {
             crate::vfs::write(root.join(f), b"png").unwrap();
         }
         let pic = |p: PathBuf, w: Option<f32>| {
-            Block::new(
+            let mut b = Block::new(
                 BlockKind::Image {
                     src_kind: "src".into(),
                     src: p.to_string_lossy().into_owned(),
@@ -6899,7 +7329,9 @@ mod tests {
                     share: None,
                 },
                 RichText::default(),
-            )
+            );
+            b.align = Align::Center;
+            b
         };
         let doc = Document {
             blocks: vec![
@@ -6944,8 +7376,7 @@ mod tests {
             ]
         );
         // A local file's `../` source, read with `resolve_images`, is written back as it was.
-        let mut local = parse_file("![](../files/b.png)\n", "t", Some(&notes));
-        local.blocks[0].align = Align::Left;
+        let local = parse_file("![](../files/b.png)\n", "t", Some(&notes));
         assert_eq!(
             write_file(&local, "", Some(&notes)),
             "![](../files/b.png)\n"
@@ -7609,172 +8040,63 @@ mod html_blocks {
     }
 }
 
-/// What a document holds that a Markdown file of it (`write_file`, read back
-/// by `parse_file`) does not: 转换为 Markdown lists these before going ahead.
-/// Measured on what the two actually do (see the test), leaving aside what
-/// is not the writer's formatting: fold state, column widths (fitted to the
-/// text on reading), empty paragraphs and whitespace.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-pub enum Loss {
-    IconCover,
-    Colors,
-    LineBreaks,
-    Align,
-    Indent,
-    HeadingNumbers,
-    DeepHeadings,
-    CodeOptions,
-    Callout,
-    Grid,
-    Table,
-    ImageSize,
-    Files,
-    Objects,
-    Board,
-    DataTable,
-    Countdown,
-    SubPages,
-    Unknown,
-    /// The other way: a Markdown file's front matter, which a document has no place for.
-    FrontMatter,
-}
-
-pub fn losses(doc: &Document) -> Vec<Loss> {
-    let mut out = std::collections::BTreeSet::new();
-    if doc.icon.is_some() || doc.cover.is_some() {
-        out.insert(Loss::IconCover);
-    }
-    lost_in(&doc.blocks, false, &mut out);
-    out.into_iter().collect()
-}
-
-/// `b` written as Markdown reads back as it was.
-fn round_trips(b: &Block) -> bool {
-    let mut d = Document {
-        title: RichText::plain("t"),
-        icon: None,
-        cover: None,
-        blocks: vec![b.clone()],
-        props: None,
-        comments: vec![],
-    };
-    // 评论 are kept beside a Markdown file (`comments::Sidecar`), not in it.
-    crate::comments::strip(&mut d, |_| true);
-    // an image's `href` (a link) and `src` (a file) read back alike
-    let xml = |d: &Document| crate::docxml::serialize(d).replace(" href=", " src=");
-    xml(&parse_file(&write_file(&d, "", None), "t", None)) == xml(&d)
-}
-
-fn lost_in(bs: &[Block], cell: bool, out: &mut std::collections::BTreeSet<Loss>) {
-    for b in bs {
-        // What the Markdown writer keeps (`> [!tip]`, `<u>`, an image's width …) loses nothing.
-        if !cell && round_trips(b) {
-            continue;
-        }
-        let mut add = |l| {
-            out.insert(l);
-        };
-        if b.bg.is_some() {
-            add(Loss::Colors);
-        }
-        // An image reads back centred; table cells take their column's alignment,
-        // which has no justified form.
-        let plain_align = if matches!(b.kind, BlockKind::Image { .. }) {
-            Align::Center
-        } else {
-            Align::Left
-        };
-        if !cell && b.align != plain_align {
-            add(Loss::Align);
-        }
-        if cell && b.align == Align::Justify {
-            add(Loss::Align);
-        }
-        match &b.kind {
-            BlockKind::Text if !b.children.is_empty() => add(Loss::Indent),
-            BlockKind::Heading { level, seq_auto } => {
-                if *seq_auto {
-                    add(Loss::HeadingNumbers);
-                }
-                if *level > 6 {
-                    add(Loss::DeepHeadings);
-                }
-                if !b.children.is_empty() {
-                    add(Loss::Indent);
-                }
+/// #747: CommonMark `<…>` link and image destinations with spaces and parentheses
+/// parse, resolve on disk, preserve untouched on save, and export round-trip stably.
+#[test]
+fn angle_bracket_paths_with_spaces_parse_resolve_and_round_trip() {
+    let src = "[Local document](<./My Documents/example.md>)\n\n![Image](<./My Images/example.png>)\n\n![With parens](<./My Images/a (1).png> \"Title )\")\n\nSee ![Inline](<./My Images/a (1).png>) here.\n";
+    let doc = parse_file(src, "t", None);
+    assert_eq!(doc.blocks[0].text.text, "Local document");
+    assert_eq!(
+        doc.blocks[0].text.runs[0].marks.link.as_deref(),
+        Some("./My Documents/example.md")
+    );
+    assert!(
+        matches!(&doc.blocks[1].kind, BlockKind::Image { src, caption, .. } if src == "./My Images/example.png" && caption.as_deref() == Some("Image"))
+    );
+    assert!(
+        matches!(&doc.blocks[2].kind, BlockKind::Image { src, caption, .. } if src == "./My Images/a (1).png" && caption.as_deref() == Some("With parens"))
+    );
+    assert_eq!(
+        doc.blocks[3].text.text,
+        "See ![Inline](<./My Images/a (1).png>) here."
+    );
+    assert!(
+        doc.blocks[3]
+            .text
+            .runs
+            .iter()
+            .all(|r| r.marks.link.is_none())
+    );
+    // Saving with `original` preserves the `<…>` form verbatim.
+    assert_eq!(
+        write_file_with(
+            &doc,
+            "",
+            &Options {
+                original: Some(src),
+                ..Default::default()
             }
-            BlockKind::Code {
-                caption,
-                wrap,
-                show_code,
-                lines,
-                ..
-            } if caption.is_some()
-                || *wrap != crate::model::code_wrap()
-                || *show_code
-                || !*lines =>
-            {
-                add(Loss::CodeOptions)
-            }
-            BlockKind::Callout { .. } => add(Loss::Callout),
-            BlockKind::Grid | BlockKind::Column { .. } => add(Loss::Grid),
-            BlockKind::Table(t) => {
-                let rich = |c: &TableCell| {
-                    c.colspan > 1
-                        || c.rowspan > 1
-                        || c.bg.is_some()
-                        || c.valign.is_some()
-                        || c.blocks
-                            .iter()
-                            .filter(|b| {
-                                !b.text.text.trim().is_empty() || !matches!(b.kind, BlockKind::Text)
-                            })
-                            .count()
-                            > 1
-                        || c.blocks
-                            .iter()
-                            .any(|b| !matches!(b.kind, BlockKind::Text) || !b.children.is_empty())
-                };
-                if t.header_rows != 1 || t.header_col || t.rows.iter().flatten().any(rich) {
-                    add(Loss::Table);
-                }
-                for c in t.rows.iter().flatten() {
-                    lost_in(&c.blocks, true, out);
-                }
-            }
-            BlockKind::Image {
-                width,
-                height,
-                crop,
-                ..
-            } if width.is_some() || height.is_some() || crop.is_some() => add(Loss::ImageSize),
-            BlockKind::File(_) => add(Loss::Files),
-            BlockKind::Board(_) => add(Loss::Board),
-            BlockKind::DataTable(_) => add(Loss::DataTable),
-            BlockKind::Countdown(_) => add(Loss::Countdown),
-            BlockKind::SubPageList => add(Loss::SubPages),
-            BlockKind::Raw { .. } => add(Loss::Unknown),
-            _ => {}
-        }
-        if !matches!(b.kind, BlockKind::Code { .. }) {
-            if b.text.text.contains('\n') {
-                out.insert(Loss::LineBreaks);
-            }
-            for (_, m) in b.text.spans() {
-                if m.text_color.is_some() || m.bg_color.is_some() {
-                    out.insert(Loss::Colors);
-                }
-                match m.inline.as_ref().map(|i| &i.kind) {
-                    None | Some(InlineKind::Equation(_)) => {}
-                    Some(InlineKind::File(_)) => {
-                        out.insert(Loss::Files);
-                    }
-                    Some(_) => {
-                        out.insert(Loss::Objects);
-                    }
-                }
-            }
-        }
-        lost_in(&b.children, cell, out);
-    }
+        )
+        .text,
+        src
+    );
+    // Fresh export encodes spaces and parentheses and round-trips stably.
+    let md = write_file(&doc, "", None);
+    assert_eq!(
+        md,
+        "[Local document](./My%20Documents/example.md)\n\n![Image](./My%20Images/example.png)\n\n![With parens](./My%20Images/a%20%281%29.png)\n\nSee ![Inline](<./My Images/a (1).png>) here.\n"
+    );
+    assert_eq!(write_file(&parse_file(&md, "t", None), "", None), md);
+    // With a base directory, relative `<…>` image paths resolve to disk.
+    let root = std::env::temp_dir().join(format!("quiet-md-angle-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&root);
+    std::fs::create_dir_all(root.join("My Images")).unwrap();
+    let img = root.join("My Images/example.png");
+    std::fs::write(&img, b"png").unwrap();
+    let resolved = parse_file("![Image](<./My Images/example.png>)\n", "t", Some(&root));
+    assert!(
+        matches!(&resolved.blocks[0].kind, BlockKind::Image { src, .. } if Path::new(src) == img)
+    );
+    let _ = std::fs::remove_dir_all(&root);
 }

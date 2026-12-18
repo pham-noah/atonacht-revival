@@ -8,6 +8,8 @@ mod agent_connect;
 mod big_alloc;
 mod board;
 mod usage;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+mod window_control;
 #[cfg(unix)]
 #[global_allocator]
 static ALLOC: big_alloc::Alloc = big_alloc::Alloc;
@@ -95,6 +97,7 @@ mod focus;
 mod folder_card;
 mod folder_page;
 mod folder_table;
+mod folder_zip;
 mod folders;
 mod font_classes;
 mod font_downloads;
@@ -110,6 +113,7 @@ mod l10n;
 mod loading;
 mod local_files;
 mod local_folders;
+mod lock_ui;
 mod logging;
 mod masonry;
 mod mermaid;
@@ -252,12 +256,15 @@ pub(crate) fn main_window_options(
 /// The main window, at `at` or else the remembered spot.
 pub(crate) fn open_main_window(scripted: bool, at: Option<Bounds<Pixels>>, cx: &mut App) {
     let options = devtools::parked(main_window_options(scripted, at, cx), cx);
-    cx.open_window(options, |window, cx| {
+    let open = cx.open_window(options, |window, cx| {
         devtools::start(window, cx);
         selftest::start(window, cx);
         cx.new(|cx| app::Workspace::new(window, cx))
+    });
+    cx.spawn(async move |_| {
+        open.await.expect("open window");
     })
-    .expect("open window");
+    .detach();
 }
 
 /// Everything that needs the library, then the main window.
@@ -515,6 +522,9 @@ fn main() {
         #[cfg(target_os = "macos")]
         set_app_icon();
         init_app(cx);
+        // `atonacht window`: the CLI's own channel to the windows
+        #[cfg(any(target_os = "macos", target_os = "linux", windows))]
+        window_control::listen(cx);
         // The settings may have been read before the system could take the long-press items.
         home_shortcuts::install();
         #[cfg(target_os = "android")]

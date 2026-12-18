@@ -38,6 +38,7 @@ impl Store {
             tables_kept: Default::default(),
             name_later: Default::default(),
             outside: Default::default(),
+            marks: Default::default(),
             here: self.here.clone(),
             clean_due: None,
             v4_stars: self.v4_stars.clone(),
@@ -68,7 +69,8 @@ impl Store {
                 .ok_or_else(|| anyhow::anyhow!("目标文件夹不存在"))?;
             p = m.parent.as_deref();
         }
-        Ok(())
+        // Nothing goes into a locked folder.
+        self.ensure_open_folder(parent)
     }
 
     pub fn create_folder(&mut self, title: &str, parent: Option<&str>) -> Result<String> {
@@ -533,6 +535,8 @@ impl Store {
     ) -> Result<()> {
         let _lock = self.begin_write()?;
         anyhow::ensure!(self.index_has(id), "文档或文件夹不存在");
+        // Locked, or in a locked folder: stays where it is, in its place.
+        self.ensure_unlocked(id)?;
         self.validate_folder(Some(id), parent)?;
         if let Some(anchor) = before {
             anyhow::ensure!(

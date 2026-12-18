@@ -31,6 +31,7 @@ web-time = { version = "1", features = ["serde"] }
 html5ever = "0.27"
 markup5ever_rcdom = "0.3"
 miniz_oxide = "0.9"
+flate2 = "1.1"
 sha1_smol = "1.0"
 # 拼音 for finding Chinese titles by their pinyin (`spell`): readings without tones only.
 pinyin = { version = "0.11", default-features = false, features = ["plain"] }
@@ -60,9 +61,13 @@ workspace = true
 
 # The 数据表 file (`table::sqlite`); bundled, so every platform carries the same SQLite.
 
+# `control`: whether an app still runs (`kill(pid, 0)` on macOS).
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
 # file_ids: a file's NTFS index (GetFileInformationByHandle), what an inode is elsewhere.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Storage_FileSystem", "Win32_System_Diagnostics_ToolHelp", "Win32_System_IO", "Win32_System_Pipes", "Win32_System_Threading"] }
 
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 icu_segmenter = { version = "2.4.0", default-features = false, features = ["compiled_data"] }

@@ -316,6 +316,54 @@ pub fn quiet_gitignore() -> String {
     atonacht_gitignore()
 }
 
+const GITIGNORE_START: &str = "# >>> Atonacht（自动生成，请勿修改这一段）";
+const GITIGNORE_END: &str = "# <<< Atonacht";
+/// The markers earlier builds wrote; recognised so their blocks are replaced, not duplicated.
+const OLD_GITIGNORE_START: &str = "# >>> Quiet.md";
+const OLD_GITIGNORE_END: &str = "# <<< Quiet.md";
+
+/// `.gitignore` with Atonacht's marked part put in or brought up to date;
+/// everything outside the markers stays as the person wrote it.
+pub fn gitignore(existing: &str) -> String {
+    let block = format!(
+        "{GITIGNORE_START}\n{}\n{GITIGNORE_END}\n",
+        GITIGNORE.join("\n")
+    );
+    let lines: Vec<&str> = existing.split_inclusive('\n').collect();
+    let is_start = |l: &str| {
+        let t = l.trim_end();
+        t.starts_with(GITIGNORE_START) || t.starts_with(OLD_GITIGNORE_START)
+    };
+    let is_end = |l: &str| {
+        let t = l.trim_end();
+        t == GITIGNORE_END || t == OLD_GITIGNORE_END
+    };
+    let start = lines.iter().position(|l| is_start(l));
+    let Some(start) = start else {
+        if existing.is_empty() {
+            return block;
+        }
+        let sep = if existing.ends_with("\n\n") {
+            ""
+        } else if existing.ends_with('\n') {
+            "\n"
+        } else {
+            "\n\n"
+        };
+        return format!("{existing}{sep}{block}");
+    };
+    // No end marker: the part runs to the end.
+    let end = lines[start..]
+        .iter()
+        .position(|l| is_end(l))
+        .map_or(lines.len(), |i| start + i + 1);
+    format!(
+        "{}{block}{}",
+        lines[..start].concat(),
+        lines[end..].concat()
+    )
+}
+
 // ------------------------------------------------------------ the local folder
 
 /// A file in the folder.
@@ -639,10 +687,54 @@ pub struct State {
     /// changed here meanwhile was changed offline ([`OFFLINE_MS`]).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub offline_since: u64,
+    /// Files the remote has that couldn't be taken (path → why): left out of `files`, so the next
+    /// round doesn't take their absence for a removal here; tried again now and then ([`Missing::due`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub missing: BTreeMap<String, Missing>,
+    /// Files whose download failed in a way that may pass (the service's trouble, a connection cut),
+    /// by how many rounds in a row it stopped at them: at [`STRIKES`] the file is left out ([`State::missing`]).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub strikes: BTreeMap<String, u32>,
 }
 
 fn is_zero(n: &u64) -> bool {
     *n == 0
+}
+
+/// Rounds in a row stopped at the same file before it is left out and the rest go on.
+pub const STRIKES: u32 = 2;
+
+/// A file the remote has and this device couldn't take ([`State::missing`]).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Missing {
+    /// The remote's version of it.
+    pub sha: Sha,
+    pub why: Why,
+    /// Rounds that tried it.
+    #[serde(default)]
+    pub tries: u32,
+    /// When it was last tried (ms).
+    #[serde(default)]
+    pub at: u64,
+}
+
+impl Missing {
+    /// Tried again a minute later, then two … at most hourly (a file that hangs costs its time-out each try).
+    pub fn due(&self, now: u64) -> bool {
+        now >= self.at + (60_000u64 << self.tries.min(6)).min(3_600_000)
+    }
+}
+
+/// Why a file couldn't be taken.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case", tag = "kind", content = "message")]
+pub enum Why {
+    /// The remote lists it and hasn't its contents.
+    Gone,
+    /// This device couldn't write it (a name its file system refuses, no permission, the disk full …).
+    Unwritable(String),
+    /// Its download failed again and again (the service's error, timed out).
+    Failed(String),
 }
 
 /// A push that went out without an answer ([`State::sending`]).
@@ -980,6 +1072,8 @@ pub struct Outcome {
     pub needs_choice: bool,
     /// A first download ended early by [`Options::stop`]: what came is settled, nothing went up.
     pub stopped: bool,
+    /// Files the remote has that aren't here: their download failed (see [`State::missing`]); the rest went on.
+    pub missing: Vec<(String, Why)>,
 }
 
 /// Pull, merge, push: one sync of `folder` with `remote`, remembering in `dir`.
@@ -1038,6 +1132,16 @@ enum Act {
     Merge(Sha),
 }
 
+/// An error taking one file that may be that file's alone (the rest can still come); the others
+/// (signed out, the space, a newer protocol, paused …) stop the round.
+fn per_file(e: &Error) -> bool {
+    match e {
+        Error::Offline(m) => m != crate::remote::PAUSED,
+        Error::NotFound(_) | Error::Local(_) | Error::Other(_) => true,
+        _ => false,
+    }
+}
+
 fn round(
     folder: &dyn Folder,
     remote: &dyn SyncRemote,
@@ -1059,7 +1163,9 @@ fn round(
     if head.is_none() {
         state.commit = None;
         state.files.clear();
-        state.sending.clear()
+        state.sending.clear();
+        state.missing.clear();
+        state.strikes.clear()
     }
     // A push whose answer was lost and which landed after all (the head is it, or came after it):
     // as if the answer had come.
@@ -1102,6 +1208,14 @@ fn round(
         }
     }
     let base = state.files.clone();
+    // The remote as last seen: the base and the files left out of it ([`State::missing`]).
+    let seen_there = {
+        let mut t = base.clone();
+        for (p, m) in &state.missing {
+            t.insert(p.clone(), m.sha.clone());
+        }
+        t
+    };
     // Contents already in hand (a batch just fetched), by blob id.
     let mut known: HashMap<Sha, Vec<u8>> = HashMap::new();
     // The remote's file sizes by blob id, where its tree was read (a first sync).
@@ -1129,9 +1243,9 @@ fn round(
                 theirs.insert(e.path, e.sha);
             }
         }
-        (Some(c), Some(h)) if c == h => theirs = base.clone(),
+        (Some(c), Some(h)) if c == h => theirs = seen_there,
         (Some(c), Some(h)) => {
-            theirs = base.clone();
+            theirs = seen_there;
             match remote.changed(c, h) {
                 Ok(changes) => {
                     for ch in changes {
@@ -1189,6 +1303,18 @@ fn round(
     out.skipped.extend(bad);
     // The remote as it is, for the base from here on (`theirs` is rewritten with the moves still to make there).
     let remote_files = theirs.clone();
+    // Files left out before: dropped once the remote changed or removed them, or one is here now
+    // (tried as anything new); the rest tried again when due, otherwise left alone this round.
+    let now = crate::time::now_ms();
+    state
+        .missing
+        .retain(|p, m| remote_files.get(p) == Some(&m.sha) && !ours.contains_key(p));
+    state.strikes.retain(|p, _| remote_files.contains_key(p));
+    for (p, m) in &state.missing {
+        if !m.due(now) {
+            theirs.remove(p);
+        }
+    }
     let remote_moves = follow_moves(folder, &mut base, &mut ours, &mut theirs, out)?;
 
     let first = state.commit.is_none();
@@ -1338,7 +1464,14 @@ fn round(
         }
         if let Some((shas, paths)) = batches.remove(&i) {
             settle(state)?;
-            known.extend(remote.blobs(&shas)?);
+            // A batch that won't come: its files one by one, so the one at fault is known (below).
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| remote.blobs(&shas)))
+                .unwrap_or_else(|_| Err(Error::Other("a batch panicked".into())))
+            {
+                Ok(b) => known.extend(b),
+                Err(e) if !per_file(&e) => return Err(e),
+                Err(_) => {}
+            }
             // The next batch fetched while this one is written (on a computer one is ~1.5 s each way).
             if let Some(next) = batches.keys().filter(|&&k| k > i).min() {
                 remote.prefetch(&batches[next].0)
@@ -1353,64 +1486,117 @@ fn round(
                 if let Some(f) = o.on_file {
                     f(written, written_bytes)
                 }
-                // Not kept as a base nor compared: straight to the file, as it comes.
-                if !known.contains_key(&sha)
-                    && !o.merger.mergeable(&p)
-                    && !(o.record_conflict.is_some() && state.mine.contains_key(&p))
-                {
-                    folder.write_parts(&p, &mut |put| remote.blob_parts(&sha, put))?;
-                    out.downloaded.push(p);
-                    continue;
-                }
-                let batched = known.contains_key(&sha) && state.writing.contains(&p);
-                let bytes = fetch(&sha, &mut known)?;
-                // What it replaces here is a version of the folder's history first (one saved here a moment ago, not yet a commit).
-                if let Some(root) = folder.root()
-                    && o.merger.mergeable(&p)
-                    && crate::objects::recording(root)
-                    && let Ok(here) = folder.read(&p)
-                    && here != bytes
-                {
-                    crate::objects::before_sync(root, &p, &here)
-                }
-                if batched {
-                    folder.write_batched(&p, &bytes)?;
-                    keep_base_batched(dir, o, &p, &sha, &bytes)
-                } else {
-                    folder.write(&p, &bytes)?;
-                    keep_base(dir, o, &p, &sha, &bytes)
-                }
-                // Our change, overwritten by another device that kept its own in a conflict: say so.
-                if let (Some(record), Some((before, pushed))) =
-                    (o.record_conflict, state.mine.remove(&p))
-                    && base.get(&p) == Some(&pushed)
-                    && !merges_itself(&p)
-                    && overwritten
-                        .get_or_init(|| kept_mine(remote, state.commit.as_deref(), head.as_deref()))
-                        .contains(&p)
-                {
-                    let ours = base_blob(dir, remote, &pushed)?;
-                    let before = match &before {
-                        Some(b) if o.merger.mergeable(&p) => Some(base_blob(dir, remote, b)?),
-                        _ => None,
-                    };
-                    let (merged, places) =
-                        match o.merger.merge(&p, before.as_deref(), &bytes, &ours) {
-                            Merged::Conflict { merged, places, .. } => (merged, places),
-                            Merged::Clean(_) => (vec![], vec![]),
-                        };
-                    if !merged.is_empty() {
-                        record(&Found {
-                            path: &p,
-                            merged: &merged,
-                            theirs: &ours,
-                            places: &places,
-                            reverse: true,
-                            commit: head.as_deref(),
-                        })?
+                // One file that won't come (gone from the service, a name this system refuses, a download
+                // failing round after round) is left out and named; the rest go on ([`State::missing`]).
+                let took =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| -> Result<()> {
+                        // Not kept as a base nor compared: straight to the file, as it comes.
+                        if !known.contains_key(&sha)
+                            && !o.merger.mergeable(&p)
+                            && !(o.record_conflict.is_some() && state.mine.contains_key(&p))
+                        {
+                            folder.write_parts(&p, &mut |put| remote.blob_parts(&sha, put))?;
+                            return Ok(());
+                        }
+                        let batched = known.contains_key(&sha) && state.writing.contains(&p);
+                        let bytes = fetch(&sha, &mut known)?;
+                        // What it replaces here is a version of the folder's history first (one saved here a moment ago, not yet a commit).
+                        if let Some(root) = folder.root()
+                            && o.merger.mergeable(&p)
+                            && crate::objects::recording(root)
+                            && let Ok(here) = folder.read(&p)
+                            && here != bytes
+                        {
+                            crate::objects::before_sync(root, &p, &here)
+                        }
+                        if batched {
+                            folder.write_batched(&p, &bytes)?;
+                            keep_base_batched(dir, o, &p, &sha, &bytes)
+                        } else {
+                            folder.write(&p, &bytes)?;
+                            keep_base(dir, o, &p, &sha, &bytes)
+                        }
+                        // Our change, overwritten by another device that kept its own in a conflict: say so.
+                        if let (Some(record), Some((before, pushed))) =
+                            (o.record_conflict, state.mine.remove(&p))
+                            && base.get(&p) == Some(&pushed)
+                            && !merges_itself(&p)
+                            && overwritten
+                                .get_or_init(|| {
+                                    kept_mine(remote, state.commit.as_deref(), head.as_deref())
+                                })
+                                .contains(&p)
+                        {
+                            let ours = base_blob(dir, remote, &pushed)?;
+                            let before = match &before {
+                                Some(b) if o.merger.mergeable(&p) => {
+                                    Some(base_blob(dir, remote, b)?)
+                                }
+                                _ => None,
+                            };
+                            let (merged, places) =
+                                match o.merger.merge(&p, before.as_deref(), &bytes, &ours) {
+                                    Merged::Conflict { merged, places, .. } => (merged, places),
+                                    Merged::Clean(_) => (vec![], vec![]),
+                                };
+                            if !merged.is_empty() {
+                                record(&Found {
+                                    path: &p,
+                                    merged: &merged,
+                                    theirs: &ours,
+                                    places: &places,
+                                    reverse: true,
+                                    commit: head.as_deref(),
+                                })?
+                            }
+                        }
+                        Ok(())
+                    }));
+                let why = match took {
+                    Ok(Ok(())) => {
+                        state.strikes.remove(&p);
+                        state.missing.remove(&p);
+                        out.downloaded.push(p);
+                        continue;
                     }
-                }
-                out.downloaded.push(p);
+                    Ok(Err(Error::NotFound(_))) => Why::Gone,
+                    Ok(Err(Error::Local(m))) => Why::Unwritable(m),
+                    Ok(Err(e @ (Error::Other(_) | Error::Offline(_))))
+                        if per_file(&e) && !o.stop.is_some_and(|f| f()) =>
+                    {
+                        let n = state.strikes.entry(p.clone()).or_default();
+                        *n += 1;
+                        // Tried before and still failing, or the same file again and again: left out.
+                        if *n < STRIKES && !state.missing.contains_key(&p) {
+                            state.save(dir)?;
+                            return Err(e);
+                        }
+                        let (Error::Other(m) | Error::Offline(m)) = e else {
+                            unreachable!()
+                        };
+                        Why::Failed(m)
+                    }
+                    Ok(Err(e)) => return Err(e),
+                    Err(panic) => Why::Failed(format!(
+                        "panic: {}",
+                        panic
+                            .downcast_ref::<&str>()
+                            .map(|s| s.to_string())
+                            .or_else(|| panic.downcast_ref::<String>().cloned())
+                            .unwrap_or_default()
+                    )),
+                };
+                let tries = state.missing.get(&p).map_or(0, |m| m.tries) + 1;
+                state.strikes.remove(&p);
+                state.missing.insert(
+                    p,
+                    Missing {
+                        sha,
+                        why,
+                        tries,
+                        at: crate::time::now_ms(),
+                    },
+                );
             }
             Act::Take(None) => {
                 folder.remove(&p)?;
@@ -1475,6 +1661,12 @@ fn round(
                         regions,
                         places,
                     } if let Some(f) = o.other
+                        // Only where the side that loses is kept (this folder's 版本历史 records): without
+                        // it (本机版本历史 off, a folder no app has open) an edit made offline would be
+                        // gone for good, so the clash is the person's to settle (SY-006, 12-17).
+                        && folder
+                            .root()
+                            .is_some_and(|r| crate::objects::recording(r) && crate::objects::recorded(&p))
                         && let Some(side) = later(
                             *maker.get_or_init(|| f(head.as_deref())),
                             times.get(&p).copied().unwrap_or(started),
@@ -1564,6 +1756,14 @@ fn round(
     // the push below is refused (then the next round merges from it).
     state.commit = head.clone();
     state.files = remote_files;
+    for p in state.missing.keys() {
+        state.files.remove(p);
+    }
+    out.missing = state
+        .missing
+        .iter()
+        .map(|(p, m)| (p.clone(), m.why.clone()))
+        .collect();
     let mut changes = vec![];
     for (p, bytes) in push {
         let size = bytes.as_ref().map_or(0, |b| b.len() as u64);
@@ -1990,3 +2190,7 @@ fn free_name(folder: &dyn Folder, name: &str, taken: &HashSet<String>) -> String
         .find(|n| free(n))
         .expect("a free name")
 }
+
+#[cfg(test)]
+#[path = "folder_dir_tests.rs"]
+mod tests;

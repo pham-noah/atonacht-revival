@@ -93,6 +93,13 @@ pub struct Phone {
     drawer: Option<DrawerPull>,
 }
 
+impl Phone {
+    /// Puts away the long-press card, a menu row on it having done its work.
+    pub(crate) fn drop_held(&mut self) {
+        self.held = None
+    }
+}
+
 /// The drawer part-way out: `x` of its width `w` showing (0 shut).
 struct DrawerPull {
     x: f32,
@@ -1370,6 +1377,7 @@ impl Workspace {
             .on_click(done(|w, id, _, cx| w.toggle_pin(id, cx), &doc))
             .into_any_element(),
         );
+        rows.push(self.lock_row("ph-lock", &e.id, cx).into_any_element());
         rows.push(MenuSeparator::new().into_any_element());
         if !folder {
             rows.push(

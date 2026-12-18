@@ -410,6 +410,17 @@ impl Editor {
         cx.notify();
     }
 
+    /// Lock a table file: its table takes no edits (or again does).
+    pub(super) fn lock_tables(&self, on: bool, cx: &mut Context<Self>) {
+        for (view, _) in self.datatables.views.values() {
+            let st = view.read(cx).state.clone();
+            st.update(cx, |s, cx| {
+                s.read_only = on;
+                cx.notify();
+            });
+        }
+    }
+
     /// A standalone 数据库: its one table fills the pane at once.
     pub fn open_table_file(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if !self.table_file || self.datatables.open.is_some() {

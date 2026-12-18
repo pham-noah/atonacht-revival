@@ -1569,9 +1569,9 @@ mod web_font_tests {
     #[core::prelude::v1::test]
     fn guide_formulas_lay_out_in_the_bundled_fonts() {
         use std::borrow::Cow;
-        let platform = std::sync::Arc::new(gpui_wgpu::CosmicTextSystem::new_without_system_fonts(
-            "Inter",
-        ));
+        let platform = std::sync::Arc::new(
+            gpui_renderer_wgpu::CosmicTextSystem::new_without_system_fonts("Inter"),
+        );
         let ts = gpui::WindowTextSystem::new(std::sync::Arc::new(gpui::TextSystem::new(platform)));
         let mut fonts: Vec<Cow<'static, [u8]>> = vec![
             Cow::Borrowed(include_bytes!("../../assets/fonts/test/Inter-Regular.ttf")),
@@ -1606,7 +1606,7 @@ mod web_font_tests {
         // skipped families fell back to a system face, and a matrix's parentheses came out small
         // and a cases brace in pieces (#516).
         let desktop = gpui::WindowTextSystem::new(std::sync::Arc::new(gpui::TextSystem::new(
-            std::sync::Arc::new(gpui_wgpu::CosmicTextSystem::new("Inter")),
+            std::sync::Arc::new(gpui_renderer_wgpu::CosmicTextSystem::new("Inter")),
         )));
         desktop
             .add_fonts(

@@ -314,6 +314,10 @@ pub struct Preferences {
     /// (a system family name); empty follows the document theme's monospace face.
     #[serde(default)]
     pub code_family: String,
+    /// 外观 › 第二字体: the family a character the document or code font lacks is drawn in
+    /// before the platform's own fallbacks (a system family name); empty leaves them to the platform.
+    #[serde(default)]
+    pub fallback_family: String,
     /// 外观 › 正文字号: "small", "large" or "xlarge"; empty follows the
     /// document theme. Headings, tables and code keep the theme's ratio (themes::doc_len).
     #[serde(default)]
@@ -353,6 +357,8 @@ pub struct Preferences {
     pub recent_ui_fonts: Vec<String>,
     #[serde(default)]
     pub recent_code_fonts: Vec<String>,
+    #[serde(default)]
+    pub recent_fallback_fonts: Vec<String>,
     /// 文档库 › 快速笔记保存到: the folder key quick notes go to; empty,
     /// or a top-level folder that is gone, is the first open top-level folder (2.8).
     #[serde(default, alias = "quick_note_root")]
@@ -590,6 +596,7 @@ impl Default for Preferences {
             ui_family: String::new(),
             doc_family: String::new(),
             code_family: String::new(),
+            fallback_family: String::new(),
             doc_size: String::new(),
             line_height: String::new(),
             para_gap: String::new(),
@@ -603,6 +610,7 @@ impl Default for Preferences {
             recent_doc_fonts: vec![],
             recent_ui_fonts: vec![],
             recent_code_fonts: vec![],
+            recent_fallback_fonts: vec![],
             quick_note_folder: String::new(),
             quick_note_path: String::new(),
             quick_note_name: String::new(),
@@ -797,6 +805,7 @@ fn apply(p: Preferences) {
     themes::set_doc_size(&p.doc_size);
     themes::set_spacing(&p.line_height, &p.para_gap);
     themes::set_code_font(&p.code_family);
+    themes::set_fallback_font(&p.fallback_family);
     theme::set_ui_family(&p.ui_family);
     *PREFS.write().unwrap() = Some(p);
 }
@@ -813,6 +822,7 @@ pub fn check_fonts(cx: &App) {
     if p.ui_family.trim().is_empty()
         && p.doc_family.trim().is_empty()
         && p.code_family.trim().is_empty()
+        && p.fallback_family.trim().is_empty()
     {
         return;
     }
@@ -820,8 +830,10 @@ pub fn check_fonts(cx: &App) {
     load_downloaded(&p.doc_family, cx);
     crate::fonts::probe(&p.doc_family, cx);
     crate::fonts::probe(&p.ui_family, cx);
+    crate::fonts::probe(&p.fallback_family, cx);
     themes::set_doc_font(&p.doc_family);
     themes::set_code_font(&p.code_family);
+    themes::set_fallback_font(&p.fallback_family);
     theme::set_ui_family(&p.ui_family);
 }
 
@@ -1371,11 +1383,13 @@ pub struct PrefMenu {
 
 impl PrefMenu {}
 
-/// Which family a font list picks: the note's text, its code (#495) or the interface's.
+/// Which family a font list picks: the note's text, its code (#495), what stands in for the
+/// characters they lack (第二字体) or the interface's.
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub enum FontTarget {
     Doc,
     Code,
+    Fallback,
     Ui,
 }
 
@@ -1384,6 +1398,7 @@ impl FontTarget {
         match self {
             FontTarget::Doc => "doc",
             FontTarget::Code => "code",
+            FontTarget::Fallback => "fallback",
             FontTarget::Ui => "ui",
         }
     }
@@ -1393,6 +1408,7 @@ impl FontTarget {
         match self {
             FontTarget::Doc => p.doc_family,
             FontTarget::Code => p.code_family,
+            FontTarget::Fallback => p.fallback_family,
             FontTarget::Ui => p.ui_family,
         }
     }
@@ -1401,6 +1417,7 @@ impl FontTarget {
         match self {
             FontTarget::Doc => &p.recent_doc_fonts,
             FontTarget::Code => &p.recent_code_fonts,
+            FontTarget::Fallback => &p.recent_fallback_fonts,
             FontTarget::Ui => &p.recent_ui_fonts,
         }
     }
@@ -1408,6 +1425,7 @@ impl FontTarget {
     fn reset_label(self) -> &'static str {
         match self {
             FontTarget::Doc | FontTarget::Code => tr("跟随主题", "Theme default"),
+            FontTarget::Fallback => tr("跟随系统", "System default"),
             FontTarget::Ui => tr("跟随系统字体", "System font"),
         }
     }
@@ -1416,6 +1434,7 @@ impl FontTarget {
         match self {
             FontTarget::Doc => themes::set_doc_font(family),
             FontTarget::Code => themes::set_code_font(family),
+            FontTarget::Fallback => themes::set_fallback_font(family),
             FontTarget::Ui => theme::set_ui_family(family),
         }
     }
@@ -3102,6 +3121,7 @@ impl Workspace {
             let title = match target {
                 FontTarget::Doc => tr("文档字体", "Document font"),
                 FontTarget::Code => tr("代码字体", "Code font"),
+                FontTarget::Fallback => tr("第二字体", "Fallback font"),
                 FontTarget::Ui => tr("界面字体", "Interface font"),
             };
             let body = div()
@@ -3194,6 +3214,7 @@ impl Workspace {
                 let list = match target {
                     FontTarget::Doc => &mut p.recent_doc_fonts,
                     FontTarget::Code => &mut p.recent_code_fonts,
+                    FontTarget::Fallback => &mut p.recent_fallback_fonts,
                     FontTarget::Ui => &mut p.recent_ui_fonts,
                 };
                 if !recent.is_empty() {
@@ -3204,6 +3225,7 @@ impl Workspace {
                 match target {
                     FontTarget::Doc => p.doc_family = family,
                     FontTarget::Code => p.code_family = family,
+                    FontTarget::Fallback => p.fallback_family = family,
                     FontTarget::Ui => p.ui_family = family,
                 }
             },
@@ -3425,9 +3447,6 @@ impl Workspace {
             return;
         }
         // 匿名使用统计 off: forget the app's id and waiting days.
-        if old.usage_stats.unwrap_or(old.auto_update) && !p.usage_stats.unwrap_or(p.auto_update) {
-            crate::usage::forget();
-        }
         if p.appearance != old.appearance {
             apply_appearance(&p.appearance);
         }
@@ -3442,6 +3461,9 @@ impl Workspace {
         }
         if p.code_family != old.code_family {
             crate::fonts::probe(&p.code_family, cx);
+        }
+        if p.fallback_family != old.fallback_family {
+            crate::fonts::probe(&p.fallback_family, cx);
         }
         if (p.vim, p.vim_ime) != (old.vim, old.vim_ime)
             && let Some(ed) = &self.editor
@@ -3462,6 +3484,7 @@ impl Workspace {
             || p.title_size != old.title_size
             || p.page_width != old.page_width
             || p.code_family != old.code_family
+            || p.fallback_family != old.fallback_family
             || p.ui_family != old.ui_family
             || spelling_changed
             || sync_dark(cx)
@@ -4819,6 +4842,10 @@ impl Workspace {
                     // 代码字体 (#495): inline code and code blocks; the theme's monospace face until one is picked.
                     self.font_row(FontTarget::Code, tr("代码字体", "Code font"),
                         tr("行内代码和代码块用这个字体，建议选等宽字体。", "Inline code and code blocks use it; a monospace face suits best."), cx).into_any_element(),
+                    // 第二字体: what the two above lack (a Latin face's Chinese, rare symbols) comes from it
+                    // before the system's own fallbacks.
+                    self.font_row(FontTarget::Fallback, tr("第二字体", "Fallback font"),
+                        tr("文档字体或代码字体缺字时，先用这个字体显示，再交给系统。", "Characters the document or code font lacks use it before the system's own."), cx).into_any_element(),
                     // 正文字号: the note's text, headings and code together (themes::doc_len).
                     // Presets and 自定义: a custom size (12–28pt) steps by 1 under the presets; a size that
                     // is a preset's lights that preset unless 自定义 was picked this time.
@@ -5825,6 +5852,8 @@ pub(crate) fn localize(text: &str, english: bool) -> &str {
         "标题行" => "Header row",
         "标题列" => "Header column",
         "均分列宽" => "Distribute columns evenly",
+        "添加标题" => "Add caption",
+        "编辑标题" => "Edit caption",
         "粘贴或输入链接" => "Paste or enter a link",
         "输入文本" => "Enter text",
         "在文档内查找" => "Find in document",
@@ -6200,6 +6229,34 @@ fn diagnostic_for(message: &str, english: bool) -> String {
         ),
         ("回收站索引保存失败：{}", "Could not save Trash index: {}"),
         ("无效的文档编号", "Invalid document ID"),
+        (
+            "「{}」所在的文件夹「{}」已锁定，解锁后才能修改",
+            "“{}” is in the locked folder “{}”. Unlock it to make changes.",
+        ),
+        (
+            "「{}」已锁定，解锁后才能修改",
+            "“{}” is locked. Unlock it to make changes.",
+        ),
+        (
+            "单独打开的文件不能锁定",
+            "A file opened on its own cannot be locked",
+        ),
+        (
+            "旧格式的文档库不能锁定",
+            "A library in the old format cannot be locked",
+        ),
+        (
+            "这个文件夹的格式太旧，不能整体锁定",
+            "This folder's format is too old to lock as a whole",
+        ),
+        (
+            "未能设置文件的系统锁定标记：{}",
+            "Could not set the file's system lock: {}",
+        ),
+        (
+            "未能取消文件的系统锁定标记：{}",
+            "Could not clear the file's system lock: {}",
+        ),
         (
             "回收站中的这项内容指向文档库以外，未恢复",
             "This Trash item points outside the library and was not restored",
@@ -6605,6 +6662,10 @@ mod tests {
         assert!(
             old.code_family.is_empty() && old.recent_code_fonts.is_empty(),
             "older preferences follow the theme"
+        );
+        assert!(
+            old.fallback_family.is_empty() && old.recent_fallback_fonts.is_empty(),
+            "older preferences leave fallbacks to the system"
         );
     }
 

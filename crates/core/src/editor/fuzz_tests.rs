@@ -75,7 +75,7 @@ const TEXTS: &[&str] = &[
 ];
 const MARKERS: &[&str] = &[
     "# ", "＃＃ ", "- ", "—— ", "1. ", "2． ", "> ", "＞ ", "| ", "[] ", "``` ", "```rust",
-    "···py", "*** ",
+    "···py", "*** ", "$$",
 ];
 const PASTES: &[&str] = &["一\n二", "a\n\nb\nc", "\n", "😀\n中", "line"];
 
@@ -369,8 +369,18 @@ fn step(c: &mut Core, rng: &mut Rng, vim: &mut super::vim::VimState, base: &mut 
         23 => {
             // A line-start Markdown marker typed as the editor view does it.
             let s = *rng.pick(MARKERS);
-            if rng.chance(50) && c.text_of(c.sel.head.block).is_some() {
-                c.sel = Selection::caret(Pos::new(c.sel.head.block, 0));
+            if rng.chance(50)
+                && let Some(t) = c.text_of(c.sel.head.block)
+            {
+                let b = c.sel.head.block;
+                c.sel = if s == "$$" {
+                    Selection {
+                        anchor: Pos::new(b, 0),
+                        head: Pos::new(b, t.len()),
+                    }
+                } else {
+                    Selection::caret(Pos::new(b, 0))
+                };
             }
             c.insert_text(s);
             if s.ends_with(' ') {

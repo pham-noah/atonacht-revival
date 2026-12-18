@@ -2132,7 +2132,12 @@ impl Editor {
                 .w_full()
                 .children(self.page_comments(window, cx))
                 .children(self.refs_list(window, cx))
-                .child(div().h(px(self.below_h)).w_full())
+                .child(div().h(px(self.below_h)).w_full().relative().child({
+                    let end = self.cm.end.clone();
+                    canvas(move |b, _, _| end.set(Some(b.top())), |_, _, _, _| {})
+                        .absolute()
+                        .size_full()
+                }))
                 .on_mouse_down(MouseButton::Left, cx.listener(Self::on_click_below))
                 .into_any_element(),
         };
@@ -2431,7 +2436,8 @@ impl Editor {
     }
 
     /// The space below the last block: 200px, or with 打字机模式 half the page,
-    /// so the last line can come up to the middle too. Read before the list
+    /// so the last line can come up to the middle too; more where the comment
+    /// cards reach further down (`CommentUi::room`). Read before the list
     /// draws (its state is borrowed while it does) and kept in `below_h`.
     fn below_height(&self) -> f32 {
         let half = f32::from(self.list.viewport_bounds().size.height) * TYPEWRITER_LINE;
@@ -2440,6 +2446,7 @@ impl Editor {
         } else {
             200.
         }
+        .max(self.cm.room)
     }
 
     /// The block being scrolled to: drawn even where a long table leaves its row out.
@@ -2511,10 +2518,22 @@ impl Editor {
             if tries < 3
                 && let Some(ix) = self.item_of(block)
             {
-                self.list.scroll_to(ListOffset {
-                    item_ix: ix,
-                    offset_in_item: px(0.),
-                });
+                // Coming from above (a big paste, ⌘↓): place `ix` near the bottom with the rows
+                // before it in sight; `scroll_to(ix, 0)` puts it at the very top with only what
+                // follows it below, and `scroll_by` can't walk back into unmeasured rows (#776).
+                let margin = f32::from(view.size.height) - 40.;
+                if ix > self.list.logical_scroll_top().item_ix
+                    && matches!(req, Reveal::Caret)
+                    && !self.typewriter_on()
+                    && margin > 40.
+                {
+                    self.list.keep_at(ix, 1., px(margin));
+                } else {
+                    self.list.scroll_to(ListOffset {
+                        item_ix: ix,
+                        offset_in_item: px(0.),
+                    });
+                }
                 self.reveal = Some((req, tries + 1));
                 // A caret off the page lands in the middle in one go, not a glide from the top.
                 self.tw_snap = true;
@@ -2699,6 +2718,7 @@ impl Editor {
         }
         self.cache.borrow_mut().clear();
         self.block_bounds.borrow_mut().clear();
+        self.cm.end.set(None);
         self.rendered_top.set(None);
         self.tables.geo.borrow_mut().clear();
         self.tables.page = (
@@ -2788,9 +2808,11 @@ impl Editor {
         let origin = self.content_origin.clone();
         let pane0 = self.pane_size();
         let link_rects = self.pointer_rects();
+        let (drawn, pages) = (self.cm.drawn.clone(), self.list.clone());
         let root_canvas = canvas(
             move |b, window, _| {
                 origin.set(b.origin);
+                drawn.set(pages.scroll_px_offset_for_scrollbar().y.as_f32());
                 link_rects
                     .into_iter()
                     .map(|r| window.insert_hitbox(r, HitboxBehavior::Normal))
@@ -3154,6 +3176,9 @@ impl Render for Editor {
             )
         {
             self.custom_pick = None;
+            if self.color_field.focus_handle(cx).is_focused(window) {
+                window.focus(&self.focus, cx);
+            }
         }
         if self.table_open() {
             return div()
@@ -3169,6 +3194,14 @@ impl Render for Editor {
             .find(|(_, (f, _))| f.read(cx).focus_handle(cx).is_focused(window))
             .map(|(id, _)| *id);
         self.caption_editing = (!self.read_only).then_some(editing).flatten();
+        // 添加标题's line closes once its field has had the caret and lost it (empty: it takes no room again).
+        if let Some((o, seen)) = self.tables.caption_open {
+            if editing == Some(o) {
+                self.tables.caption_open = Some((o, true))
+            } else if seen {
+                self.tables.caption_open = None
+            }
+        }
         let el = self.render_editor(window, cx).into_any_element();
         crate::devtools::RENDER_NS.fetch_add(
             t0.elapsed().as_nanos() as u64,

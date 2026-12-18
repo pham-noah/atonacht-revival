@@ -34,6 +34,8 @@ const HEAD: f32 = 40.;
 const SHADE: f32 = 32.;
 /// Between two cards pushed apart.
 const CARD_GAP: f32 = 20.;
+/// Below the last card, with the page scrolled to its end.
+const CARD_END: f32 = 40.;
 /// A card not measured yet.
 const CARD_H: f32 = 96.;
 /// A pane narrower than this (a split pane, a narrow window) has no column: its marks in the margin,
@@ -115,6 +117,15 @@ pub struct CommentUi {
     /// (another picked, one grown) eases there over `SLIDE` (飞书's transform 0.3s); kept relative
     /// to the anchor, the page scrolling moves it at once.
     slide: RefCell<HashMap<String, (f32, f32, web_time::Instant)>>,
+    /// The cards showing: where each anchor was and how far the page was scrolled then, for one whose
+    /// words are scrolled off the page (not laid out any more) while its card still shows.
+    kept: HashMap<String, (f32, f32)>,
+    /// The page's end, above the empty space below it, as last drawn (window coordinates).
+    pub(super) end: Rc<Cell<Option<Pixels>>>,
+    /// How far the page was scrolled as last drawn: what `kept` and `end` go by, as every other place read here does.
+    pub(super) drawn: Rc<Cell<f32>>,
+    /// The empty space the cards need below the page's end, so the last one scrolls in whole.
+    pub(super) room: f32,
 }
 
 /// How long a card takes to slide to its new place (飞书: `transform 0.3s cubic-bezier(0, 0, 0.52, 1)`).
@@ -165,6 +176,9 @@ pub struct At {
 }
 
 /// 回应's choices (飞书's 默认表情, the first row).
+/// 展开评论's tab: its top in the page and its height.
+const TAB_TOP: f32 = 8.;
+const TAB_H: f32 = 32.;
 pub const REACTIONS: &[&str] = &["👍", "👌", "😊", "🎉", "❤️", "👏", "🙏", "😂", "🤔", "✅"];
 
 #[derive(Clone)]
@@ -298,6 +312,10 @@ impl CommentUi {
                 text_sel: None,
                 shown_off: Rc::default(),
                 slide: RefCell::default(),
+                kept: HashMap::new(),
+                end: Rc::default(),
+                drawn: Rc::default(),
+                room: 0.,
                 peek: Default::default(),
             },
             subs,
@@ -565,8 +583,8 @@ impl Editor {
         self.pane_threads().len() + usize::from(self.cm.draft.as_ref().is_some_and(|d| !d.page))
     }
 
-    /// The top bar's 评论: the pane (or a narrow pane's sheet) unfolded or folded; on a page
-    /// without comments, 全文评论 at its end.
+    /// 展开评论's tab (and the pane's >>): the pane (or a narrow pane's sheet) unfolded or folded; on a
+    /// page without comments, 全文评论 at its end.
     pub fn toggle_comments(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pane_threads().is_empty() && self.cm.draft.is_none() {
             // no column to show: the page-end box, a second press putting it away (#671); what was typed
@@ -606,18 +624,6 @@ impl Editor {
             }
         }
         cx.notify();
-    }
-
-    /// Whether the pane is showing (the top bar's button, pressed).
-    pub fn comments_shown(&self) -> bool {
-        if self.cm.page_open && self.pane_threads().is_empty() && self.cm.draft.is_none() {
-            return true;
-        }
-        if self.wide() {
-            self.comment_column()
-        } else {
-            self.cm.sheet
-        }
     }
 
     /// 评论 (⌘⌥M, the toolbar, the menus): a card for a new comment on what is selected.
@@ -963,6 +969,22 @@ impl Editor {
         })
     }
 
+    /// A thread's words are on a row above or below the window (not folded away or gone).
+    fn anchor_off(&self, t: &Thread) -> bool {
+        let Some(ix) = self
+            .cm
+            .spans
+            .iter()
+            .find(|s| s.id == t.id)
+            .and_then(|s| self.item_of(s.block))
+        else {
+            return false;
+        };
+        self.list
+            .bounds_for_item(ix)
+            .is_none_or(|b| !b.intersects(&self.list.viewport_bounds()))
+    }
+
     fn draft_y(&self, d: &Draft) -> Option<f32> {
         let p = if pos_le(&self.core, d.sel.anchor, d.sel.head) {
             d.sel.anchor
@@ -1020,17 +1042,25 @@ impl Editor {
             }
         }
         let pane = self.pane_size();
+        if !self.comment_column() {
+            self.cm.kept.clear();
+            self.cm.room = 0.;
+        }
         // Code commented as a whole: a bar in the margin beside it.
         let bars = self.block_bars();
         let history = self.history_popover(window, cx);
         if !self.wide() {
             let sheet = self.comment_sheet(window, cx);
             // a narrow pane beside another: folded to marks, as >> does
-            let marks = if sheet.is_none() && !crate::theme::compact(pane.width.as_f32()) {
+            let mut marks = if sheet.is_none() && !crate::theme::compact(pane.width.as_f32()) {
                 self.fold_marks(cx)
             } else {
                 vec![]
             };
+            // the way to the sheet: the tab at the right edge, on a page with comments only (no 评论 in the top bar)
+            if sheet.is_none() && !self.pane_threads().is_empty() {
+                marks.push(self.unfold_tab(cx))
+            }
             if bars.is_empty() && sheet.is_none() && marks.is_empty() && history.is_none() {
                 return None;
             }
@@ -1054,7 +1084,9 @@ impl Editor {
             } else {
                 vec![]
             };
-            if !marks.is_empty() {
+            // 飞书's: the tab floats at the right edge while the page has comments, none on a page without
+            // (the top bar has no 评论 for people who never comment)
+            if !self.pane_threads().is_empty() {
                 marks.push(self.unfold_tab(cx))
             }
             if bars.is_empty() && marks.is_empty() && history.is_none() {
@@ -1074,10 +1106,22 @@ impl Editor {
         }
         // Cards in the order of their anchors.
         const DRAFT: &str = "\u{0}draft";
+        let scrolled = self.cm.drawn.get();
+        // words scrolled out from under their card: where they were, moved as the page has since
+        let kept = std::mem::take(&mut self.cm.kept);
         let mut cards: Vec<(String, f32)> = self
             .pane_threads()
             .iter()
-            .filter_map(|t| Some((t.id.clone(), self.anchor_y(t)?)))
+            .filter_map(|t| {
+                Some((
+                    t.id.clone(),
+                    self.anchor_y(t).or_else(|| {
+                        kept.get(&t.id)
+                            .filter(|_| self.anchor_off(t))
+                            .map(|(y, at)| y + scrolled - at)
+                    })?,
+                ))
+            })
             .collect();
         let typing = self.cm.new_field.read(cx).is_focused(window);
         if let Some(y) = self
@@ -1127,6 +1171,26 @@ impl Editor {
             ys[i] = ys[i].min(ys[i + 1] - h(&cards[i].0) - CARD_GAP);
         }
         let view_h = pane.height.as_f32();
+        self.cm.kept = cards
+            .iter()
+            .zip(&ys)
+            .filter(|((id, _), y)| id != DRAFT && **y < view_h && **y + h(id) > 0.)
+            .map(|((id, a), _)| (id.clone(), (*a, scrolled)))
+            .collect();
+        // The page scrolls on until the last card is whole above its bottom (飞书): its end gets the room
+        // the cards reach past it. Sub-pixel noise doesn't count, every change measures the row again.
+        if let Some(end) = self.cm.end.get() {
+            let low = cards
+                .iter()
+                .zip(&ys)
+                .map(|((id, _), y)| y + h(id))
+                .fold(f32::MIN, f32::max);
+            let room = room_below(low, self.rel(point(px(0.), end)).y.as_f32());
+            if (room - self.cm.room).abs() > 1. {
+                self.cm.room = room;
+                window.request_animation_frame();
+            }
+        }
         // Cards scroll under the head (飞书). The clip reaches SHADE past the column's sides: the picked
         // card's lift is never cut along the column's edge, 12 from the card (the column has the page's
         // ground, nothing to keep apart); above, the head covers what scrolls under it.
@@ -1276,6 +1340,8 @@ impl Editor {
             )
             .child(
                 icon_btn("cm-fold", "chevrons-right", 0.)
+                    .el()
+                    .children(crate::devtools::anchor_probe("cm-fold"))
                     .tip(tr("收起评论", "Hide comments"), None)
                     .on_click(cx.listener(|e, _, _, cx| {
                         e.cm.hidden = true;
@@ -1293,8 +1359,16 @@ impl Editor {
     fn fold_marks(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let x = self.pane_size().width.as_f32() - 40.;
         let mut lines: Vec<(f32, Vec<String>)> = vec![];
+        // the tab's band (and 4 under it): a mark there slips below the tab rather than under it, where its
+        // corner showed blue past the tab's rounded one
+        let (tab_top, tab_end) = (TAB_TOP - 18., TAB_TOP + TAB_H + 4.);
         for t in self.pane_threads() {
             let Some(y) = self.anchor_y(t) else { continue };
+            let y = if y + 1. > tab_top && y + 1. < tab_end {
+                tab_end - 1.
+            } else {
+                y
+            };
             match lines.iter_mut().find(|(ly, _)| (ly - y).abs() < 4.) {
                 Some((_, ids)) => ids.push(t.id.clone()),
                 None => lines.push((y, vec![t.id.clone()])),
@@ -1339,15 +1413,16 @@ impl Editor {
             .collect()
     }
 
-    /// Folded: a tab at the page's right edge under the top bar, 展开评论 (飞书's, 23 / 31).
+    /// Folded: a tab at the page's right edge under the top bar, 展开评论 (飞书's, 23 / 31), on a page with
+    /// open comments.
     fn unfold_tab(&self, cx: &mut Context<Self>) -> AnyElement {
         div()
             .id("cm-unfold")
             .absolute()
-            .top(px(8.))
+            .top(px(TAB_TOP))
             .right_0()
             .w(px(40.))
-            .h(px(32.))
+            .h(px(TAB_H))
             .flex()
             .items_center()
             .justify_center()
@@ -1365,6 +1440,7 @@ impl Editor {
                 16.,
                 color::muted_foreground(),
             ))
+            .children(crate::devtools::anchor_probe("cm-unfold"))
             .tip(tr("展开评论", "Show comments"), None)
             .into_any_element()
     }
@@ -1958,13 +2034,16 @@ impl Editor {
                 if e.cm.text_sel.as_ref().is_some_and(|t| t.moved) {
                     return;
                 }
+                // 飞书's: a click picks the card and shows its box, unfocused (the user 12-16: 「需要聚焦上去才会激活」);
+                // a click in the box, 回复 or the quote button puts the caret there. Another card picked takes
+                // the caret out of the box it was in (the box is the same field) back to the page.
                 if e.cm.active.as_ref() != Some(&id) {
-                    e.cm.reply_field.update(cx, |f, cx| f.set_text("", cx));
+                    let f = e.cm.reply_field.clone();
+                    if f.read(cx).is_focused(window) {
+                        window.focus(&e.focus, cx);
+                    }
+                    f.update(cx, |f, cx| f.set_text("", cx));
                     e.pick_card(&id, cx);
-                }
-                let f = e.cm.reply_field.clone();
-                if e.cm.editing.is_none() {
-                    window.focus(&f.focus_handle(cx), cx);
                 }
             }))
             .into_any_element()
@@ -3506,6 +3585,15 @@ impl IconBtn {
     }
 }
 
+/// What the cards need below the page's end at `end`, the lowest reaching down to `low`.
+fn room_below(low: f32, end: f32) -> f32 {
+    if low <= end {
+        0.
+    } else {
+        (low - end + CARD_END).ceil()
+    }
+}
+
 /// `a` comes before `b` (or is `b`) in the page's order.
 fn pos_le(core: &super::core::Core, a: Pos, b: Pos) -> bool {
     if a.block == b.block {
@@ -3550,4 +3638,18 @@ fn sel_rects(l: &TextLayout, r: Range<usize>) -> Vec<Bounds<Pixels>> {
         point(b.x, b.y + lh),
     ));
     v
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[core::prelude::v1::test]
+    fn the_page_makes_room_for_its_last_card() {
+        // ends above the page's end: no room wanted
+        assert_eq!(room_below(300., 300.), 0.);
+        // past it: to its foot and a little more, whichever way the page is scrolled
+        assert_eq!(room_below(500.5, 300.), 241.);
+        assert_eq!(room_below(-99.5, -300.), 241.);
+    }
 }

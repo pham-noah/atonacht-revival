@@ -870,6 +870,17 @@ pub fn set_code_font(family: &str) {
     crate::fonts::store(&CODE_FONT, family)
 }
 
+/// 外观 › 第二字体: the family a character the document or code font lacks is drawn in, ahead of
+/// the platform's fallbacks (`fallback_font`).
+static FALLBACK_FONT: RwLock<Option<&'static str>> = RwLock::new(None);
+pub fn set_fallback_font(family: &str) {
+    crate::fonts::store(&FALLBACK_FONT, family)
+}
+/// The 第二字体 picked, if any (and installed).
+pub fn fallback_font() -> Option<&'static str> {
+    *FALLBACK_FONT.read().unwrap()
+}
+
 /// The family `key` (`page.font`, `title.font`, `h1.font` …) is drawn in: the
 /// reader's choice for the document's text, else the theme's.
 pub fn doc_font(key: &str) -> &'static str {

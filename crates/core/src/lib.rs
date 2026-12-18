@@ -14,6 +14,8 @@ pub mod changes;
 pub mod clip_html;
 pub mod comments;
 pub mod conflict;
+#[cfg(any(target_os = "macos", target_os = "linux", windows))]
+pub mod control;
 pub mod daily;
 pub mod data_images;
 pub mod dates;
@@ -72,3 +74,5 @@ pub mod versions;
 pub mod vfs;
 pub mod whiteboard;
 pub mod writers;
+#[cfg(not(target_family = "wasm"))]
+pub mod zip_export;

@@ -30,6 +30,14 @@ pub fn run(me: &mut BoardView, a: BoardAction, window: &mut Window, cx: &mut Con
     if me.app.view_mode_enabled && !a.in_view_mode() {
         return;
     }
+    // a locked page's board is only looked at: view mode stays on
+    if me.locked && matches!(a, BoardAction::ToggleViewMode) {
+        cx.emit(super::BoardEvent::Toast(
+            crate::design::ToastTone::Info,
+            crate::settings::tr("已锁定，解锁后才能编辑", "Locked. Unlock it to edit").into(),
+        ));
+        return;
+    }
     // the preferences kept in the app's (`prefs.rs`)
     let pref = matches!(
         a,
@@ -411,6 +419,15 @@ pub fn run(me: &mut BoardView, a: BoardAction, window: &mut Window, cx: &mut Con
     // the editor follows style changes
     if style && let Some(t) = &mut me.text {
         t.restyle = true;
+    }
+}
+
+/// Lock (lock_ui.rs): a locked page's board goes into view mode and stays there; unlocked, back.
+pub fn set_locked(me: &mut BoardView, on: bool, cx: &mut Context<BoardView>) {
+    me.locked = on;
+    if me.app.view_mode_enabled != on {
+        let r = view_mode(me, cx);
+        me.apply(r, cx);
     }
 }
 

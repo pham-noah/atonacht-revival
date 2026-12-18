@@ -44,7 +44,7 @@ impl Session {
             let lines = self
                 .lib_of(&id)?
                 .version_diff(&id, &v.name, None)
-                .map_err(|e| fail("io", format!("{e:#}")))?;
+                .map_err(crate::fail::Fail::from)?;
             return Ok(
                 json!({ "path": path, "version": v.name, "time": date_ms(v.ms), "label": v.label, "diff": diff_lines(&lines) }),
             );
@@ -78,7 +78,7 @@ impl Session {
         let doc = self
             .lib_of(&id)?
             .version_document(&id, &v.name)
-            .map_err(|e| fail("io", format!("{e:#}")))?;
+            .map_err(crate::fail::Fail::from)?;
         let d = &mut self.docs[i];
         if d.doc != doc {
             d.doc = doc;
@@ -816,7 +816,7 @@ pub(crate) fn import_file(
             store.create_board_in(&stem, &board, parent)
         }
     };
-    made.map_err(|e| fail("io", format!("{}: {e:#}", path.display())))
+    made.map_err(|e| crate::fail::Fail::at(e, &path.display().to_string()))
 }
 
 /// A picture a block shows from outside the library (`src` an absolute path
