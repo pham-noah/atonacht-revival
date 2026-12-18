@@ -107,7 +107,9 @@ jobs:
     runs-on: macos-15
     # Packaging is two fat-LTO `dist` builds (Apple Silicon, then Intel), close to an hour each since
     # 2026-12-06 (the codebase grew); with the tests that is about 2.5 hours, and 90 / 120 cut it off.
-    timeout-minutes: 180
+    # Full run 50295971736 on the GPUI 0.3 tree still hit the 180 cap in the first package step
+    # (144m, cancelled), so the cap is 360: the job maximum GitHub allows.
+    timeout-minutes: 360
     permissions:
       contents: read
     env:
