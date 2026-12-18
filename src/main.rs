@@ -385,7 +385,7 @@ fn cli_args() -> Option<Vec<String>> {
         .and_then(|a| {
             std::path::Path::new(&a)
                 .file_stem()
-                .map(|s| s.eq_ignore_ascii_case("quiet"))
+                .map(|s| s.eq_ignore_ascii_case("atonacht") || s.eq_ignore_ascii_case("quiet"))
         })
         .unwrap_or(false);
     let rest: Vec<String> = args.map(|a| a.to_string_lossy().into_owned()).collect();
