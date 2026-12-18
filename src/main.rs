@@ -402,13 +402,15 @@ fn main() {
     {
         std::process::exit(update::swap_main(&rest))
     }
+    // `--self-test` first: it is the app's own mode, whatever name this binary runs as.
+    // (On macOS/Windows the binary also answers as the CLI, but only under its CLI names --
+    // see cli_args -- so `--self-test` must not reach the CLI's "ignored option" path.)
+    if let Some(code) = selftest::command() {
+        std::process::exit(code)
+    }
     #[cfg(any(target_os = "macos", windows))]
     if let Some(args) = cli_args() {
         atonacht_cli::main(args)
-    }
-    // `--self-test`: runs the built-in release checks in launches of its own.
-    if let Some(code) = selftest::command() {
-        std::process::exit(code)
     }
     logging::init();
     // the design system's 组件库 panel alone: no library, no main window (src/gallery)
