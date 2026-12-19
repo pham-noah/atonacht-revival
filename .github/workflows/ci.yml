@@ -191,7 +191,9 @@ jobs:
         run: |
           status=0
           for arch in arm64 x86_64; do
-            scripts/self-test-macos.sh dist-release.*/atonacht-*-macos-$arch-unsigned.zip "self-test/macos-$arch" || status=1
+            zip=$(ls dist-release.*/atonacht-*-macos-$arch-unsigned.zip 2>/dev/null | head -1)
+            if [ -z "$zip" ]; then echo "no macos-$arch unsigned zip under dist-release.*" >&2; status=1; continue; fi
+            scripts/self-test-macos.sh "$zip" "self-test/macos-$arch" || status=1
           done
           exit $status
 
