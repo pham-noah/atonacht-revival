@@ -312,12 +312,12 @@ fn own_ids(app_data: &Path) -> Vec<String> {
 ///   records made before 0.2.6 said otherwise). The file has this one's.
 fn moot(c: &Conflict, own: &[String]) -> bool {
     let own_meta = |id: &String| {
-        [".atonacht/meta/", ".quiet/meta/"].iter().any(|pre| {
+        [".atonacht/meta/", ".atonacht/meta/"].iter().any(|pre| {
             c.path
                 .strip_prefix(pre)
                 .and_then(|r| r.strip_prefix(id.as_str()))
                 .is_some_and(|r| r.starts_with('/') || r == ".json")
-        }) || [".atonacht/comments/", ".quiet/comments/"]
+        }) || [".atonacht/comments/", ".atonacht/comments/"]
             .iter()
             .any(|pre| {
                 c.path
@@ -414,7 +414,7 @@ pub fn resolve(file: &Path) -> Result<()> {
 
 // ------------------------------------------------------------ the list
 
-/// One record as 设置 › 同步 › 待确认的改动 and `quiet sync conflicts` list it: the file it is about
+/// One record as 设置 › 同步 › 待确认的改动 and `atonacht sync conflicts` list it: the file it is about
 /// now (followed when it moved), who changed it, and whether the file is still there.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pending {
@@ -433,7 +433,7 @@ pub struct Pending {
 
 /// Every record of a top-level folder at `root`, oldest first, each on its file as it is now. A
 /// record whose file is gone follows it when the folder has exactly one file of the same name
-/// elsewhere (moved outside Quiet, which would have [`rename`]d it); otherwise it says `gone`.
+/// elsewhere (moved outside Atonacht, which would have [`rename`]d it); otherwise it says `gone`.
 pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
     use crate::folder_dir::{Dir, Folder};
     let folder = Dir(root.to_path_buf());
@@ -455,7 +455,7 @@ pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
                     .iter()
                     .filter(|f| {
                         !f.starts_with(".atonacht/")
-                            && !f.starts_with(".quiet/")
+                            && !f.starts_with(".atonacht/")
                             && f.rsplit('/').next() == Some(name.as_str())
                     })
                     .collect();
@@ -486,7 +486,7 @@ pub fn pending(app_data: &Path, root_key: &str, root: &Path) -> Vec<Pending> {
         .collect()
 }
 
-/// A pick made away from the page (the list's buttons, `quiet sync resolve`): applied to the file
+/// A pick made away from the page (the list's buttons, `atonacht sync resolve`): applied to the file
 /// in `root`, then the record goes. With the file gone, Theirs and Both bring their version back
 /// and Mine lets the record go.
 pub fn settle(root: &Path, record: &Path, pick: Pick) -> Result<()> {

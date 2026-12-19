@@ -41,8 +41,8 @@ class Usage:
 
 def fixture(work, scene):
     library = work / 'library'
-    (library / '.quiet').mkdir(parents=True)
-    (library / '.quiet/preferences.json').write_text(json.dumps({
+    (library / '.atonacht').mkdir(parents=True)
+    (library / '.atonacht/preferences.json').write_text(json.dumps({
         'seen_version': '0.2.0', 'start_folder': False, 'auto_update': False,
     }))
     if scene == 'board':
@@ -98,7 +98,7 @@ def wait_for(check, timeout, description):
 
 def run(args, scene, work, helper, usage):
     library, paths = fixture(work, scene)
-    env = dict(os.environ, ATONACHT_HOME=str(library), QUIET_NO_TELEMETRY='1')
+    env = dict(os.environ, ATONACHT_HOME=str(library), ATONACHT_NO_TELEMETRY='1')
     for key in ('ATONACHT_FOLDERS', 'FDL_SCRIPT', 'FDL_FRAMES', 'FDL_NOBLINK', 'FDL_ANIMATE'):
         env.pop(key, None)
     start = time.monotonic()
@@ -124,7 +124,7 @@ def run(args, scene, work, helper, usage):
             report('visible', args.seconds, tick)
             if scene == 'stress':
                 # Measure when the app has indexed an external change, independently of rendering.
-                index, = library.glob('.quiet/local/*/files.json')
+                index, = library.glob('.atonacht/local/*/files.json')
                 note = library / 'group-00' / 'external-probe.md'
                 note.write_text('External writer.\n')
                 def indexed(name):
@@ -157,7 +157,7 @@ def main():
         parser.error('Requires macOS and positive sampling intervals')
     args.binary = args.binary.resolve(strict=True)
     usage = Usage()
-    with tempfile.TemporaryDirectory(prefix='quiet-idle-') as temp:
+    with tempfile.TemporaryDirectory(prefix='atonacht-idle-') as temp:
         root = Path(temp)
         helper = root / 'windows'
         subprocess.run(['clang', '-fobjc-arc', '-framework', 'Cocoa', HERE / 'idle_window.m', '-o', helper], check=True)

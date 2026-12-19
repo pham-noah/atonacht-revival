@@ -22,9 +22,9 @@ use std::sync::Arc;
 /// How many of the folder's changes the drawer lists.
 const LIMIT: usize = 200;
 
-/// The folder's own files, not the library's bookkeeping under `.quiet/` (as `quiet log` without --all).
+/// The folder's own files, not the library's bookkeeping under `.atonacht/` (as `atonacht log` without --all).
 fn mine(p: &str) -> bool {
-    !p.starts_with(".atonacht/") && !p.starts_with(".quiet/")
+    !p.starts_with(".atonacht/") && !p.starts_with(".atonacht/")
 }
 
 impl Workspace {

@@ -21,15 +21,15 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-folder-window-")
+work = scratch_dir("atonacht-folder-window-")
 
 
 def run(name, script, lang="en", look="light"):
     """The script on a fresh library; the log."""
     out = work / name
     lib = out / "Notes"
-    (lib / ".quiet").mkdir(parents=True)
-    (lib / ".quiet" / "preferences.json").write_text(json.dumps({"appearance": look, "english": lang != "zh", "language": lang, "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False}))
+    (lib / ".atonacht").mkdir(parents=True)
+    (lib / ".atonacht" / "preferences.json").write_text(json.dumps({"appearance": look, "english": lang != "zh", "language": lang, "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False}))
     (lib / "Project").mkdir()
     (lib / "Project" / "Alpha.xml").write_text("<title>Alpha</title>\n<p>Alpha text</p>\n")
     (lib / "Beta.xml").write_text("<title>Beta</title>\n<p>Beta text</p>\n")

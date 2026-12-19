@@ -161,7 +161,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn scans_pictures_and_their_sizes() {
-        let dir = fdl_core::vfs::TestDir::new("quiet-masonry-scan");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-masonry-scan");
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(dir.join("sub")).unwrap();
         std::fs::create_dir_all(dir.join(".hidden")).unwrap();

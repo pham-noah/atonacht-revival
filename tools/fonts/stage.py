@@ -15,7 +15,7 @@ usage: python3 tools/fonts/stage.py [--out DIR] [--cache DIR] [--fill] [--only I
            (checked with fontTools)
   --only   just these fonts; --official: all but the ones marked trial
   --serve  then serve --out on 127.0.0.1:PORT, for ATONACHT_FONT_URL=http://127.0.0.1:PORT/
-           (a preview or a test build fetching from this machine instead of download.quiet.md)
+           (a preview or a test build fetching from this machine instead of download.atonacht.md)
 
 A file's `from` is a URL, a URL#member of a zip archive, or repo:<path> in this
 checkout. Upstream archives are fetched with curl; nothing here runs code

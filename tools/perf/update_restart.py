@@ -8,8 +8,8 @@ Needs a devtools build made with a throwaway update key (docs/UPDATES.md, Testin
     minisign -G -W -p <dir>/test.pub -s <dir>/test.key
     ATONACHT_UPDATE_PUBKEY="$(tail -1 <dir>/test.pub)" cargo build --release --features devtools --bin atonacht
 
-It wraps target/release/atonacht in an ad-hoc signed Quiet.app (Info.plist and icon from a
-skeleton bundle, /Applications/Quiet.app by default, only read), zips the same app as version
+It wraps target/release/atonacht in an ad-hoc signed Atonacht.app (Info.plist and icon from a
+skeleton bundle, /Applications/Atonacht.app by default, only read), zips the same app as version
 9.9.9, signs the zip with the test key and serves it on 127.0.0.1 as an update. Each run copies
 the app into <work>/run-N/apps, starts it with its own library, HOME, cloud home, log folder and
 update folder (nothing of the user's is read or written), and plays the devtools step `update`:
@@ -54,14 +54,14 @@ def make_app(out, binary, skeleton):
 
 def serve(root):
     port = free_port()
-    handler = functools.partial(type('Quiet', (http.server.SimpleHTTPRequestHandler,), {'log_message': lambda *a: None}), directory=root)
+    handler = functools.partial(type('Atonacht', (http.server.SimpleHTTPRequestHandler,), {'log_message': lambda *a: None}), directory=root)
     srv = http.server.ThreadingHTTPServer(('127.0.0.1', port), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv, f'http://127.0.0.1:{port}'
 
 
 def prepare(work, binary, skeleton, keydir):
-    app = os.path.join(work, 'Quiet.app')
+    app = os.path.join(work, 'Atonacht.app')
     make_app(app, binary, skeleton)
     srv = os.path.join(work, 'srv')
     shutil.rmtree(srv, ignore_errors=True)
@@ -78,17 +78,17 @@ def run(n, work, app, srv_root, z, base, library=None, bump=False):
     for sub in ('apps', 'home', 'cloud', 'logs'): os.makedirs(os.path.join(d, sub))
     if library: subprocess.run(['cp', '-R', library, os.path.join(d, 'lib')], check=True)
     else: os.makedirs(os.path.join(d, 'lib'))
-    os.makedirs(os.path.join(d, 'lib', '.quiet'), exist_ok=True)
-    json.dump({'language': 'en', 'english': True}, open(os.path.join(d, 'lib', '.quiet', 'preferences.json'), 'w'))
-    mine = os.path.join(d, 'apps', 'Quiet.app')
+    os.makedirs(os.path.join(d, 'lib', '.atonacht'), exist_ok=True)
+    json.dump({'language': 'en', 'english': True}, open(os.path.join(d, 'lib', '.atonacht', 'preferences.json'), 'w'))
+    mine = os.path.join(d, 'apps', 'Atonacht.app')
     subprocess.run(['ditto', app, mine], check=True)
     manifest = {'version': VERSION, 'url': f'{base}/v{VERSION}/{NAME}', 'size': os.path.getsize(z), 'signature': open(z + '.minisig').read()}
     json.dump(manifest, open(os.path.join(srv_root, 'latest', 'update-macos-arm64.json'), 'w'))
     script = os.path.join(d, 'script.txt')
     open(script, 'w').write('update\n')
     log1, log2 = os.path.join(d, 'log-old'), os.path.join(d, 'log-new')
-    env = {'HOME': os.path.join(d, 'home'), 'ATONACHT_HOME': os.path.join(d, 'lib'), 'QUIET_CLOUD_HOME': os.path.join(d, 'cloud'),
-           'ATONACHT_LOG_DIR': os.path.join(d, 'logs'), 'ATONACHT_UPDATE_URL': f'{base}/latest', 'QUIET_NO_TELEMETRY': '1', 'DO_NOT_TRACK': '1',
+    env = {'HOME': os.path.join(d, 'home'), 'ATONACHT_HOME': os.path.join(d, 'lib'), 'ATONACHT_CLOUD_HOME': os.path.join(d, 'cloud'),
+           'ATONACHT_LOG_DIR': os.path.join(d, 'logs'), 'ATONACHT_UPDATE_URL': f'{base}/latest', 'ATONACHT_NO_TELEMETRY': '1', 'DO_NOT_TRACK': '1',
            'FDL_SCRIPT': script, 'FDL_FRAMES': '1', 'FDL_RELAUNCH_LOG': log2, 'PATH': '/usr/bin:/bin:/usr/sbin:/sbin', 'TMPDIR': os.environ.get('TMPDIR', '/tmp')}
     exe = os.path.join(mine, 'Contents/MacOS/atonacht')
     ino = os.stat(exe).st_ino
@@ -110,7 +110,7 @@ def run(n, work, app, srv_root, z, base, library=None, bump=False):
     while now() < end and p.poll() is None: time.sleep(0.001)
     t['exit'] = now()
     # A new version reads every document again: what it parsed last launch was another version's.
-    if bump: shutil.rmtree(os.path.join(d, 'home', 'Library', 'Caches', 'quiet-md', 'list'), ignore_errors=True)
+    if bump: shutil.rmtree(os.path.join(d, 'home', 'Library', 'Caches', 'atonacht-md', 'list'), ignore_errors=True)
     while now() < end:
         try:
             if os.stat(exe).st_ino != ino: t['swap'] = now(); break
@@ -149,7 +149,7 @@ def main():
     keydir = keydir or os.path.join(work, 'key')
     os.makedirs(work, exist_ok=True)
     binary = os.environ.get('FDL_BIN') or os.path.join(REPO, 'target', 'release', 'atonacht')
-    skeleton = os.environ.get('QUIET_SKELETON', '/Applications/Quiet.app')
+    skeleton = os.environ.get('ATONACHT_SKELETON', '/Applications/Atonacht.app')
     app, srv_root, z = prepare(work, binary, skeleton, keydir)
     srv, base = serve(srv_root)
     rows = []

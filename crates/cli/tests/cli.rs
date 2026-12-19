@@ -1,4 +1,4 @@
-//! The `quiet` binary against libraries made in temporary folders.
+//! The `atonacht` binary against libraries made in temporary folders.
 
 use fdl_core::vfs::TestDir;
 use std::path::{Path, PathBuf};
@@ -10,7 +10,7 @@ use fdl_core::store::Store;
 /// A fresh library holding `docs` (title, Markdown body).
 /// Inside a folder of its own, so what goes beside it (`with_extension`: a usage file, sources) goes with it.
 fn library(docs: &[(&str, &str)]) -> TestDir {
-    let dir = TestDir::inside("quiet-cli-test", "lib");
+    let dir = TestDir::inside("atonacht-cli-test", "lib");
     let mut store = Store::open_at(dir.to_path_buf()).unwrap();
     for (title, md) in docs {
         let blocks = fdl_core::paste::markdown_to_blocks(
@@ -31,9 +31,9 @@ fn library(docs: &[(&str, &str)]) -> TestDir {
     dir
 }
 
-fn quiet(lib: &Path, args: &[&str]) -> Output {
+fn atonacht(lib: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-        .env("QUIET_NO_TELEMETRY", "1")
+        .env("ATONACHT_NO_TELEMETRY", "1")
         .arg("--library")
         .arg(lib)
         .args(args)
@@ -42,10 +42,10 @@ fn quiet(lib: &Path, args: &[&str]) -> Output {
 }
 
 fn ok(lib: &Path, args: &[&str]) -> String {
-    let o = quiet(lib, args);
+    let o = atonacht(lib, args);
     assert!(
         o.status.success(),
-        "quiet {args:?} failed: {}",
+        "atonacht {args:?} failed: {}",
         String::from_utf8_lossy(&o.stderr)
     );
     String::from_utf8(o.stdout).unwrap()
@@ -60,7 +60,7 @@ fn json(lib: &Path, args: &[&str]) -> serde_json::Value {
 fn script(lib: &Path, code: &str, extra: &[&str]) -> Output {
     let mut a = vec!["run", "-e", code];
     a.extend_from_slice(extra);
-    quiet(lib, &a)
+    atonacht(lib, &a)
 }
 
 /// A ref's position, without its fingerprint.
@@ -104,7 +104,7 @@ fn reads_outline_blocks_and_search() {
     let found = json(&lib, &["find", "MEASURE"]);
     assert_eq!(found["total"], 1);
     assert_eq!(at(&found["results"][0]["hits"][0]["ref"]), "#6");
-    let missing = quiet(&lib, &["read", "Pla"]);
+    let missing = atonacht(&lib, &["read", "Pla"]);
     assert_eq!(missing.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&missing.stderr).contains("did you mean: Plan.xml"));
 }
@@ -129,7 +129,7 @@ fn writes_check_the_revision() {
     );
     assert_eq!(at(&w["inserted"][0]["ref"]), "#7");
     assert_ne!(w["changes"][0]["rev"].as_str().unwrap(), rev);
-    let stale = quiet(&lib, &["delete", "Plan#1", "--expect-rev", &rev]);
+    let stale = atonacht(&lib, &["delete", "Plan#1", "--expect-rev", &rev]);
     assert_eq!(stale.status.code(), Some(4));
     assert!(String::from_utf8_lossy(&stale.stderr).contains("stale_rev"));
     assert!(
@@ -232,7 +232,7 @@ fn set_turns_heading_auto_numbering_on_and_off() {
     // Only headings take it; other blocks say what they are.
     let todo =
         at(&json(&lib, &["blocks", "Plan", "--kind", "todo", "--undone"])["blocks"][0]["ref"]);
-    let o = quiet(&lib, &["set", &format!("Plan{todo}"), "--seq-auto"]);
+    let o = atonacht(&lib, &["set", &format!("Plan{todo}"), "--seq-auto"]);
     assert_eq!(o.status.code(), Some(1));
     let err = String::from_utf8_lossy(&o.stderr);
     assert!(
@@ -245,7 +245,7 @@ fn set_turns_heading_auto_numbering_on_and_off() {
         &["set", "Plan#Goals", "--seq-auto=maybe"][..],
         &["set", "Plan#Goals", "--no-seq-auto=true"][..],
     ] {
-        let o = quiet(&lib, args);
+        let o = atonacht(&lib, args);
         assert_eq!(
             o.status.code(),
             Some(2),
@@ -257,7 +257,7 @@ fn set_turns_heading_auto_numbering_on_and_off() {
             "{args:?}"
         );
     }
-    let o = quiet(
+    let o = atonacht(
         &lib,
         &[
             "call",
@@ -267,13 +267,13 @@ fn set_turns_heading_auto_numbering_on_and_off() {
     );
     assert_eq!(o.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&o.stderr).starts_with("error[bad_args]"));
-    let o = quiet(&lib, &["read", "Plan", "--seq-auto"]);
+    let o = atonacht(&lib, &["read", "Plan", "--seq-auto"]);
     assert_eq!(o.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&o.stderr).contains("apply to `atonacht-cli set` only"));
     // A Markdown page cannot keep heading numbering: refused, and its file is untouched.
     ok(&lib, &["new", "Note", "--kind", "md", "--md", "## T"]);
     let before = std::fs::read(lib.join("Note.md")).unwrap();
-    let o = quiet(&lib, &["set", "Note#T", "--seq-auto"]);
+    let o = atonacht(&lib, &["set", "Note#T", "--seq-auto"]);
     assert_eq!(o.status.code(), Some(1));
     assert!(
         String::from_utf8_lossy(&o.stderr).contains("Markdown"),
@@ -400,15 +400,15 @@ fn reads_a_data_table() {
     assert_eq!(t["table"], "Shelf");
     assert_eq!(t["fields"][0], "Column 1");
     assert_eq!(t["rows"].as_array().unwrap().len(), 5);
-    let edit = quiet(&lib, &["insert", "Books", "--md", "x"]);
+    let edit = atonacht(&lib, &["insert", "Books", "--md", "x"]);
     assert!(String::from_utf8_lossy(&edit.stderr).starts_with("error[read_only]"));
 }
 
 #[test]
 fn not_a_library() {
-    let dir = fdl_core::vfs::TestDir::new("quiet-cli-test-empty");
+    let dir = fdl_core::vfs::TestDir::new("atonacht-cli-test-empty");
     std::fs::create_dir_all(&dir).unwrap();
-    let o = quiet(&dir, &["ls"]);
+    let o = atonacht(&dir, &["ls"]);
     assert!(String::from_utf8_lossy(&o.stderr).starts_with("error[no_library]"));
     assert!(
         !dir.join(".atonacht").exists(),
@@ -418,11 +418,11 @@ fn not_a_library() {
 
 #[test]
 fn a_library_begun_but_never_written_opens_empty() {
-    // An earlier Quiet left only an empty `.quiet` at its first-launch pages.
-    let dir = fdl_core::vfs::TestDir::new("quiet-cli-test-begun");
+    // An earlier Atonacht left only an empty `.atonacht` at its first-launch pages.
+    let dir = fdl_core::vfs::TestDir::new("atonacht-cli-test-begun");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join(".atonacht")).unwrap();
-    let o = quiet(&dir, &["ls", "-r", "--json"]);
+    let o = atonacht(&dir, &["ls", "-r", "--json"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert_eq!(
         serde_json::from_slice::<serde_json::Value>(&o.stdout).unwrap(),
@@ -454,7 +454,7 @@ fn refs_find_their_block_after_others_edit() {
         "Notes, renamed"
     );
     // The block changed since that ref was read: it is refused, not misapplied.
-    let stale = quiet(&lib, &["delete", &format!("Plan{notes}")]);
+    let stale = atonacht(&lib, &["delete", &format!("Plan{notes}")]);
     assert_eq!(stale.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&stale.stderr).contains("no longer the one you read"));
 }
@@ -533,7 +533,7 @@ fn data_table_rows_are_written_in_one_commit() {
     );
     assert_eq!(o.status.code(), Some(1));
     assert_eq!(json(&lib, &["table", "Books"])["total"], 2);
-    let bad = quiet(&lib, &["table", "add", "Books", "--set", "Nope=1"]);
+    let bad = atonacht(&lib, &["table", "add", "Books", "--set", "Nope=1"]);
     assert!(String::from_utf8_lossy(&bad.stderr).contains("no field \"Nope\""));
     ok(&lib, &["table", "delete", "Books", &id]);
     assert_eq!(json(&lib, &["table", "Books"])["total"], 1);
@@ -646,7 +646,7 @@ fn imports_files_but_not_from_scripts() {
     assert!(String::from_utf8_lossy(&o.stderr).starts_with("error[sandbox]"));
 }
 
-/// `quiet path` (#549): the file on disk, and its path from the folder; both name the document back.
+/// `atonacht path` (#549): the file on disk, and its path from the folder; both name the document back.
 #[test]
 fn path_prints_the_file_and_takes_it_back() {
     let lib = library(&[("Plan", PLAN)]);
@@ -729,7 +729,7 @@ fn serves_mcp() {
     use std::io::Write;
     let lib = library(&[("Plan", PLAN)]);
     let mut child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-        .env("QUIET_NO_TELEMETRY", "1")
+        .env("ATONACHT_NO_TELEMETRY", "1")
         .args(["mcp", "--library"])
         .arg(&lib)
         .stdin(std::process::Stdio::piped())
@@ -801,7 +801,7 @@ fn wiki_links_become_mentions_that_follow_moves() {
     ok(&lib, &["mkdir", "Old"]);
     ok(&lib, &["mv", "Plan", "Old"]);
     assert!(ok(&lib, &["read", "Notes"]).contains("See [[Old/Plan]]"));
-    let missing = quiet(&lib, &["insert", "Notes", "--md", "[[Nowhere]]"]);
+    let missing = atonacht(&lib, &["insert", "Notes", "--md", "[[Nowhere]]"]);
     assert_eq!(missing.status.code(), Some(3));
     assert!(String::from_utf8_lossy(&missing.stderr).contains("[[Nowhere]]: no such document"));
     ok(
@@ -994,8 +994,8 @@ fn the_guide_is_the_skills_reference() {
         repo.replace("\r\n", "\n")
     );
     assert!(
-        !quiet(&lib, &["skill", "install"]).stdout.is_empty(),
-        "quiet skill is the guide too; nothing installs"
+        !atonacht(&lib, &["skill", "install"]).stdout.is_empty(),
+        "atonacht skill is the guide too; nothing installs"
     );
     let skill = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../../skills/atonacht/SKILL.md"),
@@ -1020,7 +1020,7 @@ fn two_folders(
 
 /// Top-level folders named and filled as given, in that order, their `folders.json`, and the folder holding them.
 fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf, TestDir) {
-    let base = TestDir::new("quiet-cli-folders");
+    let base = TestDir::new("atonacht-cli-folders");
     let mut dirs = vec![];
     for (name, docs) in list {
         let dir = base.join(name);
@@ -1049,10 +1049,10 @@ fn top_folders(list: &[(&str, &[(&str, &str)])]) -> (Vec<PathBuf>, PathBuf, Test
     (dirs, file, base)
 }
 
-/// `quiet` on the top-level folders in `file`, as it runs beside the app (no --library).
+/// `atonacht` on the top-level folders in `file`, as it runs beside the app (no --library).
 fn folders_run(file: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-        .env("QUIET_NO_TELEMETRY", "1")
+        .env("ATONACHT_NO_TELEMETRY", "1")
         .env_remove("ATONACHT_HOME")
         .env("ATONACHT_FOLDERS", file)
         .args(args)
@@ -1064,7 +1064,7 @@ fn folders_ok(file: &Path, args: &[&str]) -> String {
     let o = folders_run(file, args);
     assert!(
         o.status.success(),
-        "quiet {args:?} failed: {}",
+        "atonacht {args:?} failed: {}",
         String::from_utf8_lossy(&o.stderr)
     );
     String::from_utf8(o.stdout).unwrap()
@@ -1193,7 +1193,7 @@ fn paths_start_at_the_top_folders() {
 
 #[test]
 fn two_folders_of_one_name_are_told_apart_by_key() {
-    let base = TestDir::new("quiet-cli-twins");
+    let base = TestDir::new("atonacht-cli-twins");
     let (a, b) = (base.join("one/笔记"), base.join("two/笔记"));
     for (dir, title) in [(&a, "甲"), (&b, "乙")] {
         let mut store = Store::open_at(dir.clone()).unwrap();
@@ -1442,7 +1442,7 @@ fn wiki_links_look_in_their_own_folder_first() {
     );
 }
 
-/// `quiet folders`: the sidebar's list in `folders.json`, written by the same code as the app's
+/// `atonacht folders`: the sidebar's list in `folders.json`, written by the same code as the app's
 /// 添加文件夹 / 从侧栏移除, with its checks.
 #[test]
 fn folders_add_list_and_remove() {
@@ -1536,7 +1536,7 @@ fn folders_add_list_and_remove() {
     );
 }
 
-/// `quiet open`: the link handed to the system names the document, its block (pinned), a
+/// `atonacht open`: the link handed to the system names the document, its block (pinned), a
 /// folder or the trash; `new --open` opens what it made.
 #[test]
 fn open_hands_over_a_link() {
@@ -1544,7 +1544,7 @@ fn open_hands_over_a_link() {
     let caught = file.with_file_name("links.txt");
     let run = |args: &[&str]| {
         Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-            .env("QUIET_NO_TELEMETRY", "1")
+            .env("ATONACHT_NO_TELEMETRY", "1")
             .env_remove("ATONACHT_HOME")
             .env("ATONACHT_FOLDERS", &file)
             .env("ATONACHT_OPEN_LOG", &caught)
@@ -1622,7 +1622,7 @@ fn open_hands_over_a_link() {
 #[test]
 fn load_is_the_operation_and_open_its_old_name() {
     let lib = library(&[("Plan", PLAN)]);
-    let run = |args: &[&str]| quiet(&lib, args);
+    let run = |args: &[&str]| atonacht(&lib, args);
     let loaded = run(&["--json", "call", "load", r#"{"doc": "Plan"}"#]);
     assert!(
         loaded.status.success() && loaded.stderr.is_empty(),
@@ -1690,9 +1690,9 @@ fn pins_and_duplicates() {
     assert!(entry(&lib, "Copy 2").is_object());
 }
 
-/// `quiet guide import` (设置 › 关于 › 导入最新的开始指南): a dry run writes nothing; then the
+/// `atonacht guide import` (设置 › 关于 › 导入最新的开始指南): a dry run writes nothing; then the
 /// guide in each language as a folder of its own, beside what is there, numbered the second
-/// time; its links all reach a page inside (`quiet check`); `quiet guide` still prints the guide.
+/// time; its links all reach a page inside (`atonacht check`); `atonacht guide` still prints the guide.
 #[test]
 fn guide_import_makes_a_folder_of_its_own() {
     let lib = library(&[("Plan", PLAN)]);
@@ -1714,12 +1714,12 @@ fn guide_import_makes_a_folder_of_its_own() {
     let check = json(&lib, &["check"]);
     assert_eq!(check["issues"].as_array().map_or(0, Vec::len), 0, "{check}");
     assert!(
-        !quiet(&lib, &["guide", "import", "--lang", "fr"])
+        !atonacht(&lib, &["guide", "import", "--lang", "fr"])
             .status
             .success()
     );
     assert!(
-        !quiet(&lib, &["guide", "import", "--in", "Atonacht Guide"])
+        !atonacht(&lib, &["guide", "import", "--in", "Atonacht Guide"])
             .status
             .success()
     );
@@ -1727,7 +1727,7 @@ fn guide_import_makes_a_folder_of_its_own() {
     let _ = std::fs::remove_dir_all(&lib);
 }
 
-/// `quiet props` reads and writes 属性 as the panel under the title does:
+/// `atonacht props` reads and writes 属性 as the panel under the title does:
 /// only the lines of what changed are rewritten in a Markdown file.
 #[test]
 fn an_agents_round_is_a_commit_it_can_revert() {
@@ -1735,11 +1735,11 @@ fn an_agents_round_is_a_commit_it_can_revert() {
     // The library's own settings (ATONACHT_HOME): never this computer's.
     let run = |args: &[&str], env: &[(&str, &str)]| {
         let mut c = std::process::Command::new(env!("CARGO_BIN_EXE_atonacht-cli"));
-        c.env("QUIET_NO_TELEMETRY", "1")
+        c.env("ATONACHT_NO_TELEMETRY", "1")
             .env("ATONACHT_HOME", &lib)
             .env_remove("CLAUDECODE")
             .env_remove("CLAUDE_CODE_ENTRYPOINT")
-            .env_remove("QUIET_ACTOR")
+            .env_remove("ATONACHT_ACTOR")
             .env_remove("CODEX_SANDBOX")
             .env_remove("CODEX_HOME");
         for (k, v) in env {
@@ -1791,7 +1791,7 @@ fn an_agents_round_is_a_commit_it_can_revert() {
     // A new document is recorded too, and a file changed again since a commit is left for the user.
     let made = run(
         &["new", "Ideas", "--md", "first idea"],
-        &[("QUIET_ACTOR", "Gemini CLI")],
+        &[("ATONACHT_ACTOR", "Gemini CLI")],
     );
     assert!(made.contains("recorded in Git"), "{made}");
     let log = js(&["log", "--limit", "1"]);
@@ -1822,7 +1822,7 @@ fn window_needs_atonacht_running_and_reads_its_arguments() {
     let home = library(&[]);
     let run = |args: &[&str]| {
         let o = Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-            .env("QUIET_NO_TELEMETRY", "1")
+            .env("ATONACHT_NO_TELEMETRY", "1")
             .env("ATONACHT_HOME", &home)
             .arg("window")
             .args(args)
@@ -1892,7 +1892,7 @@ fn window_needs_atonacht_running_and_reads_its_arguments() {
 fn locked_items_refuse_writes_until_unlocked() {
     let lib = library(&[("Plan", PLAN), ("Notes", PLAN)]);
     let refused = |lib: &Path, args: &[&str]| {
-        let o = quiet(lib, args);
+        let o = atonacht(lib, args);
         let err = String::from_utf8_lossy(&o.stderr).to_string();
         assert!(
             !o.status.success() && err.contains("error[locked]"),
@@ -1944,7 +1944,7 @@ fn locked_items_refuse_writes_until_unlocked() {
 #[test]
 fn options_given_for_nothing_are_named() {
     let lib = library(&[("Plan", "# Goals\nShip it.")]);
-    let o = quiet(&lib, &["ls", "--to", "x"]);
+    let o = atonacht(&lib, &["ls", "--to", "x"]);
     assert!(o.status.success());
     assert!(
         String::from_utf8_lossy(&o.stderr)
@@ -1952,13 +1952,13 @@ fn options_given_for_nothing_are_named() {
         "{}",
         String::from_utf8_lossy(&o.stderr)
     );
-    let o = quiet(&lib, &["read", "Plan", "--depht", "2", "--seciton=x"]);
+    let o = atonacht(&lib, &["read", "Plan", "--depht", "2", "--seciton=x"]);
     assert!(
         String::from_utf8_lossy(&o.stderr).contains("--depht, --seciton were ignored"),
         "{}",
         String::from_utf8_lossy(&o.stderr)
     );
-    let o = quiet(&lib, &["find", "Ship", "--limit", "3"]);
+    let o = atonacht(&lib, &["find", "Ship", "--limit", "3"]);
     assert!(
         !String::from_utf8_lossy(&o.stderr).contains("ignored"),
         "{}",
@@ -1966,9 +1966,9 @@ fn options_given_for_nothing_are_named() {
     );
 }
 
-/// What fails in `quiet`'s error form: its code and the hint.
+/// What fails in `atonacht`'s error form: its code and the hint.
 fn failure(lib: &Path, args: &[&str]) -> (Option<i32>, String) {
-    let o = quiet(lib, args);
+    let o = atonacht(lib, args);
     assert!(
         o.stdout.is_empty() || !String::from_utf8_lossy(&o.stdout).contains("saved"),
         "{args:?} wrote: {}",
@@ -1984,7 +1984,7 @@ fn failure(lib: &Path, args: &[&str]) -> (Option<i32>, String) {
 fn writes_that_change_nothing_fail() {
     let lib = library(&[(
         "Plan",
-        "# Goals\nShip **the CLI** with [docs](https://quiet.md) and `atonacht-cli run`.\n\n## Tasks\n- [x] parse arguments\n\n## Tasks\n- [ ] measure",
+        "# Goals\nShip **the CLI** with [docs](https://atonacht.md) and `atonacht-cli run`.\n\n## Tasks\n- [x] parse arguments\n\n## Tasks\n- [ ] measure",
     )]);
     let rev = json(&lib, &["outline", "Plan"])["rev"]
         .as_str()
@@ -2043,7 +2043,7 @@ fn writes_that_change_nothing_fail() {
 fn replace_text_matches_text_as_it_reads() {
     let lib = library(&[(
         "Plan",
-        "Ship **the CLI** with [docs](https://quiet.md) and `atonacht-cli run`.",
+        "Ship **the CLI** with [docs](https://atonacht.md) and `atonacht-cli run`.",
     )]);
     // styled text matches as plain text, and keeps its style
     assert_eq!(
@@ -2057,22 +2057,22 @@ fn replace_text_matches_text_as_it_reads() {
     assert_eq!(
         json(
             &lib,
-            &["replace-text", "Plan", "atonacht-cli run", "quiet call"]
+            &["replace-text", "Plan", "atonacht-cli run", "atonacht call"]
         )["replaced"],
         1
     );
     assert_eq!(
         ok(&lib, &["read", "Plan"]).trim(),
-        "Ship **the tool** with [guides](https://quiet.md) and `quiet call`."
+        "Ship **the tool** with [guides](https://atonacht.md) and `atonacht call`."
     );
     // Markdown marks in FIND: matched as the text, with a note on stderr
-    let o = quiet(&lib, &["replace-text", "Plan", "**the tool**", "the app"]);
+    let o = atonacht(&lib, &["replace-text", "Plan", "**the tool**", "the app"]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(String::from_utf8_lossy(&o.stderr).contains("Markdown marks ignored"));
     assert!(String::from_utf8_lossy(&o.stdout).contains("rev "));
     assert_eq!(
         ok(&lib, &["read", "Plan"]).trim(),
-        "Ship **the app** with [guides](https://quiet.md) and `quiet call`."
+        "Ship **the app** with [guides](https://atonacht.md) and `atonacht call`."
     );
     let j = json(&lib, &["replace-text", "Plan", "_guides_", "notes"]);
     assert!(
@@ -2165,7 +2165,7 @@ fn paths_as_ls_prints_them() {
         "{paths}"
     );
     for p in &lines {
-        assert!(quiet(&lib, &["info", p]).status.success(), "{p}");
+        assert!(atonacht(&lib, &["info", p]).status.success(), "{p}");
     }
     let j = json(&lib, &["ls", "审核"]);
     assert!(

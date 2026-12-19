@@ -23,7 +23,7 @@ from PIL import Image, ImageChops
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-toast-stack-")
+work = scratch_dir("atonacht-toast-stack-")
 W, H = 1400, 900
 PAGE = "click 31 318\nwait 500\n"          # 提示 in the panel's list
 LOOK = {"light": "click 1237 26\nwait 300\n", "dark": "click 1283 26\nwait 300\n"}
@@ -89,8 +89,8 @@ def case(look):
 
 def case_reading():
     lib = work / "reading-src"
-    (lib / ".quiet").mkdir(parents=True)
-    (lib / ".quiet" / "preferences.json").write_text(json.dumps({"appearance": "light", "english": False, "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False}))
+    (lib / ".atonacht").mkdir(parents=True)
+    (lib / ".atonacht" / "preferences.json").write_text(json.dumps({"appearance": "light", "english": False, "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False}))
     (lib / "Page.xml").write_text("<title>Page</title>\n<p>one</p>\n<p>two</p>\n")
     # 阅读模式 from the "…" menu; four keys typed; the front toast's 开始编辑 (its right end)
     steps = PARK + "row Page\nwait 800\nshot base\n" + f"click {W - 25} 24\nwait 400\nrow 阅读模式\nwait 400\nkey escape\nwait 300\n"

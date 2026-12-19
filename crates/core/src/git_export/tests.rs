@@ -98,7 +98,7 @@ fn a_history_becomes_git_commits_and_a_working_tree() {
         "c2",
         &[("周报.md", Some("一\n二")), ("资料/图.txt", Some("x"))],
     );
-    let dir = crate::vfs::TestDir::new("quiet-export");
+    let dir = crate::vfs::TestDir::new("atonacht-export");
     let o = export(&f, &dir, &Options::default()).unwrap();
     assert_eq!(o.added, 2);
     assert_eq!(
@@ -153,7 +153,7 @@ fn a_history_becomes_git_commits_and_a_working_tree() {
 fn a_later_export_appends_and_leaves_local_changes() {
     let f = Fake::default();
     f.add("c1", &[("a.md", Some("1")), ("b.md", Some("1"))]);
-    let dir = crate::vfs::TestDir::new("quiet-export");
+    let dir = crate::vfs::TestDir::new("atonacht-export");
     export(&f, &dir, &Options::default()).unwrap();
     std::fs::write(dir.join("b.md"), "mine").unwrap();
     f.add("c2", &[("a.md", Some("2")), ("b.md", Some("2"))]);
@@ -172,7 +172,7 @@ fn two_exports_of_one_history_make_the_same_commits() {
     f.add("c1", &[("a.md", Some("1"))]);
     f.add("c2", &[("a.md", Some("2")), ("gone.png", None)]);
     f.add("c3", &[("a.md", Some("3"))]);
-    let base = crate::vfs::TestDir::new("quiet-export");
+    let base = crate::vfs::TestDir::new("atonacht-export");
     let bare = Options {
         checkout: false,
         ..Options::default()
@@ -199,7 +199,7 @@ fn big_files_can_stay_out() {
         "c1",
         &[("a.md", Some("small")), ("big.bin", Some("0123456789"))],
     );
-    let dir = crate::vfs::TestDir::new("quiet-export");
+    let dir = crate::vfs::TestDir::new("atonacht-export");
     let o = export(
         &f,
         &dir,

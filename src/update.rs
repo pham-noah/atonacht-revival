@@ -1,5 +1,5 @@
 //! 自动更新. A copy installed from a release package reads
-//! `https://download.quiet.md/latest/update-<platform>.json` (written last by
+//! `https://download.atonacht.md/latest/update-<platform>.json` (written last by
 //! scripts/publish-downloads.sh) 10s after launch, then hourly while one of its
 //! windows is in front and every 6h while none is, when a window comes forward
 //! an hour after the last look, and after the computer wakes, while
@@ -17,13 +17,13 @@
 //! Staging (`updates/<version>/`): the verified package and its manifest stay
 //! across launches, so a later launch shows the pill at once, even offline,
 //! and nothing downloads twice; a launch removes versions it no longer needs.
-//! A failed download stays quiet and is tried again later ([`backoff`]); a
+//! A failed download stays atonacht and is tried again later ([`backoff`]); a
 //! package that fails verification is deleted. The automatic check skips a
 //! metered or offline connection (`network`). With 自动检查更新 off, 检查更新…
 //! does the same once: download quietly, then the pill.
 //!
 //! The manifest itself is not signed, so what it may say is narrowed (#41): the
-//! package must come from download.quiet.md over HTTPS (redirects included), and
+//! package must come from download.atonacht.md over HTTPS (redirects included), and
 //! its signature's trusted comment must name that package, version and all.
 //!
 //! 强制更新 (docs/UPDATES.md): `latest/policy.json`, signed with the same key,
@@ -113,8 +113,8 @@ fn set(state: State, cx: &mut App) {
     cx.refresh_windows();
 }
 
-/// How often the automatic check runs: hourly while a window of Quiet's is in front (some leave it
-/// there for days), every 6h while Quiet is in the background. Read each time it looks, so coming
+/// How often the automatic check runs: hourly while a window of Atonacht's is in front (some leave it
+/// there for days), every 6h while Atonacht is in the background. Read each time it looks, so coming
 /// forward never waits on the background's interval.
 const EVERY: Duration = Duration::from_secs(3600);
 const EVERY_BEHIND: Duration = Duration::from_secs(6 * 3600);
@@ -233,8 +233,8 @@ fn toast_due(offered: &str, version: &str, forced: bool) -> bool {
     offered != version && !forced
 }
 
-/// One of Quiet's windows is the one in front. Not `cx.active_window()` on Windows: that is the
-/// thread's active window (`GetActiveWindow`), still ours with Quiet minimized or behind another
+/// One of Atonacht's windows is the one in front. Not `cx.active_window()` on Windows: that is the
+/// thread's active window (`GetActiveWindow`), still ours with Atonacht minimized or behind another
 /// app, and the window's own active flag can stay set when the system never moved it (tried on
 /// windows-pc, 2026-12-10): there the system's foreground window, if it is this process's.
 fn in_front(cx: &mut App) -> bool {
@@ -527,7 +527,7 @@ fn offer(m: &Manifest, cx: &mut App) {
         .active_window()
         .or_else(|| cx.windows().first().copied())
         .and_then(|w| w.downcast::<crate::app::Workspace>());
-    // Every window closed, Quiet in the tray: a notice from there, and its menu offers 重启以更新.
+    // Every window closed, Atonacht in the tray: a notice from there, and its menu offers 重启以更新.
     if w.is_none() && !crate::tray::keeps_running() {
         return;
     }
@@ -624,9 +624,9 @@ fn release_manifest(version: &str) -> Result<Manifest, String> {
     Ok(m)
 }
 
-/// 回滚到此版本, once confirmed: `version`'s package from download.quiet.md, checked as an
+/// 回滚到此版本, once confirmed: `version`'s package from download.atonacht.md, checked as an
 /// update is (size, signature under its own name, on macOS the team), then installed as one
-/// (the bundle swapped, the installer run, the AppImage replaced) and Quiet restarted. 自动检查更新
+/// (the bundle swapped, the installer run, the AppImage replaced) and Atonacht restarted. 自动检查更新
 /// goes off first, so the older copy does not update itself straight back (it reads the same
 /// switch); 关于 turns it on again. A failure says why on the page and changes nothing.
 pub fn rollback(version: String, cx: &mut App) {
@@ -879,7 +879,7 @@ fn policy_comment(policy: &str) -> String {
     use sha2::Digest;
     let hash = sha2::Sha256::digest(policy.as_bytes());
     format!(
-        "quiet-md-policy sha256:{}",
+        "atonacht-md-policy sha256:{}",
         hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
     )
 }
@@ -1315,7 +1315,7 @@ fn updates_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         base.join("com.phamnoah.atonacht").join("updates")
     } else {
-        base.join("quiet.md").join("updates")
+        base.join("atonacht.md").join("updates")
     }
 }
 
@@ -1382,8 +1382,8 @@ fn stage(m: &Manifest, download: bool) -> Result<PathBuf, String> {
                 .arg(&file)
                 .arg(&unpacked))
             .map_err(|e| failed(&e))?;
-            // Quiet.app from 0.2.1 on; the zip keeps the old quiet.md.app so 0.2.0 and earlier still update.
-            let app = ["Atonacht.app", "Quiet.app", "quiet.md.app"]
+            // Atonacht.app from 0.2.1 on; the zip keeps the old atonacht.md.app so 0.2.0 and earlier still update.
+            let app = ["Atonacht.app", "Atonacht.app", "atonacht.md.app"]
                 .map(|n| unpacked.join(n))
                 .into_iter()
                 .find(|a| a.is_dir())
@@ -1475,7 +1475,7 @@ fn unpack_setup(setup: &Path, dir: &Path, version: &str) {
     warm(&files.join("atonacht.exe"));
 }
 
-/// Runs the unpacked program once (`quiet --version`), now, in the background: the first run of
+/// Runs the unpacked program once (`atonacht --version`), now, in the background: the first run of
 /// a program new to this computer waits for the system to look it over (macOS: XProtect, the
 /// notarization ticket, 0.4–0.65 s on an M5 Pro, longer on a slow connection; Windows: Defender,
 /// 0.1 s on windows-pc), and what it found stays with the file through the move into place,
@@ -2066,7 +2066,7 @@ fn developer_id(app: &Path) -> bool {
 
 /// Waits for `pid` to exit, swaps the bundles (putting the old one back if the
 /// new one cannot move in) and opens whichever is in place. The new bundle goes
-/// in at `dest`: the running one's path, or Quiet.app beside an old quiet.md.app
+/// in at `dest`: the running one's path, or Atonacht.app beside an old atonacht.md.app
 /// (the app's name before 0.2.1). `open` starts apps without the caller's
 /// environment, so a copy run with its own library (`ATONACHT_HOME`) or update
 /// folder gets them back through `--env` ([`relaunch_args`]). The wait is a read of
@@ -2081,8 +2081,8 @@ if mv "$app" "$old"; then
 else dest=$app; fi
 /usr/bin/open -n "$@" "$dest""#;
 
-/// After the rename to Quiet.app (0.2.1), for a copy running as Quiet.app: links to
-/// the `quiet` tool in a quiet.md.app beside it (Settings › Agent's, Homebrew's,
+/// After the rename to Atonacht.app (0.2.1), for a copy running as Atonacht.app: links to
+/// the `atonacht` tool in a atonacht.md.app beside it (Settings › Agent's, Homebrew's,
 /// one made by hand) point here again, and that old copy, left beside a new
 /// download, goes to the Trash unless it is running. Only a bundle of this app.
 #[cfg(target_os = "macos")]
@@ -2093,19 +2093,19 @@ fn tidy_renamed() {
     if renamed(&me) != me
         || me
             .file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("quiet.md.app"))
+            .is_some_and(|n| n.eq_ignore_ascii_case("atonacht.md.app"))
     {
         return;
     }
-    let old = me.with_file_name("quiet.md.app");
+    let old = me.with_file_name("atonacht.md.app");
     let (old_cli, cli) = (
-        old.join("Contents/MacOS/quiet"),
-        me.join("Contents/MacOS/quiet"),
+        old.join("Contents/MacOS/atonacht"),
+        me.join("Contents/MacOS/atonacht"),
     );
     let links = [
-        dirs::home_dir().map(|h| h.join(".local/bin/quiet")),
-        Some("/usr/local/bin/quiet".into()),
-        Some("/opt/homebrew/bin/quiet".into()),
+        dirs::home_dir().map(|h| h.join(".local/bin/atonacht")),
+        Some("/usr/local/bin/atonacht".into()),
+        Some("/opt/homebrew/bin/atonacht".into()),
     ];
     for link in links.into_iter().flatten() {
         if std::fs::read_link(&link).is_ok_and(|t| t == old_cli) && cli.exists() {
@@ -2146,14 +2146,14 @@ fn tidy_renamed() {
     }
 }
 
-/// Where an update of the bundle at `app` goes: Atonacht.app in place of quiet.md.app
+/// Where an update of the bundle at `app` goes: Atonacht.app in place of atonacht.md.app
 /// (renamed with the app) unless an Atonacht.app is there already; else `app`.
 #[cfg(target_os = "macos")]
 fn renamed(app: &Path) -> PathBuf {
     let dest = app.with_file_name("Atonacht.app");
     let old = app
         .file_name()
-        .is_some_and(|n| n.eq_ignore_ascii_case("quiet.md.app"));
+        .is_some_and(|n| n.eq_ignore_ascii_case("atonacht.md.app"));
     if old && std::fs::symlink_metadata(&dest).is_err() {
         dest
     } else {
@@ -2172,7 +2172,7 @@ fn exit_pipe() -> Result<Stdio, String> {
     Ok(read.into())
 }
 
-/// `open`'s arguments for the new version: this copy's own settings (`QUIET_*`: its library,
+/// `open`'s arguments for the new version: this copy's own settings (`ATONACHT_*`: its library,
 /// update folder, cloud home…) through `--env`. A scripted devtools copy also passes its `FDL_*` and `HOME`
 /// and opens it in the background (`-g`, no focus taken), its output to `FDL_RELAUNCH_LOG`.
 #[cfg(target_os = "macos")]
@@ -2180,7 +2180,7 @@ fn relaunch_args() -> Vec<String> {
     let scripted = cfg!(feature = "devtools") && crate::devtools::scripted();
     let mut args: Vec<String> = std::env::vars()
         .filter(|(k, _)| {
-            (k.starts_with("ATONACHT_") || k.starts_with("QUIET_"))
+            (k.starts_with("ATONACHT_") || k.starts_with("ATONACHT_"))
                 || scripted && (k.starts_with("FDL_") || k == "HOME")
         })
         .flat_map(|(k, v)| ["--env".to_string(), format!("{k}={v}")])
@@ -2209,7 +2209,10 @@ fn start_installer(new: &Path) -> Result<(), String> {
         .into());
     }
     // The folder must take the new bundle (a standard user cannot write to /Applications).
-    let probe = parent.join(format!(".quiet.md-update-{}", fdl_core::vfs::process_id()));
+    let probe = parent.join(format!(
+        ".atonacht.md-update-{}",
+        fdl_core::vfs::process_id()
+    ));
     if let Err(e) = std::fs::create_dir(&probe) {
         // Opened straight from the mounted .dmg (/Volumes/…, a read-only volume).
         if e.kind() == std::io::ErrorKind::ReadOnlyFilesystem {
@@ -2222,7 +2225,10 @@ fn start_installer(new: &Path) -> Result<(), String> {
         ));
     }
     let _ = std::fs::remove_dir(&probe);
-    let old = parent.join(format!(".quiet.md-old-{}.app", fdl_core::vfs::process_id()));
+    let old = parent.join(format!(
+        ".atonacht.md-old-{}.app",
+        fdl_core::vfs::process_id()
+    ));
     let env = relaunch_args();
     Command::new("/bin/sh")
         .arg("-c")
@@ -2282,7 +2288,7 @@ fn start_installer(setup: &Path) -> Result<(), String> {
 /// `.update-old-<pid>` (renaming a running program is allowed, this one included), starts the new
 /// version and brings the uninstaller's entry up to it (version, size, date); the uninstaller's
 /// own record still holds, as the files are the same ones. Only when both installs agree on what
-/// they register (`registration`, packaging/windows/quiet-md.iss) and the new one adds nothing;
+/// they register (`registration`, packaging/windows/atonacht-md.iss) and the new one adds nothing;
 /// anything that fails puts back what moved and runs the installer silently as before
 /// (`/UPDATE=1` starts the app again). `ATONACHT_UPDATE_SWAP=0` always runs it (testing).
 #[cfg(target_os = "windows")]
@@ -2689,21 +2695,25 @@ mod tests {
         assert!(!newer("0.1.15-rc.1", "0.1.15"));
     }
 
-    // A throwaway key (not the release key) and its signature of b"quiet.md"
-    // as quiet-md-0.2.0-macos-arm64.zip; the trusted comment names that
+    // A throwaway key (not the release key) and its signature of b"atonacht.md"
+    // as atonacht-md-0.2.0-macos-arm64.zip; the trusted comment names that
     // package, so validate() only accepts it under that name.
-    const TEST_KEY: &str = "RWTh6tW62t9YuAQn7kot+dQgLqLst7Y75FmIEJTHVhcBtN0WXRpyTuPV";
-    const TEST_SIG: &str = "untrusted comment: signature from minisign secret key\nRUTh6tW62t9YuELfpasf2JJ5CdktflamMcMROwLwYH7Ps6KTTQ/OUvViqT/c+L9PB1Egk9FoQqb94hk+x00y66OvPsdZOwwMww4=\ntrusted comment: quiet-md-0.2.0-macos-arm64.zip\nFuE4L1zQnqL1nA/5xffpEtZyK2ca882Q1joA5X11poZ1xezdAlEMfn/36MJc5C60clQFec4vQf66MoxPi+AZCA==\n";
+    const TEST_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";
+    const TEST_SIG: &str = "untrusted comment: signature from minisign secret key
+RUQKNGIVuJ7pq1IgllAJ+piBXELS9zn93a1L1VugNrgvo1ogzqVu8FfQoO0BWUK/UZSh5WsG3p23RhR5BSDcDWpm7H6RepRNrgU=
+trusted comment: atonacht-md-0.2.0-macos-arm64.zip
+XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqus2QYBg==
+";
 
     fn manifest(version: &str, url: &str, comment: &str) -> Manifest {
         let signature = TEST_SIG.replace(
-            "trusted comment: quiet-md-0.2.0-macos-arm64.zip",
+            "trusted comment: atonacht-md-0.2.0-macos-arm64.zip",
             &format!("trusted comment: {comment}"),
         );
         Manifest {
             version: version.into(),
             url: url.into(),
-            size: 8,
+            size: 11,
             signature,
         }
     }
@@ -2711,11 +2721,11 @@ mod tests {
     #[core::prelude::v1::test]
     fn packages_verify_only_under_their_own_name() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
-        let name = "quiet-md-0.2.0-macos-arm64.zip";
-        assert!(signed(b"quiet.md", TEST_SIG, name, &key));
-        assert!(!signed(b"quiet.mD", TEST_SIG, name, &key));
+        let name = "atonacht-md-0.2.0-macos-arm64.zip";
+        assert!(signed(b"atonacht.md", TEST_SIG, name, &key));
+        assert!(!signed(b"atonacht.mD", TEST_SIG, name, &key));
         assert!(!signed(
-            b"quiet.md",
+            b"atonacht.md",
             TEST_SIG,
             "atonacht-0.9.0-macos-arm64.zip",
             &key
@@ -2723,7 +2733,7 @@ mod tests {
         // Rewriting the trusted comment breaks the signature.
         let renamed = TEST_SIG.replace("0.2.0", "0.9.0");
         assert!(!signed(
-            b"quiet.md",
+            b"atonacht.md",
             &renamed,
             "atonacht-0.9.0-macos-arm64.zip",
             &key
@@ -2736,7 +2746,7 @@ mod tests {
         use std::io::{BufRead, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!(
-            "http://{}/v0.2.0/quiet-md-0.2.0-macos-arm64.zip",
+            "http://{}/v0.2.0/atonacht-md-0.2.0-macos-arm64.zip",
             listener.local_addr().unwrap()
         );
         let seen = std::thread::spawn(move || {
@@ -2772,15 +2782,15 @@ mod tests {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         // The fixture signature's trusted comment names this package; it
         // cannot be re-signed under the fork's asset name.
-        let name = "quiet-md-0.2.0-macos-arm64.zip";
-        let dir = fdl_core::vfs::TestDir::new("quiet-update-test");
+        let name = "atonacht-md-0.2.0-macos-arm64.zip";
+        let dir = fdl_core::vfs::TestDir::new("atonacht-update-test");
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join(format!("{name}.part"));
         // A stale copy first (a cache's), then the real one.
-        let (url, seen) = serve(vec![b"stale package", b"quiet.md"]);
+        let (url, seen) = serve(vec![b"stale package", b"atonacht.md"]);
         let m = manifest("0.2.0", &url, name);
         assert_eq!(download_verified(&m, name, &key, &part), Ok(()));
-        assert_eq!(std::fs::read(&part).unwrap(), b"quiet.md");
+        assert_eq!(std::fs::read(&part).unwrap(), b"atonacht.md");
         let asked = seen.join().unwrap();
         assert!(
             !asked[0].contains("nocache") && !asked[0].to_lowercase().contains("cache-control"),
@@ -2788,7 +2798,7 @@ mod tests {
             asked[0]
         );
         assert!(
-            asked[1].starts_with("GET /v0.2.0/quiet-md-0.2.0-macos-arm64.zip?nocache="),
+            asked[1].starts_with("GET /v0.2.0/atonacht-md-0.2.0-macos-arm64.zip?nocache="),
             "{}",
             asked[1]
         );
@@ -2799,7 +2809,7 @@ mod tests {
             asked[1]
         );
         // Wrong twice (same size, not signed): the error says what to do.
-        let (url, seen) = serve(vec![b"quiet.mD", b"quiet.mD"]);
+        let (url, seen) = serve(vec![b"atonacht.mD", b"atonacht.mD"]);
         let err = download_verified(&manifest("0.2.0", &url, name), name, &key, &part).unwrap_err();
         assert_eq!(seen.join().unwrap().len(), 2);
         assert!(
@@ -2809,14 +2819,14 @@ mod tests {
         assert!(err.ends_with("(signature)"), "{err}");
         assert_eq!(
             std::fs::read(&part).unwrap(),
-            b"quiet.mD",
+            b"atonacht.mD",
             "the second copy stays to look at (the next download clears it)"
         );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     fn temp() -> fdl_core::vfs::TestDir {
-        let dir = fdl_core::vfs::TestDir::new("quiet-update-test");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-update-test");
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -2826,11 +2836,11 @@ mod tests {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         // The fixture signature's trusted comment names this package; it
         // cannot be re-signed under the fork's asset name.
-        let name = "quiet-md-0.2.0-macos-arm64.zip";
+        let name = "atonacht-md-0.2.0-macos-arm64.zip";
         let root = temp();
         let dir = root.join("0.2.0");
         // The first time: downloaded, staged with its manifest, no partial file left.
-        let (url, seen) = serve(vec![b"quiet.md"]);
+        let (url, seen) = serve(vec![b"atonacht.md"]);
         let m = manifest("0.2.0", &url, name);
         assert_eq!(
             stage_package(&m, &dir, name, &key, true),
@@ -2859,12 +2869,12 @@ mod tests {
             Ok(dir.join(name))
         );
         // Tampered with on disk: discarded, manifest and all, rather than installed.
-        std::fs::write(dir.join(name), b"quiet.mD").unwrap();
+        std::fs::write(dir.join(name), b"atonacht.mD").unwrap();
         assert!(stage_package(&m, &dir, name, &key, false).is_err());
         assert!(!dir.join(name).exists() && !dir.join("manifest.json").exists());
         assert_eq!(newest_staged(&root, "0.1.9"), None);
         // Signed by nobody we know, twice: nothing stays, not even the partial file.
-        let (url, seen) = serve(vec![b"quiet.mD", b"quiet.mD"]);
+        let (url, seen) = serve(vec![b"atonacht.mD", b"atonacht.mD"]);
         let err =
             stage_package(&manifest("0.2.0", &url, name), &dir, name, &key, true).unwrap_err();
         assert_eq!(seen.join().unwrap().len(), 2);
@@ -2884,7 +2894,7 @@ mod tests {
         let m = |v: &str| {
             serde_json::to_string(&manifest(
                 v,
-                &format!("https://download.quiet.md/v{v}/atonacht-{v}-macos-arm64.zip"),
+                &format!("https://download.atonacht.md/v{v}/atonacht-{v}-macos-arm64.zip"),
                 "x",
             ))
             .unwrap()
@@ -2894,7 +2904,7 @@ mod tests {
         put("0.3.0/manifest.json", &m("0.3.0"));
         put("0.3.0/atonacht-0.3.0-macos-arm64.zip", "superseded");
         put(
-            "0.3.0/app-41/Quiet.app/Contents/Info.plist",
+            "0.3.0/app-41/Atonacht.app/Contents/Info.plist",
             "a running copy's, about to install",
         );
         put("0.4.0/manifest.json", &m("0.4.0"));
@@ -2908,21 +2918,21 @@ mod tests {
             "left by a crash",
         );
         put(
-            "0.4.0/app-42/Quiet.app/Contents/Info.plist",
+            "0.4.0/app-42/Atonacht.app/Contents/Info.plist",
             "left by a copy that quit",
         );
         // A folder named for another version than its manifest says is not trusted.
         put("0.9.0/manifest.json", &m("0.4.0"));
         // The layout before per-version folders.
         put("atonacht-0.2.0-macos-arm64.zip", "loose");
-        put("app/quiet.md.app/Contents/Info.plist", "loose");
+        put("app/atonacht.md.app/Contents/Info.plist", "loose");
         tidy_in(&root, "0.2.1", |pid| pid == 41);
         let mut left: Vec<String> = walkdir(&root);
         left.sort();
         assert_eq!(
             left,
             [
-                "0.3.0/app-41/Quiet.app/Contents/Info.plist",
+                "0.3.0/app-41/Atonacht.app/Contents/Info.plist",
                 "0.4.0/atonacht-0.4.0-macos-arm64.zip",
                 "0.4.0/atonacht-0.4.0-macos-arm64.zip.part-41",
                 "0.4.0/manifest.json"
@@ -2972,7 +2982,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn going_back_drops_the_later_packages() {
-        let root = fdl_core::vfs::TestDir::new("quiet-drop-newer");
+        let root = fdl_core::vfs::TestDir::new("atonacht-drop-newer");
         for v in ["0.2.4", "0.2.5", "0.2.6", "notes"] {
             std::fs::create_dir_all(root.join(v)).unwrap();
         }
@@ -3006,8 +3016,8 @@ mod tests {
     #[core::prelude::v1::test]
     fn no_cache_queries_join_what_is_there() {
         assert!(
-            uncached("https://download.quiet.md/v1/a.zip")
-                .starts_with("https://download.quiet.md/v1/a.zip?nocache=")
+            uncached("https://download.atonacht.md/v1/a.zip")
+                .starts_with("https://download.atonacht.md/v1/a.zip?nocache=")
         );
         assert!(
             uncached("https://x.example/a.zip?sig=1")
@@ -3047,7 +3057,7 @@ mod tests {
         assert!(validate(&renamed, "macos-arm64", false).is_err());
         let http = manifest(
             "0.2.0",
-            "http://download.quiet.md/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "http://download.atonacht.md/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
             "atonacht-0.2.0-macos-arm64.zip",
         );
         assert!(validate(&http, "macos-arm64", false).is_err());
@@ -3055,8 +3065,8 @@ mod tests {
         // A genuine signature does not make another host acceptable.
         for url in [
             "https://evil.example/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
-            "https://download.quiet.md.evil.example/atonacht-0.2.0-macos-arm64.zip",
-            "https://evil.example/download.quiet.md/atonacht-0.2.0-macos-arm64.zip",
+            "https://download.atonacht.md.evil.example/atonacht-0.2.0-macos-arm64.zip",
+            "https://evil.example/download.atonacht.md/atonacht-0.2.0-macos-arm64.zip",
         ] {
             assert!(
                 validate(
@@ -3091,10 +3101,10 @@ mod tests {
     }
 
     // Another throwaway key and a policy.json it signed (requires 0.2.0, 0.3.0 on Windows).
-    const POLICY_KEY: &str = "RWTvwKTrlEuycFdZ1p3RqVyoclgLtHgZzMmNWy3cmLek9Q9QcUcl87Mg";
+    const POLICY_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";
     const OTHER_KEY: &str = "RWS/jltwgkWSZi1xiI1u1/qE2OJj9UswI7SlTEaGdJnTie28IxU+EsMO";
 
-    const POLICY: &str = r#"{"policy": "{\"message_en\":\"Fixes data loss.\",\"message_zh\":\"修复数据丢失。\",\"min_version\":\"0.2.0\",\"platforms\":{\"windows-x64\":\"0.3.0\"}}", "signature": "untrusted comment: signature from minisign secret key\nRUTvwKTrlEuycKrn7m4egRLvx4YtSR71nd4nWGkK5ywSBXN9dgPfEzUkRndz24uYYKMsQJWEMD5usm7TFtbwL4eWsanE/98rEQo=\ntrusted comment: quiet-md-policy sha256:ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5\n0a/1ujlwXddCwk8fHJcgtW4PBcW542+Cz6N9eLSfoN4azkNX1epq4MywSXwDjZ0qJQqzfSv++1wat454TOpDBA==\n"}"#;
+    const POLICY: &str = r#"{"policy": "{\"message_en\":\"Fixes data loss.\",\"message_zh\":\"修复数据丢失。\",\"min_version\":\"0.2.0\",\"platforms\":{\"windows-x64\":\"0.3.0\"}}", "signature": "untrusted comment: signature from minisign secret key\nRUQKNGIVuJ7pq5NrIH1lUR1RhKN59zV+Sw+wcry8ew/8pe4GDq6EZAhdEaIaF4FqIoSSOJ/n+nmIMfb3RRR+CQrlpO/FGlS8zg4=\ntrusted comment: atonacht-md-policy sha256:ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5\nbTV8FYwzvkFd+bcKNtbhj2Io/0aKw3qsdSEygIgiyHHkIUQ30RPO6ufm6aAzXvDKTZS8gj7uLspnYbQz2Y+9Dw==\n"}"#;
 
     #[core::prelude::v1::test]
     fn policies_verify_only_as_signed() {
@@ -3126,12 +3136,12 @@ mod tests {
         let rehashed = raised.replace(
             "ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5",
             policy_comment(body["policy"].as_str().unwrap())
-                .trim_start_matches("quiet-md-policy sha256:"),
+                .trim_start_matches("atonacht-md-policy sha256:"),
         );
         assert!(verify_policy(rehashed.as_bytes(), &key).is_none());
         // A package's signature (trusted comment: its file name) is no policy, even over the same bytes.
         let package_sig =
-            serde_json::json!({ "policy": "quiet.md", "signature": TEST_SIG }).to_string();
+            serde_json::json!({ "policy": "atonacht.md", "signature": TEST_SIG }).to_string();
         assert!(
             verify_policy(
                 package_sig.as_bytes(),
@@ -3145,9 +3155,9 @@ mod tests {
             .unwrap()
             .to_string();
         assert!(!signed(
-            b"quiet.md",
+            b"atonacht.md",
             &sig,
-            "quiet-md-0.2.0-macos-arm64.zip",
+            "atonacht-md-0.2.0-macos-arm64.zip",
             &key
         ));
         // Not JSON, or a manifest from before policies existed.
@@ -3225,14 +3235,14 @@ mod linux_tests {
     #[core::prelude::v1::test]
     fn appimage_swap_waits_preserves_arguments_and_recovers() {
         for case in ["success", "failed-launch", "concurrent", "missing-stage"] {
-            let root = fdl_core::vfs::TestDir::new("quiet update 中文");
+            let root = fdl_core::vfs::TestDir::new("atonacht update 中文");
             let stage = root.join("stage with spaces");
             std::fs::create_dir_all(&stage).unwrap();
-            let app = root.join("quiet $name.AppImage");
+            let app = root.join("atonacht $name.AppImage");
             let log = root.join("launch.log");
             let script = |name: &str, code: i32| {
                 format!(
-                    "#!/bin/sh\nprintf '%s\\n' '{name}' \"$1\" >> \"$QUIET_UPDATE_TEST_LOG\"\nexit {code}\n"
+                    "#!/bin/sh\nprintf '%s\\n' '{name}' \"$1\" >> \"$ATONACHT_UPDATE_TEST_LOG\"\nexit {code}\n"
                 )
             };
             let write = |path: &Path, text: &str| {
@@ -3262,7 +3272,7 @@ mod linux_tests {
                 .arg(&stage)
                 .arg(identity)
                 .arg(argument)
-                .env("QUIET_UPDATE_TEST_LOG", &log)
+                .env("ATONACHT_UPDATE_TEST_LOG", &log)
                 .stderr(Stdio::null())
                 .spawn()
                 .unwrap();

@@ -75,9 +75,9 @@ fn install_link() -> std::io::Result<PathBuf> {
     Ok(link)
 }
 
-/// Quiet's side panel in Codex or Claude (`quiet mcp --app`, integrations/codex/PANEL.md) runs the web build,
-/// which the `quiet` command fetches on first use (crates/cli/src/panel/web.rs; ~11 MB): when one of their
-/// Quiet plugins is installed, the app's own `quiet` fetches it now, in the background a little after the
+/// Atonacht's side panel in Codex or Claude (`atonacht mcp --app`, integrations/codex/PANEL.md) runs the web build,
+/// which the `atonacht` command fetches on first use (crates/cli/src/panel/web.rs; ~11 MB): when one of their
+/// Atonacht plugins is installed, the app's own `atonacht` fetches it now, in the background a little after the
 /// launch, so the panel opens at once. Nothing when it is here already, or no plugin is installed (the
 /// plugins have no install step that could fetch it).
 fn code(id: &'static str, text: String, cx: &mut Context<Workspace>) -> Div {

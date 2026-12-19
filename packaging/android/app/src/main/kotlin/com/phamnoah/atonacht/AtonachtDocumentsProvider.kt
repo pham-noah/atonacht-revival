@@ -17,16 +17,16 @@ import java.io.File
 import java.io.FileNotFoundException
 
 /**
- * 「Quiet」 in the system's Files app and in every app's document picker (Storage Access
+ * 「Atonacht」 in the system's Files app and in every app's document picker (Storage Access
  * Framework): the top-level folders as they are on disk (LibraryPlace.documents), browsed, opened,
  * edited, copied in and out, renamed, moved and deleted by other apps as files in a folder are.
- * Hidden entries (`.quiet`, where a folder keeps its history and settings) aren't shown. Quiet
+ * Hidden entries (`.atonacht`, where a folder keeps its history and settings) aren't shown. Atonacht
  * notices what another app changed the way it notices any change on disk (src/disk_poll.rs).
  *
  * Document ids are `root` and `root/<path inside it>`; the root supports picking a whole folder
  * (ACTION_OPEN_DOCUMENT_TREE), so an app such as a Markdown editor can keep working in one.
  */
-class QuietDocumentsProvider : DocumentsProvider() {
+class AtonachtDocumentsProvider : DocumentsProvider() {
     private val base: File get() = LibraryPlace.documents(context!!)
 
     private fun fileOf(id: String): File {
@@ -49,7 +49,7 @@ class QuietDocumentsProvider : DocumentsProvider() {
         c.newRow().apply {
             add(Root.COLUMN_ROOT_ID, ROOT)
             add(Root.COLUMN_DOCUMENT_ID, ROOT)
-            add(Root.COLUMN_TITLE, "Quiet")
+            add(Root.COLUMN_TITLE, "Atonacht")
             add(Root.COLUMN_SUMMARY, null)
             add(Root.COLUMN_ICON, R.mipmap.ic_launcher)
             add(Root.COLUMN_FLAGS, Root.FLAG_SUPPORTS_CREATE or Root.FLAG_SUPPORTS_IS_CHILD or Root.FLAG_SUPPORTS_SEARCH or Root.FLAG_LOCAL_ONLY)
@@ -157,7 +157,7 @@ class QuietDocumentsProvider : DocumentsProvider() {
         if (type.startsWith("image/")) flags = flags or Document.FLAG_SUPPORTS_THUMBNAIL
         c.newRow().apply {
             add(Document.COLUMN_DOCUMENT_ID, idOf(f))
-            add(Document.COLUMN_DISPLAY_NAME, if (f == base) "Quiet" else f.name)
+            add(Document.COLUMN_DISPLAY_NAME, if (f == base) "Atonacht" else f.name)
             add(Document.COLUMN_MIME_TYPE, type)
             add(Document.COLUMN_SIZE, if (dir) null else f.length())
             add(Document.COLUMN_LAST_MODIFIED, f.lastModified())
@@ -172,7 +172,7 @@ class QuietDocumentsProvider : DocumentsProvider() {
         private val ROOT_COLUMNS = arrayOf(Root.COLUMN_ROOT_ID, Root.COLUMN_DOCUMENT_ID, Root.COLUMN_TITLE, Root.COLUMN_SUMMARY, Root.COLUMN_ICON, Root.COLUMN_FLAGS, Root.COLUMN_MIME_TYPES, Root.COLUMN_AVAILABLE_BYTES)
         private val DOC_COLUMNS = arrayOf(Document.COLUMN_DOCUMENT_ID, Document.COLUMN_DISPLAY_NAME, Document.COLUMN_MIME_TYPE, Document.COLUMN_SIZE, Document.COLUMN_LAST_MODIFIED, Document.COLUMN_FLAGS, Document.COLUMN_ICON)
 
-        /** Not `.quiet` and the like: what a folder keeps for itself. */
+        /** Not `.atonacht` and the like: what a folder keeps for itself. */
         fun shown(f: File) = !f.name.startsWith(".")
 
         fun typeOf(f: File): String = if (f.isDirectory) Document.MIME_TYPE_DIR else when (val ext = f.extension.lowercase()) {

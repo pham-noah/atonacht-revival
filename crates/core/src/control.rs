@@ -1,7 +1,7 @@
-//! The channel `quiet window` drives the running app through. Each running app listens on a
+//! The channel `atonacht window` drives the running app through. Each running app listens on a
 //! socket (a named pipe on Windows) only its user can open, one per process, and leaves a note
 //! of itself beside it (`<pid>.json`); the CLI reads the notes, picks an app and sends it one
-//! request. A request and its answer are one line of JSON each. Not a `quietmd://` link: a
+//! request. A request and its answer are one line of JSON each. Not a `atonachtmd://` link: a
 //! web page can open those, and it must not move or resize anyone's windows.
 //!
 //! Where: a folder of this user's (macOS: the per-user temporary folder; Linux:

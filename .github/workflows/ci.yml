@@ -314,9 +314,9 @@ jobs:
       contents: read
     # The AppImage shipped with a release comes from this job: build Google sign-in's desktop secret in (signin.rs).
     env:
-      QUIET_GOOGLE_DESKTOP_SECRET: ${{ secrets.QUIET_GOOGLE_DESKTOP_SECRET }}
+      ATONACHT_GOOGLE_DESKTOP_SECRET: ${{ secrets.ATONACHT_GOOGLE_DESKTOP_SECRET }}
       # The commit a crash report names (src/crash.rs).
-      QUIET_COMMIT: ${{ github.sha }}
+      ATONACHT_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -412,9 +412,9 @@ jobs:
     timeout-minutes: 60
     # Google sign-in's browser fallback (signin.rs), as the Linux job builds it in.
     env:
-      QUIET_GOOGLE_DESKTOP_SECRET: ${{ secrets.QUIET_GOOGLE_DESKTOP_SECRET }}
+      ATONACHT_GOOGLE_DESKTOP_SECRET: ${{ secrets.ATONACHT_GOOGLE_DESKTOP_SECRET }}
       # The commit a crash report names (src/crash.rs).
-      QUIET_COMMIT: ${{ github.sha }}
+      ATONACHT_COMMIT: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 

@@ -109,7 +109,7 @@ impl BaseState {
         }
         let path = path.to_path_buf();
         let s = cx.new(|cx| {
-            // a version kept under .quiet/history is history: look, don't touch
+            // a version kept under .atonacht/history is history: look, don't touch
             let read_only = path
                 .components()
                 .any(|c| fdl_core::store::is_internal_name(&c.as_os_str().to_string_lossy()))
@@ -1657,7 +1657,7 @@ impl Render for TableView {
             .children(side)
             .children(notes::ask(self, window, cx))
             .children(pages_ask::render(self, window, cx));
-        // In a page, as 飞书 docx embeds a base: one quiet header line (the table's
+        // In a page, as 飞书 docx embeds a base: one atonacht header line (the table's
         // name; its tools only while the pointer is over the table), no frame
         // around the block, and as tall as its rows. Full pane: the whole chrome.
         let root = if self.full {

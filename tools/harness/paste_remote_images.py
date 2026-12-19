@@ -18,7 +18,7 @@ from PIL import Image
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-paste-remote-")
+work = scratch_dir("atonacht-paste-remote-")
 serve = work / "serve"
 serve.mkdir()
 pixels = Image.new("RGBA", (48, 24), (200, 60, 40, 255))

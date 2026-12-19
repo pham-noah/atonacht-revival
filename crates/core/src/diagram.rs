@@ -208,7 +208,7 @@ pub fn draw(source: &str, style: &Style, frame: Frame, measure: Measure) -> Resu
     let parsed = parsed.map_err(failure)?;
     let mut r = parsed.render(&options).map_err(failure)?;
     // Pele turns a flowchart, class diagram or git graph that runs across to run down only
-    // below a 640 pt column; Quiet's column is wider than that, so turn whenever across
+    // below a 640 pt column; Atonacht's column is wider than that, so turn whenever across
     // would shrink its text under 80 %.
     if r.width > 1.25 * frame.width as f64
         && matches!(

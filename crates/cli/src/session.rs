@@ -147,7 +147,7 @@ pub(crate) enum Pending {
         trash_days: Option<u64>,
         history_limit: Option<u32>,
     },
-    /// Settings › 编辑 (and the like): fields of the app's preferences.json, `quiet settings --set`.
+    /// Settings › 编辑 (and the like): fields of the app's preferences.json, `atonacht settings --set`.
     Prefs(Vec<(&'static str, Value)>),
     Version {
         id: String,
@@ -167,7 +167,7 @@ pub(crate) enum Pending {
         outline: Option<bool>,
         info: Option<fdl_core::store::InfoRow>,
     },
-    /// 转换为 Markdown (`markdown`) / 转换为 Quiet 文档.
+    /// 转换为 Markdown (`markdown`) / 转换为 Atonacht 文档.
     #[allow(dead_code)] // no CLI op builds it yet; the write path for it is in place
     Convert {
         id: String,
@@ -1251,7 +1251,7 @@ impl Session {
                     .then_with(|| a.meta.rel.cmp(&b.meta.rel))
             }),
             // As a folder page sorted by 标题 lists them: folders first (文件夹优先, on unless turned
-            // off), then the Finder's order in Quiet's language (拼音 in 简体中文).
+            // off), then the Finder's order in Atonacht's language (拼音 in 简体中文).
             "title" => {
                 let first = self
                     .tops
@@ -3100,7 +3100,7 @@ impl Session {
     }
 }
 
-/// Paths a name at a time, each as Quiet lists names (`fdl_core::natural`): a folder before what
+/// Paths a name at a time, each as Atonacht lists names (`fdl_core::natural`): a folder before what
 /// is in it, `第2章` before `第10章`, 拼音 in 简体中文.
 fn path_cmp(a: &str, b: &str) -> std::cmp::Ordering {
     let (x, y) = (a.trim_end_matches('/'), b.trim_end_matches('/'));

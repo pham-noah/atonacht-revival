@@ -24,14 +24,14 @@ $install = Start-Process -FilePath $Installer -Wait -PassThru -ArgumentList @(
 if ($install.ExitCode -ne 0) { throw "installer exited with $($install.ExitCode); see $Output\install.log" }
 if (!(Test-Path -LiteralPath $exe)) { throw "the installer left no $exe" }
 Write-Output "installed into $place"
-# The quiet command line tool beside the app, its folder on the user's PATH (task addtopath, on by default).
+# The atonacht command line tool beside the app, its folder on the user's PATH (task addtopath, on by default).
 $onPath = { ([Environment]::GetEnvironmentVariable('Path', 'User') -split ';') -contains $place }
 $status = 1
 try {
-    $quiet = Join-Path $place 'atonacht-cli.exe'
-    if (!(Test-Path -LiteralPath $quiet)) { throw "the installer left no $quiet" }
-    $env:QUIET_NO_TELEMETRY = '1'
-    $version = & $quiet version
+    $atonacht = Join-Path $place 'atonacht-cli.exe'
+    if (!(Test-Path -LiteralPath $atonacht)) { throw "the installer left no $atonacht" }
+    $env:ATONACHT_NO_TELEMETRY = '1'
+    $version = & $atonacht version
     if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '^atonacht(?:-cli)? \d') { throw "atonacht-cli.exe version printed: $version" }
     if (!(& $onPath)) { throw "the installer did not add $place to the user's PATH" }
     $run = Start-Process -FilePath $exe -Wait -PassThru -NoNewWindow `

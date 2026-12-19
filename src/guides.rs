@@ -3,21 +3,21 @@ use fdl_core::vfs as fs;
 use fdl_core::vfs::PathExt as _;
 use std::path::Path;
 
-// The bundle is core's (`quiet guide import` brings it too).
+// The bundle is core's (`atonacht guide import` brings it too).
 use fdl_core::guides::files;
 #[cfg(test)]
 use fdl_core::guides::{FILES, zh};
 
 /// Any entry but the lock file means an existing library, even if all
-/// documents were deleted (`.quiet/` keeps its index); a pending directory is
+/// documents were deleted (`.atonacht/` keeps its index); a pending directory is
 /// a first launch to finish. Other hidden files (`.DS_Store`) are not a library.
 pub(crate) fn seeded(root: &Path) -> std::io::Result<bool> {
     if root.join(".guides-pending").fs_exists() {
         return Ok(false);
     }
-    let quiet = root.join(crate::store::INTERNAL);
-    let internal = quiet.fs_is_dir()
-        && fs::read_dir(&quiet)?.any(|e| e.map_or(true, |e| e.file_name() != ".lock"));
+    let atonacht = root.join(crate::store::INTERNAL);
+    let internal = atonacht.fs_is_dir()
+        && fs::read_dir(&atonacht)?.any(|e| e.map_or(true, |e| e.file_name() != ".lock"));
     Ok(internal
         || fs::read_dir(root)?.any(|e| {
             e.map_or(true, |e| {
@@ -28,10 +28,10 @@ pub(crate) fn seeded(root: &Path) -> std::io::Result<bool> {
 }
 
 /// Whether `root` holds the guides as this build seeds them and nothing else: every file
-/// outside `.quiet/` is one of the bundle's (English or Chinese) byte for byte as `seed` writes it
-/// on this system, and `.quiet/trash` holds nothing. A guide deleted doesn't count against it, a
+/// outside `.atonacht/` is one of the bundle's (English or Chinese) byte for byte as `seed` writes it
+/// on this system, and `.atonacht/trash` holds nothing. A guide deleted doesn't count against it, a
 /// file added or edited does; so do the app's own caches not (`.assets/thumbs/`, `.DS_Store`).
-/// `.quiet/`'s records are the guides' order and pins, not anything written.
+/// `.atonacht/`'s records are the guides' order and pins, not anything written.
 #[cfg(test)]
 pub(crate) fn pristine(root: &Path) -> bool {
     let mut bundle: std::collections::HashMap<&str, Vec<std::borrow::Cow<'static, [u8]>>> =
@@ -323,13 +323,13 @@ fn seed(root: &Path, chinese: bool) -> anyhow::Result<()> {
     }
     // Copies of the app may share a library: two started together on a new
     // one seed it in turn. Released when `lock` drops.
-    let quiet = root.join(crate::store::INTERNAL);
-    fs::create_dir_all(&quiet)?;
+    let atonacht = root.join(crate::store::INTERNAL);
+    fs::create_dir_all(&atonacht)?;
     let lock = fs::OpenOptions::new()
         .create(true)
         .truncate(false)
         .write(true)
-        .open(quiet.join(".lock"))?;
+        .open(atonacht.join(".lock"))?;
     lock.lock()?;
     if seeded(root)? {
         return Ok(());
@@ -368,7 +368,7 @@ fn seed(root: &Path, chinese: bool) -> anyhow::Result<()> {
     let mut marker: serde_json::Value = serde_json::from_slice(&fs::read(&format)?)?;
     marker["id"] = uuid::Uuid::new_v4().to_string().into();
     fs::write(&format, serde_json::to_vec_pretty(&marker)?)?;
-    // Published top level first, `.quiet/` (the metadata, then the format)
+    // Published top level first, `.atonacht/` (the metadata, then the format)
     // last: an interrupted launch is still pending, never a library missing its notes.
     let mut names: Vec<_> = fs::read_dir(&pending)?
         .collect::<Result<Vec<_>, _>>()?
@@ -385,7 +385,7 @@ fn seed(root: &Path, chinese: bool) -> anyhow::Result<()> {
                 .collect();
             inner.sort_by_key(|n| n == "format.json");
             for n in inner {
-                let dest = quiet.join(&n);
+                let dest = atonacht.join(&n);
                 if !dest.fs_exists() {
                     fs::rename(pending.join(&name).join(&n), dest)?;
                 }
@@ -495,7 +495,7 @@ mod tests {
             fdl_core::vfs::read_to_string(&first).unwrap(),
             "<title>mine</title>"
         );
-        // Every note and folder deleted: `.quiet/` still says it is a library.
+        // Every note and folder deleted: `.atonacht/` still says it is a library.
         for e in fdl_core::vfs::read_dir(&root).unwrap() {
             let p = e.unwrap().path();
             if p.file_name().unwrap().to_string_lossy().starts_with('.') {
@@ -558,10 +558,10 @@ mod tests {
     fn seeded_library_opens(chinese: bool) {
         let root = fdl_core::vfs::TestDir::new("qmd-guides-open");
         super::seed(&root, chinese).unwrap();
-        let quiet = root.join(crate::store::INTERNAL);
+        let atonacht = root.join(crate::store::INTERNAL);
         let me = crate::store::device().id;
         assert_eq!(
-            fdl_core::vfs::read_dir(quiet.join("meta"))
+            fdl_core::vfs::read_dir(atonacht.join("meta"))
                 .unwrap()
                 .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
                 .collect::<Vec<_>>(),
@@ -569,15 +569,15 @@ mod tests {
         );
         let shared = || {
             (
-                tree(&quiet.join("meta")),
-                fdl_core::vfs::read(quiet.join("format.json")).unwrap(),
+                tree(&atonacht.join("meta")),
+                fdl_core::vfs::read(atonacht.join("format.json")).unwrap(),
             )
         };
         let before = shared();
         let mut store = crate::store::Store::open_at(root.to_path_buf()).unwrap();
         let list = store.list();
         assert!(store.warnings.is_empty(), "{:?}", store.warnings);
-        // This computer's caches (`.quiet/local/`) aside.
+        // This computer's caches (`.atonacht/local/`) aside.
         assert!(
             shared() == before,
             "opening the seeded library rewrote its metadata"

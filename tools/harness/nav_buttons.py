@@ -20,7 +20,7 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-nav-buttons-")
+work = scratch_dir("atonacht-nav-buttons-")
 W, H = 1200, 850
 
 A, B, C = ("aaaaaaaa-0000-0000-0000-000000000001",

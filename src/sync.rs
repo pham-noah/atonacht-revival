@@ -2,7 +2,7 @@
 //! `fdl_core::remote` pulls, merges here and pushes one commit ([`sync_design`], docs/design/sync.md).
 //!
 //! What a folder remembers of its sync — the remote, the branch, the last commit reached, the
-//! blob id of every file — is this computer's, kept in `<folder>/.quiet/sync/` (`.quiet` is
+//! blob id of every file — is this computer's, kept in `<folder>/.atonacht/sync/` (`.atonacht` is
 //! never uploaded but its shared parts). The sign-in is not: a token belongs to this app, not to
 //! the folder, so it stays in the app's settings and never travels with the notes.
 //!
@@ -320,7 +320,7 @@ impl Config {
 
 /// One sync of `root` with the remote in `cfg`, over the system curl (the same path the app's
 /// downloads take, so the proxy settings apply). `done` gets the outcome; `on_file` progress.
-/// A rejected sign-in (token expired or revoked) gets one quiet retry through the refresh
+/// A rejected sign-in (token expired or revoked) gets one atonacht retry through the refresh
 /// token when this computer has one: the person signed in once and never has to again.
 pub fn run(root: &Path, cfg: &Config) -> std::result::Result<Outcome, Error> {
     let first = run_once(root, cfg);
@@ -854,12 +854,12 @@ impl Workspace {
                         path: p.clone(),
                         way: Way::Merged,
                     }))
-                    // The app's own bookkeeping under `.quiet/` is not a note anyone wants listed.
+                    // The app's own bookkeeping under `.atonacht/` is not a note anyone wants listed.
                     .filter(|c| {
                         !c.path.starts_with(".atonacht/")
-                            && !c.path.starts_with(".quiet/")
+                            && !c.path.starts_with(".atonacht/")
                             && !c.path.contains("/.atonacht/")
-                            && !c.path.contains("/.quiet/")
+                            && !c.path.contains("/.atonacht/")
                     })
                     .collect(),
                 Err(_) => Vec::new(),

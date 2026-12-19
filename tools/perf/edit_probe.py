@@ -1,7 +1,7 @@
 """Measure CPU and peak physical footprint during the million-character frame benchmark on macOS.
 
-python3 tools/perf/gen_library.py /tmp/quiet-edit-source
-python3 tools/perf/edit_probe.py target/release/atonacht /tmp/quiet-edit-source
+python3 tools/perf/gen_library.py /tmp/atonacht-edit-source
+python3 tools/perf/edit_probe.py target/release/atonacht /tmp/atonacht-edit-source
 The binary must be built with --release --features devtools. Only a temporary copy is edited.
 """
 import json
@@ -23,7 +23,7 @@ def main():
     if b'devtools: cannot read' not in binary.read_bytes():
         sys.exit('Build the binary with --features devtools.')
     meter = Usage()
-    with tempfile.TemporaryDirectory(prefix='quiet-edit-') as work:
+    with tempfile.TemporaryDirectory(prefix='atonacht-edit-') as work:
         root = Path(work)
         library = root / 'library'
         shutil.copytree(sys.argv[2], library)
@@ -43,7 +43,7 @@ bench 100 wheel 900 500 40
 wait 400
 quit
 ''')
-        env = dict(os.environ, ATONACHT_HOME=str(library), FDL_SCRIPT=str(script), QUIET_NO_TELEMETRY='1')
+        env = dict(os.environ, ATONACHT_HOME=str(library), FDL_SCRIPT=str(script), ATONACHT_NO_TELEMETRY='1')
         env.pop('ATONACHT_FOLDERS', None)
         proc = subprocess.Popen([binary], env=env, cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         samples = []

@@ -1,7 +1,7 @@
 """The pointer over every control (docs/design/DESIGN_SYSTEM.md「指针」): the hand on controls, the
 arrow on rows and on what is disabled, the I-beam on text, a grab on what drags, a resize on edges.
 
-Build with --release --features devtools (and the `quiet` CLI beside it: `cargo build --release
+Build with --release --features devtools (and the `atonacht` CLI beside it: `cargo build --release
 -p atonacht_cli` or `scripts/check.sh` builds it), then run this file. FDL_BIN selects another build.
 Each case draws a screen and maps the pointer the window asks for every 4 points (the `pointers`
 step, GPUI patch 0049 `Window::cursor_style_at`, so nothing has to move the real mouse), then
@@ -24,7 +24,7 @@ from PIL import Image
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-pointers-")
+work = scratch_dir("atonacht-pointers-")
 W, H = 1300, 850
 STEP = 4
 binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "atonacht")
@@ -130,7 +130,7 @@ def gallery():
 
 
 def page():
-    lib = work / "page-lib" / "Quiet Notes"
+    lib = work / "page-lib" / "Atonacht Notes"
     lib.parent.mkdir(exist_ok=True)
     subprocess.run(["cp", "-R", str(here / "lib_clean"), str(lib)], check=True)
     out = run("page", snap("page") + "hoverrow 全部 Block 样式审查\n" + snap("page-row"), lib)
@@ -143,7 +143,7 @@ def table():
     lib = work / "table-lib"
     lib.mkdir(exist_ok=True)
     (lib / "preferences.json").write_text(json.dumps({"appearance": "light", "english": False, "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False}))
-    q = lambda *a: subprocess.run([str(Path(binary).with_name("quiet")), *a], env=dict(os.environ, ATONACHT_HOME=str(lib)), check=True, capture_output=True)
+    q = lambda *a: subprocess.run([str(Path(binary).with_name("atonacht")), *a], env=dict(os.environ, ATONACHT_HOME=str(lib)), check=True, capture_output=True)
     q("new", "书单", "--kind", "table", "--fields", "书名,作者")
     q("table", "field", "add", "书单", "状态", "--type", "single_select", "--options", "想读,在读,读完")
     q("table", "field", "add", "书单", "读完", "--type", "checkbox")

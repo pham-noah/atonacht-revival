@@ -83,7 +83,7 @@ impl Workspace {
         .detach();
     }
 
-    /// #660's 选择其他位置…: the library goes in the folder picked (in a `Quiet Notes` of its own there
+    /// #660's 选择其他位置…: the library goes in the folder picked (in a `Atonacht Notes` of its own there
     /// unless that folder is empty or a library already), gets the guides and is used from now on
     /// (`remember_dir`). Refused there too, the dialog says so again.
     #[cfg(not(target_family = "wasm"))]
@@ -822,7 +822,7 @@ impl Workspace {
     }
 }
 
-/// The sidebar follows `folders.json`: a top-level folder another program (`quiet folders
+/// The sidebar follows `folders.json`: a top-level folder another program (`atonacht folders
 /// add` / `remove`) put on the list or took off it comes into every window or leaves it
 /// within a couple of seconds, as if added or removed here. The list is read off the main
 /// thread; a test run's fixed list (`ATONACHT_HOME`) follows nothing.

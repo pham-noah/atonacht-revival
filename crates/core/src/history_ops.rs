@@ -1,4 +1,4 @@
-//! What `quiet log / show / diff / blame / revert / restore --at` and the 版本历史
+//! What `atonacht log / show / diff / blame / revert / restore --at` and the 版本历史
 //! drawer do with a folder's history (docs/design/history-and-sync.md §4), in one
 //! place: over any [`Past`] (the cloud's history now, the folder's own objects
 //! with §5). The callers parse, print, sync; nothing here prints.
@@ -112,7 +112,7 @@ pub fn first_line(m: &str) -> &str {
     m.lines().find(|l| !l.trim().is_empty()).unwrap_or("")
 }
 
-/// Who made `c`: the writers its `Quiet-By:` lines name, with the device; the device alone otherwise.
+/// Who made `c`: the writers its `Atonacht-By:` lines name, with the device; the device alone otherwise.
 pub fn who(c: &Commit) -> String {
     named(c, |_| true)
 }
@@ -202,7 +202,7 @@ impl Hist {
             problem(
                 "not_found",
                 format!("no change {r:?}"),
-                Some("an id from `quiet log`, @1 for the one before the last, or a time"),
+                Some("an id from `atonacht log`, @1 for the one before the last, or a time"),
             )
         })?;
         self.at(t)
@@ -426,7 +426,7 @@ impl Hist {
                     return Err(problem(
                         "not_found",
                         format!("no change of batch {b:?}"),
-                        Some("`quiet log --json` shows each change's batches"),
+                        Some("`atonacht log --json` shows each change's batches"),
                     ));
                 };
                 let mut files: Vec<String> = hits
@@ -652,7 +652,7 @@ mod tests {
         })
     }
 
-    /// 你的资料's name on a commit (`Quiet-Person:`): it names the device's saves, and stands for 你 beside an agent.
+    /// 你的资料's name on a commit (`Atonacht-Person:`): it names the device's saves, and stands for 你 beside an agent.
     #[test]
     fn a_person_names_their_saves() {
         let c = |m: &str| Commit {
@@ -664,18 +664,18 @@ mod tests {
             message: m.into(),
         };
         assert_eq!(who(&c("m")), "Mac");
-        assert_eq!(who(&c("m\n\nQuiet-Person: 韩梅梅\n")), "韩梅梅 · Mac");
+        assert_eq!(who(&c("m\n\nAtonacht-Person: 韩梅梅\n")), "韩梅梅 · Mac");
         assert_eq!(
             who(&c(
-                "m\n\nQuiet-By: Codex\tr1\ta.md\nQuiet-By: 你\t\ta.md\nQuiet-Person: 韩梅梅\n"
+                "m\n\nAtonacht-By: Codex\tr1\ta.md\nAtonacht-By: 你\t\ta.md\nAtonacht-Person: 韩梅梅\n"
             )),
             "Codex、韩梅梅 · Mac"
         );
-        assert_eq!(crate::writers::person("Quiet-Person:  \n"), None);
+        assert_eq!(crate::writers::person("Atonacht-Person:  \n"), None);
     }
 
     fn folder(files: &[(&str, &str)]) -> crate::vfs::TestDir {
-        let d = crate::vfs::TestDir::new("quiet-hist");
+        let d = crate::vfs::TestDir::new("atonacht-hist");
         for (p, b) in files {
             let f = d.join(p);
             std::fs::create_dir_all(f.parent().unwrap()).unwrap();

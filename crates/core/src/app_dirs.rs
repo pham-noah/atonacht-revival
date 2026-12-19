@@ -12,7 +12,7 @@ pub const MARKER: &str = "portable.txt";
 /// This app's folder name under the OS app-data/cache roots.
 pub const APP_DIR: &str = "atonacht";
 /// The folder name builds before the Atonacht rename used; read once for migration.
-pub const LEGACY_APP_DIR: &str = "quiet-md";
+pub const LEGACY_APP_DIR: &str = "atonacht-md";
 
 /// `base/APP_DIR` if it exists or `base/LEGACY_APP_DIR` does not; else the legacy folder
 /// (so an existing install's data is found before the rename moves it).
@@ -52,13 +52,13 @@ pub fn portable() -> Option<PathBuf> {
     .clone()
 }
 
-/// `ATONACHT_<suffix>` if set, else the legacy `QUIET_MD_<suffix>` / `QUIET_<suffix>`
+/// `ATONACHT_<suffix>` if set, else the legacy `ATONACHT_MD_<suffix>` / `ATONACHT_<suffix>`
 /// (the Atonacht rename's compat fallback for scripts and CI).
 pub fn env_var(suffix: &str) -> Option<String> {
     std::env::var(format!("ATONACHT_{suffix}"))
         .ok()
-        .or_else(|| std::env::var(format!("QUIET_MD_{suffix}")).ok())
-        .or_else(|| std::env::var(format!("QUIET_{suffix}")).ok())
+        .or_else(|| std::env::var(format!("ATONACHT_MD_{suffix}")).ok())
+        .or_else(|| std::env::var(format!("ATONACHT_{suffix}")).ok())
 }
 
 /// `env_var` as an OsString path value.
@@ -69,8 +69,8 @@ pub fn env_var_os(suffix: &str) -> Option<std::ffi::OsString> {
 /// Whether `ATONACHT_<suffix>` (or a legacy spelling) is set at all.
 pub fn env_present(suffix: &str) -> bool {
     std::env::var_os(format!("ATONACHT_{suffix}")).is_some()
-        || std::env::var_os(format!("QUIET_MD_{suffix}")).is_some()
-        || std::env::var_os(format!("QUIET_{suffix}")).is_some()
+        || std::env::var_os(format!("ATONACHT_MD_{suffix}")).is_some()
+        || std::env::var_os(format!("ATONACHT_{suffix}")).is_some()
 }
 
 /// The system's local app data (`dirs::data_local_dir`), or the portable `data`.

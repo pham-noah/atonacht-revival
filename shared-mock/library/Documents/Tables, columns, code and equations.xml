@@ -47,7 +47,7 @@ if __name__ == "__main__":
     print(fetch_weather("London")["temp"], "°C")</code></pre>
 <pre lang="typescript" caption="useDebounce.ts"><code>import { useEffect, useState } from "react";
 
-// Update only after the input has been quiet for delay milliseconds.
+// Update only after the input has been atonacht for delay milliseconds.
 export function useDebounce&lt;T&gt;(value: T, delay = 300): T {
   const [debounced, setDebounced] = useState(value);
   useEffect(() =&gt; {

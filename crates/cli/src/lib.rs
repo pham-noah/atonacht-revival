@@ -95,7 +95,7 @@ const FLAGS: &[&str] = &[
 
 pub fn parse(raw: Vec<String>) -> R<Args> {
     let a = parse_as(raw.clone(), false)?;
-    // `quiet table …`: `--end FIELD` (a view's end date) takes a value, and `--stats` may
+    // `atonacht table …`: `--end FIELD` (a view's end date) takes a value, and `--stats` may
     if a.pos.first().map(String::as_str) == Some("table") {
         parse_as(raw, true)
     } else {
@@ -151,7 +151,7 @@ fn parse_as(raw: Vec<String>, table: bool) -> R<Args> {
             {
                 a.flags.push(n)
             }
-            // `quiet sync login --email` asks for the address; `--email ADDRESS` names it.
+            // `atonacht sync login --email` asks for the address; `--email ADDRESS` names it.
             Some(n) if n == "email" && it.peek().is_none_or(|v| v.starts_with("--")) => {
                 a.flags.push(n)
             }
@@ -219,7 +219,7 @@ impl Args {
     fn nth(&self, i: usize, what: &str) -> R<&str> {
         self.pos.get(i).map(String::as_str).ok_or_else(|| {
             fail("usage", format!("missing {what}"))
-                .hint("`quiet help COMMAND` shows how to call it")
+                .hint("`atonacht help COMMAND` shows how to call it")
         })
     }
 }
@@ -431,7 +431,7 @@ fn csv_arg(a: &Args, input: &mut Input) -> R<Option<String>> {
     }
 }
 
-/// The `quiet table field|view …` and `table new|rename|remove|import` calls.
+/// The `atonacht table field|view …` and `table new|rename|remove|import` calls.
 fn table_calls(sub: &str, a: &mut Args, input: &mut Input, v: &mut Value) -> R<&'static str> {
     let two = |a: &Args, what: &str| -> R<String> { a.nth(1, what).map(str::to_string) };
     // `field add DOC …`: the second word picks the operation
@@ -449,7 +449,7 @@ fn table_calls(sub: &str, a: &mut Args, input: &mut Input, v: &mut Value) -> R<&
             _ => {
                 return Err(fail(
                     "usage",
-                    "quiet table field add|change|rename|duplicate|delete DOC …",
+                    "atonacht table field add|change|rename|duplicate|delete DOC …",
                 ));
             }
         }
@@ -661,7 +661,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
         if need_ref {
             v["need_ref"] = json!(true);
         }
-        // `quiet delete 周报 风险` as `quiet delete 周报#风险`; `--at` wins.
+        // `atonacht delete 周报 风险` as `atonacht delete 周报#风险`; `--at` wins.
         let second = (need_ref || matches!(cmd, "read" | "cat" | "blocks")) && a.pos.len() == 2;
         put(
             v,
@@ -696,7 +696,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
         ("comment", _) => {
             let text = |from: usize, input: &mut Input| -> R<Option<String>> { Ok(match input.value(a, "text")? { Some(t) => Some(t), None => (a.pos.len() > from).then(|| a.pos[from..].join(" ")) }) };
             if let Some(w @ ("reply" | "edit" | "react" | "solve" | "resolve" | "reopen" | "delete" | "rm")) = a.pos.first().map(String::as_str) {
-                let mut v = json!({ "doc": a.nth(1, "a document")?, "split": true, "id": a.nth(2, "a comment id (from `quiet comments DOC`)")? });
+                let mut v = json!({ "doc": a.nth(1, "a document")?, "split": true, "id": a.nth(2, "a comment id (from `atonacht comments DOC`)")? });
                 put(&mut v, "text", text(3, input)?);
                 put(&mut v, "reply", a.get("reply")); put(&mut v, "author", a.get("author")); put(&mut v, "rev", a.get("expect-rev"));
                 let op = match w { "reply" => "comment_reply", "edit" => "comment_edit", "react" => "comment_react", "solve" | "resolve" => "comment_solve", "reopen" => "comment_reopen", _ => "comment_delete" };
@@ -727,26 +727,26 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
             put(&mut v, "rev", a.get("expect-rev"));
             let op = match what.as_str() {
                 "save" => { put(&mut v, "label", a.get("label")); "version_save" }
-                "label" | "name" => { v["version"] = json!(a.nth(2, "a version (from `quiet history DOC`)")?); put(&mut v, "label", a.pos.get(3).cloned().or(a.get("label").map(str::to_string))); "version_label" }
-                "delete" | "rm" => { if a.pos.len() < 3 { return Err(fail("usage", "quiet history delete DOC VERSION…")); } v["versions"] = json!(a.pos[2..]); "version_delete" }
-                _ => { v["version"] = json!(a.nth(2, "a version (from `quiet history DOC`)")?); put(&mut v, "title", a.pos.get(3).cloned()); "version_copy" }
+                "label" | "name" => { v["version"] = json!(a.nth(2, "a version (from `atonacht history DOC`)")?); put(&mut v, "label", a.pos.get(3).cloned().or(a.get("label").map(str::to_string))); "version_label" }
+                "delete" | "rm" => { if a.pos.len() < 3 { return Err(fail("usage", "atonacht history delete DOC VERSION…")); } v["versions"] = json!(a.pos[2..]); "version_delete" }
+                _ => { v["version"] = json!(a.nth(2, "a version (from `atonacht history DOC`)")?); put(&mut v, "title", a.pos.get(3).cloned()); "version_copy" }
             };
             return Ok((vec![(op.to_string(), v)], true));
         }
         ("history", _) => { with_doc(&mut v, false)?; put(&mut v, "version", a.pos.get(1).cloned()); "history" }
-        ("restore", _) => { with_doc(&mut v, false)?; v["version"] = json!(a.nth(1, "a version (from `quiet history DOC`)")?); "restore" }
+        ("restore", _) => { with_doc(&mut v, false)?; v["version"] = json!(a.nth(1, "a version (from `atonacht history DOC`)")?); "restore" }
         ("trash", _) => match a.pos.first().map(String::as_str) {
             None | Some("ls" | "list") => "trash_list",
             // 彻底删除 / 清空回收站: for good, so --force.
             Some(w @ ("purge" | "empty" | "delete")) => {
                 let all = w == "empty" || a.has("all");
-                if !all && a.pos.len() < 2 { return Err(fail("usage", "quiet trash purge NAME… --force | quiet trash empty --force")); }
+                if !all && a.pos.len() < 2 { return Err(fail("usage", "atonacht trash purge NAME… --force | atonacht trash empty --force")); }
                 let flags = |mut v: Value| { if a.has("force") { v["force"] = json!(true); }
                 if a.has("dry-run") { v["dry_run"] = json!(true); } v };
                 let calls = if all { vec![("trash_purge".to_string(), flags(json!({ "all": true })))] } else { a.pos[1..].iter().map(|n| ("trash_purge".to_string(), flags(json!({ "name": n })))).collect() };
                 return Ok((calls, true));
             }
-            Some(x) => return Err(fail("usage", format!("unknown trash command {x:?}")).hint("quiet trash [purge NAME… | empty] — `quiet rm DOC` moves a document there, `quiet untrash NAME` brings it back")),
+            Some(x) => return Err(fail("usage", format!("unknown trash command {x:?}")).hint("atonacht trash [purge NAME… | empty] — `atonacht rm DOC` moves a document there, `atonacht untrash NAME` brings it back")),
         },
         ("settings", _) => {
             put(&mut v, "folder", a.get("in"));
@@ -765,7 +765,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
         }
         ("convert", _) => {
             with_doc(&mut v, false)?;
-            v["to"] = json!(a.get("to").or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "quiet convert DOC --to md|doc"))?);
+            v["to"] = json!(a.get("to").or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "atonacht convert DOC --to md|doc"))?);
             if a.has("force") { v["force"] = json!(true); }
             if a.has("dry-run") { v["dry_run"] = json!(true); }
             "convert"
@@ -773,24 +773,24 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
         ("tidy-spacing" | "spacing", _) => { with_doc(&mut v, false)?; "tidy_spacing" }
         ("replace-text" | "substitute", _) => {
             with_doc(&mut v, false)?;
-            v["find"] = json!(a.get("find").or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "quiet replace-text DOC FIND WITH [--regex]"))?);
+            v["find"] = json!(a.get("find").or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "atonacht replace-text DOC FIND WITH [--regex]"))?);
             v["with"] = json!(a.get("with").or(a.pos.get(2).map(String::as_str)).unwrap_or(""));
             if a.has("regex") { v["regex"] = json!(true); }
             "replace_text"
         }
         ("export", _) => {
             with_doc(&mut v, false)?;
-            v["to"] = json!(a.get("to").or(a.get("o")).or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "quiet export DOC --to FILE.md|FILE.svg [--all] [--force]"))?);
+            v["to"] = json!(a.get("to").or(a.get("o")).or(a.pos.get(1).map(String::as_str)).ok_or_else(|| fail("usage", "atonacht export DOC --to FILE.md|FILE.svg [--all] [--force]"))?);
             for f in ["all", "force"] { if a.has(f) { v[f] = json!(true); } }
             "export"
         }
         ("assets", _) => match a.pos.first().map(String::as_str) {
             None | Some("ls" | "list") => "assets",
             Some("clean") => { if a.pos.len() > 1 { v["names"] = json!(a.pos[1..]); } "assets_clean" }
-            Some(x) => return Err(fail("usage", format!("unknown assets command {x:?}")).hint("quiet assets [clean [NAME…]]")),
+            Some(x) => return Err(fail("usage", format!("unknown assets command {x:?}")).hint("atonacht assets [clean [NAME…]]")),
         },
         ("untrash", _) => {
-            a.nth(0, "a title or id from `quiet trash`")?;
+            a.nth(0, "a title or id from `atonacht trash`")?;
             return Ok((a.pos.iter().map(|n| ("untrash".to_string(), json!({ "name": n }))).collect(), true));
         }
         // 导入最新的开始指南, as Settings › About does in the app.
@@ -844,7 +844,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
         ("board", None) => { with_doc(&mut v, false)?; if a.has("full") { v["full"] = json!(true); } "board" }
         ("board", Some("set")) => {
             with_doc(&mut v, false)?;
-            if a.pos.len() < 2 { return Err(fail("usage", "quiet board set DOC ID… [--x N] [--y N] [--stroke #hex] [--fill #hex|none] [--opacity 0-100] [--link URL|none]")); }
+            if a.pos.len() < 2 { return Err(fail("usage", "atonacht board set DOC ID… [--x N] [--y N] [--stroke #hex] [--fill #hex|none] [--opacity 0-100] [--link URL|none]")); }
             v["ids"] = json!(a.pos[1..]);
             for k in ["x", "y", "opacity"] { if let Some(n) = a.get(k) { v[k] = json!(n.parse::<f64>().map_err(|_| fail("bad_args", format!("--{k}: a number")))?); } }
             for k in ["stroke", "fill", "link"] { put(&mut v, k, a.get(k)); }
@@ -858,7 +858,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
                 "align" | "distribute" | "flip" => (format!("{s}-{}", a.nth(1, "a direction")?), 2),
                 _ => (s.clone(), 1),
             };
-            if a.pos.len() <= from { return Err(fail("usage", format!("quiet board {s} DOC{} ID…", if from == 2 { " WAY" } else { "" }))); }
+            if a.pos.len() <= from { return Err(fail("usage", format!("atonacht board {s} DOC{} ID…", if from == 2 { " WAY" } else { "" }))); }
             v["action"] = json!(action);
             v["ids"] = json!(a.pos[from..]);
             "board_act"
@@ -876,7 +876,7 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
         }
         ("templates", _) => { put(&mut v, "folder", a.get("in")); "templates" }
         ("template", Some("save")) => { with_doc(&mut v, false)?; "template_save" }
-        ("template", _) => return Err(fail("usage", "template save ITEM; `quiet templates` lists them, `quiet new --template NAME` makes a page from one")),
+        ("template", _) => return Err(fail("usage", "template save ITEM; `atonacht templates` lists them, `atonacht new --template NAME` makes a page from one")),
         ("new", _) => {
             v["title"] = json!(a.nth(0, "a title")?); put(&mut v, "folder", a.get("in")); put(&mut v, "md", input.value(a, "md")?); put(&mut v, "kind", a.get("kind"));
             put(&mut v, "csv", input.value(a, "csv")?); put(&mut v, "fields", a.get("fields").map(|f| f.split(',').map(str::trim).collect::<Vec<_>>()));
@@ -904,11 +904,11 @@ fn to_calls(cmd: &str, a: &mut Args, input: &mut Input) -> R<(Vec<(String, Value
             // stay where they are or go to --in FOLDER, and one is placed at a time.
             let placed = a.get("before").is_some() || a.get("after").is_some() || a.has("start") || a.has("end");
             let (items, folder) = if placed { (&a.pos[..], a.get("in").map(str::to_string)) } else {
-                if a.pos.len() < 2 { return Err(fail("usage", "mv needs what to move and a folder: quiet mv ITEM… FOLDER").hint("or a place among its siblings: --before/--after ITEM, --start, --end")); }
+                if a.pos.len() < 2 { return Err(fail("usage", "mv needs what to move and a folder: atonacht mv ITEM… FOLDER").hint("or a place among its siblings: --before/--after ITEM, --start, --end")); }
                 (&a.pos[..a.pos.len() - 1], a.pos.last().cloned())
             };
             if items.is_empty() { return Err(fail("usage", "mv needs a document or folder")); }
-            if placed && items.len() > 1 { return Err(fail("usage", "--before/--after/--start/--end place one item at a time").hint("move several into a folder with `quiet mv A B FOLDER`, then place each")); }
+            if placed && items.len() > 1 { return Err(fail("usage", "--before/--after/--start/--end place one item at a time").hint("move several into a folder with `atonacht mv A B FOLDER`, then place each")); }
             let calls = items.iter().map(|p| {
                 let mut v = json!({ "doc": p, "split": true });
                 put(&mut v, "folder", folder.clone()); put(&mut v, "before", a.get("before")); put(&mut v, "after", a.get("after")); put(&mut v, "rev", a.get("expect-rev"));
@@ -1156,7 +1156,7 @@ fn run(a: &mut Args, mut input: Input, out: &mut String) -> R<()> {
     if json_out {
         *out += &format!("{v}\n");
     }
-    // `new … --open`: written, then shown in Quiet, as 新建 there opens what it made.
+    // `new … --open`: written, then shown in Atonacht, as 新建 there opens what it made.
     if cmd == "new"
         && a.has("open")
         && !dry

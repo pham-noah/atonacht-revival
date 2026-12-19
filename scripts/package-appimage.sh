@@ -5,9 +5,9 @@ cd "$(dirname "$0")/.."
 [[ $(uname -s) == Linux && $(uname -m) == x86_64 ]] || { echo 'Build on Linux x86_64.' >&2; exit 1; }
 cargo build --profile dist --locked
 # Google sign-in's desktop secret (signin.rs), when given (CI's secret for releases): make sure it is built in.
-if [ -n "${QUIET_GOOGLE_DESKTOP_SECRET:-}" ]; then
+if [ -n "${ATONACHT_GOOGLE_DESKTOP_SECRET:-}" ]; then
   # Every 8-byte piece, not the whole string: x86_64 may build it from 8-byte immediates.
-  for b in atonacht atonacht-cli; do s=$QUIET_GOOGLE_DESKTOP_SECRET; while [ -n "$s" ]; do grep -qaF -- "${s:0:8}" "${CARGO_TARGET_DIR:-target}/dist/$b" || { echo "$b was built without the Google sign-in secret" >&2; exit 1; }; s=${s:8}; done; done
+  for b in atonacht atonacht-cli; do s=$ATONACHT_GOOGLE_DESKTOP_SECRET; while [ -n "$s" ]; do grep -qaF -- "${s:0:8}" "${CARGO_TARGET_DIR:-target}/dist/$b" || { echo "$b was built without the Google sign-in secret" >&2; exit 1; }; s=${s:8}; done; done
 fi
 version=$(sed -n 's/^version = "\([^"]*\)"/\1/p' Cargo.toml | head -1)
 out="$PWD/dist/linux"
@@ -19,7 +19,7 @@ curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
   https://github.com/linuxdeploy/linuxdeploy/releases/download/1-alpha-20251107-1/linuxdeploy-x86_64.AppImage -o "$tool"
 echo "c20cd71e3a4e3b80c3483cef793cda3f4e990aca14014d23c544ca3ce1270b4d  $tool" | sha256sum -c -
 chmod +x "$tool"
-appdir="$stage/Quiet.AppDir"
+appdir="$stage/Atonacht.AppDir"
 mkdir -p "$appdir/usr/share/doc/atonacht"
 cp LICENSE THIRD_PARTY.md "$appdir/usr/share/doc/atonacht/"
 mkdir -p "$appdir/usr/share/X11"
