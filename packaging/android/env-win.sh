@@ -4,7 +4,7 @@
 if [ -n "${LOCALAPPDATA:-}" ]; then local_sdk=$(cygpath -u "$LOCALAPPDATA")/Android/Sdk; fi
 SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-${local_sdk:-$HOME/Android/Sdk}}}
 NDK=${ANDROID_NDK_HOME:-$SDK/ndk/27.1.12297006}
-API=${QUIET_ANDROID_API:-29}
+API=${ATONACHT_ANDROID_API:-29}
 host=windows-x86_64
 [ -d "$NDK/toolchains/llvm/prebuilt/$host" ] || host=$(ls "$NDK/toolchains/llvm/prebuilt" | head -1)
 bin=$NDK/toolchains/llvm/prebuilt/$host/bin
@@ -40,14 +40,14 @@ esac
 export RUSTFLAGS="-Clink-arg=--target=$ab_target$API"
 export READELF=$nbin/llvm-readelf$exe STRIP_ANDROID=$nbin/llvm-strip$exe
 # Cross-build artifacts go to the repo's target/ (absolute, since build-rust-win.sh has
-# cd'd to the repo root), or QUIET_ANDROID_TARGET_DIR. An inherited CARGO_TARGET_DIR is
+# cd'd to the repo root), or ATONACHT_ANDROID_TARGET_DIR. An inherited CARGO_TARGET_DIR is
 # ignored so the desktop build's directory is never reused here.
-export CARGO_TARGET_DIR=${QUIET_ANDROID_TARGET_DIR:-$(cygpath -m "$PWD")/target}
+export CARGO_TARGET_DIR=${ATONACHT_ANDROID_TARGET_DIR:-$(cygpath -m "$PWD")/target}
 # Unset sccache: it cannot launch the NDK clang on Windows, which breaks ring's build script.
 unset RUSTC_WRAPPER
 # Gradle wants JDK 17-21; choose one here instead of inheriting JAVA_HOME (Android Studio's
-# bundled 21, else 17). QUIET_JAVA_HOME overrides.
-for j in "${QUIET_JAVA_HOME:-}" "/c/Program Files/Android/Android Studio/jbr" /c/Program\ Files/Microsoft/jdk-21* /c/Program\ Files/Microsoft/jdk-17*; do
+# bundled 21, else 17). ATONACHT_JAVA_HOME overrides.
+for j in "${ATONACHT_JAVA_HOME:-}" "/c/Program Files/Android/Android Studio/jbr" /c/Program\ Files/Microsoft/jdk-21* /c/Program\ Files/Microsoft/jdk-17*; do
   # an `if`, not `&&`: a false test at the end of a list would trip set -e in the caller
   if [ -n "$j" ] && [ -x "$j/bin/java.exe" ]; then export JAVA_HOME=$(cygpath -m "$j"); break; fi
 done

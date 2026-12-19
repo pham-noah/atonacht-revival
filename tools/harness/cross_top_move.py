@@ -28,7 +28,7 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-cross-top-move-")
+work = scratch_dir("atonacht-cross-top-move-")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 PNG = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc000000301010018dd8db00000000049454e44ae426082")
 
@@ -37,8 +37,8 @@ def library(src):
     """One: a folder with a page (a picture, a mention of a page left in One, which mentions it
     back), a page at its top. Two: a folder with a page."""
     for name in ("One", "Two"):
-        (src / name / ".quiet").mkdir(parents=True)
-        (src / name / ".quiet" / "preferences.json").write_text(PREFS)
+        (src / name / ".atonacht").mkdir(parents=True)
+        (src / name / ".atonacht" / "preferences.json").write_text(PREFS)
     (src / "One" / "Project").mkdir()
     (src / "One" / ".assets").mkdir()
     (src / "One" / ".assets" / "p.png").write_bytes(PNG)
@@ -78,7 +78,7 @@ def run(name, script, locked=None, tops=("One", "Two")):
 def ids(lib, top):
     """The pages top-level folder `top` keeps a record of, by path: their ids (FORMAT 6 shards, each field `[value, stamp]`)."""
     out = {}
-    for f in (lib / top / ".quiet" / "meta").rglob("*.json"):
+    for f in (lib / top / ".atonacht" / "meta").rglob("*.json"):
         for i, fields in json.loads(f.read_text()).get("items", {}).items():
             path = (fields.get("path") or [None])[0]
             if isinstance(path, str): out[path] = i

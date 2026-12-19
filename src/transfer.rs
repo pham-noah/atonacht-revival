@@ -1453,7 +1453,7 @@ impl Workspace {
                             changes,
                             crate::settings::tr("导入开始指南", "Import the guide"),
                         );
-                        // 欢迎使用 Quiet: the folder's first page, as a first launch opens it.
+                        // 欢迎使用 Atonacht: the folder's first page, as a first launch opens it.
                         let first = w
                             .level_entries(Some(&folder))
                             .iter()
@@ -1792,7 +1792,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn importing_many_small_notes_preserves_the_tree() {
-        let tmp = fdl_core::vfs::TestDir::new("quiet-many-notes");
+        let tmp = fdl_core::vfs::TestDir::new("atonacht-many-notes");
         let source = tmp.join("input");
         for n in 0..600 {
             let dir = source.join(format!("dir-{}", n % 253));
@@ -1828,7 +1828,7 @@ mod tests {
     /// where it came from. The same, imported as part of a folder one level down.
     #[core::prelude::v1::test]
     fn imported_pictures_are_copied_in_and_written_relative() {
-        let tmp = fdl_core::vfs::TestDir::new("quiet-import-pics");
+        let tmp = fdl_core::vfs::TestDir::new("atonacht-import-pics");
         let src = tmp.join("from");
         for d in ["pics/sub", "my pics"] {
             std::fs::create_dir_all(src.join(d)).unwrap();
@@ -1928,7 +1928,7 @@ mod tests {
     /// copied into the library, written as Markdown writes one; `![[Note]]` stays.
     #[core::prelude::v1::test]
     fn imported_vault_embeds_become_library_pictures() {
-        let tmp = fdl_core::vfs::TestDir::new("quiet-vault-embeds");
+        let tmp = fdl_core::vfs::TestDir::new("atonacht-vault-embeds");
         let v = tmp.join("vault");
         for d in [".obsidian", "attachments", "pics", "notes/deep"] {
             std::fs::create_dir_all(v.join(d)).unwrap();
@@ -2011,7 +2011,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn notes_left_in_icloud_are_counted_not_read() {
-        let tmp = fdl_core::vfs::TestDir::new("quiet-icloud");
+        let tmp = fdl_core::vfs::TestDir::new("atonacht-icloud");
         let source = tmp.join("vault");
         std::fs::create_dir_all(source.join("journals")).unwrap();
         std::fs::write(source.join("here.md"), "here").unwrap();
@@ -2243,7 +2243,7 @@ mod tests {
         std::path::PathBuf,
         crate::store::Store,
     ) {
-        let tmp = fdl_core::vfs::TestDir::new(&format!("quiet-times-{name}"));
+        let tmp = fdl_core::vfs::TestDir::new(&format!("atonacht-times-{name}"));
         std::fs::create_dir_all(tmp.join("from")).unwrap();
         let store = crate::store::Store::open_at(tmp.join("library")).unwrap();
         let from = tmp.join("from");

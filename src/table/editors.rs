@@ -966,7 +966,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn attachments_open_only_inside_the_library() {
-        let tmp = fdl_core::vfs::TestDir::new("quiet-attach");
+        let tmp = fdl_core::vfs::TestDir::new("atonacht-attach");
         let (lib, outside) = (tmp.join("lib"), tmp.join("outside"));
         std::fs::create_dir_all(lib.join(".assets")).unwrap();
         std::fs::create_dir_all(&outside).unwrap();
@@ -998,7 +998,7 @@ mod tests {
     /// An attachment that would run something is shown in the Finder, not opened.
     #[core::prelude::v1::test]
     fn attachments_that_run_something_are_only_shown() {
-        let tmp = fdl_core::vfs::TestDir::new("quiet-attach");
+        let tmp = fdl_core::vfs::TestDir::new("atonacht-attach");
         let assets = tmp.join(".assets");
         std::fs::create_dir_all(assets.join("工具.app/Contents")).unwrap();
         for f in [

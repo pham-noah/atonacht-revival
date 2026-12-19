@@ -167,8 +167,8 @@ mod tests {
         );
         // Absolute ones, this system's or another's, stay as written.
         for w in [
-            "/Users/me/Quiet.md/.assets/x.png",
-            "C:\\Users\\me\\Quiet.md\\.assets\\x.png",
+            "/Users/me/Atonacht.md/.assets/x.png",
+            "C:\\Users\\me\\Atonacht.md\\.assets\\x.png",
             "C:/x.png",
             "\\\\server\\share\\x.png",
         ] {

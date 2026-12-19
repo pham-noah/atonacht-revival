@@ -56,7 +56,7 @@ impl Theme {
     pub fn primary() -> Hsla {
         color::primary()
     }
-    /// A quiet fill for a picked or grouped thing (`muted`).
+    /// A atonacht fill for a picked or grouped thing (`muted`).
     pub fn primary_fill_1() -> Hsla {
         color::muted()
     }
@@ -336,7 +336,7 @@ pub fn primary_btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> 
 pub fn plain_btn(id: impl Into<ElementId>, label: impl Into<SharedString>) -> Button {
     Button::outline(id).label(label)
 }
-/// A quiet button: glyph and text, toolbar height.
+/// A atonacht button: glyph and text, toolbar height.
 pub fn ghost_btn(id: impl Into<ElementId>, glyph: &str, label: impl Into<SharedString>) -> Button {
     Button::ghost(id).icon(glyph.to_string()).label(label)
 }

@@ -1,4 +1,4 @@
-//! Links that leave Quiet for something other than a web page (#581, #603): a file or folder on this
+//! Links that leave Atonacht for something other than a web page (#581, #603): a file or folder on this
 //! computer (`file:///…`, `/…`, `~/…`, `C:\…`, `\\server\share`) and another app's scheme
 //! (`whatsapp://send?phone=…`, `obsidian://open?vault=…`, `tel:…`).
 //!
@@ -391,7 +391,7 @@ mod tests {
 
     #[core::prelude::v1::test]
     fn links_say_what_they_open() {
-        assert_eq!(kind("https://quiet.md"), Kind::Web);
+        assert_eq!(kind("https://atonacht.md"), Kind::Web);
         assert_eq!(kind("mailto:a@b.co"), Kind::Web);
         assert_eq!(
             kind("file:///Users/a/%E6%8A%A5%E5%91%8A%20v2.pdf"),
@@ -487,7 +487,7 @@ mod tests {
             link_input("whatsapp://send?phone=1").as_deref(),
             Some("whatsapp://send?phone=1")
         );
-        assert_eq!(link_input("quiet.md"), None);
+        assert_eq!(link_input("atonacht.md"), None);
         // the file link reads back as the path it was made from
         for p in ["/Users/a/报告 (终稿) #2?.pdf", "/tmp/100%.txt"] {
             assert_eq!(

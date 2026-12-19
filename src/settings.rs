@@ -1,4 +1,4 @@
-//! 设置: preferences (`.quiet/preferences.json` in the library) and the
+//! 设置: preferences (`.atonacht/preferences.json` in the library) and the
 //! settings view — a category list in the sidebar, one page per category,
 //! each page a column of grouped rows. Only what a
 //! user really needs to change lives here.
@@ -224,7 +224,7 @@ pub struct Preferences {
     pub quick_hotkey: bool,
     /// Look for a new version now and then (update.rs).
     pub auto_update: bool,
-    /// 匿名使用统计: the `quiet` command line tool's daily counts of which
+    /// 匿名使用统计: the `atonacht` command line tool's daily counts of which
     /// commands ran (crates/cli/src/usage.rs reads it). None until the switch
     /// is touched: it then follows 自动检查更新, as before there was a switch.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -237,7 +237,7 @@ pub struct Preferences {
     pub update_offered: String,
     /// 关闭窗口后在系统托盘中继续运行 (Windows, Linux; tray.rs).
     pub close_to_tray: bool,
-    /// The notice that Quiet went on running in the tray was shown (once).
+    /// The notice that Atonacht went on running in the tray was shown (once).
     pub tray_hinted: bool,
     /// 动画: "high" animates folding, the selection and hover; empty keeps them instant.
     pub motion: String,
@@ -254,10 +254,10 @@ pub struct Preferences {
     /// 0, or 1 to announce the day before.
     pub remind_days_before: i64,
     /// Nothing is announced between these two, `HH:MM` each; a reminder there waits.
-    pub remind_quiet_from: String,
-    pub remind_quiet_to: String,
+    pub remind_atonacht_from: String,
+    pub remind_atonacht_to: String,
 
-    /// Sync › the folders switched on, by path. Each keeps its own state in `<folder>/.quiet/sync`
+    /// Sync › the folders switched on, by path. Each keeps its own state in `<folder>/.atonacht/sync`
     /// and goes to its own branch of the repository (see `sync::branch_for`).
     #[serde(default)]
     pub sync_folders: Vec<String>,
@@ -413,7 +413,7 @@ pub struct Preferences {
     pub doc_info: bool,
     /// 外观 › 文档属性: the properties panel under the title and the header's 添加属性, off unless
     /// turned on (2026-12-13). Off, a page's front matter is kept and read as before (search,
-    /// 数据表, `quiet props`); only the panel is gone.
+    /// 数据表, `atonacht props`); only the panel is gone.
     pub doc_props: bool,
     /// 编辑 › 插入图片的默认宽度: "" a new picture keeps its own size (no wider than the page),
     /// "25", "half" (50), "75" or "fit" (100): that share of the page's width.
@@ -439,7 +439,7 @@ pub struct Preferences {
     /// `=` typed after a sum brings its answer (#570).
     pub calc: bool,
     /// 编辑 › 粘贴其他应用的内容: off keeps its formatting (the default), on pastes only its text,
-    /// as ⌘⇧V does; copies from Quiet and pictures paste as they are either way.
+    /// as ⌘⇧V does; copies from Atonacht and pictures paste as they are either way.
     pub paste_plain: bool,
     /// Colours of one's own (`#rrggbb`, #606) picked for text, highlights and block fills,
     /// the latest first: the colour panels' 最近使用 row.
@@ -647,8 +647,8 @@ impl Default for Preferences {
             remind: true,
             remind_time: String::new(),
             remind_days_before: 3,
-            remind_quiet_from: String::new(),
-            remind_quiet_to: String::new(),
+            remind_atonacht_from: String::new(),
+            remind_atonacht_to: String::new(),
             sync_folders: vec![],
             sync_folder: Default::default(),
             sync_repo: Default::default(),
@@ -1036,7 +1036,7 @@ fn stamp() -> Option<std::time::SystemTime> {
     None
 }
 
-/// The app coming forward: preferences `quiet settings --set` wrote meanwhile take over (and
+/// The app coming forward: preferences `atonacht settings --set` wrote meanwhile take over (and
 /// aren't overwritten by the next change made here).
 pub(crate) fn reread(this: &mut Workspace, cx: &mut Context<Workspace>) {
     let now = stamp();
@@ -2011,7 +2011,7 @@ fn sample_page(t: &themes::Theme, s: f32) -> Div {
             div()
                 .font_weight(FontWeight(st.num("strong.weight")))
                 .text_color(st.color("strong.color").unwrap_or(text))
-                .child(tr("安静的本地笔记应用", "quiet, local notes app")),
+                .child(tr("安静的本地笔记应用", "atonacht, local notes app")),
         )
         .child(tr("，", ", "))
         .child(tr("文档就是电脑上的文件。", "your notes are files. "))
@@ -2061,7 +2061,7 @@ fn sample_page(t: &themes::Theme, s: f32) -> Div {
     let long = prose(
         tr(
             "好的阅读字体让长文不累眼：字距匀称，标点端正，笔画在小字号下依然清楚。正文用文档字体排版，标题跟着一起变；代码块仍然用主题的等宽字体，不受影响。写得久了你会发现，安静的页面最适合思考，也最适合把一件事慢慢想清楚。",
-            "A good reading face keeps long text easy on the eyes: even spacing, upright punctuation, strokes that stay clear at small sizes. Body text uses the document font and headings follow; code blocks keep the theme's monospace face. Write for a while and you'll find a quiet page is the best place to think a thing through.",
+            "A good reading face keeps long text easy on the eyes: even spacing, upright punctuation, strokes that stay clear at small sizes. Body text uses the document font and headings follow; code blocks keep the theme's monospace face. Write for a while and you'll find a atonacht page is the best place to think a thing through.",
         ),
         tr("文档字体", "document font"),
         tr(
@@ -4541,11 +4541,11 @@ impl Workspace {
                     field("remind-time", &self.remind_time_field)).into_any_element(),
                 row(tr("提前一天", "The day before"), desc(tr("开启后在前一天提醒，通知写「明天到期」。", "When on, the reminder goes off a day early and reads “Due tomorrow”.")),
                     switch("pref-remind-early", p.remind_days_before >= 1).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.remind_days_before = if p.remind_days_before >= 1 { 0 } else { 1 }, cx)))).into_any_element(),
-                row(tr("免打扰", "Quiet hours"), desc(tr("这两个时刻之间不提醒；落在里面的提醒等到窗口结束，不会丢掉。", "Nothing is announced between these two; a reminder that lands there waits for the window to end instead of disappearing.")),
+                row(tr("免打扰", "Do not disturb"), desc(tr("这两个时刻之间不提醒；落在里面的提醒等到窗口结束，不会丢掉。", "Nothing is announced between these two; a reminder that lands there waits for the window to end instead of disappearing.")),
                     div().flex_none().flex().items_center().gap(px(8.))
-                        .child(field("remind-quiet-from", &self.remind_quiet_from_field))
+                        .child(field("remind-atonacht-from", &self.remind_atonacht_from_field))
                         .child(div().text_size(px(theme::ui_font())).text_color(Theme::text_caption()).child("–"))
-                        .child(field("remind-quiet-to", &self.remind_quiet_to_field))).into_any_element(),
+                        .child(field("remind-atonacht-to", &self.remind_atonacht_to_field))).into_any_element(),
             ]))
             // What already went off: a balloon missed on a fullscreen game is still here, and its
             // row opens the note it came from.
@@ -4635,7 +4635,7 @@ impl Workspace {
                         |w, i, cx| w.set_pref(|p| p.code_indent = ["", "2", "tab"][i].into(), cx), cx)).into_any_element(),
             ]))
             .child(group("group-paste", Some(tr("粘贴", "Paste")), vec![
-                row(tr("粘贴其他应用的内容", "Pasting from other apps"), desc(tr("从网页和其他应用复制的内容，保留标题、列表、粗体等格式，或只粘贴文字。从 Quiet 复制的和图片照原样粘贴。", "Content copied from web pages and other apps keeps its headings, lists, bold and so on, or comes in as text only. Copies from Atonacht and pictures paste as they are.")),
+                row(tr("粘贴其他应用的内容", "Pasting from other apps"), desc(tr("从网页和其他应用复制的内容，保留标题、列表、粗体等格式，或只粘贴文字。从 Atonacht 复制的和图片照原样粘贴。", "Content copied from web pages and other apps keeps its headings, lists, bold and so on, or comes in as text only. Copies from Atonacht and pictures paste as they are.")),
                     segmented("pref-paste-plain", &[tr("保留格式", "Keep formatting"), tr("只粘贴文字", "Text only")], usize::from(p.paste_plain),
                         |w, i, cx| w.set_pref(|p| p.paste_plain = i == 1, cx), cx)).into_any_element(),
             ]))
@@ -4787,7 +4787,7 @@ impl Workspace {
                 cx.notify();
             }));
         // One group, top to bottom: the choice, how it looks, its stylesheet.
-        // The preview is a page of the theme on a quiet band, like a sheet on a desk.
+        // The preview is a page of the theme on a atonacht band, like a sheet on a desk.
         // The page itself, the group's last row: no frame around it.
         let shown = {
             let list = themes::themes();
@@ -5063,7 +5063,7 @@ impl Workspace {
         // a phone is no computer (on Chinese 本机 says either)
         let phone = cfg!(mobile);
         let mut rows = vec![row(if phone { tr("在这台设备上保存历史版本", "Keep versions on this device") } else { tr("保存本机历史版本", "Keep versions on this computer") },
-            desc(tr("每篇文档的旧版本存在文件夹的 .quiet 里。云同步的历史版本另外保存，不受影响。", "Each document's earlier versions are kept in its folder's .quiet. Cloud sync keeps its own history, which this doesn't change.")),
+            desc(tr("每篇文档的旧版本存在文件夹的 .atonacht 里。云同步的历史版本另外保存，不受影响。", "Each document's earlier versions are kept in its folder's .atonacht. Cloud sync keeps its own history, which this doesn't change.")),
             switch("pref-local-history", on).on_click(cx.listener(move |w, _, window, cx| {
                 // Off asks first; on is at once.
                 if on { w.confirm = Some(crate::app::Confirm::HistoryOff); cx.notify() } else { w.set_keeps_history(true, window, cx) }

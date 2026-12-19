@@ -9,8 +9,8 @@
 # on an unmoved main, stops with the reason. A branch that already merged main merges it again instead
 # of rebasing. Exit 0 pushed, 1 check failed, 2 conflict or other trouble.
 set -u
-# QUIET_PUSH_REMOTE / QUIET_PUSH_LOCK: another remote and lock, for trying the script out.
-remote="${QUIET_PUSH_REMOTE:-origin}"; lock="${QUIET_PUSH_LOCK:-/tmp/atonacht-push.lock}"
+# ATONACHT_PUSH_REMOTE / ATONACHT_PUSH_LOCK: another remote and lock, for trying the script out.
+remote="${ATONACHT_PUSH_REMOTE:-origin}"; lock="${ATONACHT_PUSH_LOCK:-/tmp/atonacht-push.lock}"
 self="$(cd "$(dirname "$0")" && pwd)/$(basename "$0")"
 cd "$(git rev-parse --show-toplevel)" || exit 2
 say() { printf 'push-main: %s\n' "$*" >&2; }
@@ -35,18 +35,18 @@ sync() {
   say "已 rebase 到 $(git rev-parse --short "$remote/main")"
 }
 hook="$(git rev-parse --git-path hooks/pre-push)"
-if [ -z "${QUIET_PUSH_LOCKED:-}" ]; then
+if [ -z "${ATONACHT_PUSH_LOCKED:-}" ]; then
   sync || exit $?
   [ "$(git rev-list --count "$remote/main..HEAD")" -gt 0 ] || { say "没有要推的提交。"; exit 0; }
   if [ -x "$hook" ]; then
     say "先检查 $(git rev-parse --short HEAD)（不占推送队列）…"
     printf 'HEAD %s refs/heads/main %s\n' "$(git rev-parse HEAD)" "$(git rev-parse "$remote/main")" |
-      QUIET_PUSH_LOCKED=1 QUIET_PRECHECK=1 "$hook" "$remote" "$(git remote get-url "$remote")" || { say "检查没过，没推。"; exit 1; }
+      ATONACHT_PUSH_LOCKED=1 ATONACHT_PRECHECK=1 "$hook" "$remote" "$(git remote get-url "$remote")" || { say "检查没过，没推。"; exit 1; }
   fi
   say "排队等推送锁…"
-  QUIET_PUSH_LOCKED=1 exec lockf -k "$lock" "$self" "$@"
+  ATONACHT_PUSH_LOCKED=1 exec lockf -k "$lock" "$self" "$@"
 fi
-# Inside the lock (the hook sees QUIET_PUSH_LOCKED and doesn't queue again).
+# Inside the lock (the hook sees ATONACHT_PUSH_LOCKED and doesn't queue again).
 n=0
 while :; do
   n=$((n + 1))

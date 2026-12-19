@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Launch, open and input-response timing for Quiet builds (README.md).
+"""Launch, open and input-response timing for Atonacht builds (README.md).
 
     python3 tools/perf/launch/run.py --fixtures <dir> --out <dir> \
         --app 0.1.14=<bundle.app> --app 0.2.1=<bundle.app> [--runs 5] [--capture 400] scenario ...
@@ -196,7 +196,7 @@ def analyse(ev, work, diff_exe, keep_png):
 
 
 def prefs(lib, version):
-    q = lib / '.quiet'
+    q = lib / '.atonacht'
     q.mkdir(parents=True, exist_ok=True)
     p = q / 'preferences.json'
     d = json.loads(p.read_text()) if p.exists() else {}
@@ -207,9 +207,9 @@ def prefs(lib, version):
 def one(args, label, app, name, sc, lib, work, tools, usage, keep_png):
     work.mkdir(parents=True, exist_ok=True)
     exe = Path(app.rsplit('@', 1)[0]) / 'Contents/MacOS/atonacht'
-    env = {k: v for k, v in os.environ.items() if not k.startswith(('FDL_', 'QPERF_', 'QUIET_'))}
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('FDL_', 'QPERF_', 'ATONACHT_'))}
     capture = sc.get('capture', args.capture)
-    env.update(ATONACHT_HOME=str(lib), QUIET_NO_TELEMETRY='1', DO_NOT_TRACK='1', ATONACHT_LOG_DIR=str(work / 'logs'),
+    env.update(ATONACHT_HOME=str(lib), ATONACHT_NO_TELEMETRY='1', DO_NOT_TRACK='1', ATONACHT_LOG_DIR=str(work / 'logs'),
                QPERF_LOG=str(work / 'qperf.log'), QPERF_DIR=str(work), QPERF_CAPTURE=str(capture),
                DYLD_INSERT_LIBRARIES=str(tools['dylib']), QPERF_FRONT='1')
     park = app.rsplit('@', 1)[1] if '@' in app else args.park
@@ -276,7 +276,7 @@ def one(args, label, app, name, sc, lib, work, tools, usage, keep_png):
         # Covered when the run ended (the screen locked, most often): nothing was drawn to time.
         res['occluded'] = True
         print(f'warning: {label} {name}: the window was covered (screen locked?): no frame timings', file=sys.stderr)
-    meta = [f.stat().st_mtime for f in (lib / '.quiet' / 'meta').rglob('*') if f.is_file()] if (lib / '.quiet' / 'meta').is_dir() else []
+    meta = [f.stat().st_mtime for f in (lib / '.atonacht' / 'meta').rglob('*') if f.is_file()] if (lib / '.atonacht' / 'meta').is_dir() else []
     if start and meta and max(meta) > start:
         # The last metadata write of the run (a first open ends by writing every note's shard):
         # timed from the files, so it holds behind a lock screen too.
@@ -326,7 +326,7 @@ def main():
                  thumbdiff=tool(args.out, 'thumbdiff', 'thumbdiff.c', []))
     usage = Usage()
     results = args.out / 'runs.jsonl'
-    scratch = Path(tempfile.mkdtemp(prefix='quiet-perf-'))  # under $TMPDIR: the apps keep their local data in it too
+    scratch = Path(tempfile.mkdtemp(prefix='atonacht-perf-'))  # under $TMPDIR: the apps keep their local data in it too
     try:
         if args.check or not args.scenarios:
             label, app = apps[0]

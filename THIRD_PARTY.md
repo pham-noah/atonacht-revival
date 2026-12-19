@@ -1,6 +1,6 @@
 # Third-party components and assets
 
-Quiet is distributed under the [MIT license](LICENSE). The following third-party code and assets ship with the application.
+Atonacht is distributed under the [MIT license](LICENSE). The following third-party code and assets ship with the application.
 
 ## Rust dependencies
 
@@ -8,11 +8,11 @@ This table lists 899 packages from `cargo metadata` and their declared licenses,
 
 Run `scripts/licences.sh` to regenerate the table from the full dependency list.
 
-GPUI and its Zed dependencies (the `gpui*`, `collections`, `refineable`, `derive_refineable`, `sum_tree`, `scheduler`, `http_client`, `ztracing` and `ztracing_macro` packages at versions 0.1.0 / 0.2.2 in the table) come from [Zed](https://github.com/zed-industries/zed) under Apache-2.0. The pinned snapshot lives in `vendor/zed/crates`, with the full license in `vendor/zed/LICENSE-APACHE`. Local patches in `vendor/zed/patches` mark changes with `quiet.md:` comments. See [Vendored patches](vendor/PATCHES.md).
+GPUI and its Zed dependencies (the `gpui*`, `collections`, `refineable`, `derive_refineable`, `sum_tree`, `scheduler`, `http_client`, `ztracing` and `ztracing_macro` packages at versions 0.1.0 / 0.2.2 in the table) come from [Zed](https://github.com/zed-industries/zed) under Apache-2.0. The pinned snapshot lives in `vendor/zed/crates`, with the full license in `vendor/zed/LICENSE-APACHE`. Local patches in `vendor/zed/patches` mark changes with `atonacht.md:` comments. See [Vendored patches](vendor/PATCHES.md).
 
 `xim-ctext` is vendored in `vendor/xim-ctext` with a rewritten decoder. It comes from [xim-rs](https://github.com/Riey/xim-rs) under MIT, and the license is in `vendor/xim-ctext/LICENSE`.
 
-`gpui_android` (the Android backend for GPUI) is vendored in `vendor/gpui_android`, adapted from [holool/gpui_android](https://github.com/holool/gpui_android) (Copyright 2026 Holool) under Apache-2.0; the license and NOTICE are beside it, and the local changes are listed in its README and marked with `quiet.md:` comments.
+`gpui_android` (the Android backend for GPUI) is vendored in `vendor/gpui_android`, adapted from [holool/gpui_android](https://github.com/holool/gpui_android) (Copyright 2026 Holool) under Apache-2.0; the license and NOTICE are beside it, and the local changes are listed in its README and marked with `atonacht.md:` comments.
 
 `pele-rs` is vendored unchanged in `vendor/pele-rs`; see [Mermaid renderer](#mermaid-renderer).
 
@@ -968,7 +968,7 @@ rough.js, hachure-fill, points-on-curve, points-on-path, path-data-parser, perfe
 
 ## Mermaid renderer
 
-Mermaid code blocks are drawn by [pele-rs](https://github.com/nexmoe/pele-rs) (commit `06674734`, version 0.6.0), vendored in `vendor/pele-rs` with 13 of its diagram types. It is a Rust port of [Pele](https://github.com/obsidianmd/pele) 1.13.0, Obsidian's Mermaid renderer, by [nexmoe](https://github.com/nexmoe), built on [fermaid](https://github.com/tenyi/fermaid) 0.5.1 by Teng-Yi Tseng ([tenyi](https://github.com/tenyi)). It follows the diagram syntax of [Mermaid](https://github.com/mermaid-js/mermaid). pele-rs is offered under MIT OR Apache-2.0 OR BSD-3-Clause OR 0BSD; Quiet uses it under MIT. Its license texts and `NOTICE` (provenance and the upstream notices) are in `vendor/pele-rs`.
+Mermaid code blocks are drawn by [pele-rs](https://github.com/nexmoe/pele-rs) (commit `06674734`, version 0.6.0), vendored in `vendor/pele-rs` with 13 of its diagram types. It is a Rust port of [Pele](https://github.com/obsidianmd/pele) 1.13.0, Obsidian's Mermaid renderer, by [nexmoe](https://github.com/nexmoe), built on [fermaid](https://github.com/tenyi/fermaid) 0.5.1 by Teng-Yi Tseng ([tenyi](https://github.com/tenyi)). It follows the diagram syntax of [Mermaid](https://github.com/mermaid-js/mermaid). pele-rs is offered under MIT OR Apache-2.0 OR BSD-3-Clause OR 0BSD; Atonacht uses it under MIT. Its license texts and `NOTICE` (provenance and the upstream notices) are in `vendor/pele-rs`.
 
 ```
 MIT License
@@ -985,7 +985,7 @@ pele-rs, Pele and Mermaid use the MIT terms quoted under Excalidraw above, with 
 
 ## Windows runtime
 
-The Windows installer includes an unmodified Microsoft Visual C++ Runtime, `vcruntime140.dll`, copied from the Visual Studio x64 Redistributable directory. Microsoft's redistribution terms govern this DLL separately from Quiet's MIT license. The source repository does not contain the binary. See [Visual Studio 2022 Redistribution](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution).
+The Windows installer includes an unmodified Microsoft Visual C++ Runtime, `vcruntime140.dll`, copied from the Visual Studio x64 Redistributable directory. Microsoft's redistribution terms govern this DLL separately from Atonacht's MIT license. The source repository does not contain the binary. See [Visual Studio 2022 Redistribution](https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution).
 
 ## Fonts
 
@@ -995,12 +995,12 @@ The Windows installer includes an unmodified Microsoft Visual C++ Runtime, `vcru
 | `assets/fonts/katex/` (20 KaTeX fonts) | SIL Open Font License / MIT. See `LICENSE` in the same directory. Nine bold or italic faces have updated OS/2 `fsSelection` and `head.macStyle` bits. The originals were marked Regular, which caused Windows and Linux to select italics as upright faces. The glyphs are unchanged. |
 | `assets/fonts/excalidraw/` (board fonts from Excalidraw `3a317b5`, `packages/excalidraw/fonts/`) | SIL Open Font License 1.1, full text and copyright notices in the adjacent `OFL.txt`. Excalifont (2024 Excalidraw, Ján Filípek / DizajnDesign), Virgil (2011 Your Own Font Foundry), Nunito Medium (Nunito Project Authors), Lilita One (2011 Juan Montoreano), Cascadia Code (2020 Microsoft), four Assistant weights (Assistant Project Authors / Source Sans Pro Authors), and Xiaolai SC (2020 LXGW, Seto Nozomi). Excalidraw removed non-CJK characters from Xiaolai and adjusted the positioning of Hangul and some CJK glyphs. |
 | `assets/fonts/emoji/NotoColorEmoji.ttf` (Noto Color Emoji 2.057, CBDT bitmap, from googlefonts/noto-emoji `v2026-09-24-unicode18_0`, `2D/fonts/`, embedded on Linux only) | SIL Open Font License 1.1 (2022 Google Inc.). Unmodified. See adjacent `OFL.txt`. |
-| `assets/fonts/emoji/fluent/` (Fluent Emoji 3D, from microsoft/fluentui-emoji `main` 2026-12-10: the `3D` PNGs of the 353 emoji in `tools/fluent-emoji/subset.txt`, default skin tone, scaled to 128 px and stored as WebP in `fluent-3d.pack`, with `QuietFluentEmoji.ttf`, a font without outlines that shapes them; built by `tools/fluent-emoji/build.py`; desktop builds only) | MIT License (Copyright (c) Microsoft Corporation). See adjacent `LICENSE`. |
+| `assets/fonts/emoji/fluent/` (Fluent Emoji 3D, from microsoft/fluentui-emoji `main` 2026-12-10: the `3D` PNGs of the 353 emoji in `tools/fluent-emoji/subset.txt`, default skin tone, scaled to 128 px and stored as WebP in `fluent-3d.pack`, with `AtonachtFluentEmoji.ttf`, a font without outlines that shapes them; built by `tools/fluent-emoji/build.py`; desktop builds only) | MIT License (Copyright (c) Microsoft Corporation). See adjacent `LICENSE`. |
 | `assets/fonts/excalidraw/ComicShanns-Regular.ttf` (Comic Shanns Mono 1.3.0) | MIT (Shannon Miwa et al.). See adjacent `LICENSE-ComicShanns.txt`. |
-| 霞鹜文楷 LXGW WenKai 1.530 (Regular, Medium; github.com/lxgw/LxgwWenKai release `v1.530`), downloadable document font, not in the packages | SIL Open Font License 1.1 (2021-2026 LXGW). Unmodified. Served from download.quiet.md with its license as `fonts/lxgw-wenkai-LICENSE.txt`. |
-| 朱雀仿宋 Zhuque Fangsong 0.212 (Regular; github.com/TrionesType/zhuque release `v0.212`, a technical-preview release), downloadable document font, not in the packages | SIL Open Font License 1.1 (2023 Zhejiang JadeFoci Technology Co., Ltd., TrionesType). Unmodified. Served from download.quiet.md with its license as `fonts/zhuque-fangsong-LICENSE.txt`. |
+| 霞鹜文楷 LXGW WenKai 1.530 (Regular, Medium; github.com/lxgw/LxgwWenKai release `v1.530`), downloadable document font, not in the packages | SIL Open Font License 1.1 (2021-2026 LXGW). Unmodified. Served from download.atonacht.md with its license as `fonts/lxgw-wenkai-LICENSE.txt`. |
+| 朱雀仿宋 Zhuque Fangsong 0.212 (Regular; github.com/TrionesType/zhuque release `v0.212`, a technical-preview release), downloadable document font, not in the packages | SIL Open Font License 1.1 (2023 Zhejiang JadeFoci Technology Co., Ltd., TrionesType). Unmodified. Served from download.atonacht.md with its license as `fonts/zhuque-fangsong-LICENSE.txt`. |
 
-Upstream distributes the Excalidraw board fonts as WOFF2 subsets by Unicode range. The project uses fontTools to convert and merge each family's subsets into one TrueType file. Coverage and outlines were compared glyph by glyph. Outlines, advance widths, kerning and OpenType features are preserved. The name tables for Nunito, Comic Shanns, Cascadia and Xiaolai match the family names in Excalidraw CSS. Xiaolai is stored as `Xiaolai-Regular.ttf.zlib` (14 MB, 21 MB uncompressed). Shipped packages leave it out and download it from download.quiet.md on first CJK use (docs/FONTS.md), with its license as `fonts/xiaolai-LICENSE.txt`; it is inflated then. Upstream's Liberation Sans 1.05 (GPL with font exception) is omitted. System Arial supplies compatible widths.
+Upstream distributes the Excalidraw board fonts as WOFF2 subsets by Unicode range. The project uses fontTools to convert and merge each family's subsets into one TrueType file. Coverage and outlines were compared glyph by glyph. Outlines, advance widths, kerning and OpenType features are preserved. The name tables for Nunito, Comic Shanns, Cascadia and Xiaolai match the family names in Excalidraw CSS. Xiaolai is stored as `Xiaolai-Regular.ttf.zlib` (14 MB, 21 MB uncompressed). Shipped packages leave it out and download it from download.atonacht.md on first CJK use (docs/FONTS.md), with its license as `fonts/xiaolai-LICENSE.txt`; it is inflated then. Upstream's Liberation Sans 1.05 (GPL with font exception) is omitted. System Arial supplies compatible widths.
 
 ## Icons
 

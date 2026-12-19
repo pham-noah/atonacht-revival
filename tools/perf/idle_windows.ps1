@@ -1,4 +1,4 @@
-# Idle CPU and wakeups of a Quiet build on Windows, scene by scene (#497). The Windows half of
+# Idle CPU and wakeups of a Atonacht build on Windows, scene by scene (#497). The Windows half of
 # tools/perf/idle_compare.py; run it in the interactive session (a scheduled task with an
 # Interactive principal: a window started from ssh lands in session 0 and is never shown).
 #
@@ -38,10 +38,10 @@ function Switches([int]$id) {
 foreach ($scene in $Scenes) {
     $lib = Join-Path $Out "library-$scene"
     if (Test-Path $lib) { cmd /c rmdir /s /q $lib }
-    New-Item -ItemType Directory -Force "$lib\.quiet" | Out-Null
+    New-Item -ItemType Directory -Force "$lib\.atonacht" | Out-Null
     Copy-Item $Doc $lib
-    '{"seen_version":"9.9.9","auto_update":false}' | Out-File -Encoding ascii "$lib\.quiet\preferences.json"
-    $env:ATONACHT_HOME = $lib; $env:QUIET_NO_TELEMETRY = '1'; $env:DO_NOT_TRACK = '1'
+    '{"seen_version":"9.9.9","auto_update":false}' | Out-File -Encoding ascii "$lib\.atonacht\preferences.json"
+    $env:ATONACHT_HOME = $lib; $env:ATONACHT_NO_TELEMETRY = '1'; $env:DO_NOT_TRACK = '1'
     $p = Start-Process $Exe -ArgumentList @("`"$lib\$(Split-Path $Doc -Leaf)`"") -PassThru -RedirectStandardError "$Out\$Tag-$scene-stderr.txt" -RedirectStandardOutput "$Out\$Tag-$scene-stdout.txt"
     $h = [IntPtr]::Zero
     for ($i = 0; $i -lt 60 -and $h -eq [IntPtr]::Zero; $i++) { Start-Sleep -Milliseconds 500; $p.Refresh(); $h = $p.MainWindowHandle }

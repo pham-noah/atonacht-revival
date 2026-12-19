@@ -1,5 +1,5 @@
 //! `TopFolders`: the top-level folders the sidebar lists, all alike. Each is a library
-//! of its own (`Store`, its `.quiet/` holding its index, settings, 回收站 and
+//! of its own (`Store`, its `.atonacht/` holding its index, settings, 回收站 and
 //! history); which folders are open is this computer's, in `folders.json`.
 //! See docs/design/workspaces.md.
 
@@ -52,7 +52,7 @@ impl TopFolder {
 
 /// Why a folder could not be added. A folder inside an open top-level folder, or
 /// holding one, may be: it is a view of its own of the same files (each keeps its
-/// own `.quiet/`, and the outer one never reads the inner one's).
+/// own `.atonacht/`, and the outer one never reads the inner one's).
 #[derive(Debug, PartialEq)]
 pub enum AddError {
     /// Already open as this top-level folder.
@@ -174,7 +174,7 @@ impl TopFolders {
         Some(
             crate::app_dirs::data_local()
                 .unwrap_or_else(crate::vfs::temp_dir)
-                .join("quiet-md")
+                .join("atonacht-md")
                 .join("roots.json"),
         )
     }
@@ -296,7 +296,7 @@ impl TopFolders {
     }
 
     /// `open`, each top-level folder's library opened by `open`: tools beside the app
-    /// (the `quiet` CLI) open them as they are and leave crash copies alone.
+    /// (the `atonacht` CLI) open them as they are and leave crash copies alone.
     pub fn open_with(
         entries: Vec<TopFolderEntry>,
         fixed: bool,
@@ -341,7 +341,7 @@ impl TopFolders {
                     .iter()
                     .filter_map(|r| r.store.as_ref())
                     .collect();
-                // A folder copied whole, `.quiet/` and all: a library of its own from now on.
+                // A folder copied whole, `.atonacht/` and all: a library of its own from now on.
                 let lib = s.library_id();
                 if !lib.is_empty()
                     && open.iter().any(|o| o.library_id() == lib)
@@ -427,7 +427,7 @@ impl TopFolders {
         self.add(dir)
     }
 
-    /// The list as `folders.json` holds it now (another program, the `quiet` CLI, may have
+    /// The list as `folders.json` holds it now (another program, the `atonacht` CLI, may have
     /// changed it); None when it is not there or does not read.
     pub fn listed_now() -> Option<Vec<TopFolderEntry>> {
         Self::read_list(&Self::list_file())
@@ -609,7 +609,7 @@ impl TopFolders {
         let _ = self.save();
     }
 
-    /// Off the sidebar; the folder and its `.quiet/` stay as they are.
+    /// Off the sidebar; the folder and its `.atonacht/` stay as they are.
     pub fn remove(&mut self, key: &str) -> Result<()> {
         self.folders.retain(|r| r.key != key);
         self.seen.remove(key);
@@ -847,7 +847,7 @@ impl TopFolders {
         if self.loose.is_none() {
             let dir = if self.fixed || cfg!(test) {
                 self.loose_tmp
-                    .insert(crate::vfs::TestDir::new("quiet-md-loose"))
+                    .insert(crate::vfs::TestDir::new("atonacht-md-loose"))
                     .to_path_buf()
             } else {
                 Self::loose_dir()
@@ -1177,12 +1177,12 @@ mod tests {
 
     /// `name` inside a folder of its own (made, by its resolved path): a rename beside it stays in what's removed.
     fn tdir(name: &str) -> crate::vfs::TestDir {
-        let d = crate::vfs::TestDir::inside(&format!("quiet-tops-{name}"), name);
+        let d = crate::vfs::TestDir::inside(&format!("atonacht-tops-{name}"), name);
         crate::vfs::create_dir_all(&d).unwrap();
         d.canonical()
     }
     fn dir(name: &str) -> crate::vfs::TestDir {
-        let d = crate::vfs::TestDir::new(&format!("quiet-tops-{name}"));
+        let d = crate::vfs::TestDir::new(&format!("atonacht-tops-{name}"));
         crate::vfs::create_dir_all(&d).unwrap();
         d
     }
@@ -1207,7 +1207,7 @@ mod tests {
         assert!(
             under(&a, ".atonacht/format.json").fs_is_file()
                 && under(&b, ".atonacht/format.json").fs_is_file(),
-            "every top-level folder has its .quiet/"
+            "every top-level folder has its .atonacht/"
         );
         let made = tops.store(&ka).unwrap().create_from(&doc("in a")).unwrap();
         let list = tops.list();
@@ -1341,7 +1341,7 @@ mod tests {
         crate::vfs::rename(&a, &moved).unwrap();
         tops.lose(&ka, "gone".into());
         assert!(tops.store(&ka).is_none(), "no library left to write with");
-        // Whatever the app does meanwhile, nothing appears at the old path, not even an empty .quiet/.
+        // Whatever the app does meanwhile, nothing appears at the old path, not even an empty .atonacht/.
         let _ = tops.list();
         tops.save().unwrap();
         tops.store(&kb).unwrap().create_from(&doc("in b")).unwrap();
@@ -1439,7 +1439,7 @@ mod tests {
     #[test]
     fn renaming_the_default_folder_moves_the_default() {
         let d = dir("follows-default");
-        let lib = d.join("Quiet.md");
+        let lib = d.join("Atonacht.md");
         crate::vfs::create_dir_all(&lib).unwrap();
         assert!(
             follows_default(&lib, &lib) && follows_default(&lib.join("."), &lib),
@@ -1575,7 +1575,7 @@ mod tests {
         );
         assert_eq!(tops.list().len(), 2);
         if let Some(d) = crate::app_dirs::data_local() {
-            let _ = crate::vfs::remove_dir_all(under(&d, "quiet-md/recovery").join(&key));
+            let _ = crate::vfs::remove_dir_all(under(&d, "atonacht-md/recovery").join(&key));
         }
     }
 
@@ -1589,7 +1589,7 @@ mod tests {
         assert_eq!((v.len(), v[0].key.as_str()), (1, "k1"));
     }
 
-    /// The `quiet` CLI added one top-level folder to `folders.json` and removed another: the app's
+    /// The `atonacht` CLI added one top-level folder to `folders.json` and removed another: the app's
     /// list sees both, opens the new one under the key written there, and writes nothing.
     #[test]
     fn a_list_changed_elsewhere_is_taken_in() {
@@ -1665,7 +1665,7 @@ mod tests {
     }
 
     /// A inside B, B inside A: both open, each a library of its own; the outer one
-    /// lists the inner one's pages and never its `.quiet/`, and what each keeps
+    /// lists the inner one's pages and never its `.atonacht/`, and what each keeps
     /// about a page (pins, 最近打开) is its own.
     #[test]
     fn nested_folders_open_side_by_side() {
@@ -1711,7 +1711,7 @@ mod tests {
                 "inner/note.md",
                 "top.md"
             ],
-            "the inner .quiet/ is not content"
+            "the inner .atonacht/ is not content"
         );
         assert_eq!(of(&ki), ["deep", "deep/more.md", "note.md"]);
         assert_eq!(
@@ -2210,7 +2210,7 @@ mod tests {
     }
 
     /// Renamed and moved in the Finder while the app was closed: the next start finds it by
-    /// the table in `.quiet/local/`, the same id and pin.
+    /// the table in `.atonacht/local/`, the same id and pin.
     #[test]
     fn a_rename_while_closed_keeps_what_it_had() {
         if !cfg!(any(unix, windows)) {
@@ -2364,7 +2364,7 @@ mod tests {
     }
     /// What the guides and a copied folder are: folder `name` holding page `one` (pinned, in folder
     /// `夹`) and `README.md` (no device has written about it: its id is its path's hash), and a
-    /// second folder with the same files, the same `.quiet/meta/` and so the same ids, under
+    /// second folder with the same files, the same `.atonacht/meta/` and so the same ids, under
     /// library id `lib`; the first's library id is `first`.
     fn same_ids(name: &str, first: &str, lib: &str) -> (crate::vfs::TestDir, crate::vfs::TestDir) {
         let a = dir(&format!("{name}-a"));
@@ -2421,7 +2421,7 @@ mod tests {
     }
 
     /// Two top-level folders handing out the same ids (the 开始指南 in two languages, a folder
-    /// copied with its `.quiet/`, two `README.md` no device wrote about): each id is in one of
+    /// copied with its `.atonacht/`, two `README.md` no device wrote about): each id is in one of
     /// them, an id finds the folder it is in, and a write through one never reaches the other.
     #[test]
     fn the_same_ids_in_two_folders_are_told_apart() {

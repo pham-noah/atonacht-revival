@@ -1,10 +1,10 @@
 //! A folder's history as a real Git repository (docs/design/history-and-sync.md
-//! §6.1): `quiet export --git`, and the mirror (`sync mirror`) built on it.
+//! §6.1): `atonacht export --git`, and the mirror (`sync mirror`) built on it.
 //!
 //! Each commit of the source becomes one Git commit, oldest first. Blobs need
 //! no converting (cloud blobs are named by Git's blob SHA-1 already); trees are
 //! Git trees; the commit's author is who wrote it, its committer the device,
-//! its time the source's, and its message ends with `Quiet-Commit: <id>`. The
+//! its time the source's, and its message ends with `Atonacht-Commit: <id>`. The
 //! conversion depends on the source alone, so two devices exporting the same
 //! history make the same commits: a later export appends after the commit the
 //! target's tip names, and two devices mirroring one library push the same thing.
@@ -75,7 +75,7 @@ pub struct Outcome {
     pub kept: Vec<String>,
 }
 
-pub const TRAILER: &str = "Quiet-Commit: ";
+pub const TRAILER: &str = "Atonacht-Commit: ";
 
 /// The target was exported from another history (the folder now syncs with another library, say).
 #[derive(Debug)]
@@ -108,7 +108,7 @@ pub fn export(src: &dyn Source, dest: &Path, o: &Options) -> Result<Outcome> {
     let mut repo = open_or_init(dest, o.checkout, &branch)?;
     // The reflog names a committer; without git's user.name/email (a machine that never ran git) the
     // branch couldn't move. The commits carry their own author and committer either way.
-    repo.committer_or_set_fallback("Atonacht", "export@quiet.md")
+    repo.committer_or_set_fallback("Atonacht", "export@atonacht.md")
         .context("Git 仓库没有提交者")?;
     let tip = repo
         .find_reference(branch.as_str())
@@ -123,7 +123,11 @@ pub fn export(src: &dyn Source, dest: &Path, o: &Options) -> Result<Outcome> {
             let c = repo.find_commit(t)?;
             let msg = c.message_raw_sloppy().to_string();
             let Some(last) = source_of(&msg) else {
-                bail!("{} 的 {} 分支不是 Quiet 导出的", dest.display(), o.branch)
+                bail!(
+                    "{} 的 {} 分支不是 Atonacht 导出的",
+                    dest.display(),
+                    o.branch
+                )
             };
             match commits.iter().position(|c| c.id == last) {
                 Some(i) => i + 1,
@@ -211,7 +215,7 @@ pub fn export(src: &dyn Source, dest: &Path, o: &Options) -> Result<Outcome> {
             c.device_name.clone()
         };
         let mail = format!(
-            "{}@devices.quiet.md",
+            "{}@devices.atonacht.md",
             if c.device.is_empty() {
                 "unknown"
             } else {
@@ -259,7 +263,7 @@ pub fn export(src: &dyn Source, dest: &Path, o: &Options) -> Result<Outcome> {
             ),
             None => gix::refs::transaction::PreviousValue::MustNotExist,
         };
-        repo.reference(branch.as_str(), p, previous, "quiet export --git")?;
+        repo.reference(branch.as_str(), p, previous, "atonacht export --git")?;
         out.head = Some(p.to_string());
         if o.checkout {
             out.kept = check_out(&repo, dest, &before, &last_files, p)?;

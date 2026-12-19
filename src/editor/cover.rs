@@ -116,7 +116,7 @@ fn preset_bytes(name: &str) -> Option<&'static [u8]> {
     crate::assets::get(&format!("covers/{name}.jpg"))
 }
 
-/// The header's icon / cover entry: a quiet ghost button, shown on header hover.
+/// The header's icon / cover entry: a atonacht ghost button, shown on header hover.
 fn meta_entry(id: &'static str, ic: &'static str, label: &'static str) -> Button {
     let touch = crate::design::touch();
     Button::ghost(id)
@@ -599,7 +599,7 @@ impl Editor {
                 .w(px(cw))
                 .h(px(ch))
                 .overflow_hidden()
-                // Edge to edge under the header, square corners: the quiet
+                // Edge to edge under the header, square corners: the atonacht
                 // fill shows until the image loads.
                 .bg(Theme::bg_overlay())
                 .children(image)

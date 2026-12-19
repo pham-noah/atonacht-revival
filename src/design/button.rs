@@ -155,7 +155,7 @@ impl Button {
     pub fn secondary(id: impl Into<ElementId>) -> Self {
         Self::new(id, ButtonVariant::Secondary)
     }
-    /// A quiet button; its size is a toolbar's (28) unless asked otherwise.
+    /// A atonacht button; its size is a toolbar's (28) unless asked otherwise.
     pub fn ghost(id: impl Into<ElementId>) -> Self {
         Self::new(id, ButtonVariant::Ghost).sized(ButtonSize::Tool)
     }

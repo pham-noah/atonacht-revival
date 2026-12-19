@@ -1607,7 +1607,7 @@ impl Workspace {
         else {
             return vec![];
         };
-        // 转换为 Markdown / 转换为 Quiet 文档: documents only, not a 画板, a 数据表, a folder's 正文 or an HTML page.
+        // 转换为 Markdown / 转换为 Atonacht 文档: documents only, not a 画板, a 数据表, a folder's 正文 or an HTML page.
         let item = |id: &'static str, ic: &'static str, label: &'static str| {
             MenuItem::new(id)
                 .icon(ic)

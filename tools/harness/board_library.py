@@ -28,7 +28,7 @@ import tempfile
 
 here = Path(__file__).resolve().parent
 repo = here.parent.parent
-work = Path(os.environ.get("BOARD_LIBRARY_OUT") or tempfile.mkdtemp(prefix="quiet-board-library-"))
+work = Path(os.environ.get("BOARD_LIBRARY_OUT") or tempfile.mkdtemp(prefix="atonacht-board-library-"))
 work.mkdir(parents=True, exist_ok=True)
 exported = work / "exported.excalidrawlib"
 fixture = repo / "crates/core/tests/fixtures/fixture_library.excalidrawlib"

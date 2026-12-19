@@ -1,4 +1,4 @@
-//! After an update, a quiet card at the foot of the sidebar lists what this
+//! After an update, a atonacht card at the foot of the sidebar lists what this
 //! version changed, once: the first points of its notes in 设置 › 更新日志
 //! (`releases`, compiled in from assets/releases, no network), each its bold
 //! lead and one line, and 查看完整更新日志 opening that page. A new library (first launch)

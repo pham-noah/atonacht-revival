@@ -20,11 +20,11 @@ from PIL import Image
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-window-corners-")
+work = scratch_dir("atonacht-window-corners-")
 W, H = 1300, 850
 src = work / "src"
-(src / ".quiet").mkdir(parents=True)
-(src / ".quiet" / "preferences.json").write_text(json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9",
+(src / ".atonacht").mkdir(parents=True)
+(src / ".atonacht" / "preferences.json").write_text(json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9",
                                                             "auto_update": False, "quick_hotkey": False, "sidebar_closed": True}))
 (src / "Project").mkdir()
 for t in ["Alpha", "Bravo"]:

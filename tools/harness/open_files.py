@@ -1,4 +1,4 @@
-"""A Markdown file opened from the Finder or the Explorer (Quiet started with its path) comes up alone,
+"""A Markdown file opened from the Finder or the Explorer (Atonacht started with its path) comes up alone,
 in one window, showing that file (#523): never a second window with the page read last beside it.
 
 Against one scratch library, each a launch of its own:
@@ -20,7 +20,7 @@ from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
 binary = os.environ.get("FDL_BIN") or str(here.parent.parent / "target" / "release" / "atonacht")
-work = scratch_dir("quiet-open-files-")
+work = scratch_dir("atonacht-open-files-")
 ids = ["aaaaaaaa-0000-0000-0000-000000000001", "aaaaaaaa-0000-0000-0000-000000000002"]
 lib = work / "lib"
 (lib / "docs").mkdir(parents=True)

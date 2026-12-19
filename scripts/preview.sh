@@ -1,8 +1,8 @@
 #!/bin/zsh
 # Replace the running hand-test build (dist-preview) with target/release. It
-# runs as dist-preview/Quiet.md Preview.app (so it is never mistaken for the installed app) on the
-# saved preview library, or the default one (~/Documents/Quiet.md if it is there, else
-# ~/Documents/Quiet Notes, as the app picks). The app initializes the
+# runs as dist-preview/Atonacht.md Preview.app (so it is never mistaken for the installed app) on the
+# saved preview library, or the default one (~/Documents/Atonacht.md if it is there, else
+# ~/Documents/Atonacht Notes, as the app picks). The app initializes the
 # bundled 开始指南 on first launch, just like an installed build.
 # When that library is the one an installed build opens (the default place, or where
 # library.json says), the preview runs as installed: no ATONACHT_HOME, so it finds the
@@ -12,7 +12,7 @@
 # pkill matches this checkout's absolute path. Log: /tmp/atonacht-preview.log
 set -e
 cd "$(dirname "$0")/.."
-default_library="$HOME/Documents/Quiet Notes"; [ -d "$HOME/Documents/Quiet.md" ] && default_library="$HOME/Documents/Quiet.md"
+default_library="$HOME/Documents/Atonacht Notes"; [ -d "$HOME/Documents/Atonacht.md" ] && default_library="$HOME/Documents/Atonacht.md"
 preview_library="${ATONACHT_HOME:-$(cat dist-preview/library-path 2>/dev/null || printf '%s' "$default_library")}"
 # An empty path would put the library in the current directory.
 [ -n "$preview_library" ] || { echo "preview.sh: no preview library" >&2; exit 1; }
@@ -20,13 +20,13 @@ located=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("p
 installed="${located:-$default_library}"
 as_installed=
 # the old default still named after a rename: library.json says where it went
-if [ -z "${ATONACHT_HOME:-}" ] && { [ "$preview_library" = "$installed" ] || { [ -n "$located" ] && [ "$preview_library" = "$HOME/Documents/Quiet.md" ]; }; }; then as_installed=1; fi
+if [ -z "${ATONACHT_HOME:-}" ] && { [ "$preview_library" = "$installed" ] || { [ -n "$located" ] && [ "$preview_library" = "$HOME/Documents/Atonacht.md" ]; }; }; then as_installed=1; fi
 if [ -n "$as_installed" ]; then unset ATONACHT_HOME; echo "preview.sh: the installed app's library ($installed), found as installed"; else export ATONACHT_HOME="$preview_library"; fi
-app="$PWD/dist-preview/Quiet.md Preview.app"
+app="$PWD/dist-preview/Atonacht.md Preview.app"
 bin="$app/Contents/MacOS/atonacht"
 pkill -f "^$bin" || true
 # The bundle's earlier name, from before it said Preview.
-old="$PWD/dist-preview/quiet.md.app"
+old="$PWD/dist-preview/atonacht.md.app"
 pkill -f "^$old/Contents/MacOS/atonacht" || true
 sleep 1
 rm -rf "$old"
@@ -43,7 +43,7 @@ iconutil -c icns "$iconset" -o "$app/Contents/Resources/app-icon.icns"
 rm -rf "$icon_tmp"
 cp target/release/atonacht "$bin.bin"
 # Finder launches must use the same library as this script. On the installed app's library the
-# cloud state is a preview's own (QUIET_CLOUD_HOME: a file, never the keychain): the installed
+# cloud state is a preview's own (ATONACHT_CLOUD_HOME: a file, never the keychain): the installed
 # app's keychain items, made by its signature, each asked for the login password again.
 if [ -n "$as_installed" ]; then printf '#!/bin/zsh\nunset ATONACHT_HOME\nexport ATONACHT_CLOUD_HOME="${ATONACHT_CLOUD_HOME:-$HOME/Library/Application Support/atonacht-preview/cloud}"\nexec "${0:A:h}/atonacht.bin" "$@"\n' > "$bin"
 else printf '#!/bin/zsh\nexport ATONACHT_HOME=%q\nexec "${0:A:h}/atonacht.bin" "$@"\n' "$preview_library" > "$bin"; fi
@@ -52,8 +52,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-  <key>CFBundleName</key><string>Quiet.md Preview</string>
-  <key>CFBundleDisplayName</key><string>Quiet.md Preview</string>
+  <key>CFBundleName</key><string>Atonacht.md Preview</string>
+  <key>CFBundleDisplayName</key><string>Atonacht.md Preview</string>
   <key>CFBundleIdentifier</key><string>local.atonacht.preview</string>
   <key>CFBundleExecutable</key><string>atonacht</string>
   <key>CFBundleIconFile</key><string>app-icon.icns</string>
@@ -61,7 +61,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   <key>CFBundleShortVersionString</key><string>$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>LSMinimumSystemVersion</key><string>13.0</string>
-  <key>NSDocumentsFolderUsageDescription</key><string>Quiet.md 把文档库放在「文稿」里的 Quiet Notes 文件夹。</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Atonacht.md 把文档库放在「文稿」里的 Atonacht Notes 文件夹。</string>
   <key>CFBundleDocumentTypes</key><array><dict>
     <key>CFBundleTypeName</key><string>Markdown</string>
     <key>CFBundleTypeRole</key><string>Editor</string>
@@ -76,7 +76,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
   </dict></array>
 </dict></plist>
 PLIST
-# No CFBundleURLTypes: atonacht:// links (`quiet open`) go to the installed Quiet.md only, never to
+# No CFBundleURLTypes: atonacht:// links (`atonacht open`) go to the installed Atonacht.md only, never to
 # this preview. To try them against a build, see docs/design/CLI.md (测试 URL scheme).
 # Signed with one fixed certificate (the first Apple Development identity, or PREVIEW_SIGN_IDENTITY) and
 # one identifier, the binary that runs as well as the bundle: the keychain grants access by that

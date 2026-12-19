@@ -1,4 +1,4 @@
-//! 崩溃报告: when Quiet crashes, a small record of where (docs/design/TELEMETRY.md, 第 10 节).
+//! 崩溃报告: when Atonacht crashes, a small record of where (docs/design/TELEMETRY.md, 第 10 节).
 //! Written always, into `<log dir>/crashes/` (logging::dir), so a user can attach it to an issue;
 //! Kept on this machine only: nothing is sent anywhere. A record holds the version, the system and architecture, the thread,
 //! the panic's message with anything that could be the user's taken out, the stack as
@@ -29,7 +29,7 @@ pub fn dir() -> PathBuf {
     crate::logging::dir().join("crashes")
 }
 
-/// A run sending to a test server (`QUIET_CRASH_URL`) counts even when scripted or a dev build.
+/// A run sending to a test server (`ATONACHT_CRASH_URL`) counts even when scripted or a dev build.
 fn testing() -> bool {
     fdl_core::app_dirs::env_var_os("CRASH_URL").is_some()
 }
@@ -321,7 +321,7 @@ fn clean_module(name: &str) -> String {
         .collect()
 }
 
-/// The thread's name when it is one of ours or GPUI's (`main`, `quiet-…`), else `other`.
+/// The thread's name when it is one of ours or GPUI's (`main`, `atonacht-…`), else `other`.
 fn thread_name() -> String {
     let t = std::thread::current();
     match t.name() {
@@ -355,7 +355,7 @@ fn new_path(kind: &str) -> PathBuf {
 
 fn base(kind: &str) -> serde_json::Map<String, Value> {
     let v = json!({
-        "v": 1, "rid": uuid::Uuid::new_v4().to_string(), "kind": kind, "version": version(), "commit": option_env!("QUIET_COMMIT").unwrap_or(""),
+        "v": 1, "rid": uuid::Uuid::new_v4().to_string(), "kind": kind, "version": version(), "commit": option_env!("ATONACHT_COMMIT").unwrap_or(""),
         "os": std::env::consts::OS, "os_major": os_major(), "arch": std::env::consts::ARCH, "day": day(fdl_core::time::now()), "pid": pid(),
     });
     v.as_object().cloned().unwrap_or_default()
@@ -745,7 +745,7 @@ fn prune_old() {
     }
 }
 
-/// `QUIET_CRASH_TEST=panic|thread|abort|segv` (devtools builds): crashes on purpose a few
+/// `ATONACHT_CRASH_TEST=panic|thread|abort|segv` (devtools builds): crashes on purpose a few
 /// seconds after launch, for the crash report's tests.
 #[cfg(feature = "devtools")]
 fn test_crash(cx: &mut gpui::App) {
@@ -788,11 +788,11 @@ mod tests {
             "index out of bounds: the len is 3 but the index is 7"
         );
         assert_eq!(
-            location("/Users/me/quiet-md/src/board/mod.rs", 12, 5),
+            location("/Users/me/atonacht-md/src/board/mod.rs", 12, 5),
             "src/board/mod.rs:12:5"
         );
         assert_eq!(
-            location("C:\\b\\quiet\\src\\app.rs", 1, 2),
+            location("C:\\b\\atonacht\\src\\app.rs", 1, 2),
             "src/app.rs:1:2"
         );
     }

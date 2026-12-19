@@ -1,4 +1,4 @@
-//! 设置 › 通用's 登录时启动 Atonacht (#486): the system starts Quiet when the person logs in, quietly —
+//! 设置 › 通用's 登录时启动 Atonacht (#486): the system starts Atonacht when the person logs in, quietly —
 //! no window, only the tray icon (Windows, Linux) or the Dock (macOS); a click there opens it.
 //! The system holds the answer, not the preferences (it can be switched off there too):
 //! macOS's login items (SMAppService, macOS 13 on), Windows' Run key, Linux's XDG autostart entry.
@@ -12,7 +12,7 @@
 /// The argument the Run key and the autostart entry start Atonacht with.
 pub const BACKGROUND: &str = "--background";
 
-/// Whether this system has login items Quiet can join: a desktop, macOS from 13.
+/// Whether this system has login items Atonacht can join: a desktop, macOS from 13.
 pub fn supported() -> bool {
     imp::supported()
 }
@@ -20,7 +20,7 @@ pub fn supported() -> bool {
 /// What the system said last: read once a run (the settings page draws often), then what `set` made it.
 static ON: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(2);
 
-/// Whether the system starts Quiet at login.
+/// Whether the system starts Atonacht at login.
 pub fn enabled() -> bool {
     use std::sync::atomic::Ordering;
     match ON.load(Ordering::Relaxed) {
@@ -33,7 +33,7 @@ pub fn enabled() -> bool {
     }
 }
 
-/// Start Quiet at login, or no longer.
+/// Start Atonacht at login, or no longer.
 pub fn set(on: bool) -> Result<(), String> {
     let r = imp::set(on);
     ON.store(2, std::sync::atomic::Ordering::Relaxed);

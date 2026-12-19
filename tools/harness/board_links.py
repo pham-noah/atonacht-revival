@@ -10,7 +10,7 @@ library, read back from `board-state` log lines and screenshots:
 - 链接到对象 in the popup: the dialog, a click on another shape puts that shape's link in its
   field, 确定 sets it. The icon of a link to an element shows its tooltip (前往目标元素) and,
   clicked, goes there: the target is selected.
-- The copied link handed to the app as `quiet open` does (`url`), scrolled away first: the board
+- The copied link handed to the app as `atonacht open` does (`url`), scrolled away first: the board
   file opens again on the target, selected.
 
 Build with --release --features devtools, then run this file (FDL_BIN selects another build).
@@ -26,7 +26,7 @@ import sys
 import tempfile
 
 here = Path(__file__).resolve().parent
-work = Path(os.environ.get("BOARD_LINKS_OUT") or tempfile.mkdtemp(prefix="quiet-board-links-"))
+work = Path(os.environ.get("BOARD_LINKS_OUT") or tempfile.mkdtemp(prefix="atonacht-board-links-"))
 work.mkdir(parents=True, exist_ok=True)
 CLIP = work / "copied-link.txt"
 

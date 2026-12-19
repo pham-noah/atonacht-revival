@@ -267,9 +267,9 @@ fn moved(
         change(me, ev.modifiers.alt, window, cx);
     } else {
         // the preview alone: the chrome stays as it was
-        me.chrome_quiet.set(true);
+        me.chrome_atonacht.set(true);
         cx.notify();
-        super::canvas::end_quiet(cx);
+        super::canvas::end_atonacht(cx);
     }
 }
 

@@ -624,11 +624,11 @@ fn moved(
         // hovering leaves the chrome as it was (it checks the content and
         // app state are); the mark lasts this event's notifications only
         if !finished {
-            me.chrome_quiet.set(true);
+            me.chrome_atonacht.set(true);
         }
         hover(me, ev.position, mods, window, cx);
         if !finished {
-            end_quiet(cx);
+            end_atonacht(cx);
         }
         return;
     };
@@ -725,23 +725,23 @@ fn moved(
     if me.gesture.is_none() {
         me.gesture = g;
     }
-    let quiet = select && !finished;
-    if quiet {
-        me.chrome_quiet.set(true);
+    let atonacht = select && !finished;
+    if atonacht {
+        me.chrome_atonacht.set(true);
     }
     cx.notify();
-    if quiet {
-        end_quiet(cx);
+    if atonacht {
+        end_atonacht(cx);
     }
 }
 
-/// `BoardView::chrome_quiet` marks this event's notifications as leaving
+/// `BoardView::chrome_atonacht` marks this event's notifications as leaving
 /// the chrome as it was (`chrome::ChromeView`): cleared once they've been
 /// through (effects run in order, so this runs after their observers).
-pub(crate) fn end_quiet(cx: &mut Context<BoardView>) {
+pub(crate) fn end_atonacht(cx: &mut Context<BoardView>) {
     let board = cx.weak_entity();
     cx.defer(move |cx| {
-        let _ = board.update(cx, |me, _| me.chrome_quiet.set(false));
+        let _ = board.update(cx, |me, _| me.chrome_atonacht.set(false));
     });
 }
 

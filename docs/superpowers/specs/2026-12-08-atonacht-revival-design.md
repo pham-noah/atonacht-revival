@@ -1,16 +1,16 @@
 # atonacht-revival — design
 
-2026-12-08 · status: awaiting approval · base: quiet-md `51eccf4b` (MIT)
+2026-12-08 · status: awaiting approval · base: atonacht-md `51eccf4b` (MIT)
 
 ## Intent
 
-Atonacht's brain in quiet-md's body. Atonacht's value is its **task layer on plain
+Atonacht's brain in atonacht-md's body. Atonacht's value is its **task layer on plain
 markdown**: checkboxes that carry `@due`, `@done`, `@repeat`, priority and tags in the
 text, indexed across the vault, feeding Today, a calendar, weekly reviews and a kanban
-derived from `@status`. quiet-md's value is its **engine and its look**: a GPUI text
+derived from `@status`. atonacht-md's value is its **engine and its look**: a GPUI text
 engine with version history, boards, tables, search, a CLI, and a UI the maintainer prefers.
 
-So: take quiet-md, make `.md` the only document format, delete the account/cloud
+So: take atonacht-md, make `.md` the only document format, delete the account/cloud
 machinery, and rebuild Atonacht's task semantics as a native layer. The result opens
 the maintainer's existing vault (`C:\Users\you\Documents\Atonacht`) in place, keeps Syncthing and
 GitHub as the sync story, and needs no server.
@@ -24,7 +24,7 @@ GitHub as the sync story, and needs no server.
    derived — the task index, backlinks, the full-text index, view state — is a cache that
    can be deleted and rebuilt from the vault.
 4. **Files stay diffable and mergeable**: no reflow on save, no frontmatter injection,
-   line-level write fidelity. quiet-md already meets this on `.md` (measured: toggling a
+   line-level write fidelity. atonacht-md already meets this on `.md` (measured: toggling a
    checkbox changed `- [ ]` → `- [x]` and one other byte only).
 
 ## What we keep, what we delete (measured on the base)
@@ -33,7 +33,7 @@ GitHub as the sync story, and needs no server.
 |---|---|---|
 | `crates/core` engine (store, editor core, board, table, versions, search) | ~99,000 | keep |
 | `src/` GPUI app (views, sidebar, editors, design system) | ~114,600 | keep |
-| `crates/cli` (`quiet`) | ~8,800 | keep, rename |
+| `crates/cli` (`atonacht`) | ~8,800 | keep, rename |
 | `src/board` (Excalidraw whiteboards) | ~7,600 | keep (not Atonacht's board; independent file kind) |
 | `crates/core/src/table` (databases) | ~8,000 | keep, out of scope for v1 |
 | `src/cloud` (accounts, sign-in, transfer UI) | 4,714 | **delete** |
@@ -79,7 +79,7 @@ the store would let its block merge resurrect a line the task layer had just che
 
 ## Views
 
-Registered the same way as quiet's existing workspace views (board view is the pattern):
+Registered the same way as atonacht's existing workspace views (board view is the pattern):
 
 - **Today** — the five groups, live checkboxes, inline edit of due/priority/repeat, drag
   between groups to set a due date, quick add.
@@ -93,7 +93,7 @@ Registered the same way as quiet's existing workspace views (board view is the p
   discovered, so an empty column stays visible.
 - **Quick capture** — a small window/HUD: one line in, parsed, appended to today's note.
 - **Palette** — command palette with Atonacht's actions (new daily note, go to date, open
-  board, quick capture) plus quiet's existing commands.
+  board, quick capture) plus atonacht's existing commands.
 
 ## Daily notes and templates
 
@@ -102,7 +102,7 @@ Registered the same way as quiet's existing workspace views (board view is the p
   `{{long_date}}` and `{{title}}` substituted; otherwise the built-in
   `# <long date>` + `## Plan` / `## Notes` / `## Done`. `Templates/` is created **only**
   when the user creates the first daily note — never on launch.
-- **Title** — the heading mirrors the date, and — unlike stock quiet — the **filename is
+- **Title** — the heading mirrors the date, and — unlike stock atonacht — the **filename is
   not repeated as a document title** above the editor.
 - **No carry-over.** Tasks are never copied from one day's note to the next: 
   yesterday's file is not rewritten and `[>]` is not used. Today and the board read 
@@ -124,7 +124,7 @@ makes, and it keeps the vault clean for Syncthing.
 
 ## Sync
 
-- **Syncthing** — a folder is a folder; the app must not fight it. `.quiet/` is
+- **Syncthing** — a folder is a folder; the app must not fight it. `.atonacht/` is
   device-local metadata with its own `.gitignore`, and no truth lives in it. `.stfolder`,
   `.stversions` and `.trash` are never document paths.
 - **GitHub sync** — reuse `crates/core/src/remote/github.rs` + `remote/engine.rs` (written
@@ -144,7 +144,7 @@ makes, and it keeps the vault clean for Syncthing.
 built.
 
 - **v1** — task due reminders (pref default time, `@at` overrides, `daysBefore` 0|1),
-  quiet hours that defer rather than drop (22:00→07:00 crosses midnight), stable FNV-1a
+  atonacht hours that defer rather than drop (22:00→07:00 crosses midnight), stable FNV-1a
   ids so a changed plan replaces an old schedule, and a persisted "already fired" log so a
   restart does not re-announce. Toasts through the path the base already uses — verify it
   survives the cloud deletion.
@@ -156,7 +156,7 @@ Android (the vendored `gpui_android` path is proven but costs platform work), da
 rich documents, new translations, publishing, telemetry, and **board notes** (my call:
 defer — Obsidian `kanban-plugin: basic` files with columns as `##`, cards as list items,
 file order as card order, `%% kanban:settings` footer; the derived `@status` board plus
-quiet's whiteboards cover v1, and the vault has none today).
+atonacht's whiteboards cover v1, and the vault has none today).
 
 ## Build and dev environment (verified)
 
@@ -175,7 +175,7 @@ quiet's whiteboards cover v1, and the vault has none today).
   Atonacht's `src/lib` cases (its 4,989 LOC of jsdom UI tests do not port; the logic ones
   do, as Rust tests).
 - **Round-trip fuzz** on markdown: parse → serialise → byte compare, over a corpus that
-  includes the 15-file test vault used to validate quiet-md.
+  includes the 15-file test vault used to validate atonacht-md.
 - Golden tests: the real vault opens; a checkbox toggle changes exactly one line; a
   quick add writes exactly one line.
 - Keep the base's suite green; deletions delete their tests with them.
@@ -196,7 +196,7 @@ quiet's whiteboards cover v1, and the vault has none today).
 
 - The base is 5 weeks old with 8 breaking releases in 18 versions; we fork permanently and
   own 224k LOC. Docs are ~2.5× behind the code (ARCHITECTURE.md says "90,000 lines").
-- quiet's markdown writer inserts a blank line after headings on read; harmless but must
+- atonacht's markdown writer inserts a blank line after headings on read; harmless but must
   not become a write-side change (would fight Syncthing diffs).
 - Dangling `[[links]]` — resolved, not a risk: milestone 1's e2e saved a note whose link
   targets nothing with the link intact, and `store::tests::a_task_toggle_through_the_store_

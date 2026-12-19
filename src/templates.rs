@@ -9,7 +9,7 @@ use crate::design::MenuItem;
 use crate::settings::tr;
 use gpui::*;
 
-/// What a templates folder is called when Quiet makes one: one of `template::FOLDER_NAMES`.
+/// What a templates folder is called when Atonacht makes one: one of `template::FOLDER_NAMES`.
 pub(crate) fn folder_name() -> &'static str {
     tr("模板", "Templates")
 }

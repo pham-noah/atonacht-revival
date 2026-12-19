@@ -8,7 +8,7 @@
 //! them is `crate::reminders`' one loop, the same one document reminders use.
 //!
 //! Two rules come from Atonacht's `src/lib/reminders.ts`, ported rather than
-//! re-invented: a reminder never lands inside the quiet window (it waits for the
+//! re-invented: a reminder never lands inside the atonacht window (it waits for the
 //! window to end, that day or the next morning — nothing is dropped), and only
 //! tasks that are still open with a date remind; an overdue task is silent, as
 //! it was there.
@@ -26,9 +26,9 @@ pub struct Settings {
     /// How many days before the due date the reminder goes off: 0 or 1.
     pub days_before: i64,
     /// Nothing is announced inside these hours; a reminder that lands there waits
-    /// for `quiet_to`. The window may cross midnight.
-    pub quiet_from: String,
-    pub quiet_to: String,
+    /// for `atonacht_to`. The window may cross midnight.
+    pub atonacht_from: String,
+    pub atonacht_to: String,
 }
 
 impl Default for Settings {
@@ -37,8 +37,8 @@ impl Default for Settings {
             enabled: true,
             time: "09:00".into(),
             days_before: 0,
-            quiet_from: "22:00".into(),
-            quiet_to: "07:00".into(),
+            atonacht_from: "22:00".into(),
+            atonacht_to: "07:00".into(),
         }
     }
 }
@@ -75,9 +75,9 @@ pub fn minutes_of(hhmm: &str) -> i64 {
     (h.clamp(0, 23)) * 60 + m.clamp(0, 59)
 }
 
-/// True when `hhmm` is inside the quiet window, which may cross midnight.
-pub fn in_quiet_hours(hhmm: &str, s: &Settings) -> bool {
-    let (from, to) = (minutes_of(&s.quiet_from), minutes_of(&s.quiet_to));
+/// True when `hhmm` is inside the atonacht window, which may cross midnight.
+pub fn in_atonacht_hours(hhmm: &str, s: &Settings) -> bool {
+    let (from, to) = (minutes_of(&s.atonacht_from), minutes_of(&s.atonacht_to));
     let t = minutes_of(hhmm);
     if from == to {
         return false;
@@ -89,14 +89,17 @@ pub fn in_quiet_hours(hhmm: &str, s: &Settings) -> bool {
     }
 }
 
-/// The same instant, held back until the quiet window has ended.
-pub fn after_quiet_hours(at: i64, s: &Settings) -> i64 {
+/// The same instant, held back until the atonacht window has ended.
+pub fn after_atonacht_hours(at: i64, s: &Settings) -> i64 {
     let secs = at.div_euclid(1000) as u64;
     let (y, mo, d, h, mi) = time::civil(secs);
-    if !in_quiet_hours(&format!("{h:02}:{mi:02}"), s) {
+    if !in_atonacht_hours(&format!("{h:02}:{mi:02}"), s) {
         return at;
     }
-    let (th, tm) = (minutes_of(&s.quiet_to) / 60, minutes_of(&s.quiet_to) % 60);
+    let (th, tm) = (
+        minutes_of(&s.atonacht_to) / 60,
+        minutes_of(&s.atonacht_to) % 60,
+    );
     let mut out = time::local_to_unix(y, mo, d, th as u32, tm as u32) * 1000;
     // a wake-up time already gone today means tomorrow morning
     if out <= at {
@@ -146,7 +149,7 @@ pub fn plan(
         };
         // a task can name its own time; otherwise the default time applies
         let time = t.at.clone().unwrap_or_else(|| s.time.clone());
-        let at = after_quiet_hours(at_ms(due.add_days(-s.days_before), &time), s);
+        let at = after_atonacht_hours(at_ms(due.add_days(-s.days_before), &time), s);
         if at <= now || at > end {
             continue;
         }
@@ -236,45 +239,45 @@ mod tests {
     }
 
     #[test]
-    fn the_quiet_window_holds_a_reminder_back_instead_of_dropping_it() {
+    fn the_atonacht_window_holds_a_reminder_back_instead_of_dropping_it() {
         let s = settings();
-        assert!(in_quiet_hours("22:00", &s));
-        assert!(in_quiet_hours("23:30", &s));
-        assert!(in_quiet_hours("06:59", &s));
-        assert!(!in_quiet_hours("07:00", &s));
-        assert!(!in_quiet_hours("21:59", &s));
+        assert!(in_atonacht_hours("22:00", &s));
+        assert!(in_atonacht_hours("23:30", &s));
+        assert!(in_atonacht_hours("06:59", &s));
+        assert!(!in_atonacht_hours("07:00", &s));
+        assert!(!in_atonacht_hours("21:59", &s));
         // before midnight today: tomorrow morning
         assert_eq!(
-            after_quiet_hours(local(2026, 12, 9, 23, 30), &s),
+            after_atonacht_hours(local(2026, 12, 9, 23, 30), &s),
             local(2026, 12, 10, 7, 0)
         );
         // after midnight already: this morning
         assert_eq!(
-            after_quiet_hours(local(2026, 12, 9, 6, 0), &s),
+            after_atonacht_hours(local(2026, 12, 9, 6, 0), &s),
             local(2026, 12, 9, 7, 0)
         );
         // outside the window nothing moves
         assert_eq!(
-            after_quiet_hours(local(2026, 12, 9, 9, 0), &s),
+            after_atonacht_hours(local(2026, 12, 9, 9, 0), &s),
             local(2026, 12, 9, 9, 0)
         );
         // a window that does not cross midnight
         let s = Settings {
-            quiet_from: "12:00".into(),
-            quiet_to: "13:00".into(),
+            atonacht_from: "12:00".into(),
+            atonacht_to: "13:00".into(),
             ..settings()
         };
         assert_eq!(
-            after_quiet_hours(local(2026, 12, 9, 12, 30), &s),
+            after_atonacht_hours(local(2026, 12, 9, 12, 30), &s),
             local(2026, 12, 9, 13, 0)
         );
         // and a window with no length is no window
         let s = Settings {
-            quiet_from: "09:00".into(),
-            quiet_to: "09:00".into(),
+            atonacht_from: "09:00".into(),
+            atonacht_to: "09:00".into(),
             ..settings()
         };
-        assert!(!in_quiet_hours("09:00", &s));
+        assert!(!in_atonacht_hours("09:00", &s));
     }
 
     #[test]

@@ -107,7 +107,7 @@ fn a_folder_takes_the_pictures_its_pages_use() {
     assert!(
         !names.iter().any(|n| n.contains("unused")
             || n.contains(".DS_Store")
-            || n.contains(".quiet")
+            || n.contains(".atonacht")
             || n.contains("其他")),
         "{names:?}"
     );
@@ -154,7 +154,7 @@ fn a_folder_takes_the_pictures_its_pages_use() {
 /// A folder of its own named `assets` keeps its files, and a copy of the same name takes another.
 #[test]
 fn a_top_level_folder_shows_its_pictures() {
-    let d = crate::vfs::TestDir::new("quiet-zip-top");
+    let d = crate::vfs::TestDir::new("atonacht-zip-top");
     let top = d.path().join("Notes");
     put(&top, ".assets/a.png", b"HIDDEN");
     put(&top, "assets/a.png", b"VISIBLE");
@@ -192,7 +192,7 @@ fn tables_bring_their_attachments() {
     if !crate::table::sqlite::available() {
         return;
     }
-    let d = crate::vfs::TestDir::new("quiet-zip-table");
+    let d = crate::vfs::TestDir::new("atonacht-zip-table");
     let top = d.path().join("T");
     put(&top, ".assets/files/u1/合同.pdf", b"%PDF-1");
     std::fs::create_dir_all(top.join("F")).unwrap();
@@ -233,7 +233,7 @@ fn tables_bring_their_attachments() {
 /// A picture named but not there stays as written and is reported; a link is not a file.
 #[test]
 fn missing_sources_are_left_and_named() {
-    let d = crate::vfs::TestDir::new("quiet-zip-missing");
+    let d = crate::vfs::TestDir::new("atonacht-zip-missing");
     let top = d.path().join("T");
     put(
         &top,
@@ -254,7 +254,7 @@ fn missing_sources_are_left_and_named() {
 /// Deflated and stored entries both read back, and the zip replaces nothing until whole.
 #[test]
 fn the_zip_reads_back() {
-    let d = crate::vfs::TestDir::new("quiet-zip-write");
+    let d = crate::vfs::TestDir::new("atonacht-zip-write");
     let src = d.path().join("big.txt");
     std::fs::write(&src, "重复的内容 ".repeat(10_000)).unwrap();
     let plan = Plan {

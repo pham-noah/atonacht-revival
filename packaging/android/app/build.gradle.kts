@@ -29,16 +29,16 @@ android {
     }
     signingConfigs {
         create("release") {
-            System.getenv("QUIET_ANDROID_KEYSTORE")?.let { storeFile = file(it) }
-            storePassword = System.getenv("QUIET_ANDROID_KEYSTORE_PASSWORD")
-            keyAlias = System.getenv("QUIET_ANDROID_KEY_ALIAS") ?: "quiet"
-            keyPassword = System.getenv("QUIET_ANDROID_KEYSTORE_PASSWORD")
+            System.getenv("ATONACHT_ANDROID_KEYSTORE")?.let { storeFile = file(it) }
+            storePassword = System.getenv("ATONACHT_ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = System.getenv("ATONACHT_ANDROID_KEY_ALIAS") ?: "atonacht"
+            keyPassword = System.getenv("ATONACHT_ANDROID_KEYSTORE_PASSWORD")
         }
     }
     buildTypes {
         release {
             isMinifyEnabled = false
-            if (System.getenv("QUIET_ANDROID_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
+            if (System.getenv("ATONACHT_ANDROID_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
         }
     }
     sourceSets["main"].kotlin.srcDir("../../../vendor/gpui_android/android/src/main/kotlin")
@@ -56,6 +56,6 @@ dependencies {
     implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")
     // End-to-end encryption's recovery key, brought back on a new phone on the same Google account (BlockStore.kt).
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
-    // 扫码 when pairing a device: Google's code scanner, no camera permission (QuietActivity.scanQr).
+    // 扫码 when pairing a device: Google's code scanner, no camera permission (AtonachtActivity.scanQr).
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
 }

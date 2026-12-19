@@ -1,4 +1,4 @@
-//! `quiet table …`: 数据表 read through views and conditions, and their
+//! `atonacht table …`: 数据表 read through views and conditions, and their
 //! fields, views and tables changed, against libraries in temporary folders.
 
 use fdl_core::vfs::TestDir;
@@ -11,14 +11,14 @@ use fdl_core::table::{field, sqlite};
 use serde_json::Value;
 
 fn library() -> TestDir {
-    let dir = TestDir::inside("quiet-tables-test", "lib");
+    let dir = TestDir::inside("atonacht-tables-test", "lib");
     Store::open_at(dir.to_path_buf()).unwrap();
     dir
 }
 
-fn quiet(lib: &Path, args: &[&str]) -> Output {
+fn atonacht(lib: &Path, args: &[&str]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-        .env("QUIET_NO_TELEMETRY", "1")
+        .env("ATONACHT_NO_TELEMETRY", "1")
         .arg("--library")
         .arg(lib)
         .args(args)
@@ -27,10 +27,10 @@ fn quiet(lib: &Path, args: &[&str]) -> Output {
 }
 
 fn ok(lib: &Path, args: &[&str]) -> String {
-    let o = quiet(lib, args);
+    let o = atonacht(lib, args);
     assert!(
         o.status.success(),
-        "quiet {args:?} failed: {}",
+        "atonacht {args:?} failed: {}",
         String::from_utf8_lossy(&o.stderr)
     );
     String::from_utf8(o.stdout).unwrap()
@@ -44,12 +44,12 @@ fn json(lib: &Path, args: &[&str]) -> Value {
 
 /// The command fails with `code` and exit status `exit`; its message.
 fn fails(lib: &Path, args: &[&str], code: &str, exit: i32) -> String {
-    let o = quiet(lib, args);
+    let o = atonacht(lib, args);
     let err = String::from_utf8_lossy(&o.stderr).into_owned();
-    assert_eq!(o.status.code(), Some(exit), "quiet {args:?}: {err}");
+    assert_eq!(o.status.code(), Some(exit), "atonacht {args:?}: {err}");
     assert!(
         err.starts_with(&format!("error[{code}]")),
-        "quiet {args:?}: {err}"
+        "atonacht {args:?}: {err}"
     );
     err
 }
@@ -242,7 +242,7 @@ fn conditions_lay_over_a_view() {
         ["百年孤独", "红楼梦"]
     );
     // and in a script, as objects
-    let o = quiet(
+    let o = atonacht(
         &lib,
         &[
             "run",
@@ -1336,7 +1336,7 @@ fn rows_are_imported_by_column_name() {
         ],
     );
     let mut child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli"))
-        .env("QUIET_NO_TELEMETRY", "1")
+        .env("ATONACHT_NO_TELEMETRY", "1")
         .args([
             "--library",
             lib.to_str().unwrap(),
@@ -1506,7 +1506,7 @@ fn rows_are_updated_and_deleted_by_condition() {
     );
     fails(&lib, &["table", "delete", "书单"], "usage", 2);
     // a script's empty condition list is refused, not taken as every row
-    let o = quiet(&lib, &["run", "-e", "lib.doc('书单').deleteWhere([])"]);
+    let o = atonacht(&lib, &["run", "-e", "lib.doc('书单').deleteWhere([])"]);
     assert!(
         String::from_utf8_lossy(&o.stderr)
             .contains("error[bad_args]: where: give at least one condition")
@@ -1519,7 +1519,7 @@ fn a_file_changed_while_a_script_runs_stops_the_commit() {
     let lib = books();
     let lib_s = lib.to_str().unwrap().to_string();
     // the script reads and edits the table, then waits while the file changes under it
-    let child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli")).env("QUIET_NO_TELEMETRY", "1")
+    let child = Command::new(env!("CARGO_BIN_EXE_atonacht-cli")).env("ATONACHT_NO_TELEMETRY", "1")
         .args(["--library", &lib_s, "run", "-e", "const b = lib.doc('书单'); b.addField('备注', 'text'); const t = Date.now(); while (Date.now() - t < 3000) {}"])
         .stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
     std::thread::sleep(std::time::Duration::from_millis(1000));
@@ -1564,7 +1564,7 @@ const csv = b.table({ where: '标签 ~ 好', fields: '书名', as: 'csv' }).text
 b.removeTable('作家');
 return { updated: updated.length, gone, views, big, csv, tables: b.table().tables };
 "#;
-    let o = quiet(&lib, &["run", "-e", code]);
+    let o = atonacht(&lib, &["run", "-e", code]);
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let out = String::from_utf8_lossy(&o.stdout);
     let first: Value = serde_json::from_str(out.lines().next().unwrap()).unwrap();
@@ -1581,7 +1581,7 @@ return { updated: updated.length, gone, views, big, csv, tables: b.table().table
         out.contains("saved 书单.sqlite") && out.contains("+ field 标签 (multi_select)"),
         "{out}"
     );
-    // the same through `quiet call`, which reaches every operation by name
+    // the same through `atonacht call`, which reaches every operation by name
     let c = json(
         &lib,
         &[

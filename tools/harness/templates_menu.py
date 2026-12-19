@@ -6,19 +6,19 @@ template, its name and its page's {{date…}} filled; a click copies a document 
 {{title}} {{weekday}} {{date}} {{time}} filled, bold kept, an unknown placeholder left; 存为模板
 from a row's right-click menu adds the page to the templates. Screens in the run folders.
 
-Needs a build with --features devtools and the `quiet` CLI beside it (FDL_BIN picks the build).
+Needs a build with --features devtools and the `atonacht` CLI beside it (FDL_BIN picks the build).
 """
 import datetime, os, re, subprocess, sys, tempfile
 from pathlib import Path
 
 here = Path(__file__).resolve().parent
 binary = Path(os.environ.get("FDL_BIN") or here.parent.parent / "target" / "release" / "atonacht")
-quiet = binary.with_name("quiet")
-work = Path(tempfile.mkdtemp(prefix="quiet-templates-"))
-env = dict(os.environ, LANG="en_US.UTF-8", QUIET_TELEMETRY_FILE=str(work / "telemetry.json"))
+atonacht = binary.with_name("atonacht")
+work = Path(tempfile.mkdtemp(prefix="atonacht-templates-"))
+env = dict(os.environ, LANG="en_US.UTF-8", ATONACHT_TELEMETRY_FILE=str(work / "telemetry.json"))
 
 def q(lib, *args):
-    subprocess.run([str(quiet), *args], env=dict(env, ATONACHT_HOME=str(lib)), check=True, capture_output=True)
+    subprocess.run([str(atonacht), *args], env=dict(env, ATONACHT_HOME=str(lib)), check=True, capture_output=True)
 
 def run(name, steps, lib):
     script = work / f"{name}.txt"

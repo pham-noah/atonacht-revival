@@ -3,7 +3,7 @@
 //! the release's `dist/notes-<version>.md` with its date), so the page reads offline; a Chinese
 //! interface reads the Chinese half, every other the English one.
 //!
-//! 回滚 stands first, a group of two rows. The look of the list follows a changelog's quiet form (shadcn's, Linear's): a version and its date as a
+//! 回滚 stands first, a group of two rows. The look of the list follows a changelog's atonacht form (shadcn's, Linear's): a version and its date as a
 //! small heading, a muted outline badge on the current one, the points as a list. The newest
 //! stands open (its notes are long: the two rollback rows stay in sight below it), the rest fold
 //! to one line each and open on a click.

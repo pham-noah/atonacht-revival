@@ -17,7 +17,7 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-new-window-")
+work = scratch_dir("atonacht-new-window-")
 ids = ["aaaaaaaa-0000-0000-0000-000000000001", "aaaaaaaa-0000-0000-0000-000000000002"]
 source = work / "source"
 (source / "docs").mkdir(parents=True)

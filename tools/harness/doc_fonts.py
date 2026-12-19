@@ -34,7 +34,7 @@ from hlib import scratch_dir
 here = Path(__file__).resolve().parent
 repo = here.parent.parent
 catalog = json.loads((repo / "packaging/fonts.json").read_text())["fonts"]
-work = Path(os.environ.get("DOC_FONTS_OUT") or scratch_dir("quiet-doc-fonts-"))
+work = Path(os.environ.get("DOC_FONTS_OUT") or scratch_dir("atonacht-doc-fonts-"))
 work.mkdir(parents=True, exist_ok=True)
 stage = Path(os.environ.get("FONT_STAGE", "/tmp/atonacht-fonts"))
 hits = []
@@ -48,7 +48,7 @@ ARTICLE = """# 阅读字体样张 Reading Sample
 
 ## 二、中英混排
 
-Quiet.md 是一款**安静的本地笔记应用**，*Notes live as plain files* on your disk。它支持 `Markdown`、画板和飞书 DocxXML；“引号”‘单引号’（括号）《书名号》——破折号……省略号。
+Atonacht.md 是一款**安静的本地笔记应用**，*Notes live as plain files* on your disk。它支持 `Markdown`、画板和飞书 DocxXML；“引号”‘单引号’（括号）《书名号》——破折号……省略号。
 
 The quick brown fox jumps over the lazy dog. **Bold text** and *italic text* sit beside 0123456789.
 
@@ -95,7 +95,7 @@ def run(tag, script, lib, cache, url):
 
 
 def prefs(lib):
-    return json.loads((lib / ".quiet/preferences.json").read_text())
+    return json.loads((lib / ".atonacht/preferences.json").read_text())
 
 
 def doc_family(lib):
@@ -103,7 +103,7 @@ def doc_family(lib):
     (settings.rs `load`, W21): the newest `look.` fields of `_root` in the
     devices' meta files, when there are any, else preferences.json."""
     look = {}
-    for f in (lib / ".quiet/meta").glob("*.json"):
+    for f in (lib / ".atonacht/meta").glob("*.json"):
         for k, (v, t) in json.loads(f.read_text()).get("items", {}).get("_root", {}).items():
             if k.startswith("look.") and t >= look.get(k, (None, -1))[1]:
                 look[k] = (v, t)
@@ -118,10 +118,10 @@ def base_library():
         return src
     first = run("migrate", "wait 1500\n", here / "lib_clean", work / "no-cache", "http://127.0.0.1:9/")
     shutil.copytree(first / "lib", src)
-    shutil.rmtree(src / ".quiet/before-folders-4", ignore_errors=True)
+    shutil.rmtree(src / ".atonacht/before-folders-4", ignore_errors=True)
     for p in src.glob("*.xml"):
         p.unlink()
-    p = src / ".quiet/preferences.json"
+    p = src / ".atonacht/preferences.json"
     p.write_text(json.dumps({**prefs(src), "language": "zh-CN", "english": False}, ensure_ascii=False, indent=2))
     (src / "阅读字体样张.md").write_text(ARTICLE, encoding="utf-8")
     return src
@@ -131,7 +131,7 @@ def with_prefs(lib, name, **kv):
     dst = work / name
     shutil.rmtree(dst, ignore_errors=True)
     shutil.copytree(lib, dst)
-    p = dst / ".quiet/preferences.json"
+    p = dst / ".atonacht/preferences.json"
     p.write_text(json.dumps({**prefs(dst), **kv}, ensure_ascii=False, indent=2))
     return dst
 

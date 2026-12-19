@@ -505,7 +505,7 @@ pub enum Confirm {
     RestoreFolder,
     /// 从云端删除 on a phone (folder key, name): the cloud's copy is removed for good.
     RemoveFromCloud(String, String),
-    /// 转换为 Markdown / 转换为 Quiet 文档 when the other format drops something.
+    /// 转换为 Markdown / 转换为 Atonacht 文档 when the other format drops something.
     Convert {
         id: String,
         markdown: bool,
@@ -641,8 +641,8 @@ pub struct Workspace {
     #[allow(dead_code)]
     pub comment_author_field: Entity<crate::input::TextField>,
     pub remind_time_field: Entity<TextField>,
-    pub remind_quiet_from_field: Entity<TextField>,
-    pub remind_quiet_to_field: Entity<TextField>,
+    pub remind_atonacht_from_field: Entity<TextField>,
+    pub remind_atonacht_to_field: Entity<TextField>,
     /// 设置 › 网络与隐私 › 网络代理, saved as typed once it reads as a proxy's address.
     /// 设置 › 编辑 › 评论署名.
     pub profile_name_field: Entity<TextField>,
@@ -965,7 +965,7 @@ impl Workspace {
             quick_field("YYYY/MM", &p.quick_note_path, cx),
             quick_field("YYYYMMDD", &p.quick_note_name, cx),
         );
-        // Reminders: the hour a dated task goes off, and the quiet window it must not fall in.
+        // Reminders: the hour a dated task goes off, and the atonacht window it must not fall in.
         // Sync: the folder, the repository and the branch; the token stays on this computer.
         let sync_repo_field = quick_field("owner/name", &p.sync_repo, cx);
         let sync_branch_field = quick_field("main", &p.sync_branch, cx);
@@ -974,8 +974,8 @@ impl Workspace {
         let saved = !crate::sync::stored_token().is_empty();
         let sync_token_field = quick_field(if saved { "replace…" } else { "ghp_…" }, "", cx);
         let remind_time_field = quick_field("09:00", &p.remind_time, cx);
-        let remind_quiet_from_field = quick_field("22:00", &p.remind_quiet_from, cx);
-        let remind_quiet_to_field = quick_field("07:00", &p.remind_quiet_to, cx);
+        let remind_atonacht_from_field = quick_field("22:00", &p.remind_atonacht_from, cx);
+        let remind_atonacht_to_field = quick_field("07:00", &p.remind_atonacht_to, cx);
         let comment_author_field = quick_field(
             Box::leak(fdl_core::comments::system_author().into_boxed_str()),
             &p.comment_author,
@@ -1038,20 +1038,26 @@ impl Workspace {
                     crate::reminders::forget(cx);
                 }
             }),
-            cx.subscribe(&remind_quiet_from_field, |w, f, ev: &TextFieldEvent, cx| {
-                if matches!(ev, TextFieldEvent::Changed) {
-                    let t = f.read(cx).text.trim().to_string();
-                    w.set_pref(|p| p.remind_quiet_from = t, cx);
-                    crate::reminders::forget(cx);
-                }
-            }),
-            cx.subscribe(&remind_quiet_to_field, |w, f, ev: &TextFieldEvent, cx| {
-                if matches!(ev, TextFieldEvent::Changed) {
-                    let t = f.read(cx).text.trim().to_string();
-                    w.set_pref(|p| p.remind_quiet_to = t, cx);
-                    crate::reminders::forget(cx);
-                }
-            }),
+            cx.subscribe(
+                &remind_atonacht_from_field,
+                |w, f, ev: &TextFieldEvent, cx| {
+                    if matches!(ev, TextFieldEvent::Changed) {
+                        let t = f.read(cx).text.trim().to_string();
+                        w.set_pref(|p| p.remind_atonacht_from = t, cx);
+                        crate::reminders::forget(cx);
+                    }
+                },
+            ),
+            cx.subscribe(
+                &remind_atonacht_to_field,
+                |w, f, ev: &TextFieldEvent, cx| {
+                    if matches!(ev, TextFieldEvent::Changed) {
+                        let t = f.read(cx).text.trim().to_string();
+                        w.set_pref(|p| p.remind_atonacht_to = t, cx);
+                        crate::reminders::forget(cx);
+                    }
+                },
+            ),
             cx.subscribe(&comment_author_field, |w, f, ev: &TextFieldEvent, cx| {
                 if matches!(ev, TextFieldEvent::Changed) {
                     let t = f.read(cx).text.trim().to_string();
@@ -1264,8 +1270,8 @@ impl Workspace {
             sync_branch_field,
             sync_token_field,
             remind_time_field,
-            remind_quiet_from_field,
-            remind_quiet_to_field,
+            remind_atonacht_from_field,
+            remind_atonacht_to_field,
             comment_author_field,
             store,
             entries: entries.into(),

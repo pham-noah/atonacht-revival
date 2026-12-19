@@ -1,6 +1,6 @@
 //! `atonacht-cli mcp`: the CLI as an MCP server (JSON-RPC 2.0, one message per
 //! line on stdin/stdout) for agents with no shell. Two tools only, so the
-//! schemas cost little context: `atonacht-cli` runs a command line, `quiet_run` a
+//! schemas cost little context: `atonacht-cli` runs a command line, `atonacht_run` a
 //! script. Each call opens the library afresh, as a command would.
 
 use std::io::{BufRead, Write};
@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 use crate::{Input, execute};
 
-const INSTRUCTIONS: &str = "Atonacht is a notes library of documents, boards and databases. Read the guide first: call `atonacht-cli` with args [\"skill\"]. Use `atonacht-cli` for one step (outline, read a section, insert…) and `quiet_run` for anything with a loop or several steps.";
+const INSTRUCTIONS: &str = "Atonacht is a notes library of documents, boards and databases. Read the guide first: call `atonacht-cli` with args [\"skill\"]. Use `atonacht-cli` for one step (outline, read a section, insert…) and `atonacht_run` for anything with a loop or several steps.";
 
 fn tools() -> Value {
     json!([

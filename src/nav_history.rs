@@ -208,7 +208,7 @@ impl Workspace {
     }
 }
 
-/// The browser's history on the web: the app's entry is numbered by `history.state.quiet`, one more
+/// The browser's history on the web: the app's entry is numbered by `history.state.atonacht`, one more
 /// for each new page (`push`); a `popstate` to a lower number is 后退, to a higher one 前进.
 #[cfg(target_family = "wasm")]
 mod web {
@@ -222,7 +222,7 @@ mod web {
     }
     fn state(n: f64) -> JsValue {
         let o = js_sys::Object::new();
-        let _ = js_sys::Reflect::set(&o, &"quiet".into(), &n.into());
+        let _ = js_sys::Reflect::set(&o, &"atonacht".into(), &n.into());
         o.into()
     }
 
@@ -268,7 +268,7 @@ mod web {
         let app = cx.to_async();
         let on =
             Closure::<dyn FnMut(web_sys::PopStateEvent)>::new(move |e: web_sys::PopStateEvent| {
-                let n = js_sys::Reflect::get(&e.state(), &"quiet".into())
+                let n = js_sys::Reflect::get(&e.state(), &"atonacht".into())
                     .ok()
                     .and_then(|v| v.as_f64())
                     .unwrap_or(0.);

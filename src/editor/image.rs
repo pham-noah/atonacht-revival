@@ -269,8 +269,8 @@ pub struct ImageUi {
     pub(super) boxes: Rc<RefCell<HashMap<BlockId, Bounds<Pixels>>>>,
     /// Width of the column each image was last laid out in.
     containers: RefCell<HashMap<BlockId, f32>>,
-    /// The viewer closed without giving the note its keys back (`quiet_blur`).
-    quiet: Cell<bool>,
+    /// The viewer closed without giving the note its keys back (`atonacht_blur`).
+    atonacht: Cell<bool>,
     pub(super) hover: Option<BlockId>,
     /// The image whose description is being typed.
     pub(super) caption_focus: Option<BlockId>,
@@ -1347,7 +1347,7 @@ impl ImageUi {
             dims: RefCell::default(),
             boxes: Rc::default(),
             containers: RefCell::default(),
-            quiet: Cell::new(false),
+            atonacht: Cell::new(false),
             hover: None,
             caption_focus: None,
             resize: None,
@@ -1556,7 +1556,7 @@ fn loading_el() -> AnyElement {
         .into_any_element()
 }
 
-/// The error box: its content depends on the box size. A quiet fill in a
+/// The error box: its content depends on the box size. A atonacht fill in a
 /// hairline, crisp corners, 13pt secondary text and a link-coloured 点击重试.
 /// `missing`: the file a missing image was looked for at, shown under 文件不存在
 /// when there is room (#544).
@@ -1699,7 +1699,7 @@ impl R<'_> {
             .is_some_and(|c| !c.is_empty() || (active && !ed.read_only));
         let ok = matches!(source, Src::Local(_));
         // The accent marks only the selection; the pointer gets a
-        // quiet darker hairline.
+        // atonacht darker hairline.
         let ring = if active {
             Theme::primary()
         } else if hovered {
@@ -1754,7 +1754,7 @@ impl R<'_> {
             Src::Blocked => error_el(bw, bh, None, true, ring, Some(retry)),
         };
         // `.img:after`: drawn inside the image — a 2pt accent ring when
-        // selected, the quiet hairline under the pointer.
+        // selected, the atonacht hairline under the pointer.
         let outline = (ok && !cropping && (active || hovered)).then(|| {
             let d = div().absolute().inset_0().rounded(px(radius));
             if active {
@@ -3120,8 +3120,8 @@ impl Editor {
     /// The note's keys were let go on purpose (the viewer closed over a note that had no keyboard
     /// up): the window's own keys take them, not the note, which would bring the keyboard up as it
     /// took them back (the window gives keys let go to what held them before). Once.
-    pub fn quiet_blur(&self) -> bool {
-        self.img.quiet.replace(false)
+    pub fn atonacht_blur(&self) -> bool {
+        self.img.atonacht.replace(false)
     }
 
     fn close_lightbox(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -3133,7 +3133,7 @@ impl Editor {
             if lb.refocus {
                 window.focus(&self.focus, cx);
             } else {
-                self.img.quiet.set(true);
+                self.img.atonacht.set(true);
                 window.blur(cx);
             }
             cx.notify();
@@ -4987,7 +4987,7 @@ mod tests {
                     }
                 }
             });
-            let dir = fdl_core::vfs::TestDir::new("quiet-fetch");
+            let dir = fdl_core::vfs::TestDir::new("atonacht-fetch");
             let cache = dir.join("cache");
             let start = std::time::Instant::now();
             assert!(!super::fetch(
@@ -5023,7 +5023,7 @@ mod tests {
         assert!(!super::downloaded_picture(
             b"<html><body>404 Not Found</body></html>"
         ));
-        let dir = fdl_core::vfs::TestDir::new("quiet-fetch-ip");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-fetch-ip");
         assert!(!super::download_in_process(
             "http://127.0.0.1:9/a.png",
             &dir.join("c/a"),
@@ -5076,7 +5076,7 @@ mod tests {
             frame(&blue, 200),
         ]
         .concat();
-        let dir = fdl_core::vfs::TestDir::new("quiet-webp");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-webp");
         let (moving, one) = (dir.join("a.webp"), dir.join("b.webp"));
         std::fs::write(&moving, chunk(b"RIFF", &body)).unwrap();
         std::fs::write(&one, &red).unwrap();
@@ -5106,7 +5106,7 @@ mod tests {
     #[core::prelude::v1::test]
     fn svg_pictures_come_in_as_sharp_pngs() {
         let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="120" height="60" viewBox="0 0 120 60"><rect width="120" height="60" fill="#3b82f6"/><circle cx="30" cy="30" r="20" fill="#fff"/></svg>"##;
-        let dir = fdl_core::vfs::TestDir::new("quiet-svg");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-svg");
         let assets = dir.join(".assets");
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("logo.svg");
@@ -5511,7 +5511,7 @@ mod tests {
             Some(std::path::PathBuf::from("/tmp/a b.png"))
         );
         // Obsidian's `?lastModify=…`: off when only the name without it is a file.
-        let dir = fdl_core::vfs::TestDir::new("quiet-query");
+        let dir = fdl_core::vfs::TestDir::new("atonacht-query");
         std::fs::create_dir_all(&dir).unwrap();
         let pic = dir.join("fig 1.png");
         std::fs::write(&pic, b"png").unwrap();
