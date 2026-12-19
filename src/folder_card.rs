@@ -2441,7 +2441,7 @@ impl Workspace {
 
         // ---- Elements.
         let accent = Theme::primary();
-        let quiet = if reject { 1. } else { 0. };
+        let atonacht = if reject { 1. } else { 0. };
         let (title, sub) = if reject {
             (
                 crate::settings::tr("这些文件不能导入", "These files can't be imported")
@@ -2541,7 +2541,7 @@ impl Workspace {
             .w(px(w))
             .h(px(h))
             .ml(px(shake_x))
-            .opacity(1. - 0.35 * quiet)
+            .opacity(1. - 0.35 * atonacht)
             .child(back)
             .children(chip)
             .child(front);

@@ -631,7 +631,7 @@ mod tests {
         .unwrap();
         assert!(wide.size.0 > wide.size.1, "{:?}", wide.size);
         assert!(narrow.size.1 > narrow.size.0, "{:?}", narrow.size);
-        // Quiet's usual column is over Pele's 640 pt breakpoint: a chain far
+        // Atonacht's usual column is over Pele's 640 pt breakpoint: a chain far
         // too wide for it turns too, one a little too wide only shrinks.
         let long = "flowchart LR\n  a[rect] --> b(round) --> c([stadium]) --> d[[subroutine]] --> e[(database)] --> f((circle)) --> g>asymmetric] --> h{rhombus} --> i{{hexagon}} --> j[/parallelogram/]";
         let d = super::draw(
@@ -1194,7 +1194,7 @@ mod tests {
         ),
         (
             "mindmap",
-            "mindmap\n  root((Quiet))\n    编辑\n      块\n    导出\n      PDF",
+            "mindmap\n  root((Atonacht))\n    编辑\n      块\n    导出\n      PDF",
         ),
         (
             "journey",

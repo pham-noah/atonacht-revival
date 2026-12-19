@@ -476,7 +476,7 @@ pub(crate) mod native {
 
         #[core::prelude::v1::test]
         fn every_page_gets_its_number_and_keeps_its_size_and_links() {
-            let dir = std::env::temp_dir().join(format!("quiet-number-{}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("atonacht-number-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let (bare, numbered) = (dir.join("页 a.pdf"), dir.join("页 b.pdf"));
             let sheet = rect(0., 0., PAPER.0, PAPER.1);
@@ -539,7 +539,7 @@ pub(crate) mod native {
         #[core::prelude::v1::test]
         fn sheets_of_any_size_are_numbered() {
             let dir =
-                std::env::temp_dir().join(format!("quiet-number-sizes-{}", std::process::id()));
+                std::env::temp_dir().join(format!("atonacht-number-sizes-{}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
             let (bare, numbered) = (dir.join("a.pdf"), dir.join("b.pdf"));
             let sheets = [(PAPER.1, PAPER.0), (612., 792.), (300., 400.)];
@@ -822,7 +822,7 @@ pub(crate) mod webview2 {
         // The profile can't live next to the exe (Program Files is read-only).
         let data = fdl_core::app_dirs::data_local()
             .unwrap_or_else(fdl_core::vfs::temp_dir)
-            .join("quiet.md")
+            .join("atonacht.md")
             .join("WebView2");
         let env_slot: Slot<windows::core::Result<ICoreWebView2Environment>> = Rc::default();
         let s = env_slot.clone();

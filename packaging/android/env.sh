@@ -2,7 +2,7 @@
 # Rust's Android targets (ring, zstd and the like compile C), and JDK 17 for Gradle.
 SDK=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}
 NDK=${ANDROID_NDK_HOME:-$SDK/ndk/27.1.12297006}
-API=${QUIET_ANDROID_API:-29}
+API=${ATONACHT_ANDROID_API:-29}
 host=$(ls "$NDK/toolchains/llvm/prebuilt" | head -1)
 bin=$NDK/toolchains/llvm/prebuilt/$host/bin
 export ANDROID_HOME=$SDK ANDROID_NDK_HOME=$NDK

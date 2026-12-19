@@ -535,7 +535,7 @@ fn unsafe_paths_are_not_written() {
         "a.xml",
         "方案/方案.xml",
         ".assets/x.png",
-        ".quiet/meta/d.json",
+        ".atonacht/meta/d.json",
     ] {
         assert!(safe_path(p), "{p}")
     }
@@ -663,7 +663,7 @@ mod with_curl {
             got
         });
         // Its own temporary folder: other test processes use the system's at the same time.
-        let temp = crate::vfs::TestDir::new("quiet-curl-test");
+        let temp = crate::vfs::TestDir::new("atonacht-curl-test");
         let http = CurlHttp::plain_in(&temp);
         let r = http.send(Request {
             method: "PATCH".into(),
@@ -736,7 +736,7 @@ mod with_curl {
                 "main",
                 head.as_deref(),
                 &[(name.clone(), Some(b"# test\n".to_vec()))],
-                "Quiet sync test",
+                "Atonacht sync test",
             )
             .unwrap();
         assert_eq!(gh.head("main").unwrap(), Some(c.clone()));
@@ -762,7 +762,7 @@ mod with_curl {
                 "main",
                 Some(&c),
                 &[(name.clone(), None)],
-                "Quiet sync test: clean up",
+                "Atonacht sync test: clean up",
             )
             .unwrap();
         assert_eq!(

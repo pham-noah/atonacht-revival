@@ -270,7 +270,7 @@ whole block; `--page` is about the page. TEXT may hold inline Markdown (links,
 **bold**); a newline becomes a line break. A comment on words in two blocks
 is made in the app only.
 
-The author is `--author`, else `$QUIET_AUTHOR`, else the account's name:
+The author is `--author`, else `$ATONACHT_AUTHOR`, else the account's name:
 always give yours (`Claude`, `Codex`…), so the user tells your replies from
 theirs; `solve --author` records who solved it. Comment commands take
 `--dry-run` and `--expect-rev` like other writes, and leave a Markdown file's

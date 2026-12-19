@@ -6,5 +6,5 @@ Exec=atonacht %U
 Icon=com.phamnoah.atonacht
 Terminal=false
 Categories=Office;TextEditor;
-MimeType=text/markdown;text/x-markdown;inode/directory;x-scheme-handler/atonacht;x-scheme-handler/quietmd;
+MimeType=text/markdown;text/x-markdown;inode/directory;x-scheme-handler/atonacht;x-scheme-handler/atonachtmd;
 StartupWMClass=com.phamnoah.atonacht

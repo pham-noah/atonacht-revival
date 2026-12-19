@@ -302,9 +302,9 @@ fn start(
     devtools::before_windows();
     // Started at login (autostart, #486): no window, only the tray icon or the Dock, unless something
     // needs saying (the library couldn't be made) or there is nowhere else to find it (no tray).
-    let quiet =
+    let atonacht =
         background && failed.is_none() && (cfg!(target_os = "macos") || tray::keeps_running());
-    if quiet {
+    if atonacht {
         logging::write("started at login: no window")
     }
     // Started to open files too: they come in its tabs once it has listed its folders (`Incoming::deliver`).
@@ -373,23 +373,16 @@ pub(crate) fn init_app(cx: &mut App) {
         .detach();
 }
 
-/// The `quiet` command line when this binary runs as it: the app ships one binary, not two
-/// (docs/performance/size-2026-12-10.md). macOS: `Contents/MacOS/quiet` is a link to this one,
-/// so the name it was started by says so. Windows: quiet.exe (crates/cli-shim), a console
-/// program, starts this one with `--cli` first and hands it its console.
+/// The app's own binary asked to run as the command line: `atonacht --cli …` (crates/cli-shim
+/// starts it so on Windows). The command line itself is its own program (`atonacht-cli`,
+/// crates/cli), shipped beside the app; the app binary's own name never means the CLI.
 #[cfg(any(target_os = "macos", windows))]
 fn cli_args() -> Option<Vec<String>> {
-    let mut args = std::env::args_os();
-    let named = args
-        .next()
-        .and_then(|a| {
-            std::path::Path::new(&a)
-                .file_stem()
-                .map(|s| s.eq_ignore_ascii_case("quiet"))
-        })
-        .unwrap_or(false);
-    let rest: Vec<String> = args.map(|a| a.to_string_lossy().into_owned()).collect();
-    (named || rest.first().is_some_and(|a| a == "--cli")).then_some(rest)
+    let rest: Vec<String> = std::env::args_os()
+        .skip(1)
+        .map(|a| a.to_string_lossy().into_owned())
+        .collect();
+    rest.first().is_some_and(|a| a == "--cli").then_some(rest)
 }
 
 fn main() {
@@ -456,7 +449,7 @@ fn main() {
             fdl_core::top_folders::TopFolders::list_file().as_path(),
         ))
         || guides::seeded(&root).unwrap_or(false);
-    // A first launch goes straight in: the default library (an old `Quiet.md`
+    // A first launch goes straight in: the default library (an old `Atonacht.md`
     // is kept, `Store::default_in`) gets the guides and becomes a top-level
     // folder; the window opens on its first guide (`open_start`). That and
     // opening the top-level folders (the guides come in the current format,

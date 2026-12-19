@@ -15,7 +15,7 @@ AppName=Atonacht
 AppVersion={#AppVersion}
 AppPublisher=Atonacht
 AppPublisherURL=https://github.com/pham-noah/atonacht-revival
-; quiet.md before 0.2.1 (the app was Quiet.md): an earlier install keeps its folder (UsePreviousAppDir).
+; atonacht.md before 0.2.1 (the app was Atonacht.md): an earlier install keeps its folder (UsePreviousAppDir).
 DefaultDirName={localappdata}\Programs\Atonacht
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -54,27 +54,27 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 [Messages]
 SelectDirLabel3=Choose an install folder. Your notes are stored separately.
 SelectTasksLabel2=Make Atonacht easier to reach.
-FinishedLabel=Atonacht is ready. A quiet place for your notes.
+FinishedLabel=Atonacht is ready. A atonacht place for your notes.
 
 [Tasks]
 Name: "startmenu"; Description: "Create a Start Menu shortcut"
 Name: "desktopicon"; Description: "Create a desktop shortcut"; Flags: unchecked
 Name: "contextmenu"; Description: "Add ""Open with Atonacht"" to the folder context menu"
-Name: "addtopath"; Description: "Add the quiet command to PATH (for the terminal and AI agents)"
+Name: "addtopath"; Description: "Add the atonacht command to PATH (for the terminal and AI agents)"
 
 [Files]
 Source: "{#AppSource}\atonacht.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppSource}\atonacht-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#AppSource}\vcruntime140.dll"; DestDir: "{app}"; Flags: ignoreversion
-; The web build for Quiet in an agent's side panel (`quiet mcp --app` looks in web beside atonacht.exe), when packaged with it.
+; The web build for Atonacht in an agent's side panel (`atonacht mcp --app` looks in web beside atonacht.exe), when packaged with it.
 Source: "{#AppSource}\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recursesubdirs createallsubdirs skipifsourcedoesntexist
 Source: "..\..\LICENSE"; DestDir: "{app}"
 Source: "..\..\THIRD_PARTY.md"; DestDir: "{app}"
 
-; The shortcuts were named Quiet.md before 0.2.1.
+; The shortcuts were named Atonacht.md before 0.2.1.
 [InstallDelete]
 Type: files; Name: "{userprograms}\Atonacht.lnk"; Check: not IsStage
-Type: files; Name: "{userdesktop}\Quiet.md.lnk"; Check: not IsStage
+Type: files; Name: "{userdesktop}\Atonacht.md.lnk"; Check: not IsStage
 Type: files; Name: "{userprograms}\Atonacht.lnk"; Tasks: not startmenu; Check: not IsStage
 
 [UninstallDelete]
@@ -84,7 +84,7 @@ Type: filesandordirs; Name: "{app}\.update-old-*"
 
 [Icons]
 Name: "{userprograms}\Atonacht"; Filename: "{app}\atonacht.exe"; WorkingDir: "{app}"; Tasks: startmenu; Check: not IsStage
-Name: "{userdesktop}\Quiet"; Filename: "{app}\atonacht.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsStage
+Name: "{userdesktop}\Atonacht"; Filename: "{app}\atonacht.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not IsStage
 
 ; "Open with" for Markdown files and folders (not the default app): they are edited in place.
 [Registry]
@@ -98,15 +98,15 @@ Root: HKA; Subkey: "Software\Classes\.markdown\OpenWithProgids"; ValueType: stri
 Root: HKA; Subkey: "Software\Classes\Applications\atonacht.exe\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""; Flags: uninsdeletekey; Check: not IsStage
 Root: HKA; Subkey: "Software\Classes\Applications\atonacht.exe\SupportedTypes"; ValueType: string; ValueName: ".markdown"; ValueData: ""; Check: not IsStage
 ; Folders: "Open with Atonacht" in the Explorer's context menu, listed under 本机文件.
-Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: ""; ValueData: "Open with Atonacht"; Flags: uninsdeletekey; Tasks: contextmenu; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\atonacht.exe,0"; Tasks: contextmenu; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Tasks: contextmenu; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\Directory\shell\QuietMd"; ValueType: none; Flags: deletekey dontcreatekey; Tasks: not contextmenu; Check: not IsStage
-; quietmd:// links (`quiet open`): they only navigate, see crates/core/src/app_url.rs.
-Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: ""; ValueData: "URL:Quiet link"; Flags: uninsdeletekey; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
-Root: HKA; Subkey: "Software\Classes\quietmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\AtonachtMd"; ValueType: string; ValueName: ""; ValueData: "Open with Atonacht"; Flags: uninsdeletekey; Tasks: contextmenu; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\AtonachtMd"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\atonacht.exe,0"; Tasks: contextmenu; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\AtonachtMd\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Tasks: contextmenu; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\Directory\shell\AtonachtMd"; ValueType: none; Flags: deletekey dontcreatekey; Tasks: not contextmenu; Check: not IsStage
+; atonachtmd:// links (`atonacht open`): they only navigate, see crates/core/src/app_url.rs.
+Root: HKA; Subkey: "Software\Classes\atonachtmd"; ValueType: string; ValueName: ""; ValueData: "URL:Atonacht link"; Flags: uninsdeletekey; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\atonachtmd"; ValueType: string; ValueName: "URL Protocol"; ValueData: ""; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\atonachtmd\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\atonacht.exe,0"; Check: not IsStage
+Root: HKA; Subkey: "Software\Classes\atonachtmd\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\atonacht.exe"" ""%1"""; Check: not IsStage
 
 [Run]
 Filename: "{app}\atonacht.exe"; Description: "Launch Atonacht"; Flags: nowait postinstall skipifsilent; Check: not IsStage

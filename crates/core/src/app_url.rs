@@ -1,4 +1,4 @@
-//! `atonacht://` links: how another program (the `quiet` CLI's `quiet open`) asks the
+//! `atonacht://` links: how another program (the `atonacht` CLI's `atonacht open`) asks the
 //! app to show something. They only navigate: open a document (at one block, or at
 //! an element of one of its boards: `board::element_link`) or a folder's page. Nothing in one writes, runs or reaches outside what is already
 //! open, and anything else in one (another action, an unknown or repeated
@@ -8,7 +8,7 @@ use crate::block_ref;
 
 pub const SCHEME: &str = "atonacht";
 /// Legacy scheme accepted on read so links copied from older builds still open.
-pub const LEGACY_SCHEME: &str = "quietmd";
+pub const LEGACY_SCHEME: &str = "atonachtmd";
 
 /// What a link shows.
 #[derive(Clone, Debug, PartialEq)]
@@ -308,7 +308,8 @@ mod tests {
             Target::Sync { connect: None },
             Target::Sync {
                 connect: Some(
-                    "https://quiet-sync.han.workers.dev/pair#qp_5k2m7q3x9w4z6v8t2r5n7p3c4d".into(),
+                    "https://atonacht-sync.han.workers.dev/pair#qp_5k2m7q3x9w4z6v8t2r5n7p3c4d"
+                        .into(),
                 ),
             },
             Target::App,
@@ -322,7 +323,7 @@ mod tests {
         }
         assert_eq!(Target::parse("atonacht://open/"), Ok(Target::App));
         assert_eq!(
-            Target::parse("QuietMD://open/?doc=d&block=%232"),
+            Target::parse("AtonachtMD://open/?doc=d&block=%232"),
             Ok(Target::Doc {
                 top: None,
                 doc: "d".into(),

@@ -177,7 +177,7 @@ fn drive(dir: &Path, report: &Path) -> anyhow::Result<bool> {
         }
     }
     let json = serde_json::json!({
-        "app": "quiet.md", "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+        "app": "atonacht.md", "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "exe": exe, "library": library, "ok": ok, "ms": start.elapsed().as_millis() as u64, "scenarios": all,
     });
     if let Some(p) = report.parent() {
@@ -851,27 +851,27 @@ impl Run {
 // ---- the update server
 
 const UPDATE_VERSION: &str = "99.0.0";
-const UPDATE_PACKAGE: &[u8] = b"quiet.md self-test package\n";
+const UPDATE_PACKAGE: &[u8] = b"atonacht.md self-test package\n";
 /// A throwaway minisign key (not the release key) and its signatures of
 /// `UPDATE_PACKAGE` under each platform's package name for `UPDATE_VERSION`.
-const UPDATE_KEY: &str = "RWS2YkykY3JyEF9HstS+Jng5y2jN4d44mbgUzvRQOMGwx13GHptZhstf";
-const UPDATE_SIG: &str = "RUS2YkykY3JyEH5o8DnTr6gidFHZxi82fF+bD6/2CfF7AZNlMoC4Ds+Z9KyTm9HVyQB40b1qkliAIRjKlu5c7KHWXAtedP+qygU=";
+const UPDATE_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";
+const UPDATE_SIG: &str = "RUQKNGIVuJ7pqzj3feMPxxM2udCexkkFJd87V/CkGDZ6niV1Sn0h3uPs1V4horE8GhybxiOAL/RBgdVH2PcMaU1G0BA0FOstogM=";
 const UPDATE_GLOBAL: &[(&str, &str)] = &[
     (
         "atonacht-99.0.0-macos-arm64.zip",
-        "0iH3E1kDPqkDVVmaY+RlRoJn0E9fTmVeFjlLDo1UA6h58EY8H3QykswfaZczLG9RKdq/zMKdgZou/tGDxQiWDQ==",
+        "/QswVVu8x+HK0lYHfUbjFH7FfKxBNxlJlX+1+RebxGgaRQu4CE0z4Insk67U1v2hiLD3vjWg492v+W36p+JCBg==",
     ),
     (
         "atonacht-99.0.0-macos-x86_64.zip",
-        "q6LwgVaR6llQeda+kzam4lxYBnxNDSPZh0vze4cNiAgy0gtUq3psC05ws+fucu016Ye8ErgRWfdD4CWHPchhBQ==",
+        "QMRMyDCkl2T3LKrwdHY+yF1iXjE3R73hf9TtSp49nqaSO8+jycKLtGMT0H9xe4pBa61cYdrxDvkk7YrLvA3YDw==",
     ),
     (
         "atonacht-99.0.0-windows-x64-setup.exe",
-        "CLyaV+3u3mAzbTuu1JGcGgI6Yn97mC5+vXgqkMM8THJrEtp8coUTr/Tf/llpARzQy5AMTcDM+HX94e8niIs4BQ==",
+        "oQlDmOZPZWs0TandDJsLv5nMaxxAEHe/iTWWAMOU+CDcp4xpk7Wzou+w6bRzgbLo9FVYejJTxg20On7uyAMOAQ==",
     ),
     (
         "atonacht-99.0.0-x86_64.AppImage",
-        "od5fF3SdRle//lz7ffPiJimYDL83TKyjxM7CmDaWtuXfrVYo/ydJuVoZRLyK8f3+/Szu5pZ89vjoAC8sJTziCA==",
+        "g/puumsQmB5+1RNUBx9vHX/Nvr18F3zRZQUKwFhCjpkf4tJfE8pF40IFXqimwBG1Tlc6uN840bvopUiMFfzRAw==",
     ),
 ];
 

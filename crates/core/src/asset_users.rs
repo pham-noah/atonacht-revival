@@ -61,7 +61,7 @@ pub fn asset_users(root: &Path, paths: &[String]) -> BTreeMap<String, Vec<String
     out
 }
 
-/// The documents under `dir` (relative to `root`): what a folder lists, not `.quiet/`, asset folders or what a scan skips.
+/// The documents under `dir` (relative to `root`): what a folder lists, not `.atonacht/`, asset folders or what a scan skips.
 fn walk(root: &Path, dir: &Path, out: &mut Vec<String>) {
     let Ok(rd) = crate::vfs::read_dir(dir) else {
         return;
@@ -257,7 +257,7 @@ mod tests {
     /// #586: the pictures and attachments, newest first, as the sweep names them; not a 数据表 or what SQLite or the system keeps.
     #[test]
     fn a_folder_lists_its_pictures_and_attachments() {
-        let root = crate::vfs::TestDir::new("quiet-assets");
+        let root = crate::vfs::TestDir::new("atonacht-assets");
         let assets = crate::store::Store::assets_in(&root);
         std::fs::create_dir_all(assets.join("files/abc123")).unwrap();
         for (n, b) in [

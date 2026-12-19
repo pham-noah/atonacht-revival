@@ -19,7 +19,7 @@ from hlib import scratch_dir
 here = Path(__file__).resolve().parent
 repo = here.parent.parent
 binary = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "atonacht")
-work = scratch_dir("quiet-open-in-tab-")
+work = scratch_dir("atonacht-open-in-tab-")
 lib = work / "lib"
 shutil.copytree(here / "lib_clean", lib)
 ext = work / "ext"

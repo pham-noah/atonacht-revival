@@ -48,7 +48,7 @@ pub(super) fn step(
                 .flat_map(|b| &b.text.runs)
                 .filter_map(|r| r.marks.link.as_deref())
                 .find(|s| {
-                    (s.starts_with("atonacht-wiki:") || s.starts_with("quiet-wiki:"))
+                    (s.starts_with("atonacht-wiki:") || s.starts_with("atonacht-wiki:"))
                         == (phase == "wiki")
                 })
                 .unwrap()

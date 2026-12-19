@@ -60,6 +60,6 @@ cp "$pkg/PKGBUILD" "$pkg/.SRCINFO" "$work/aur/"
 cd "$work/aur"
 git add PKGBUILD .SRCINFO
 if git diff --cached --quiet; then echo "AUR already has $version-$pkgrel"; exit 0; fi
-git -c user.name=Quiet -c user.email=sidashu233@gmail.com commit -qm "Update to $version-$pkgrel"
+git -c user.name=Atonacht -c user.email=sidashu233@gmail.com commit -qm "Update to $version-$pkgrel"
 git push -q origin HEAD:master
 echo "pushed atonacht-bin $version-$pkgrel to the AUR"

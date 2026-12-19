@@ -150,7 +150,7 @@ impl Workspace {
         cx.notify();
     }
 
-    /// A `atonacht://` link another program handed over (`quiet open`): what it names is
+    /// A `atonacht://` link another program handed over (`atonacht open`): what it names is
     /// shown here, or a toast says why not. Links only navigate (`fdl_core::app_url`).
     pub(crate) fn open_link(&mut self, url: &str, window: &mut Window, cx: &mut Context<Self>) {
         use fdl_core::app_url::Target;
@@ -461,7 +461,7 @@ pub(crate) fn runs_program(p: &std::path::Path) -> bool {
 }
 
 /// Files the system asked us to open (Finder's Open With, a double-click,
-/// the command line), and `atonacht://` links (`quiet open`), waiting for a main window.
+/// the command line), and `atonacht://` links (`atonacht open`), waiting for a main window.
 #[derive(Clone, Default)]
 pub struct Incoming(std::rc::Rc<std::cell::RefCell<(Vec<PathBuf>, Vec<String>)>>);
 
@@ -614,7 +614,7 @@ pub(crate) fn front_window(cx: &mut App) -> Option<WindowHandle<Workspace>> {
         .or_else(|| order.first().copied())
 }
 
-/// Quiet's window forward (the tray's icon clicked, the program started again): the one in front,
+/// Atonacht's window forward (the tray's icon clicked, the program started again): the one in front,
 /// else a new main window.
 pub(crate) fn show_app(cx: &mut App) {
     let Some(w) = front_window(cx) else {

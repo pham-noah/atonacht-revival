@@ -1188,7 +1188,7 @@ fn settings(
     }
 }
 
-/// A setting that can no longer be changed, as text in a quiet box.
+/// A setting that can no longer be changed, as text in a atonacht box.
 fn fixed(value: String) -> crate::design::Field {
     field_box(ElementId::Name(value.clone().into()))
         .px(px(10.))

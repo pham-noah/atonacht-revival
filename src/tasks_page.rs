@@ -441,7 +441,7 @@ fn short_date(due: &str) -> String {
 }
 
 /// 日历 and 看板, over the same scan as the list: one dataset, three ways to see
-/// it. Both are made of the same parts — hairline rows, quiet captions, the
+/// it. Both are made of the same parts — hairline rows, atonacht captions, the
 /// window's own colours — so they read as pages of this app, not widgets.
 impl Workspace {
     /// A card dropped on `column`: give the task the date that column stands

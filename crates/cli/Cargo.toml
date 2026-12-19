@@ -1,5 +1,5 @@
-# `quiet`: the library from the command line, for people and agents. Every
-# command is one operation of `Session`; `quiet run` exposes the same
+# `atonacht`: the library from the command line, for people and agents. Every
+# command is one operation of `Session`; `atonacht run` exposes the same
 # operations to a sandboxed JavaScript script (QuickJS: no network, no files
 # but the library through the API), committed as one transaction.
 [package]

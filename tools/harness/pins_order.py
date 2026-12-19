@@ -24,14 +24,14 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-pins-order-")
+work = scratch_dir("atonacht-pins-order-")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 
 
 def two_folders(src):
     for name, pages in (("One", ["Alpha", "Beta"]), ("Two", ["Gamma", "Delta"])):
-        (src / name / ".quiet").mkdir(parents=True)
-        (src / name / ".quiet" / "preferences.json").write_text(PREFS)
+        (src / name / ".atonacht").mkdir(parents=True)
+        (src / name / ".atonacht" / "preferences.json").write_text(PREFS)
         for t in pages: (src / name / f"{t}.xml").write_text(f"<title>{t}</title>\n<p>{t} text</p>\n")
     return src
 
@@ -60,7 +60,7 @@ def pins_on_disk(*tops):
     out = []
     for top in tops:
         fields = {}
-        for f in (top / ".quiet" / "meta").rglob("*.json"):
+        for f in (top / ".atonacht" / "meta").rglob("*.json"):
             if f.name == "device.json": continue
             for id, item in json.loads(f.read_text()).get("items", {}).items():
                 have = fields.setdefault(id, {})
@@ -133,11 +133,11 @@ def top_undo():
 
 
 def legacy():
-    """0.1.14's `.quiet/index.json` (FORMAT 4): pinned P1 (changed earlier) and P2, 收藏 S1 and S2 (starred later)."""
+    """0.1.14's `.atonacht/index.json` (FORMAT 4): pinned P1 (changed earlier) and P2, 收藏 S1 and S2 (starred later)."""
     src = work / "src-legacy"
-    (src / ".quiet").mkdir(parents=True)
-    (src / ".quiet" / "preferences.json").write_text(PREFS)
-    (src / ".quiet" / "format.json").write_text(json.dumps({"format": 4}))
+    (src / ".atonacht").mkdir(parents=True)
+    (src / ".atonacht" / "preferences.json").write_text(PREFS)
+    (src / ".atonacht" / "format.json").write_text(json.dumps({"format": 4}))
     index = {}
     for i, (t, pinned, starred, modified) in enumerate([("P1", True, 0, 1_700_000_100), ("P2", True, 0, 1_700_000_200), ("S1", False, 1_690_000_000_000, 1_700_000_300), ("S2", False, 1_695_000_000_000, 1_700_000_050), ("Plain", False, 0, 1_700_000_400)]):
         (src / f"{t}.xml").write_text(f"<title>{t}</title>\n<p>{t}</p>\n")
@@ -145,11 +145,11 @@ def legacy():
         if pinned: e["pinned"] = True
         if starred: e["starred"] = starred
         index[f"{t}.xml"] = e
-    (src / ".quiet" / "index.json").write_text(json.dumps(index))
+    (src / ".atonacht" / "index.json").write_text(json.dumps(index))
     names = ["P1", "P2", "S1", "S2"]
     lib, _, log = run("legacy", "shot legacy\n" + look(names), src, tops=False)
     assert on_screen(log, names) == ["P2", "P1", "S2", "S1"], on_screen(log, names)
-    assert (lib / ".quiet" / "index.json.v4").is_file()
+    assert (lib / ".atonacht" / "index.json.v4").is_file()
 
 
 CASES = {"pin_new": pin_new, "pin_drag": pin_drag, "pin_undo": pin_undo, "top_drag": top_drag, "top_undo": top_undo, "legacy": legacy}

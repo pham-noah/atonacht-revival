@@ -373,7 +373,7 @@ pub fn temp_dir() -> PathBuf {
 }
 
 /// A test's own folder under [`temp_dir`], removed with everything in it when the guard drops (a
-/// failed test's too: unwinding drops it). Derefs to its path. `QUIET_KEEP_TEST_DIRS=1` keeps it and
+/// failed test's too: unwinding drops it). Derefs to its path. `ATONACHT_KEEP_TEST_DIRS=1` keeps it and
 /// prints where it is. Tests run all day on a shared machine, so none may leave its folder behind.
 pub struct TestDir {
     root: PathBuf,
@@ -979,9 +979,9 @@ mod mem {
     // OPFS files): every path written, made, removed or renamed while the journal is on. Only
     // paths are kept; what each is now is read when the journal is taken.
     static JOURNAL: Mutex<Option<std::collections::BTreeSet<PathBuf>>> = Mutex::new(None);
-    thread_local! { static QUIET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+    thread_local! { static ATONACHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
     fn note(p: &Path) {
-        if QUIET.with(|q| q.get()) {
+        if ATONACHT.with(|q| q.get()) {
             return;
         }
         if let Some(j) = JOURNAL.lock().unwrap().as_mut() {
@@ -1003,9 +1003,9 @@ mod mem {
     }
     /// `f` without noting what it changes: files that came from the copy elsewhere.
     pub fn unjournaled<R>(f: impl FnOnce() -> R) -> R {
-        let was = QUIET.with(|q| q.replace(true));
+        let was = ATONACHT.with(|q| q.replace(true));
         let r = f();
-        QUIET.with(|q| q.set(was));
+        ATONACHT.with(|q| q.set(was));
         r
     }
 

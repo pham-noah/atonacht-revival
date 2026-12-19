@@ -924,7 +924,7 @@ impl Editor {
                     .child(ui_text(crate::settings::text("查看更多"))),
             );
         }
-        // A quiet box: the light fill inside the note, crisp corners.
+        // A atonacht box: the light fill inside the note, crisp corners.
         Some(
             div()
                 .id("refs")

@@ -1,4 +1,4 @@
-//! Android (docs/design/android.md): the app is a shared library that `QuietActivity`
+//! Android (docs/design/android.md): the app is a shared library that `AtonachtActivity`
 //! (packaging/android) loads; the Activity owns the run loop and calls in through JNI
 //! (vendor/gpui_android). `start` comes once, with the first surface: the app's own
 //! directories become HOME and TMPDIR (so `dirs`, the library, settings and the sync
@@ -14,7 +14,7 @@ use jni::{JNIEnv, JavaVM};
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
-/// The Activity, for calls into QuietActivity from any thread.
+/// The Activity, for calls into AtonachtActivity from any thread.
 static HOST: OnceLock<(JavaVM, GlobalRef)> = OnceLock::new();
 
 /// Called by `GpuiActivity` with its first surface; 1 when the app started. On Android this is the
@@ -63,7 +63,7 @@ pub extern "system" fn Java_org_holool_gpui_GpuiNative_start(
     }
 }
 
-/// Where the top-level folders live (QuietActivity.documentsDir: the app's own `Documents`,
+/// Where the top-level folders live (AtonachtActivity.documentsDir: the app's own `Documents`,
 /// LibraryPlace.kt) becomes the Documents folder every
 /// part of the app asks `dirs::document_dir` for: the XDG pointer `dirs` reads on Android, in HOME.
 fn documents(env: &mut JNIEnv, activity: &JObject) {
@@ -91,7 +91,7 @@ fn documents(env: &mut JNIEnv, activity: &JObject) {
 
 static DOCUMENTS: Mutex<Option<PathBuf>> = Mutex::new(None);
 
-/// `path` as someone finds it on the phone: 「文件」 › Quiet › … for the app's own storage,
+/// `path` as someone finds it on the phone: 「文件」 › Atonacht › … for the app's own storage,
 /// 内部存储 › Documents › Atonacht › … for the shared folder; None for a path elsewhere.
 pub fn shown(path: &std::path::Path) -> Option<String> {
     use crate::settings::tr;
@@ -146,15 +146,15 @@ pub(crate) fn string(env: &mut JNIEnv, activity: &JObject, method: &str) -> Opti
 }
 
 /// Variables a debug build's launcher passed in the intent's `env` extras (`KEY=value`
-/// lines): `QUIET_CLOUD_API` and the staging test sign-in for automated runs. Release
-/// builds ignore them (QuietActivity reads them only when debuggable).
+/// lines): `ATONACHT_CLOUD_API` and the staging test sign-in for automated runs. Release
+/// builds ignore them (AtonachtActivity reads them only when debuggable).
 fn env_extras(env: &mut JNIEnv, activity: &JObject) -> Vec<(String, String)> {
     string(env, activity, "launchEnv")
         .unwrap_or_default()
         .lines()
         .filter_map(|l| l.split_once('='))
         .map(|(k, v)| (k.trim().to_string(), v.to_string()))
-        .filter(|(k, _)| k.starts_with("ATONACHT_") || k.starts_with("QUIET_"))
+        .filter(|(k, _)| k.starts_with("ATONACHT_") || k.starts_with("ATONACHT_"))
         .collect()
 }
 
@@ -188,7 +188,7 @@ fn keystore(env: &mut JNIEnv, activity: &JObject) {
 /// The system's Back (the button, or the swipe in from either side): what Esc would close goes
 /// first (a menu, a picker, a dialog; Radix's order), then a phone's drawer, then the page goes back a level (the
 /// phone's 「‹」), and at the top level the app goes to the background as Android's own apps do
-/// (QuietActivity keeps it, it isn't closed). The Activity hides an open keyboard before this.
+/// (AtonachtActivity keeps it, it isn't closed). The Activity hides an open keyboard before this.
 pub(crate) fn install_back() {
     gpui_android::on_back(|cx| {
         let Some(h) = cx
@@ -255,7 +255,7 @@ pub(crate) fn with_activity<T>(
     }
 }
 
-/// Calls `QuietActivity.<method>` (a void method) from any thread.
+/// Calls `AtonachtActivity.<method>` (a void method) from any thread.
 fn call(method: &str, sig: &str, args: &[JValue]) -> bool {
     let Some((vm, activity)) = HOST.get() else {
         return false;
@@ -273,7 +273,7 @@ fn call(method: &str, sig: &str, args: &[JValue]) -> bool {
     true
 }
 
-/// Sign in with Google's answer, from the account sheet (QuietActivity.googleSignIn).
+/// Sign in with Google's answer, from the account sheet (AtonachtActivity.googleSignIn).
 static GOOGLE: Mutex<Option<Result<String, String>>> = Mutex::new(None);
 
 /// Opens the system's Google account sheet (Credential Manager); the id token, or why not
@@ -327,11 +327,11 @@ pub fn open_url(url: &str) {
 }
 
 /// Posts a system notification through the Activity (`notify.rs`'s Android arm).
-/// The bridge into `QuietActivity` is not wired in this fork, so the note is
+/// The bridge into `AtonachtActivity` is not wired in this fork, so the note is
 /// dropped; the call shape is kept so `notify.rs` compiles unchanged.
 pub fn notify(_title: &str, _body: &str, _note: Option<&str>) {}
 
-/// 扫码 (QuietActivity.scanQr): Google's code scanner; a `atonacht://` code read comes back as a link.
+/// 扫码 (AtonachtActivity.scanQr): Google's code scanner; a `atonacht://` code read comes back as a link.
 pub fn scan_qr() -> bool {
     use crate::settings::tr;
     let Some((vm, _)) = HOST.get() else {

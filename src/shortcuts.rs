@@ -22,7 +22,7 @@ pub const LAST_DEFAULT: &str = "cmd-alt-space";
 pub fn last_key() -> String {
     saved(LAST_ID).unwrap_or_else(|| LAST_DEFAULT.into())
 }
-/// 显示 / 隐藏 Quiet from anywhere (#408): its id in the shortcuts file; no key until one is set.
+/// 显示 / 隐藏 Atonacht from anywhere (#408): its id in the shortcuts file; no key until one is set.
 pub const TOGGLE_ID: &str = "global-toggle";
 pub const TOGGLE_DEFAULT: &str = "";
 pub fn toggle_key() -> String {
@@ -248,10 +248,10 @@ fn load(keys: &str, like: &KeyBinding) -> Option<KeyBinding> {
 mod tests {
     use super::{migrate_quick_switch, pc_binding, store, stored, unparse};
     use std::collections::BTreeMap;
-    /// #408: 显示 / 隐藏 Quiet is a global key of one stroke with none by default; a key set is kept.
+    /// #408: 显示 / 隐藏 Atonacht is a global key of one stroke with none by default; a key set is kept.
 
     #[core::prelude::v1::test]
-    fn show_hide_quiet_has_no_key_until_set() {
+    fn show_hide_atonacht_has_no_key_until_set() {
         use super::{TOGGLE_DEFAULT, TOGGLE_ID, is_global};
         assert!(is_global(TOGGLE_ID) && TOGGLE_DEFAULT.is_empty());
         let mut custom = BTreeMap::new();
@@ -1740,7 +1740,7 @@ impl Workspace {
                     LAST_DEFAULT,
                     cx,
                 ),
-                // #408: brings Quiet to the front, or hides it when it is in front; no key by default.
+                // #408: brings Atonacht to the front, or hides it when it is in front; no key by default.
                 global_row(
                     TOGGLE_ID,
                     3,

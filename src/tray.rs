@@ -1,10 +1,10 @@
-//! 系统托盘 (Windows, Linux): closing the last window leaves Quiet running behind an icon there,
+//! 系统托盘 (Windows, Linux): closing the last window leaves Atonacht running behind an icon there,
 //! cloud sync, the update check and the folders' watch going on; macOS keeps running after ⌘W anyway
 //! (main.rs). A click on the icon brings the last window back (a new main window when none is
 //! open); its menu has 打开 Atonacht, 新建文档, 重启以更新 once a package is ready (update.rs) and
 //! 退出 Atonacht, which with Ctrl+Q is the only way out. 设置 › 通用's switch
 //! (`close_to_tray`, on by default) puts the icon up or takes it down; the first time a window
-//! closes into it a notice says where Quiet went, once.
+//! closes into it a notice says where Atonacht went, once.
 //!
 //! Windows: Shell_NotifyIcon on a hidden window of its own, on the main thread (whose message loop
 //! is GPUI's); a restarted Explorer gets the icon back (`TaskbarCreated`). The installer's
@@ -35,10 +35,10 @@ static UPDATE: AtomicBool = AtomicBool::new(false);
 static PICKED: std::sync::Mutex<(Vec<Cmd>, Option<std::task::Waker>)> =
     std::sync::Mutex::new((Vec::new(), None));
 
-/// Whether this system has a tray Quiet uses.
+/// Whether this system has a tray Atonacht uses.
 pub const SUPPORTED: bool = cfg!(any(windows, target_os = "linux"));
 
-/// Closing the last window leaves Quiet running here (the icon is up and the switch on).
+/// Closing the last window leaves Atonacht running here (the icon is up and the switch on).
 pub fn keeps_running() -> bool {
     SHOWN.load(Ordering::Acquire) && crate::settings::prefs().close_to_tray
 }
@@ -119,7 +119,7 @@ pub fn update_ready(ready: bool) {
     }
 }
 
-/// The last window closed and Quiet stays: the first time, a notice says where it went.
+/// The last window closed and Atonacht stays: the first time, a notice says where it went.
 pub fn left_running(cx: &mut App) {
     let mut p = crate::settings::prefs();
     if p.tray_hinted {
@@ -147,7 +147,7 @@ pub fn notify(title: &str, body: &str, cx: &mut App) {
     }
     #[cfg(not(any(target_family = "wasm", target_os = "ios", target_os = "android")))]
     cx.show_system_notification(gpui::SystemNotification {
-        tag: "quiet-tray".into(),
+        tag: "atonacht-tray".into(),
         title: title.to_string().into(),
         body: body.to_string().into(),
         actions: vec![],

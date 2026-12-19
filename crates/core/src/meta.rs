@@ -1,5 +1,5 @@
 //! FORMAT 5 (sync.md 3.3): what the files cannot say, split by device. Each
-//! device writes only its own files in `.quiet/meta/`: FORMAT 5 one,
+//! device writes only its own files in `.atonacht/meta/`: FORMAT 5 one,
 //! `<device id>.json`; FORMAT 6 a folder, `<device id>/`, of `device.json`
 //! and 64 shards `00.json` … `3f.json`, each item in the one `shard_of` its
 //! id. Every field there is `[value, stamp]`, and reading takes, per (item,
@@ -22,7 +22,7 @@ pub(super) const DAY_MS: u64 = 86_400_000;
 /// How many files a device's metadata is split into (FORMAT 6).
 pub(super) const SHARDS: u8 = 64;
 
-/// The folder in `.quiet/` holding one file per device.
+/// The folder in `.atonacht/` holding one file per device.
 pub(super) const META: &str = "meta";
 /// The item holding the top-level folder's own settings (history limit, look …).
 pub(super) const FOLDER_ITEM: &str = "_root";
@@ -78,7 +78,7 @@ fn shard_name(n: u8) -> String {
     format!("{n:02x}.json")
 }
 
-/// What a file in `.quiet/meta/` is, by its name there.
+/// What a file in `.atonacht/meta/` is, by its name there.
 #[derive(PartialEq)]
 enum Kind {
     /// `<id>.json`: a device's metadata in one file (FORMAT 5, and 6 before shards).
@@ -141,7 +141,7 @@ pub(super) struct Won {
 /// `files`: the folder as it was when read, so a later read can tell
 /// nothing changed (`refresh`). `read`: which read this is, a number no
 /// other read had, so the store can tell it has taken in what this one found.
-/// `last`: each file's device and latest stamp, by its name in `.quiet/meta/`.
+/// `last`: each file's device and latest stamp, by its name in `.atonacht/meta/`.
 /// `held`: the (item, field)s another device than the winner's still holds
 /// an older value for, in its files: the winner, a `null` above all, keeps
 /// it down until that device drops it (`clean`).
@@ -252,7 +252,7 @@ pub(super) fn still(p: &Path, last: &Option<Seen>) -> bool {
     }
 }
 
-/// The device files seen now, by their names in `.quiet/meta/` (`Kind`).
+/// The device files seen now, by their names in `.atonacht/meta/` (`Kind`).
 pub(super) fn files(root: &Path) -> Files {
     let at = web_time::SystemTime::now();
     listing(root)
@@ -265,7 +265,7 @@ pub(super) fn files(root: &Path) -> Files {
         .collect()
 }
 
-/// The files of `.quiet/meta/` by their names there (`Kind`), in order, and
+/// The files of `.atonacht/meta/` by their names there (`Kind`), in order, and
 /// the devices with a folder. Not a conversion's `<id>.tmp/`, nor its
 /// `.single` copy, backups or temporary files.
 fn listing(root: &Path) -> (Vec<(String, PathBuf)>, BTreeSet<String>) {
@@ -543,7 +543,7 @@ impl Merged {
         out
     }
 
-    /// The documents and folders by path as `.quiet/index.json` had them.
+    /// The documents and folders by path as `.atonacht/index.json` had them.
     /// Two ids claiming one path (renamed here while made there) become the
     /// older one, with the latest of each field from both.
     pub fn disk_index(&self) -> DiskIndex {
@@ -1105,7 +1105,7 @@ fn sharded(root: &Path, me: &str) -> bool {
     if dir(root).join(me).fs_is_dir() {
         return true;
     }
-    // No marker yet: `.quiet/` is made with the first write, as FORMAT 6.
+    // No marker yet: `.atonacht/` is made with the first write, as FORMAT 6.
     let format = Store::format_at(root);
     !dir(root).join(format!("{me}.json")).fs_exists() && (format == 0 || format >= 6)
 }
@@ -1574,7 +1574,7 @@ pub fn set_device_name(name: &str) {
 static NAME: std::sync::RwLock<String> = std::sync::RwLock::new(String::new());
 
 /// A name for this computer, for its notes on changes made elsewhere: the
-/// same for the app and `quiet` (one device). macOS's 电脑名称
+/// same for the app and `atonacht` (one device). macOS's 电脑名称
 /// ("Sida's MacBook Pro"), Windows' computer name, else the host name.
 fn whoami_host() -> String {
     let env = std::env::var("COMPUTERNAME")
@@ -1630,7 +1630,7 @@ impl Device {
     }
 }
 
-/// A device with a file in `.quiet/meta/`, for 移除已停用的设备.
+/// A device with a file in `.atonacht/meta/`, for 移除已停用的设备.
 #[derive(Clone, Debug)]
 pub struct DeviceInfo {
     pub device: Device,

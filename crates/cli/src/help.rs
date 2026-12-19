@@ -227,7 +227,7 @@ atonacht-cli comment solve|reopen DOC ID | delete DOC ID [--reply RID]
 A new 评论 on a block: on PHRASE in its words (the Nth time it is there), on
 all of them, or on the block itself when it has none (an image, a code block, a
 画板); --page: on the whole page (全文评论). TEXT may use Markdown inline
-(links, **bold**). The author is --author, else $QUIET_AUTHOR, else your
+(links, **bold**). The author is --author, else $ATONACHT_AUTHOR, else your
 system user's name: an agent writes its own name. `reply` answers a thread,
 `edit` changes a reply, `react` gives an emoji on a reply (the first without
 --reply; again takes it back), `solve` and `reopen` settle it or open it again,

@@ -21,7 +21,7 @@ from PIL import Image, ImageChops
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-tabstrip-")
+work = scratch_dir("atonacht-tabstrip-")
 W, H = 1200, 760
 STRIP_H = 36
 X = 700  # a point over the strip's tabs (right of the sidebar)

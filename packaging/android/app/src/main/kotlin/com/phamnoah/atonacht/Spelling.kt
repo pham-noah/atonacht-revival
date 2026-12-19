@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
  * answer, up to 3 s.
  */
 object Spelling {
-    private val thread = HandlerThread("quiet-spelling").apply { start() }
+    private val thread = HandlerThread("atonacht-spelling").apply { start() }
     private val handler = Handler(thread.looper)
     private var session: SpellCheckerSession? = null
     private var cookie = 0

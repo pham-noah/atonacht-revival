@@ -23,7 +23,7 @@ import sys
 import tempfile
 
 here = Path(__file__).resolve().parent
-work = Path(tempfile.mkdtemp(prefix="quiet-night-1211-"))
+work = Path(tempfile.mkdtemp(prefix="atonacht-night-1211-"))
 W, H = 1280, 800
 PREFS = {"english": False, "language": "zh", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False}
 OPEN = f"resize {W} {H}\nwait 300\nmove {W - 10} {H - 10}\nwait 2500\n"
@@ -32,8 +32,8 @@ shots = []
 
 def run(name, files, steps, prefs=None):
     source = work / f"src-{name}"
-    (source / ".quiet").mkdir(parents=True, exist_ok=True)
-    (source / ".quiet" / "preferences.json").write_text(json.dumps(dict(PREFS, **(prefs or {}))))
+    (source / ".atonacht").mkdir(parents=True, exist_ok=True)
+    (source / ".atonacht" / "preferences.json").write_text(json.dumps(dict(PREFS, **(prefs or {}))))
     for f, text in files.items():
         (source / f).write_text(text)
     script = work / f"{name}.txt"
@@ -87,7 +87,7 @@ shots += [out / "picker.png", out / "custom.png"]
 x = flat(out, "取色.xml")
 assert 'text-color="#ff00aa"' in x, f"text not coloured #ff00aa: {x}; see {out}"
 assert 'background-color="#3370ff"' in x, f"block not filled #3370ff: {x}; see {out}"
-prefs = json.loads((out / "lib" / ".quiet" / "preferences.json").read_text()) if (out / "lib" / ".quiet" / "preferences.json").exists() else {}
+prefs = json.loads((out / "lib" / ".atonacht" / "preferences.json").read_text()) if (out / "lib" / ".atonacht" / "preferences.json").exists() else {}
 print(f"取色: text #ff00aa, fill #3370ff; remembered {prefs.get('custom_colors')}")
 
 # ---- 粘贴 (#607)

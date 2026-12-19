@@ -41,7 +41,7 @@ pub enum EditorEvent {
     /// A 子页面列表 item or an @文档 link was clicked.
     OpenDoc(String),
     OpenRelative(String),
-    /// An attachment Quiet edits itself (`local_files::opens_here`): in a window of its own.
+    /// An attachment Atonacht edits itself (`local_files::opens_here`): in a window of its own.
     OpenFile(std::path::PathBuf),
     /// A 反向引用 line: that document, scrolled to its nth block.
     OpenDocAt(String, usize),
@@ -685,7 +685,7 @@ impl Editor {
         let mut subs = vec![
             // the caret blinks only while it is focused in the front window (`restart_blink`)
             cx.on_focus(&focus, window, |e, window, cx| {
-                e.quiet_blur();
+                e.atonacht_blur();
                 e.restart_blink(window, cx)
             }),
             cx.subscribe_in(
@@ -3775,7 +3775,7 @@ impl Editor {
         self.paste_with(true, false, window, cx);
     }
 
-    /// `text_only`: plain unless it is a copy from Quiet, a picture or files.
+    /// `text_only`: plain unless it is a copy from Atonacht, a picture or files.
     fn paste_with(
         &mut self,
         plain: bool,

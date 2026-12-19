@@ -12,7 +12,7 @@
 //! keeps the marks and the locks in step (`mark_locks`): a lock from another device marks the
 //! file here, and a mark set or lifted outside (the Finder's 已the lock) locks or unlocks the page.
 //! This computer remembers which files it marked (`Local::marked`), which is how it tells the two
-//! apart. Quiet's own changes to a marked file (a sync bringing another device's text, a link
+//! apart. Atonacht's own changes to a marked file (a sync bringing another device's text, a link
 //! followed) lift the mark and put it back (`vfs::rename`).
 
 use super::*;
@@ -623,7 +623,7 @@ mod tests {
 
     #[test]
     fn atonacht_writing_a_marked_file_keeps_the_mark() {
-        // a sync bringing another device's text, a link followed: Quiet's own changes lift the mark and put it back
+        // a sync bringing another device's text, a link followed: Atonacht's own changes lift the mark and put it back
         let d = crate::vfs::TestDir::new("atonacht-test-lock-mark");
         crate::vfs::create_dir_all(&d).unwrap();
         let p = d.join("a.md");

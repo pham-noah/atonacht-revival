@@ -1,6 +1,6 @@
 # Android
 
-2026-12-05, revised for the revival 2026-12-12. Quiet on Android phones and tablets, the same app as everywhere else: the GPUI app built for `aarch64-linux-android` and drawn by GPUI's Android backend inside a thin Kotlin Activity. How we got here and what was tested: [android-spike.md](android-spike.md), [../testing/android-e2e.md](../testing/android-e2e.md). The phone and tablet behaviour (drawer, phone navigation) is iOS's, shared through `cfg(mobile)`; see [mobile.md](mobile.md).
+2026-12-05, revised for the revival 2026-12-12. Atonacht on Android phones and tablets, the same app as everywhere else: the GPUI app built for `aarch64-linux-android` and drawn by GPUI's Android backend inside a thin Kotlin Activity. How we got here and what was tested: [android-spike.md](android-spike.md), [../testing/android-e2e.md](../testing/android-e2e.md). The phone and tablet behaviour (drawer, phone navigation) is iOS's, shared through `cfg(mobile)`; see [mobile.md](mobile.md).
 
 **What the revival changed.** The app is Atonacht now, and the milestone-1 prune took the accounts, the cloud and the sync service with it, so this page describes the parts that survive: the host Activity, the backend, the file pickers, the share sheet, Back, the input method, packaging. Sections that only existed because of sign-in or the cloud are marked and kept for the base's record, not as behaviour.
 
@@ -18,10 +18,10 @@ The root crate is a binary; rustc won't also make a cdylib of it, so `build-rust
 
 ## 2. Platform behaviour
 
-- **Library**: the top-level folders live in `<files>/Documents/<folder>`, the app's own storage (`LibraryPlace.kt`). At start `QuietActivity.documentsDir` names it, and `src/android.rs` writes it into the XDG pointer (`~/.config/user-dirs.dirs`) that `dirs::document_dir` reads.
-  - **Files app**: other apps can't open that path directly, but `QuietDocumentsProvider` shows it as 「Quiet」 in the system's Files app and in every app's document picker (Storage Access Framework). From there, people and apps can browse, open, edit, copy in and out, rename, move and delete. Picking the whole folder (`ACTION_OPEN_DOCUMENT_TREE`) is supported too. Hidden entries (`.quiet`) aren't shown.
-  - **Changes from other apps**: Quiet notices them the way it notices any change on disk (polling).
-  - **Shown paths**: 文档信息 and Settings › 同步 never show `/data/user/0/…`. They show 「文件」› Quiet › … (`android::shown`).
+- **Library**: the top-level folders live in `<files>/Documents/<folder>`, the app's own storage (`LibraryPlace.kt`). At start `AtonachtActivity.documentsDir` names it, and `src/android.rs` writes it into the XDG pointer (`~/.config/user-dirs.dirs`) that `dirs::document_dir` reads.
+  - **Files app**: other apps can't open that path directly, but `AtonachtDocumentsProvider` shows it as 「Atonacht」 in the system's Files app and in every app's document picker (Storage Access Framework). From there, people and apps can browse, open, edit, copy in and out, rename, move and delete. Picking the whole folder (`ACTION_OPEN_DOCUMENT_TREE`) is supported too. Hidden entries (`.atonacht`) aren't shown.
+  - **Changes from other apps**: Atonacht notices them the way it notices any change on disk (polling).
+  - **Shown paths**: 文档信息 and Settings › 同步 never show `/data/user/0/…`. They show 「文件」› Atonacht › … (`android::shown`).
   - **Uninstalling**: a phone holds the account's cloud folders (sync-first, as on iOS), so nothing is lost by uninstalling, because the cloud has everything.
 - **Session**: the token is in SharedPreferences encrypted by a Keystore key (`keyring-default.xml`), never in the config file. `allowBackup` is off, so it doesn't leave the device.
 - **Back**: handled in this order:
@@ -37,16 +37,16 @@ The root crate is a binary; rustc won't also make a cdylib of it, so `build-rust
   - **Save**: the save target is a cache file whose finished writes are copied to the chosen document.
   - **Share**: 分享… sends the document's file to the share sheet through a FileProvider.
 - **Sync**: as on the desktop. In addition, the network callback syncs at once when the device comes back online.
-- **Links**: `atonacht://` is registered on QuietActivity (`VIEW`, `BROWSABLE`). The link of an `ACTION_VIEW` intent, at launch or through `onNewIntent` while running, goes to GPUI's `on_open_urls` (`GpuiNative.openUrl`, held until GPUI has started), then to the same `open_link` as on the desktop and iOS. A scanned 添加设备 QR code (`atonacht://open?view=sync&connect=…`) is asked about on the sign-in page (cloud-self-host.md §1.2).
-- **Launcher long press** (`src/home_shortcuts.rs`): a dynamic shortcut 新建文档 (`QuietActivity.setHomeShortcuts`, set at launch and when the language changes, so it follows the app's language). It opens QuietActivity with `ACTION_VIEW` and the data `quiet-shortcut:new`, which takes the links' way in; `open_link` makes a new document where ⌘N would and asks for the keyboard. `quiet-shortcut:` is no registered scheme, so no link can name it.
+- **Links**: `atonacht://` is registered on AtonachtActivity (`VIEW`, `BROWSABLE`). The link of an `ACTION_VIEW` intent, at launch or through `onNewIntent` while running, goes to GPUI's `on_open_urls` (`GpuiNative.openUrl`, held until GPUI has started), then to the same `open_link` as on the desktop and iOS. A scanned 添加设备 QR code (`atonacht://open?view=sync&connect=…`) is asked about on the sign-in page (cloud-self-host.md §1.2).
+- **Launcher long press** (`src/home_shortcuts.rs`): a dynamic shortcut 新建文档 (`AtonachtActivity.setHomeShortcuts`, set at launch and when the language changes, so it follows the app's language). It opens AtonachtActivity with `ACTION_VIEW` and the data `atonacht-shortcut:new`, which takes the links' way in; `open_link` makes a new document where ⌘N would and asks for the keyboard. `atonacht-shortcut:` is no registered scheme, so no link can name it.
 
 ## 3. Google OAuth clients *(base only)*
 
-Nothing on Android uses these in the revival; the client ids belong to the base's project `quiet-516421` and are listed so the history is readable. Android clients are matched by package name and signing certificate, and they only let Credential Manager hand out tokens for the web client; no secret is involved.
+Nothing on Android uses these in the revival; the client ids belong to the base's project `atonacht-516421` and are listed so the history is readable. Android clients are matched by package name and signing certificate, and they only let Credential Manager hand out tokens for the web client; no secret is involved.
 
 | Client | Key | SHA-1 |
 |---|---|---|
-| `314653000605-52q9mk478run3ru3urr57jpb4rh1grv2` | release (keychain `quiet-android-keystore`) | `39:F2:E3:3B:8A:47:D0:39:F9:EB:C8:30:7F:3C:CA:B6:F9:1E:FD:46` |
+| `314653000605-52q9mk478run3ru3urr57jpb4rh1grv2` | release (keychain `atonacht-android-keystore`) | `39:F2:E3:3B:8A:47:D0:39:F9:EB:C8:30:7F:3C:CA:B6:F9:1E:FD:46` |
 | `314653000605-6m3l852mt27f6r1jc0r0jm7k7hpus4iq` | the build machine's debug key | `A5:81:E0:75:34:E1:2A:CF:4A:39:CD:E3:E6:A1:F2:03:97:36:0B:5D` |
 
 The id token's audience is the web client `314653000605-98hl6bdas5pa6t4ad6molvkcujpq9set`, which the service already accepts. A Google Play build is re-signed by Play's app signing key, whose SHA-1 needs a third Android client.
@@ -63,14 +63,14 @@ packaging/android/apk.sh                            # macOS: the signed release 
 ```
 
 `apk.sh` is zsh and reads the keychain, so it only runs on macOS. It builds the library with `PROFILE=dist` and takes two things from the keychain, never printing or saving them:
-- the keystore: `quiet-android-keystore` (the .p12 in base64);
-- the keystore password: `quiet-android-keystore-password`.
+- the keystore: `atonacht-android-keystore` (the .p12 in base64);
+- the keystore password: `atonacht-android-keystore-password`.
 
 On Windows there is no signing step yet: `build-rust-win.sh` plus `./gradlew assembleDebug` gives a debug-signed APK to install on an emulator or a phone. Signing a release there needs the keystore exported from the keychain first.
 
 It then builds Gradle's release APK, checks the signature (`apksigner`) and 16 KB alignment (`zipalign -P 16`), and writes the APK and its `.sha256` as `atonacht-<version>-android-arm64.apk`. Nothing is published from this fork.
 
-The keystore (PKCS12, alias `quiet`, RSA 4096, valid 100 years) also has an offline copy. Android only installs an update signed with the same key: lose it and every installed copy has to be uninstalled first.
+The keystore (PKCS12, alias `atonacht`, RSA 4096, valid 100 years) also has an offline copy. Android only installs an update signed with the same key: lose it and every installed copy has to be uninstalled first.
 
 CI (`.github/workflows/ci.yml`):
 - every push to main runs "Android clippy" in the quick matrix;
@@ -84,5 +84,5 @@ CI (`.github/workflows/ci.yml`):
 
 - Google Play: a developer account ($25, the account holder's identity check), then an App Bundle signed with an upload key, the data safety form and screenshots.
 - x86_64 builds (Intel emulators, Chromebooks): `ABIS="arm64-v8a x86_64"` works, but the release ships arm64 only.
-- Opening `.md` and `.xml` files from other apps (an `ACTION_VIEW` intent filter), and sharing text into Quiet (`ACTION_SEND`).
+- Opening `.md` and `.xml` files from other apps (an `ACTION_VIEW` intent filter), and sharing text into Atonacht (`ACTION_SEND`).
 - Widgets, and a Quick Settings tile for a new note.

@@ -1,5 +1,5 @@
 //! `atonacht window`: the CLI brings Atonacht forward, sizes and places its windows and reads where they
-//! are, through `fdl_core::control` (a socket or pipe only this user opens; never a `quietmd://`
+//! are, through `fdl_core::control` (a socket or pipe only this user opens; never a `atonachtmd://`
 //! link, which any web page can open). Requests wait for the main thread; each answer is the
 //! window as it is after the change (or every window, for `status`).
 
@@ -104,7 +104,7 @@ fn windows(cx: &App) -> Vec<AnyWindowHandle> {
     out
 }
 
-/// The displays as `quiet window` numbers them: the main one 1, then left to right, top to bottom.
+/// The displays as `atonacht window` numbers them: the main one 1, then left to right, top to bottom.
 fn screens(cx: &App) -> Vec<std::rc::Rc<dyn PlatformDisplay>> {
     let main = cx.primary_display().map(|d| d.id());
     let mut all = cx.displays();
@@ -168,7 +168,7 @@ fn act(r: &Value, cx: &mut App) -> Result<Option<AnyWindowHandle>, Value> {
     let target = match r["window"].as_str().filter(|s| !s.is_empty()) {
         None if action == "status" => return Ok(None),
         None => all.first().copied().ok_or_else(|| {
-            fail("no_window", "Atonacht has no window open").hint("quiet window front opens one")
+            fail("no_window", "Atonacht has no window open").hint("atonacht window front opens one")
         })?,
         Some(spec) => pick(spec, &all, cx)?,
     };
@@ -200,7 +200,7 @@ fn act(r: &Value, cx: &mut App) -> Result<Option<AnyWindowHandle>, Value> {
     };
     let done = target.update(cx, |_, window, cx| -> Result<(), Value> {
         if matches!(action, "maximize" | "size" | "move" | "center") && window.is_fullscreen() {
-            return Err(fail("bad_state", "the window is full screen").hint("quiet window fullscreen --exit first"));
+            return Err(fail("bad_state", "the window is full screen").hint("atonacht window fullscreen --exit first"));
         }
         match action {
             "front" => { window.activate_window(); cx.activate(true); }
@@ -243,7 +243,7 @@ fn pick(spec: &str, all: &[AnyWindowHandle], cx: &mut App) -> Result<AnyWindowHa
         }
         return Err(
             fail("not_found", format!("no window {n}: {} open", all.len()))
-                .hint("quiet window status lists them"),
+                .hint("atonacht window status lists them"),
         );
     }
     let low = spec.to_lowercase();
@@ -260,12 +260,12 @@ fn pick(spec: &str, all: &[AnyWindowHandle], cx: &mut App) -> Result<AnyWindowHa
     match hits.as_slice() {
         [w] => Ok(*w),
         [] => Err(fail("not_found", format!("no window's title has {spec:?}"))
-            .hint("quiet window status lists them")),
+            .hint("atonacht window status lists them")),
         many => Err(fail(
             "ambiguous",
             format!("{} windows' titles have {spec:?}", many.len()),
         )
-        .hint("pick one by its number from quiet window status")),
+        .hint("pick one by its number from atonacht window status")),
     }
 }
 

@@ -177,7 +177,7 @@ pub struct BoardView {
     font_hint: Option<Entity<font_hint::FontHint>>,
     /// The next notify comes from a pointer move that leaves the chrome as
     /// it was (`chrome::ChromeView`).
-    pub(crate) chrome_quiet: Cell<bool>,
+    pub(crate) chrome_atonacht: Cell<bool>,
     /// The hint beside the pointer, and when one last showed (`chrome::hints`).
     pub(crate) cursor_hint: Option<chrome::hints::CursorHintShown>,
     pub(crate) cursor_hint_at: Option<web_time::Instant>,
@@ -358,7 +358,7 @@ impl BoardView {
             scrolled_outside: false,
             chrome: None,
             font_hint: None,
-            chrome_quiet: Cell::new(false),
+            chrome_atonacht: Cell::new(false),
             cursor_hint: None,
             cursor_hint_at: None,
             wrap: Default::default(),

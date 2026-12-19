@@ -1,8 +1,8 @@
 //! Obsidian Bases (`.base`, #498): a query over a vault's notes by their properties, shown as
-//! table or card views. Quiet's 文件夹表 (`folder`) is the same idea over one folder, so a base
+//! table or card views. Atonacht's 文件夹表 (`folder`) is the same idea over one folder, so a base
 //! reads as the folder table of the folder it picks (`file.inFolder("X")` / `file.folder == "X"`,
 //! or the base's own folder), its views as the base has them:
-//! - `table` and `cards` views → 表格视图 (Quiet has no card view of a folder);
+//! - `table` and `cards` views → 表格视图 (Atonacht has no card view of a folder);
 //! - `order` → the columns in that order, the rest hidden; `sort` → 排序; `groupBy` → 分组;
 //! - `filters` (`and` / `or`, global and the view's) → 筛选: `==`, `!=`, `>`, `>=`, `<`, `<=`,
 //!   `.contains(…)`, `.isEmpty()` (and `!…`), `file.hasTag(…)` on a property or the title.
@@ -225,7 +225,7 @@ enum Cond_ {
     Is((String, FilterOp, String)),
 }
 
-/// One condition of a base, as Quiet can say it.
+/// One condition of a base, as Atonacht can say it.
 fn cond(s: &str) -> Option<Cond_> {
     let s = s.trim();
     let (neg, s) = match s.strip_prefix('!') {
@@ -703,7 +703,7 @@ views:
     }
 
     #[test]
-    fn conditions_quiet_cannot_say_are_left_out_not_guessed() {
+    fn conditions_atonacht_cannot_say_are_left_out_not_guessed() {
         let b = read(
             "filters:\n  or:\n    - 'status == \"done\"'\n    - file.mtime > now() - \"1 week\"\n    - and:\n        - a == 1\nviews:\n  - type: table\n    name: T\n",
         );
@@ -731,7 +731,7 @@ views:
 
     #[test]
     fn a_base_s_views_go_on_its_folder_s_table() {
-        let d = crate::vfs::TestDir::new("quiet-base");
+        let d = crate::vfs::TestDir::new("atonacht-base");
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(
@@ -795,7 +795,7 @@ views:
     /// table keeps them, and read back on the folder they show what Obsidian does.
     #[test]
     fn a_base_opens_on_its_vault_s_folder() {
-        let d = crate::vfs::TestDir::new("quiet-base-open");
+        let d = crate::vfs::TestDir::new("atonacht-base-open");
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join(".obsidian")).unwrap();
         std::fs::create_dir_all(d.join("Books")).unwrap();

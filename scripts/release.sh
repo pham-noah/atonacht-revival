@@ -10,12 +10,12 @@ if [ "$SIGNING_IDENTITY" != - ]; then
   [ -n "${NOTARY_PROFILE:-}" ] || [ -n "${NOTARY_KEY_ID:-}" ] || { echo "Set NOTARY_PROFILE to a notarytool keychain profile, or NOTARY_KEY_ID and NOTARY_ISSUER to notarize with an App Store Connect API key" >&2; exit 1; }
 fi
 # Notarize with a keychain profile, or with an App Store Connect API key (NOTARY_KEY_ID, NOTARY_ISSUER; the .p8 is
-# base64 in the keychain item NOTARY_KEYCHAIN_ITEM, default quiet-asc-api-key), written to a private temporary
+# base64 in the keychain item NOTARY_KEYCHAIN_ITEM, default atonacht-asc-api-key), written to a private temporary
 # folder for the one submit and removed straight after (12-11: a notarytool profile stopped staying in the keychain).
 notarize() {
   if [ -n "${NOTARY_PROFILE:-}" ]; then xcrun notarytool submit "$1" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json; return; fi
   local d rc=0; d=$(mktemp -d); chmod 700 "$d"
-  (umask 077; security find-generic-password -s "${NOTARY_KEYCHAIN_ITEM:-quiet-asc-api-key}" -w | base64 -d > "$d/AuthKey_$NOTARY_KEY_ID.p8")
+  (umask 077; security find-generic-password -s "${NOTARY_KEYCHAIN_ITEM:-atonacht-asc-api-key}" -w | base64 -d > "$d/AuthKey_$NOTARY_KEY_ID.p8")
   xcrun notarytool submit "$1" --key "$d/AuthKey_$NOTARY_KEY_ID.p8" --key-id "$NOTARY_KEY_ID" --issuer "${NOTARY_ISSUER:?Set NOTARY_ISSUER}" --wait --output-format json || rc=$?
   rm -rf "$d"; return $rc
 }
@@ -27,7 +27,7 @@ case "$target" in
   *) echo "Unsupported macOS target: $target" >&2; exit 1 ;;
 esac
 # The commit a crash report names (src/crash.rs), so its stack can be read against this source.
-export QUIET_COMMIT=$(git rev-parse HEAD)
+export ATONACHT_COMMIT=$(git rev-parse HEAD)
 # The dist profile (Cargo.toml): LTO, no symbols, line tables in a dSYM.
 binary="${CARGO_TARGET_DIR:-target}/dist/atonacht"
 if [ -n "${MACOS_TARGET:-}" ]; then
@@ -46,20 +46,16 @@ app="$out/Atonacht.app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/"
 cp "$cli" "$app/Contents/MacOS/"
-# The `quiet` command line is the app's own binary started by that name (src/main.rs `cli_args`):
-# a relative link, so it survives the bundle being moved, and links made to it (设置 › Agent's
-# ~/.local/bin/quiet, Homebrew's) keep working.
-ln -s atonacht "$app/Contents/MacOS/quiet"
-# Run it as the command line through the link (its name is what main.rs cli_args() keys on)
-# and bound it: a binary that starts the app instead would hang here forever, not fail.
+# The bundled command line (atonacht-cli, copied above) answers; bounded, because a
+# binary that started the app instead would hang here forever, not fail.
 timeout_ok=0
 cli_version=
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  cli_version=$("$app/Contents/MacOS/quiet" --version 2>/dev/null) && { timeout_ok=1; break; }
+  cli_version=$("$app/Contents/MacOS/atonacht-cli" --version 2>/dev/null) && { timeout_ok=1; break; }
   sleep 1
 done
-[ "$timeout_ok" = 1 ] || { echo "Contents/MacOS/quiet --version did not exit within 10s" >&2; exit 1; }
-printf '%s\n' "$cli_version" | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/quiet does not run as the command line" >&2; exit 1; }
+[ "$timeout_ok" = 1 ] || { echo "Contents/MacOS/atonacht-cli --version did not exit within 10s" >&2; exit 1; }
+printf '%s\n' "$cli_version" | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/atonacht-cli does not run as the command line" >&2; exit 1; }
 # Kept beside the package, not in it: resolves the addresses a panic logs
 # (`atos -o <dSYM> -l <base> <addresses>`) and crash reports, matched by UUID.
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$binary.dSYM/" "$out/dSYM-atonacht-$version-macos-$arch.zip"
@@ -102,7 +98,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleURLTypes</key><array><dict>
     <key>CFBundleURLName</key><string>com.phamnoah.atonacht.open</string>
     <key>CFBundleURLSchemes</key><array><string>atonacht</string>
-				<string>quietmd</string></array>
+				<string>atonachtmd</string></array>
   </dict></array>
 </dict></plist>
 PLIST
@@ -136,10 +132,10 @@ fi
 archive="$out/atonacht-$version-macos-$arch$suffix.zip"
 # No extended attributes: ditto stores them as `._*` entries, which unzip and
 # other tools unpack as real files inside the bundle, breaking its signature
-# ("damaged and can't be opened", #407). The bundle goes in as quiet.md.app, its name
+# ("damaged and can't be opened", #407). The bundle goes in as atonacht.md.app, its name
 # before 0.2.1: the updater of 0.2.0 and earlier looks for it (the signature does not
-# cover the folder's name); later updaters take either and install Quiet.app.
-legacy="$out/zip-root/quiet.md.app"
+# cover the folder's name); later updaters take either and install Atonacht.app.
+legacy="$out/zip-root/atonacht.md.app"
 mkdir "$out/zip-root"
 ditto --norsrc --noextattr --noqtn "$app" "$legacy"
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$legacy" "$archive"

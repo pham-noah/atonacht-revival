@@ -35,7 +35,7 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-nested-tops-")
+work = scratch_dir("atonacht-nested-tops-")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 PROBE = "hoverrow __rows__"
 
@@ -45,8 +45,8 @@ def run(name, script, note=("Note.xml", "<title>Note</title>\n<p>anchor</p>\n"))
     out = work / name
     lib = out / "lib"
     for d in ("Outer", "Outer/Inner"):
-        (lib / d / ".quiet").mkdir(parents=True)
-        (lib / d / ".quiet" / "preferences.json").write_text(PREFS)
+        (lib / d / ".atonacht").mkdir(parents=True)
+        (lib / d / ".atonacht" / "preferences.json").write_text(PREFS)
     (lib / "Outer/Inner" / note[0]).write_text(note[1])
     (lib / "Outer/Inner/Second.xml").write_text("<title>Second</title>\n<p>s</p>\n")
     (lib / "Outer/Top.xml").write_text("<title>Top</title>\n<p>t</p>\n")
@@ -67,11 +67,11 @@ def run(name, script, note=("Note.xml", "<title>Note</title>\n<p>anchor</p>\n"))
 
 
 def pages(lib):
-    return sorted(str(p.relative_to(lib)) for p in lib.rglob("*.xml") if ".quiet" not in p.parts)
+    return sorted(str(p.relative_to(lib)) for p in lib.rglob("*.xml") if ".atonacht" not in p.parts)
 
 
 def trash(lib, d):
-    t = lib / d / ".quiet" / "trash"
+    t = lib / d / ".atonacht" / "trash"
     return len(list(t.iterdir())) if t.is_dir() else 0
 
 
@@ -151,7 +151,7 @@ def rename_top():
     rows, lib = run("rename_top", script)
     assert rows.count("Moved") == 2 and "Inner" not in rows and rows[:2] == ["Pinned", "Note"], rows
     assert [f["path"] for f in run.folders["folders"]] == [str(lib / "Outer"), str(lib / "Outer/Moved")], run.folders
-    assert not (lib / "Outer/Inner").exists() and (lib / "Outer/Moved/.quiet").is_dir()
+    assert not (lib / "Outer/Inner").exists() and (lib / "Outer/Moved/.atonacht").is_dir()
 
 
 DELETE_TOP = "rrow Inner\nwait 300\nrow Delete\nwait 500\nshot confirm\nclick 794 493\nwait 2500\nshot deleted\n"
@@ -161,14 +161,14 @@ def delete_top():
     rows, lib = run("delete_top", DELETE_TOP)
     assert "Inner" not in rows and "Note" not in rows, rows
     assert [f["path"] for f in run.folders["folders"]] == [str(lib / "Outer")], run.folders
-    assert not (lib / "Outer/Inner").exists() and any((d / ".quiet/format.json").is_file() for d in (lib / "Outer/.quiet/trash").iterdir()), "into Outer's 回收站 with its .quiet"
+    assert not (lib / "Outer/Inner").exists() and any((d / ".atonacht/format.json").is_file() for d in (lib / "Outer/.atonacht/trash").iterdir()), "into Outer's 回收站 with its .atonacht"
 
 
 def delete_undo():
     rows, lib = run("delete_undo", DELETE_TOP + "key cmd-z\nwait 3000\nshot undone\n")
     assert rows.count("Inner") == 2, rows
     assert [f["path"] for f in run.folders["folders"]] == [str(lib / "Outer"), str(lib / "Outer/Inner")], run.folders
-    assert (lib / "Outer/Inner/Note.xml").exists() and (lib / "Outer/Inner/.quiet").is_dir()
+    assert (lib / "Outer/Inner/Note.xml").exists() and (lib / "Outer/Inner/.atonacht").is_dir()
 
 
 CASES = {"inner_side": inner_side, "outer_side": outer_side, "search": search, "system": system, "two_windows": two_windows, "two_windows_md": two_windows_md,

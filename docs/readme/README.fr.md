@@ -1,4 +1,4 @@
-<h1 align="center">Quiet</h1>
+<h1 align="center">Atonacht</h1>
 
 <p align="center">
   <b>Des notes rapides et discrètes, qui vivent sur votre ordinateur.</b><br>
@@ -14,24 +14,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1dashu/quiet-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/quiet-md?label=release&color=2f6feb" alt="Dernière version"></a>
-  <a href="https://github.com/s1dashu/quiet-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/quiet-md/ci.yml?branch=main&event=schedule&label=CI" alt="État de la CI"></a>
+  <a href="https://github.com/s1dashu/atonacht-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/atonacht-md?label=release&color=2f6feb" alt="Dernière version"></a>
+  <a href="https://github.com/s1dashu/atonacht-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/atonacht-md/ci.yml?branch=main&event=schedule&label=CI" alt="État de la CI"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows et Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-dea584?logo=rust" alt="Faite avec Rust et GPUI">
-  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/quiet-md?color=green" alt="Licence MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/atonacht-md?color=green" alt="Licence MIT"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
 </p>
 
 <p align="center">
-  <a href="https://download.quiet.md/latest/quiet-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Télécharger pour macOS"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Télécharger pour macOS"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Télécharger pour Windows"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Télécharger pour Windows"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Télécharger pour Linux"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Télécharger pour Linux"></a>
 </p>
 
 <p align="center">
-  <a href="https://quiet.md/?lang=fr"><b>Site web</b></a> ·
+  <a href="https://atonacht.md/?lang=fr"><b>Site web</b></a> ·
   <a href="#téléchargement"><b>Téléchargement</b></a> ·
   <a href="#fonctionnalités">Fonctionnalités</a> ·
   <a href="#performances">Performances</a> ·
@@ -39,15 +39,15 @@
 </p>
 
 <p align="center">
-  <img src="../../docs/images/readme-home.webp" width="100%" alt="Quiet sur une prairie en pixel art : la barre latérale liste les dossiers, et la page du dossier principal montre chaque dossier comme une pile de cartes de notes illustrées.">
+  <img src="../../docs/images/readme-home.webp" width="100%" alt="Atonacht sur une prairie en pixel art : la barre latérale liste les dossiers, et la page du dossier principal montre chaque dossier comme une pile de cartes de notes illustrées.">
 </p>
 
 > [!NOTE]
-> Quiet est en **bêta** et évolue vite. Si vous rencontrez un bug ou avez une idée, [ouvrez une issue](https://github.com/s1dashu/quiet-md/issues). Pour l’instant, nous préférons les issues aux pull requests : nous avons peu de temps pour relire les PR.
+> Atonacht est en **bêta** et évolue vite. Si vous rencontrez un bug ou avez une idée, [ouvrez une issue](https://github.com/s1dashu/atonacht-md/issues). Pour l’instant, nous préférons les issues aux pull requests : nous avons peu de temps pour relire les PR.
 
-## Pourquoi Quiet
+## Pourquoi Atonacht
 
-**📁 Vos notes sont de simples fichiers.** Pas de compte, pas de cloud, et rien ne part sur le réseau par défaut (hors vérification facultative des mises à jour, comptes d'utilisation anonymes envoyés une fois par jour par l'app et l'outil en ligne de commande `quiet` — seulement des comptes, comme le nombre d'ouvertures de l'app, envoyés avec la version, le système d'exploitation, l'architecture du processeur et un identifiant aléatoire ; tant que vous n'y touchez pas, ils sont activés ou non comme Rechercher les mises à jour automatiquement ; à désactiver dans Réglages › Réseau et confidentialité › Statistiques d'utilisation anonymes —, rapport de plantage à l'ouverture suivante quand Quiet s'est fermé sur une erreur — seulement l'endroit de l'erreur, la version et le système, jamais vos documents ; à désactiver dans Réglages › Réseau et confidentialité › Envoyer les rapports de plantage — et polices que vous déclenchez : la police manuscrite pour le chinois, le japonais et le coréen la première fois qu'un tableau blanc en a besoin, et une police de document téléchargeable quand vous la choisissez). Chaque dossier de la barre latérale est un vrai dossier sur votre disque, et chaque note est un fichier nommé d'après son titre : `.md` pour le Markdown, `.xml` pour les documents enrichis. Synchronisez-les avec iCloud, Git ou l'outil de votre choix. Si vous arrêtez un jour d'utiliser Quiet, vos fichiers restent exactement où ils sont.
+**📁 Vos notes sont de simples fichiers.** Pas de compte, pas de cloud, et rien ne part sur le réseau par défaut (hors vérification facultative des mises à jour, comptes d'utilisation anonymes envoyés une fois par jour par l'app et l'outil en ligne de commande `atonacht` — seulement des comptes, comme le nombre d'ouvertures de l'app, envoyés avec la version, le système d'exploitation, l'architecture du processeur et un identifiant aléatoire ; tant que vous n'y touchez pas, ils sont activés ou non comme Rechercher les mises à jour automatiquement ; à désactiver dans Réglages › Réseau et confidentialité › Statistiques d'utilisation anonymes —, rapport de plantage à l'ouverture suivante quand Atonacht s'est fermé sur une erreur — seulement l'endroit de l'erreur, la version et le système, jamais vos documents ; à désactiver dans Réglages › Réseau et confidentialité › Envoyer les rapports de plantage — et polices que vous déclenchez : la police manuscrite pour le chinois, le japonais et le coréen la première fois qu'un tableau blanc en a besoin, et une police de document téléchargeable quand vous la choisissez). Chaque dossier de la barre latérale est un vrai dossier sur votre disque, et chaque note est un fichier nommé d'après son titre : `.md` pour le Markdown, `.xml` pour les documents enrichis. Synchronisez-les avec iCloud, Git ou l'outil de votre choix. Si vous arrêtez un jour d'utiliser Atonacht, vos fichiers restent exactement où ils sont.
 
 **⚡ Native, et rapide.** Toute l'interface est dessinée sur le GPU par Rust et [GPUI](https://www.gpui.rs/). Ni Electron, ni WebView. Dans une note d'un million de caractères, la frappe prend environ 5 ms par image, quand un écran à 120 Hz en accorde 8,3.
 
@@ -58,7 +58,7 @@
 ### Écrire
 
 <p align="center">
-  <img src="../../docs/images/readme-write.webp" width="100%" alt="Une longue note ouverte dans Quiet, avec des titres, des formules en ligne et un tableau de concentrations ioniques.">
+  <img src="../../docs/images/readme-write.webp" width="100%" alt="Une longue note ouverte dans Atonacht, avec des titres, des formules en ligne et un tableau de concentrations ioniques.">
 </p>
 
 Titres, listes, tâches, citations, encadrés, colonnes, tableaux avec cellules fusionnées, code avec coloration syntaxique, formules LaTeX, images, fichiers et couvertures. Les raccourcis Markdown fonctionnent pendant la frappe, et le menu `/` propose tout le reste. Mentionnez une autre note pour y faire un lien ; elle affichera ses rétroliens. Les bases de données rangent des fiches avec des champs de choix, date, nombre, formule, recherche et lien, dans des vues que vous filtrez, triez et groupez ; chaque cellule d'une colonne Notes est une vraie note. Le menu … propose Mode concentration et Mode machine à écrire, ⌘⇧F active Focus sur le paragraphe, et Présentation › Zoom avant agrandit le texte seul.
@@ -66,7 +66,7 @@ Titres, listes, tâches, citations, encadrés, colonnes, tableaux avec cellules 
 ### Dessiner
 
 <p align="center">
-  <img src="../../docs/images/readme-board.webp" width="100%" alt="Un tableau dans Quiet : images et cartes disposées avec des étiquettes manuscrites, des boîtes et des flèches qui les relient.">
+  <img src="../../docs/images/readme-board.webp" width="100%" alt="Un tableau dans Atonacht : images et cartes disposées avec des étiquettes manuscrites, des boîtes et des flèches qui les relient.">
 </p>
 
 Les tableaux sont un tableau blanc porté d'Excalidraw : formes, flèches qui restent attachées, dessin à main levée, texte, notes adhésives, cadres et images. Placez-en un dans une note, ou gardez-le comme fichier `.excalidraw` qu'excalidraw.com sait ouvrir. Zoomez en pinçant le trackpad ; un tableau de 10 000 formes reste fluide.
@@ -85,8 +85,8 @@ Importer depuis une autre app… (dans le menu Fichier) cherche sur l'ordinateur
 - **Notes rapides** : sur macOS, un raccourci global (`⌥ Espace` par défaut) ouvre une petite fenêtre de note par-dessus n'importe quelle app.
 - **Votre style** : quatre styles intégrés — Craft, Feishu, Notion et Obsidian —, chacun avec une variante sombre, ou votre propre CSS ([docs/THEMES.md](../../docs/THEMES.md)). Choisissez la police de l'interface et celle des documents.
 - **Vos touches** : appuyez sur `⌘ /` pour voir tous les raccourcis et réaffecter ou effacer n'importe lequel. Sous Windows et Linux, Ctrl remplace ⌘ et Alt remplace ⌥.
-- **Ligne de commande et agents** : l'outil `quiet`, fourni avec l'app, permet à des agents d'IA comme Claude Code ou Codex de lire et modifier votre bibliothèque avec le même moteur que l'app. Réglages › Connecteur d'agent donne une ligne à coller à votre agent, qui s'installe tout seul ; sur macOS, l'outil s'installe en un clic. Détails dans le [README en anglais](../../README.md#work-with-agents).
-- **Quiet dans Codex et Claude** : avec le plugin Quiet (`codex plugin marketplace add s1dashu/quiet-md` ; dans Claude Code, `claude plugin marketplace add s1dashu/quiet-md`), Quiet s'ouvre dans le panneau latéral de la conversation Codex et modifie les mêmes fichiers que l'app de bureau : documents, tables de données et tableaux blancs. Sélectionnez un passage, des lignes d'un tableau ou des formes d'un tableau blanc et cliquez sur « Demander à Codex » pour les citer dans le message, avec leur emplacement. Détails dans [integrations/codex](../../integrations/codex/README.md).
+- **Ligne de commande et agents** : l'outil `atonacht`, fourni avec l'app, permet à des agents d'IA comme Claude Code ou Codex de lire et modifier votre bibliothèque avec le même moteur que l'app. Réglages › Connecteur d'agent donne une ligne à coller à votre agent, qui s'installe tout seul ; sur macOS, l'outil s'installe en un clic. Détails dans le [README en anglais](../../README.md#work-with-agents).
+- **Atonacht dans Codex et Claude** : avec le plugin Atonacht (`codex plugin marketplace add s1dashu/atonacht-md` ; dans Claude Code, `claude plugin marketplace add s1dashu/atonacht-md`), Atonacht s'ouvre dans le panneau latéral de la conversation Codex et modifie les mêmes fichiers que l'app de bureau : documents, tables de données et tableaux blancs. Sélectionnez un passage, des lignes d'un tableau ou des formes d'un tableau blanc et cliquez sur « Demander à Codex » pour les citer dans le message, avec leur emplacement. Détails dans [integrations/codex](../../integrations/codex/README.md).
 - **Votre langue** : anglais, chinois simplifié, chinois traditionnel, japonais, coréen, espagnol, français, arabe et turc. L'arabe lie ses lettres et s'écrit de droite à gauche.
 - **Ménage** : le menu ⋯ de chaque dossier dans Réglages › Synchronisation repère les images et fichiers qu'aucune note n'utilise plus et les retire une fois que vous avez confirmé.
 - **Mises à jour** : les nouvelles versions s'installent depuis l'app après vérification de leur signature. Les vérifications automatiques peuvent être désactivées.
@@ -100,7 +100,7 @@ Importer depuis une autre app… (dans le menu Fichier) cherche sur l'ordinateur
 - [x] Import depuis Obsidian, Logseq, SiYuan (ses bases de données en tables de données), Typora, iA Writer et tout dossier Markdown
 - [x] Modes d'écriture : concentration, machine à écrire et focus sur le paragraphe
 - [x] Thèmes, mode sombre et neuf langues
-- [x] Une CLI `quiet` et une skill pour les agents d'IA
+- [x] Une CLI `atonacht` et une skill pour les agents d'IA
 - [ ] Bases de données (en cours)
 - [ ] Diagrammes Mermaid (en cours)
 - [ ] Mobile : iPhone, iPad et Android (en cours)
@@ -111,40 +111,40 @@ Importer depuis une autre app… (dans le menu Fichier) cherche sur l'ordinateur
 ## Téléchargement
 
 <p align="center">
-  <a href="https://download.quiet.md/latest/quiet-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Télécharger pour macOS"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Télécharger pour macOS"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Télécharger pour Windows"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Télécharger pour Windows"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Télécharger pour Linux"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Télécharger pour Linux"></a>
 </p>
 
 | Plateforme | Paquet | Prérequis |
 |---|---|---|
-| **macOS** (Apple Silicon) | [quiet-md-macos-arm64.dmg](https://download.quiet.md/latest/quiet-md-macos-arm64.dmg) | macOS 13 ou ultérieur |
-| **Windows** (x64) | [quiet-md-windows-x64-setup.exe](https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe) | Windows 10 version 1809 ou ultérieure |
-| **Windows** (x64, portable) | [quiet-md-windows-x64-portable.zip](https://download.quiet.md/latest/quiet-md-windows-x64-portable.zip) | Windows 10 version 1809 ou ultérieure |
-| **Linux** (x86_64, expérimental) | [quiet-md-x86_64.AppImage](https://download.quiet.md/latest/quiet-md-x86_64.AppImage) | glibc 2.35 ou ultérieure (Ubuntu 22.04 et plus récent) |
-| **Linux** (x86_64, expérimental) | [quiet-md_amd64.deb](https://download.quiet.md/latest/quiet-md_amd64.deb) | Debian/Ubuntu x86_64 |
-| **macOS** (Intel) | [quiet-md-macos-x86_64.dmg](https://download.quiet.md/latest/quiet-md-macos-x86_64.dmg) | macOS 13 ou ultérieur |
+| **macOS** (Apple Silicon) | [atonacht-md-macos-arm64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg) | macOS 13 ou ultérieur |
+| **Windows** (x64) | [atonacht-md-windows-x64-setup.exe](https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe) | Windows 10 version 1809 ou ultérieure |
+| **Windows** (x64, portable) | [atonacht-md-windows-x64-portable.zip](https://download.atonacht.md/latest/atonacht-md-windows-x64-portable.zip) | Windows 10 version 1809 ou ultérieure |
+| **Linux** (x86_64, expérimental) | [atonacht-md-x86_64.AppImage](https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage) | glibc 2.35 ou ultérieure (Ubuntu 22.04 et plus récent) |
+| **Linux** (x86_64, expérimental) | [atonacht-md_amd64.deb](https://download.atonacht.md/latest/atonacht-md_amd64.deb) | Debian/Ubuntu x86_64 |
+| **macOS** (Intel) | [atonacht-md-macos-x86_64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-x86_64.dmg) | macOS 13 ou ultérieur |
 
-- **macOS** : ouvrez le `.dmg`, glissez Quiet sur le raccourci Applications à côté, puis ouvrez-la depuis Applications. L'app et l'image disque sont signées et notariées par Apple. Le `.zip` de la page Releases contient la même app ; c'est lui que télécharge la mise à jour intégrée. Vous pouvez aussi l'installer avec Homebrew : `brew install --cask quiet-md` (cela met aussi `quiet` dans votre PATH).
+- **macOS** : ouvrez le `.dmg`, glissez Atonacht sur le raccourci Applications à côté, puis ouvrez-la depuis Applications. L'app et l'image disque sont signées et notariées par Apple. Le `.zip` de la page Releases contient la même app ; c'est lui que télécharge la mise à jour intégrée. Vous pouvez aussi l'installer avec Homebrew : `brew install --cask atonacht-md` (cela met aussi `atonacht` dans votre PATH).
 - **Windows** : lancez l'installateur. Par défaut, l'installation est limitée à l'utilisateur courant, et la désinstallation ne supprime jamais vos notes. Si SmartScreen apparaît au premier lancement, cliquez sur **Plus d'infos → Exécuter quand même**.
 - **Windows portable** : décompressez le ZIP et lancez-le, sans installation. Les réglages, journaux, caches et votre connexion à la synchronisation restent dans un dossier `data` à côté du programme : le dossier entier se transporte sur une clé USB ou vers un autre ordinateur (votre connexion le suit, déconnectez-vous avant de le confier à quelqu'un). Votre bibliothèque reste dans le dossier choisi. Pas de mise à jour automatique : décompressez un ZIP plus récent par-dessus.
-- **Linux** (expérimental) : `chmod +x quiet-md-*.AppImage` puis lancez-le. Sans FUSE, ajoutez `--appimage-extract-and-run`. Les AppImage 0.1.10 et plus récentes prennent en charge la mise à jour depuis l'app. Les versions Linux plus anciennes nécessitent une installation manuelle unique. Les tests interactifs ont jusqu'ici porté sur Omarchy sous Wayland (voir les [notes Linux](../../CONTRIBUTING.md#linux-experimental)).
-- **Linux .deb** (Debian, Ubuntu) : `sudo apt install ./quiet-md_*_amd64.deb` ; l'outil en ligne de commande `quiet` est inclus. Le .deb ne se met pas à jour depuis l'app : installez un .deb plus récent par-dessus, ou prenez l'AppImage pour les mises à jour intégrées.
+- **Linux** (expérimental) : `chmod +x atonacht-md-*.AppImage` puis lancez-le. Sans FUSE, ajoutez `--appimage-extract-and-run`. Les AppImage 0.1.10 et plus récentes prennent en charge la mise à jour depuis l'app. Les versions Linux plus anciennes nécessitent une installation manuelle unique. Les tests interactifs ont jusqu'ici porté sur Omarchy sous Wayland (voir les [notes Linux](../../CONTRIBUTING.md#linux-experimental)).
+- **Linux .deb** (Debian, Ubuntu) : `sudo apt install ./atonacht-md_*_amd64.deb` ; l'outil en ligne de commande `atonacht` est inclus. Le .deb ne se met pas à jour depuis l'app : installez un .deb plus récent par-dessus, ou prenez l'AppImage pour les mises à jour intégrées.
 
-Vous pouvez aussi télécharger depuis [quiet.md](https://quiet.md/?lang=fr). Chaque version et ses sommes de contrôle SHA-256 sont sur [GitHub Releases](https://github.com/s1dashu/quiet-md/releases).
+Vous pouvez aussi télécharger depuis [atonacht.md](https://atonacht.md/?lang=fr). Chaque version et ses sommes de contrôle SHA-256 sont sur [GitHub Releases](https://github.com/s1dashu/atonacht-md/releases).
 
-Au premier lancement, Quiet ouvre directement un dossier **Quiet Notes** dans vos Documents (ou le dossier `Quiet.md` qu'une version précédente y a créé), avec le guide **Getting started** : une visite de dix minutes des principales fonctionnalités. Les notes existantes ne sont jamais écrasées. Ajoutez d'autres dossiers ou importez les notes d'autres apps quand vous voulez, depuis le menu Fichier.
+Au premier lancement, Atonacht ouvre directement un dossier **Atonacht Notes** dans vos Documents (ou le dossier `Atonacht.md` qu'une version précédente y a créé), avec le guide **Getting started** : une visite de dix minutes des principales fonctionnalités. Les notes existantes ne sont jamais écrasées. Ajoutez d'autres dossiers ou importez les notes d'autres apps quand vous voulez, depuis le menu Fichier.
 
 ## Synchroniser via votre propre serveur
 
-Vous préférez ne pas utiliser de compte Quiet ? Installez le service de synchronisation de Quiet sur votre propre compte Cloudflare. L'offre gratuite suffit, il n'y a ni compte Quiet ni connexion Google, et vos fichiers ne passent que par votre compte.
+Vous préférez ne pas utiliser de compte Atonacht ? Installez le service de synchronisation de Atonacht sur votre propre compte Cloudflare. L'offre gratuite suffit, il n'y a ni compte Atonacht ni connexion Google, et vos fichiers ne passent que par votre compte.
 
-1. Dans Quiet sur un ordinateur, ouvrez Réglages › Synchronisation › **Votre propre serveur** › Déployer sur Cloudflare. **Ouvrir Cloudflare** crée un jeton d'API avec les bonnes autorisations déjà remplies. Collez-le et choisissez **Déployer**. Une vingtaine de secondes plus tard, cet ordinateur est connecté.
+1. Dans Atonacht sur un ordinateur, ouvrez Réglages › Synchronisation › **Votre propre serveur** › Déployer sur Cloudflare. **Ouvrir Cloudflare** crée un jeton d'API avec les bonnes autorisations déjà remplies. Collez-le et choisissez **Déployer**. Une vingtaine de secondes plus tard, cet ordinateur est connecté.
 2. Sur un autre ordinateur, choisissez **Ajouter un appareil** sur celui-ci et collez son lien dans la même page.
 
-En Chine continentale, `workers.dev` est inaccessible : au déploiement, indiquez un nom d'hôte d'un domaine que vous avez sur Cloudflare. En ligne de commande : `quiet sync deploy --token-stdin < token.txt`, puis `quiet sync pair`. Il existe aussi un bouton [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/quiet-md/tree/main/cloud/selfhost), et les détails sont dans [cloud/selfhost](../../cloud/selfhost/README.md).
+En Chine continentale, `workers.dev` est inaccessible : au déploiement, indiquez un nom d'hôte d'un domaine que vous avez sur Cloudflare. En ligne de commande : `atonacht sync deploy --token-stdin < token.txt`, puis `atonacht sync pair`. Il existe aussi un bouton [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost), et les détails sont dans [cloud/selfhost](../../cloud/selfhost/README.md).
 
 ## Performances
 
@@ -168,9 +168,9 @@ Un écran 120 Hz laisse 8,3 ms par image. Même à P95 sur un document d'un mill
 
 ## Contributeurs
 
-Merci à toutes les personnes qui ont contribué à construire Quiet. Les issues sont bienvenues ; pour l’instant, nous les préférons aux pull requests. Compilation, tests et conventions de code sont dans [CONTRIBUTING.md](../../CONTRIBUTING.md).
+Merci à toutes les personnes qui ont contribué à construire Atonacht. Les issues sont bienvenues ; pour l’instant, nous les préférons aux pull requests. Compilation, tests et conventions de code sont dans [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-[![Contributeurs](https://raw.githubusercontent.com/s1dashu/quiet-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/quiet-md/graphs/contributors)
+[![Contributeurs](https://raw.githubusercontent.com/s1dashu/atonacht-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/atonacht-md/graphs/contributors)
 
 ## Dernières mises à jour
 
@@ -179,7 +179,7 @@ Merci à toutes les personnes qui ont contribué à construire Quiet. Les issues
   - **Lecture** : « … » › Affichage › Marquer la position, avec Revenir au repère une fois défilé (#710) ; quitter garde la position de lecture (#680) ; le menu « … » a deux niveaux au plus.
   - **Mise en page** : en texte de droite à gauche, citations, encadrés et puces passent à droite, le code reste de gauche à droite et les exports gardent la direction ; ouvrir la barre latérale près du bord droit ne pousse plus la fenêtre hors de l'écran, et la barre flottante d'un volet étroit range ce qui ne tient pas dans Plus (#697) ; la barre latérale glisse avec Animation sur Élevée.
   - **Aussi** : les tableaux de données filtrent sur les N derniers ou prochains jours (#610) ; les longs tableaux défilent sans à-coups ; les WebP animés bougent (#674) ; les vidéos s'ouvrent dans le lecteur du Mac (#684) ; une barre oblique inverse en fin de ligne Markdown est un saut de ligne (#676) ; ⌘B et ⌘I marchent en mode Vim (#719) ; sous Linux, les fenêtres se redimensionnent par leurs bords (#704).
-- **0.2.11** (13 déc) : ouvrir un tableau blanc ne fait plus quitter Quiet sous macOS 26 et 27 ; rappels sous Windows et Linux ; correcteur orthographique désactivé par défaut ; les mises à jour redémarrent en un instant ; les dossiers peuvent être épinglés.
+- **0.2.11** (13 déc) : ouvrir un tableau blanc ne fait plus quitter Atonacht sous macOS 26 et 27 ; rappels sous Windows et Linux ; correcteur orthographique désactivé par défaut ; les mises à jour redémarrent en un instant ; les dossiers peuvent être épinglés.
 - **0.2.10** (11 déc) : chiffrer une grande bibliothèque n'expire plus et ne recommence plus à zéro ; bouton de tri dans la barre latérale avec Dossiers d'abord ; menus de la page de dossier rangés ; code de récupération en lettres et chiffres.
 - **0.2.9** (11 déc) : correctif de la 0.2.8 : les dossiers dont le passage au chiffrement a été interrompu se synchronisent de nouveau, et ceux qui étaient bloqués repartent seuls ; les graphiques et diagrammes Mermaid au bord d'un cadre ne sont plus coupés ; la ligne de commande affiche le nom des dossiers chiffrés.
 - **0.2.8** (11 déc) : synchronisation gratuite via votre propre compte Cloudflare ; plugins Codex et Claude ; tableaux blancs alignés sur Excalidraw ; synchronisation chiffrée de bout en bout par défaut ; images SVG et largeur d'image en un clic ; modèles ; un .deb pour Linux et une version portable pour Windows.
@@ -189,8 +189,8 @@ Merci à toutes les personnes qui ont contribué à construire Quiet. Les issues
 - **0.2.4** (9 déc) : onglets et volets côte à côte, commentaires, correcteur orthographique, une ligne d'informations sur le document, propriétés Markdown et une vue en mosaïque pour les images ; une première synchronisation plusieurs fois plus rapide, connexion par code reçu par e-mail ou avec Apple, et de nombreuses corrections de synchronisation.
 - **0.2.3** (5 déc) : corrige la connexion avec Google pour la synchronisation sur le bureau, qui échouait en 0.2.2.
 - **0.2.2** (5 déc) : synchronisation entre appareils (bêta), mode Vim, recherche par pinyin, texte justifié et retrait de première ligne, un tri propre à chaque dossier, contrôle complet au clavier, et le retour des diagrammes Mermaid ; presque aucun CPU au repos ; les fichiers Markdown et les coffres Obsidian sont conservés bien plus fidèlement.
-- **0.2.1** (1 déc) : l'app s'appelle désormais Quiet, les grandes bibliothèques consomment beaucoup moins de mémoire et sont plus fluides, et de nombreux problèmes signalés après la 0.2.0 sont corrigés.
-- **0.2.0** (28 nov) : les dossiers deviennent le niveau supérieur, sans page d'accueil séparée ; un seul système de design inspiré de shadcn/ui ; les bases de données pour tous ; les modes d'écriture Concentration, Machine à écrire et Focus sur le paragraphe ; la ligne de commande `quiet` pour les agents IA ; un mode sombre plus lisible ; les bibliothèques passent au FORMAT 6.
+- **0.2.1** (1 déc) : l'app s'appelle désormais Atonacht, les grandes bibliothèques consomment beaucoup moins de mémoire et sont plus fluides, et de nombreux problèmes signalés après la 0.2.0 sont corrigés.
+- **0.2.0** (28 nov) : les dossiers deviennent le niveau supérieur, sans page d'accueil séparée ; un seul système de design inspiré de shadcn/ui ; les bases de données pour tous ; les modes d'écriture Concentration, Machine à écrire et Focus sur le paragraphe ; la ligne de commande `atonacht` pour les agents IA ; un mode sombre plus lisible ; les bibliothèques passent au FORMAT 6.
 - **0.1.14** (22 nov) : rechercher-remplacer avec des expressions régulières ; les `[[liens wiki]]` d'Obsidian ouvrent leur note ; interfaces en turc et en arabe de droite à gauche ; choix des polices de l'interface et des documents ; nettoyage des images et fichiers inutilisés ; recherche et suppression groupée plus rapides dans les grandes bibliothèques.
 - **0.1.13** (17 nov) : tableaux blancs portés depuis Excalidraw, dans une note ou en fichier `.excalidraw` ; historique des versions pour chaque note ; interfaces en français et en arabe ; Copier en Markdown ; les images collées depuis le web sont enregistrées dans la bibliothèque.
 - **0.1.12** (14 nov) : glissez des fichiers depuis le Finder directement dans les dossiers de la barre latérale ; cartes de l'accueil aux coins continus ; Ouvrir dans le Finder ; une largeur minimale de fenêtre qui garde de la place pour la note.
@@ -200,13 +200,13 @@ Merci à toutes les personnes qui ont contribué à construire Quiet. Les issues
 - **0.1.8** (9 nov) : édition sur place des fichiers Markdown locaux ; dossiers imbriqués avec glisser-déposer et annulation ; moins de mémoire pour les images ; une AppImage Linux expérimentale.
 - **0.1.7** (6 nov) : enregistrement multi-fenêtres et récupération de conflits plus sûrs ; les exports Markdown conservent les pièces jointes en ligne.
 - **0.1.6** (6 nov) : frappe et changement de fenêtre plus fluides, tableaux plus larges, ⌥ Space pour la note rapide sur macOS ; collage d'images, export PDF et impression sous Windows.
-- **0.1.5** (5 nov) : l'app devient Quiet.md ; gestion de plusieurs documents à la fois ; la Corbeille se vide en une étape.
+- **0.1.5** (5 nov) : l'app devient Atonacht.md ; gestion de plusieurs documents à la fois ; la Corbeille se vide en une étape.
 - **0.1.4** (5 nov) : mises à jour depuis l'app, vérifiées par signature ; mode sombre pour chaque thème.
 - **0.1.3** (4 nov) : texte de la barre latérale lisible quand macOS est en mode sombre.
 - **0.1.2** (4 nov) : les menus et raccourcis standard de macOS ; l'icône du Dock rouvre une fenêtre.
 - **0.1.1** (3 nov) : première version Windows x64.
 
-Les notes complètes de chaque version sont sur [Releases](https://github.com/s1dashu/quiet-md/releases).
+Les notes complètes de chaque version sont sur [Releases](https://github.com/s1dashu/atonacht-md/releases).
 
 ## Licence
 
@@ -215,13 +215,13 @@ Le code est sous licence [MIT](../../LICENSE). Le code, les polices et les resso
 Les éléments suivants ne sont pas couverts par la licence MIT et doivent être remplacés dans les forks :
 
 - Les icônes Nucleo de `assets/icons/` (82) et de `assets/editor-icons/` (24) sont sous une licence Nucleo commerciale. Ne les extrayez pas et ne les redistribuez pas seules.
-- Le nom « Quiet » et l'icône de l'app.
+- Le nom « Atonacht » et l'icône de l'app.
 
 ## Star History
 
-<a href="https://www.star-history.com/#s1dashu/quiet-md&type=date">
+<a href="https://www.star-history.com/#s1dashu/atonacht-md&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/quiet-md&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/quiet-md&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date" />
   </picture>
 </a>

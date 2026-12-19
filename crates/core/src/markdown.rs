@@ -65,7 +65,7 @@ pub struct Attach {
     wiki: bool,
     format: String,
     /// Obsidian shows a single line break as one (`strictLineBreaks` off, its default):
-    /// a line of the file is what a paragraph is to Quiet.
+    /// a line of the file is what a paragraph is to Atonacht.
     lines: bool,
 }
 
@@ -2167,10 +2167,10 @@ pub fn retarget_embeds(blocks: &mut [Block], to: &mut dyn FnMut(&str) -> Option<
 /// it. The heading and alias stay; a link shown as written (no alias) shows the new target too, so it
 /// writes back as `[[new]]`. Code never holds one (it isn't read as a link). True if any changed.
 /// The wiki-link prefix as written (`atonacht-wiki:`), plus the legacy
-/// `quiet-wiki:` accepted on read. Returns the raw target after the prefix.
+/// `atonacht-wiki:` accepted on read. Returns the raw target after the prefix.
 pub fn wiki_raw(link: &str) -> Option<&str> {
     link.strip_prefix("atonacht-wiki:")
-        .or_else(|| link.strip_prefix("quiet-wiki:"))
+        .or_else(|| link.strip_prefix("atonacht-wiki:"))
 }
 
 /// Whether `link` is a wiki link in either spelling.
@@ -2402,7 +2402,7 @@ const INTERNAL_FOLDERS: [&str; 6] = [
     ".trash",
     ".git",
     ".atonacht",
-    ".quiet",
+    ".atonacht",
     ".assets",
 ];
 
@@ -4074,7 +4074,7 @@ mod tests {
                 .with_children(vec![Block::text("x")])
                 .is_toc()
         );
-        // a Quiet document keeps the line too
+        // a Atonacht document keeps the line too
         let doc = Document {
             blocks: vec![Block::text("[TOC]")],
             ..Default::default()
@@ -4613,7 +4613,7 @@ mod tests {
 
     #[test]
     fn inline_attachments_export_links_and_copies_including_tables() {
-        let root = crate::vfs::TestDir::new("quiet-export");
+        let root = crate::vfs::TestDir::new("atonacht-export");
         crate::vfs::create_dir_all(root.join("assets")).unwrap();
         crate::vfs::write(root.join("assets/report (1).pdf"), b"pdf").unwrap();
         let file = FileBlock {
@@ -5125,7 +5125,7 @@ mod tests {
 
     #[test]
     fn clipboard_keeps_structure_equations_and_local_paths() {
-        let root = crate::vfs::temp_dir().join("quiet-clip-root");
+        let root = crate::vfs::temp_dir().join("atonacht-clip-root");
         let mut eq = RichText::plain("e: ");
         eq.push(
             "\u{fffc}",
@@ -7431,7 +7431,7 @@ mod tests {
             "normal",
             ".cache",
             ".backups",
-            ".quiet",
+            ".atonacht",
             ".git",
         ] {
             crate::vfs::create_dir_all(root.join(d)).unwrap();
@@ -7443,13 +7443,13 @@ mod tests {
             ".cache/visible.png",
             ".cache/twice.png",
             ".backups/twice.png",
-            ".quiet/quiet.png",
+            ".atonacht/atonacht.png",
             ".git/ignored.png",
             ".obsidian/app.png",
         ] {
             crate::vfs::write(root.join(f), b"png").unwrap();
         }
-        let src = "![[hidden.png]]\n\n![[deep.png]]\n\n![[visible.png]]\n\n![[twice.png]]\n\n![[quiet.png]]\n\n![[ignored.png]]\n\n![[app.png]]\n";
+        let src = "![[hidden.png]]\n\n![[deep.png]]\n\n![[visible.png]]\n\n![[twice.png]]\n\n![[atonacht.png]]\n\n![[ignored.png]]\n\n![[app.png]]\n";
         let mut doc = parse_file(src, "page", Some(&notes));
         wiki_images(&mut doc.blocks, &notes, None);
         let pics: Vec<PathBuf> = doc
@@ -7481,7 +7481,7 @@ mod tests {
             texts,
             vec![
                 "![[twice.png]]",
-                "![[quiet.png]]",
+                "![[atonacht.png]]",
                 "![[ignored.png]]",
                 "![[app.png]]"
             ]
@@ -8089,7 +8089,7 @@ fn angle_bracket_paths_with_spaces_parse_resolve_and_round_trip() {
     );
     assert_eq!(write_file(&parse_file(&md, "t", None), "", None), md);
     // With a base directory, relative `<…>` image paths resolve to disk.
-    let root = std::env::temp_dir().join(format!("quiet-md-angle-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("atonacht-md-angle-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("My Images")).unwrap();
     let img = root.join("My Images/example.png");

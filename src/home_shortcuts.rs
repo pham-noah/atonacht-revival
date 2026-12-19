@@ -1,15 +1,15 @@
-//! The phone's Home Screen long press on Quiet's icon (iOS Quick Actions, Android App
+//! The phone's Home Screen long press on Atonacht's icon (iOS Quick Actions, Android App
 //! Shortcuts): 新建文档, which opens a new document where 新建 would put it, its title
 //! taking the keyboard. The items are set from here at launch and whenever the language
 //! changes, so their words follow the app's own language (`tr`), not the system's.
 //!
 //! A picked item reaches the app as its type through `on_open_urls` (`Incoming`): iOS's
 //! scene delegate hands the item's type over (vendor patch 0066), Android's shortcut is an
-//! ACTION_VIEW intent for QuietActivity whose data is the type. `quiet-shortcut:` is no
+//! ACTION_VIEW intent for AtonachtActivity whose data is the type. `atonacht-shortcut:` is no
 //! scheme the system knows, so no link from a page or another app can open one.
 
 /// What the types start with.
-pub const PREFIX: &str = "quiet-shortcut:";
+pub const PREFIX: &str = "atonacht-shortcut:";
 /// 新建文档.
 pub const NEW: &str = "new";
 
@@ -44,7 +44,7 @@ pub fn install() {
 
 #[cfg(target_os = "android")]
 fn set(items: &[(String, &'static str)]) -> bool {
-    // QuietActivity.setHomeShortcuts: type and title, one item per two lines.
+    // AtonachtActivity.setHomeShortcuts: type and title, one item per two lines.
     crate::android::set_home_shortcuts(
         &items
             .iter()

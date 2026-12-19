@@ -15,7 +15,7 @@ fn w(p: &str) -> Op2 {
 }
 
 #[test]
-fn agents_are_noted_and_quiets_own_saves_join_them() {
+fn agents_are_noted_and_atonachts_own_saves_join_them() {
     let mut n = Notes::new();
     apply(
         &mut n,
@@ -69,7 +69,7 @@ fn the_trailer_names_each_writer_and_batch_and_reads_back() {
     let t = trailer(&n, &paths);
     assert_eq!(
         t.lines()
-            .find_map(|l| l.strip_prefix("Quiet-By: "))
+            .find_map(|l| l.strip_prefix("Atonacht-By: "))
             .map(|r| r.split('\t').next().unwrap_or("").trim().to_string())
             .unwrap_or_default(),
         "Claude Code"
@@ -85,7 +85,7 @@ fn the_trailer_names_each_writer_and_batch_and_reads_back() {
     );
     assert_eq!(
         t.lines()
-            .find_map(|l| l.strip_prefix("Quiet-By: "))
+            .find_map(|l| l.strip_prefix("Atonacht-By: "))
             .map(|r| r.split('\t').next().unwrap_or("").trim().to_string())
             .unwrap_or_default(),
         "Claude Code"
@@ -129,9 +129,9 @@ fn thirty_thousand_notes_are_cut_to_the_ceiling_at_once() {
     );
 }
 
-/// What Quiet's own saves change: a noted file, or a folder holding one; nothing else.
+/// What Atonacht's own saves change: a noted file, or a folder holding one; nothing else.
 #[test]
-fn quiets_own_saves_affect_only_noted_files() {
+fn atonachts_own_saves_affect_only_noted_files() {
     let mut n = Notes::new();
     apply(
         &mut n,
@@ -154,11 +154,11 @@ fn quiets_own_saves_affect_only_noted_files() {
     assert!(!affects(&n, &[(w("a.md"), 9)]), "marked yours already");
 }
 
-/// What a save in Quiet costs with 20,000 notes kept (`cargo test --release -- --ignored --nocapture writers_flush_cost`).
+/// What a save in Atonacht costs with 20,000 notes kept (`cargo test --release -- --ignored --nocapture writers_flush_cost`).
 #[test]
 #[ignore]
 fn writers_flush_cost() {
-    let dir = crate::vfs::TestDir::new("quiet-writers-cost");
+    let dir = crate::vfs::TestDir::new("atonacht-writers-cost");
     std::fs::create_dir_all(&dir).unwrap();
     let lib = format!("cost-{}", uuid::Uuid::new_v4().simple());
     let mut n = Notes::new();
@@ -213,10 +213,10 @@ fn doc(title: &str, text: &str) -> Document {
 }
 
 /// Through the library: making, renaming, moving and saving as an agent are noted
-/// under its name; Quiet's own save takes the note away.
+/// under its name; Atonacht's own save takes the note away.
 #[test]
 fn a_librarys_writes_are_noted_by_who_made_them() {
-    let dir = crate::vfs::TestDir::new("quiet-writers");
+    let dir = crate::vfs::TestDir::new("atonacht-writers");
     let mut s = Store::open_at(dir.to_path_buf()).unwrap();
     let lib = s.library_id();
     let agent = || Actor::new(ActorKind::Cli, "Claude Code");
@@ -238,7 +238,7 @@ fn a_librarys_writes_are_noted_by_who_made_them() {
     );
     assert!(
         n.keys()
-            .all(|k| !k.starts_with(".quiet") && !k.ends_with(".tmp")),
+            .all(|k| !k.starts_with(".atonacht") && !k.ends_with(".tmp")),
         "{n:?}"
     );
     as_actor(agent(), || s.rename(&a, "月报")).unwrap();
@@ -274,7 +274,7 @@ fn a_librarys_writes_are_noted_by_who_made_them() {
     .unwrap();
     assert_eq!(last_writer(&lib, &r3).as_deref(), Some("Codex"));
     let t = trailer(&load(&lib), std::slice::from_ref(&r3));
-    assert!(t.starts_with("Quiet-By: Codex\t"), "{t}");
+    assert!(t.starts_with("Atonacht-By: Codex\t"), "{t}");
     // A data table SQLite writes itself (past vfs) is noted too.
     let tb = as_actor(agent(), || {
         s.create_table_in("清单", &crate::table::Base::blank_seeded(0, 1), None)
