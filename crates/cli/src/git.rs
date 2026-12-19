@@ -1,6 +1,4 @@
-//! A folder's Git history from the command line (docs/design/agent-safety-net.md):
-//! `atonacht-cli git on|off|always on|off|status`, `atonacht-cli log [DOC]`, `atonacht-cli revert COMMIT`.
-//! The recording itself happens in `Session::commit`.
+//! See `docs/adr/0016-cli-git.md`.
 
 use fdl_core::git_history::{Change, Choices, Decision, History};
 use serde_json::{Value, json};

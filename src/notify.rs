@@ -1,7 +1,4 @@
-//! System notifications, one shape for the platforms that have them: a reminder's balloon, a sync
-//! message. Each platform says it its own way — the tray balloon on Windows (`toast.rs`), Notification
-//! Center through `osascript` on macOS, the Activity's `NotificationManager` on Android — and a
-//! click hands back the note it offered where the platform can carry one (`take_clicked`).
+//! See `docs/adr/0015-notifications.md`.
 
 /// Post `title` and `body`; returns at once (the showing does not hold the caller).
 pub fn post(title: &str, body: &str) {

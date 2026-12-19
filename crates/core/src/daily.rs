@@ -1,8 +1,4 @@
-//! Daily notes: the file a day starts in.
-//!
-//! Nothing here touches the disk. A daily note is a markdown file like any
-//! other, so the caller writes it through the store's own path — these are the
-//! strings that path needs, and the rules that decide them.
+//! See `docs/adr/0006-daily-notes.md`.
 
 use crate::dates::Date;
 

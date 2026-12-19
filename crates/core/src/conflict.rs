@@ -1,12 +1,4 @@
-//! Conflict records (docs/design/agent-safety-net.md): where a save merged with a change made
-//! outside the app (another program, an agent, a script) and both changed the same blocks, the
-//! record keeps the outside side instead of writing over it. A record lives only on the device
-//! that found the conflict, in the app's data (never in the folder, so it is never synced); the
-//! editor shows a bar over each region it names and [`apply`]s the person's pick, then the
-//! record goes.
-//!
-//! `<app data>/roots/<folder key>/conflicts/<path id>/<time>.json`, the path
-//! id being a hash of the file's path in the folder.
+//! See `docs/adr/0005-conflict-records.md`.
 
 use crate::merge::Conflict as Place;
 use crate::merge_file::{self, Kind};
@@ -273,7 +265,6 @@ fn path_id(path: &str) -> String {
     h.digest().to_string()[..16].to_string()
 }
 
-/// Writes a record; returns its file.
 pub fn save(app_data: &Path, root_key: &str, c: &Conflict) -> Result<PathBuf> {
     let d = dir(app_data, root_key).join(path_id(&c.path));
     crate::vfs::create_dir_all(&d).map_err(|e| Error::Local(format!("{}: {e}", d.display())))?;

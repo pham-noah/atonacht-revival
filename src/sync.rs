@@ -1,13 +1,4 @@
-//! Sync: one top folder against a GitHub repository, without git — the engine in
-//! `fdl_core::remote` pulls, merges here and pushes one commit ([`sync_design`], docs/design/sync.md).
-//!
-//! What a folder remembers of its sync — the remote, the branch, the last commit reached, the
-//! blob id of every file — is this computer's, kept in `<folder>/.quiet/sync/` (`.quiet` is
-//! never uploaded but its shared parts). The sign-in is not: a token belongs to this app, not to
-//! the folder, so it stays in the app's settings and never travels with the notes.
-//!
-//! Everything here runs off the interface thread: one thread per sync, the result handed back
-//! to [`Workspace::sync_now`]'s caller through the app.
+//! See `docs/adr/0002-github-sync.md`.
 // On targets with no HTTP transport the bodies below are inert stubs, so their
 // parameters and imports legitimately go unused there.
 #![cfg_attr(
@@ -808,7 +799,6 @@ impl Workspace {
         self.runs.entry(folder).or_default().pending = false;
     }
 
-    /// One folder's sync, now.
     pub(crate) fn sync_now_at(&mut self, folder: String, cx: &mut Context<Self>) {
         if self.sync_run(&folder).running {
             return;

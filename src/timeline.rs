@@ -1,10 +1,5 @@
-//! 改动记录 in the app (docs/design/agent-safety-net.md): the question 「用 Git 记录这个文件夹的改动？」
+//! See `docs/adr/0004-change-timeline.md`.
 #![allow(dead_code)]
-//! after an agent wrote to a folder nobody answered for, the user's own edits committed as 「你」 once
-//! the typing stops a while, the page that lists each round with 撤回这次改动, the bars for a revert's
-//! files changed again since, and a save that merged a change made outside.
-//! The history itself is `fdl_core::git_history`; this file only asks, schedules and shows.
-
 #![cfg_attr(target_family = "wasm", allow(dead_code))]
 
 use crate::app::Workspace;
@@ -344,7 +339,6 @@ impl Workspace {
         .detach();
     }
 
-    /// 「用 Git 记录这个文件夹的改动？」 (an `AlertDialog`).
     pub(crate) fn render_history_ask(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let a = self.timeline.ask.as_ref()?;
         let who = crate::localized_format!(

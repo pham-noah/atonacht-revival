@@ -1,5 +1,4 @@
-//! One saved version of a file: its commit and blob in the local history
-//! (`crate::objects`), newest first where a list is built.
+//! See `docs/adr/0017-file-version.md`.
 
 use crate::remote::Sha;
 use serde::{Deserialize, Serialize};

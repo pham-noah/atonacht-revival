@@ -1,7 +1,4 @@
-//! Listing and writing a folder on disk, and which of its paths this
-//! library manages (`synced`): the local history (`objects`, `history_ops`)
-//! reads and writes a folder through here, and the `.gitignore` block
-//! (`atonacht_gitignore`) keeps the library's own bookkeeping out of git.
+//! See `docs/adr/0008-folder-dir.md`.
 
 use crate::merge_file::{FileMerge, Kind, merge_file};
 use crate::remote::{Error, Result, Sha, SyncRemote, blob_sha, safe_path};
@@ -983,7 +980,6 @@ pub const OFFLINE_MS: u64 = 5 * 60_000;
 /// …when each side changed at least this many of the document's blocks; fewer go to the later write.
 pub const MANY_BLOCKS: usize = 3;
 
-/// Which side a clash went to.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Side {
     Ours,
@@ -1048,7 +1044,6 @@ impl<'a> Options<'a> {
     }
 }
 
-/// What a sync did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Outcome {
     /// Put on the remote (changed or removed there).

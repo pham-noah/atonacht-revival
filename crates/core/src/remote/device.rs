@@ -1,19 +1,10 @@
-//! "Sign in with GitHub" for sync: the OAuth device flow (docs/design/sync.md §2.2).
-//!
-//! The app asks GitHub for a code, shows it and opens `github.com/login/device`; the person
-//! approves in the browser; the app polls until GitHub hands back a token. No pasting, no
-//! token expiry to manage (a GitHub App's user token refreshes itself), and the client id
-//! below is public by design — the device flow needs no secret.
-//!
-//! The client id is blank until the maintainer registers the app (docs/design/sync-setup.md).
-//! Blank means the button says so and does nothing; a filled one turns the whole flow on.
+//! See `docs/adr/0014-device-flow.md`.
 
 use super::{Http, Request, Result};
 
 /// The GitHub App's public client id (`Iv…`). Registration: docs/design/sync-setup.md.
 pub const CLIENT_ID: &str = "Iv23liZzwgT1jFqWGwoS";
 
-/// Whether the sign-in button can run at all.
 pub fn available() -> bool {
     !CLIENT_ID.is_empty()
 }

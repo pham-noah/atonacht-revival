@@ -1,0 +1,25 @@
+name: Comment ratchet
+
+# The fork's own files (the 18 that upstream does not carry): comment lines per file only go
+# down (scripts/comment-baseline.json; see docs/comment-audit-2026-12-19.md). Upstream's files
+# are counted by nobody here, so an upstream take never trips this. Seconds on Linux.
+on:
+  push:
+    branches: [main, m2/task-core]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ratchet:
+    name: comment ratchet
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: python3 scripts/comment_ratchet.py

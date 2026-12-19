@@ -1,17 +1,4 @@
-//! Task reminders: which tasks ask to be announced, and when.
-//!
-//! A task carries its own date, `@due(2026-12-10)`, and optionally its own hour,
-//! `@at(18:00)`; a task with a date alone goes off at the app's reminder time.
-//! This module is the plan and nothing else — no I/O, no clock of its own, no
-//! notification. The app hands it every task it can see and a "now", and gets
-//! back the reminders falling in the next `horizon` days, soonest first. Posting
-//! them is `crate::reminders`' one loop, the same one document reminders use.
-//!
-//! Two rules come from Atonacht's `src/lib/reminders.ts`, ported rather than
-//! re-invented: a reminder never lands inside the quiet window (it waits for the
-//! window to end, that day or the next morning — nothing is dropped), and only
-//! tasks that are still open with a date remind; an overdue task is silent, as
-//! it was there.
+//! See `docs/adr/0012-task-reminders.md`.
 
 use crate::dates::{Date, MONTHS};
 use crate::tasks::Task;
