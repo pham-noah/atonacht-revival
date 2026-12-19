@@ -1,4 +1,4 @@
-<h1 align="center">Quiet</h1>
+<h1 align="center">Atonacht</h1>
 
 <p align="center">
   <b>速くて静かな、あなたのコンピューターに置くノート。</b><br>
@@ -14,24 +14,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1dashu/quiet-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/quiet-md?label=release&color=2f6feb" alt="最新リリース"></a>
-  <a href="https://github.com/s1dashu/quiet-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/quiet-md/ci.yml?branch=main&event=schedule&label=CI" alt="CI のステータス"></a>
+  <a href="https://github.com/s1dashu/atonacht-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/atonacht-md?label=release&color=2f6feb" alt="最新リリース"></a>
+  <a href="https://github.com/s1dashu/atonacht-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/atonacht-md/ci.yml?branch=main&event=schedule&label=CI" alt="CI のステータス"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS、Windows、Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-dea584?logo=rust" alt="Rust と GPUI で構築">
-  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/quiet-md?color=green" alt="MIT ライセンス"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/atonacht-md?color=green" alt="MIT ライセンス"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="ベータ版">
 </p>
 
 <p align="center">
-  <a href="https://download.quiet.md/latest/quiet-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS 版をダウンロード"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS 版をダウンロード"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows 版をダウンロード"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows 版をダウンロード"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux 版をダウンロード"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux 版をダウンロード"></a>
 </p>
 
 <p align="center">
-  <a href="https://quiet.md/?lang=en"><b>Web サイト</b></a> ·
+  <a href="https://atonacht.md/?lang=en"><b>Web サイト</b></a> ·
   <a href="#ダウンロード"><b>ダウンロード</b></a> ·
   <a href="#機能">機能</a> ·
   <a href="#パフォーマンス">パフォーマンス</a> ·
@@ -39,15 +39,15 @@
 </p>
 
 <p align="center">
-  <img src="../../docs/images/readme-home.webp" width="100%" alt="ドット絵の草原を背景にした Quiet。左のサイドバーにフォルダが並び、最上位フォルダのページでは各フォルダが画像入りのノートカードの束として表示されています。">
+  <img src="../../docs/images/readme-home.webp" width="100%" alt="ドット絵の草原を背景にした Atonacht。左のサイドバーにフォルダが並び、最上位フォルダのページでは各フォルダが画像入りのノートカードの束として表示されています。">
 </p>
 
 > [!NOTE]
-> Quiet は**ベータ版**で、急速に変化しています。バグを見つけたり、アイデアがあったりしたら、[issue を作成](https://github.com/s1dashu/quiet-md/issues)してください。現在、PR のレビューに割ける時間が限られているため、プルリクエストよりも issue をおすすめします。
+> Atonacht は**ベータ版**で、急速に変化しています。バグを見つけたり、アイデアがあったりしたら、[issue を作成](https://github.com/s1dashu/atonacht-md/issues)してください。現在、PR のレビューに割ける時間が限られているため、プルリクエストよりも issue をおすすめします。
 
-## Quiet を選ぶ理由
+## Atonacht を選ぶ理由
 
-**📁 ノートはただのファイル。** アカウントもクラウドも不要で、既定ではネットワークに何も送りません（任意のアップデート確認、アプリとコマンドラインツール `quiet` が 1 日 1 回送る匿名の使用回数（アプリを開いた回数などの回数だけに、バージョン、OS、CPU アーキテクチャ、ランダムな ID を添えて送ります。設定を変えていなければ、オン・オフは「アップデートを自動的に確認」に従います。「設定 › ネットワークとプライバシー › 匿名の使用状況統計」でオフにできます）、Quiet がエラーで終了した後の次回起動時に送るクラッシュレポート（エラーの場所、バージョン、OS だけで、書類の内容は含みません。「設定 › ネットワークとプライバシー › クラッシュレポートを送信」でオフにできます）、ホワイトボードで初めて中国語・日本語・韓国語の手書きフォントが必要になったとき、またはダウンロード可能なドキュメントフォントを選んだときのフォントのダウンロードを除く）。サイドバーのフォルダはどれもディスク上の本物のフォルダで、ノートはそれぞれタイトル名のファイルです。Markdown は `.md`、リッチなドキュメントは `.xml`。iCloud でも Git でも、好きな方法で同期できます。Quiet を使わなくなっても、ファイルはそのまま残ります。
+**📁 ノートはただのファイル。** アカウントもクラウドも不要で、既定ではネットワークに何も送りません（任意のアップデート確認、アプリとコマンドラインツール `atonacht` が 1 日 1 回送る匿名の使用回数（アプリを開いた回数などの回数だけに、バージョン、OS、CPU アーキテクチャ、ランダムな ID を添えて送ります。設定を変えていなければ、オン・オフは「アップデートを自動的に確認」に従います。「設定 › ネットワークとプライバシー › 匿名の使用状況統計」でオフにできます）、Atonacht がエラーで終了した後の次回起動時に送るクラッシュレポート（エラーの場所、バージョン、OS だけで、書類の内容は含みません。「設定 › ネットワークとプライバシー › クラッシュレポートを送信」でオフにできます）、ホワイトボードで初めて中国語・日本語・韓国語の手書きフォントが必要になったとき、またはダウンロード可能なドキュメントフォントを選んだときのフォントのダウンロードを除く）。サイドバーのフォルダはどれもディスク上の本物のフォルダで、ノートはそれぞれタイトル名のファイルです。Markdown は `.md`、リッチなドキュメントは `.xml`。iCloud でも Git でも、好きな方法で同期できます。Atonacht を使わなくなっても、ファイルはそのまま残ります。
 
 **⚡ ネイティブで、速い。** インターフェース全体を Rust と [GPUI](https://www.gpui.rs/) が GPU で描画します。Electron も WebView も使いません。100 万文字のノートでも、入力は 1 フレームあたり約 5 ms。120 Hz のディスプレイが 1 フレームに使える時間は 8.3 ms です。
 
@@ -58,7 +58,7 @@
 ### 書く
 
 <p align="center">
-  <img src="../../docs/images/readme-write.webp" width="100%" alt="Quiet で開いた長いノート。見出し、インラインの数式、イオン濃度の表があります。">
+  <img src="../../docs/images/readme-write.webp" width="100%" alt="Atonacht で開いた長いノート。見出し、インラインの数式、イオン濃度の表があります。">
 </p>
 
 見出し、リスト、ToDo、引用、コールアウト、段組み、セル結合できる表、シンタックスハイライト付きのコード、LaTeX 数式、画像、ファイル、カバー。書きながら Markdown のショートカットが使え、それ以外は `/` メニューにあります。別のノートをメンションするとリンクになり、相手のノートにはバックリンクが表示されます。データベースは単一選択、日付、数値、数式、ルックアップ、リンクなどのフィールドで記録を管理し、ビューで絞り込み・並べ替え・グループ化ができます。「メモ」列のセルはそれぞれ本物のノートです。「…」メニューには集中モードとタイプライターモードがあり、⌘⇧F で段落フォーカスをオンにでき、「表示」›「拡大」は本文だけを大きくします。
@@ -66,7 +66,7 @@
 ### 描く
 
 <p align="center">
-  <img src="../../docs/images/readme-board.webp" width="100%" alt="Quiet のボード。画像や地図が手書きのラベル、ボックス、つながった矢印とともに並んでいます。">
+  <img src="../../docs/images/readme-board.webp" width="100%" alt="Atonacht のボード。画像や地図が手書きのラベル、ボックス、つながった矢印とともに並んでいます。">
 </p>
 
 ボードは Excalidraw から移植したホワイトボードです。図形、つながったままの矢印、フリーハンド、テキスト、付箋、フレーム、画像。ノートの中に置くことも、excalidraw.com で開ける `.excalidraw` ファイルとして保存することもできます。トラックパッドのピンチでズームでき、10,000 個の図形があってもなめらかに動きます。
@@ -85,8 +85,8 @@
 - **クイックノート**：macOS では、グローバルショートカット（既定は `⌥ Space`）でどのアプリの上にも小さなノートウィンドウを開けます。
 - **見た目**：Craft、Feishu、Notion、Obsidian の 4 つの組み込みスタイルに、それぞれダークモード付き。CSS で自作もできます（[docs/THEMES.md](../../docs/THEMES.md)）。インターフェースとドキュメントのフォントも選べます。
 - **キー**：`⌘ /` ですべてのショートカットを表示でき、どれでも割り当てを変えたり消したりできます。Windows と Linux では ⌘ の代わりに Ctrl、⌥ の代わりに Alt を使います。
-- **コマンドラインとエージェント**：アプリに同梱のコマンドラインツール `quiet` で、Claude Code や Codex などの AI エージェントがアプリと同じエンジンでライブラリを読み書きできます。「設定 › エージェント」にはエージェントに渡す一文があり、エージェントが自分でセットアップします。macOS ではコマンドラインツールをワンクリックでインストールできます。詳しくは[英語版 README](../../README.md#work-with-agents) へ。
-- **Codex と Claude で Quiet を使う**：Quiet プラグイン（`codex plugin marketplace add s1dashu/quiet-md`、Claude Code は `claude plugin marketplace add s1dashu/quiet-md`）を入れると、Quiet そのものが Codex の会話のサイドパネルで開き、デスクトップ版と同じファイルを編集します。文書、データテーブル、ボードをその場で編集でき、文章や表の行、ボードの図形を選んで「Codex に聞く」を押すと、場所付きの引用が入力欄に入ります。詳しくは [integrations/codex](../../integrations/codex/README.md)。
+- **コマンドラインとエージェント**：アプリに同梱のコマンドラインツール `atonacht` で、Claude Code や Codex などの AI エージェントがアプリと同じエンジンでライブラリを読み書きできます。「設定 › エージェント」にはエージェントに渡す一文があり、エージェントが自分でセットアップします。macOS ではコマンドラインツールをワンクリックでインストールできます。詳しくは[英語版 README](../../README.md#work-with-agents) へ。
+- **Codex と Claude で Atonacht を使う**：Atonacht プラグイン（`codex plugin marketplace add s1dashu/atonacht-md`、Claude Code は `claude plugin marketplace add s1dashu/atonacht-md`）を入れると、Atonacht そのものが Codex の会話のサイドパネルで開き、デスクトップ版と同じファイルを編集します。文書、データテーブル、ボードをその場で編集でき、文章や表の行、ボードの図形を選んで「Codex に聞く」を押すと、場所付きの引用が入力欄に入ります。詳しくは [integrations/codex](../../integrations/codex/README.md)。
 - **言語**：英語、簡体字中国語、繁体字中国語、日本語、韓国語、スペイン語、フランス語、アラビア語、トルコ語。アラビア語は文字がつながり、右から左に表示されます。
 - **お掃除**：「設定 › 同期」の各フォルダの ⋯ メニューで、どのノートにも使われなくなった画像やファイルを見つけ、確認してから移動します。
 - **アップデート**：新しいバージョンは署名を検証したうえでアプリ内からインストールされます。自動確認はオフにできます。
@@ -100,7 +100,7 @@
 - [x] Obsidian、Logseq、SiYuan（データベースはデータテーブルに）、Typora、iA Writer、任意の Markdown フォルダからの読み込み
 - [x] 執筆モード：集中モード、タイプライターモード、段落フォーカス
 - [x] テーマ、ダークモード、9 つの言語
-- [x] AI エージェント向けの `quiet` CLI とスキル
+- [x] AI エージェント向けの `atonacht` CLI とスキル
 - [ ] データベース（進行中）
 - [ ] Mermaid 図（進行中）
 - [ ] モバイル対応：iPhone、iPad、Android（進行中）
@@ -111,40 +111,40 @@
 ## ダウンロード
 
 <p align="center">
-  <a href="https://download.quiet.md/latest/quiet-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS 版をダウンロード"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS 版をダウンロード"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows 版をダウンロード"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows 版をダウンロード"></a>
   &nbsp;
-  <a href="https://download.quiet.md/latest/quiet-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux 版をダウンロード"></a>
+  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux 版をダウンロード"></a>
 </p>
 
 | プラットフォーム | パッケージ | 要件 |
 |---|---|---|
-| **macOS**（Apple シリコン） | [quiet-md-macos-arm64.dmg](https://download.quiet.md/latest/quiet-md-macos-arm64.dmg) | macOS 13 以降 |
-| **Windows**（x64） | [quiet-md-windows-x64-setup.exe](https://download.quiet.md/latest/quiet-md-windows-x64-setup.exe) | Windows 10 バージョン 1809 以降 |
-| **Windows**（x64、ポータブル版） | [quiet-md-windows-x64-portable.zip](https://download.quiet.md/latest/quiet-md-windows-x64-portable.zip) | Windows 10 バージョン 1809 以降 |
-| **Linux**（x86_64、試験的） | [quiet-md-x86_64.AppImage](https://download.quiet.md/latest/quiet-md-x86_64.AppImage) | glibc 2.35 以降（Ubuntu 22.04 以降） |
-| **Linux**（x86_64、試験的） | [quiet-md_amd64.deb](https://download.quiet.md/latest/quiet-md_amd64.deb) | Debian/Ubuntu x86_64 |
-| **macOS**（Intel） | [quiet-md-macos-x86_64.dmg](https://download.quiet.md/latest/quiet-md-macos-x86_64.dmg) | macOS 13 以降 |
+| **macOS**（Apple シリコン） | [atonacht-md-macos-arm64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg) | macOS 13 以降 |
+| **Windows**（x64） | [atonacht-md-windows-x64-setup.exe](https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe) | Windows 10 バージョン 1809 以降 |
+| **Windows**（x64、ポータブル版） | [atonacht-md-windows-x64-portable.zip](https://download.atonacht.md/latest/atonacht-md-windows-x64-portable.zip) | Windows 10 バージョン 1809 以降 |
+| **Linux**（x86_64、試験的） | [atonacht-md-x86_64.AppImage](https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage) | glibc 2.35 以降（Ubuntu 22.04 以降） |
+| **Linux**（x86_64、試験的） | [atonacht-md_amd64.deb](https://download.atonacht.md/latest/atonacht-md_amd64.deb) | Debian/Ubuntu x86_64 |
+| **macOS**（Intel） | [atonacht-md-macos-x86_64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-x86_64.dmg) | macOS 13 以降 |
 
-- **macOS**: `.dmg` を開き、Quiet を隣の「アプリケーション」へのショートカットにドラッグして、アプリケーションフォルダーから開きます。アプリとディスクイメージは Apple によって署名・公証されています。Releases ページの `.zip` は同じアプリで、アプリ内アップデートがダウンロードするものです。Homebrew でもインストールできます：`brew install --cask quiet-md`（`quiet` も PATH に入ります）。
+- **macOS**: `.dmg` を開き、Atonacht を隣の「アプリケーション」へのショートカットにドラッグして、アプリケーションフォルダーから開きます。アプリとディスクイメージは Apple によって署名・公証されています。Releases ページの `.zip` は同じアプリで、アプリ内アップデートがダウンロードするものです。Homebrew でもインストールできます：`brew install --cask atonacht-md`（`atonacht` も PATH に入ります）。
 - **Windows**: インストーラーを実行します。デフォルトでは現在のユーザーだけにインストールされ、アンインストールしてもノートが削除されることはありません。初回の起動時に SmartScreen が表示された場合は、**詳細情報 → 実行** をクリックしてください。
 - **Windows ポータブル版**: ZIP を展開すれば、インストールせずに使えます。設定、ログ、キャッシュ、クラウド同期のサインインはプログラムの隣の `data` フォルダーに保存されるので、フォルダーごと USB ドライブや別のパソコンに持ち運べます（サインインも入っているので、人に渡す前にサインアウトしてください）。ライブラリは選んだフォルダーのままです。自動では更新されないので、新しい ZIP を上書きで展開してください。
-- **Linux**（試験的）: `chmod +x quiet-md-*.AppImage` を実行してから起動します。FUSE がない場合は `--appimage-extract-and-run` を付けてください。AppImage 0.1.10 以降はアプリ内更新に対応します。以前の Linux 版からは一度手動でインストールしてください。現在の対話的なテストは Wayland 上の Omarchy のみです。詳しくは [Linux の説明](../../CONTRIBUTING.md#linux-experimental)を参照してください。
-- **Linux .deb**（Debian、Ubuntu）: `sudo apt install ./quiet-md_*_amd64.deb` でインストールします。`quiet` コマンドラインツールも入っています。アプリ内では更新されないので、新しい .deb を上書きでインストールしてください。アプリ内更新を使うなら AppImage を選んでください。
+- **Linux**（試験的）: `chmod +x atonacht-md-*.AppImage` を実行してから起動します。FUSE がない場合は `--appimage-extract-and-run` を付けてください。AppImage 0.1.10 以降はアプリ内更新に対応します。以前の Linux 版からは一度手動でインストールしてください。現在の対話的なテストは Wayland 上の Omarchy のみです。詳しくは [Linux の説明](../../CONTRIBUTING.md#linux-experimental)を参照してください。
+- **Linux .deb**（Debian、Ubuntu）: `sudo apt install ./atonacht-md_*_amd64.deb` でインストールします。`atonacht` コマンドラインツールも入っています。アプリ内では更新されないので、新しい .deb を上書きでインストールしてください。アプリ内更新を使うなら AppImage を選んでください。
 
-[quiet.md](https://quiet.md/?lang=en) からもダウンロードできます。すべてのリリースとその SHA-256 チェックサムは [GitHub Releases](https://github.com/s1dashu/quiet-md/releases) にあります。
+[atonacht.md](https://atonacht.md/?lang=en) からもダウンロードできます。すべてのリリースとその SHA-256 チェックサムは [GitHub Releases](https://github.com/s1dashu/atonacht-md/releases) にあります。
 
-初回起動では、書類フォルダの **Quiet Notes** フォルダ（以前のバージョンが作った `Quiet.md` フォルダがあればそれ）がそのまま開き、**Getting started** ガイドが入っています。主な機能を 10 分で紹介するツアーです。既存のノートが上書きされることはありません。ほかのフォルダの追加や他のアプリからの読み込みは、いつでも「ファイル」メニューからできます。
+初回起動では、書類フォルダの **Atonacht Notes** フォルダ（以前のバージョンが作った `Atonacht.md` フォルダがあればそれ）がそのまま開き、**Getting started** ガイドが入っています。主な機能を 10 分で紹介するツアーです。既存のノートが上書きされることはありません。ほかのフォルダの追加や他のアプリからの読み込みは、いつでも「ファイル」メニューからできます。
 
 ## 自分のサーバで同期する
 
-Quiet アカウントを使いたくない場合は、Quiet の同期サービスを自分の Cloudflare アカウントにデプロイできます。無料プランで足ります。Quiet アカウントも Google ログインも要らず、ファイルは自分のアカウントだけを通ります。
+Atonacht アカウントを使いたくない場合は、Atonacht の同期サービスを自分の Cloudflare アカウントにデプロイできます。無料プランで足ります。Atonacht アカウントも Google ログインも要らず、ファイルは自分のアカウントだけを通ります。
 
-1. パソコンの Quiet で「設定 › 同期 › **自分のサーバ** › Cloudflare にデプロイ」を開きます。「Cloudflare を開く」を押すと、必要な権限が入力済みの API トークン作成ページが開きます。トークンを貼り付けて「デプロイ」を押すと、20 秒ほどでこのパソコンがつながります。
+1. パソコンの Atonacht で「設定 › 同期 › **自分のサーバ** › Cloudflare にデプロイ」を開きます。「Cloudflare を開く」を押すと、必要な権限が入力済みの API トークン作成ページが開きます。トークンを貼り付けて「デプロイ」を押すと、20 秒ほどでこのパソコンがつながります。
 2. 別のパソコンでは、このパソコンで「デバイスを追加」を押し、そのリンクを同じページに貼り付けます。
 
-中国本土で使う場合は `workers.dev` にアクセスできないため、デプロイ時に Cloudflare で管理しているドメインのホスト名を入力してください。コマンドラインでは `quiet sync deploy --token-stdin < token.txt` のあとに `quiet sync pair` を実行します。[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/quiet-md/tree/main/cloud/selfhost) ボタンからもデプロイできます。詳しくは [cloud/selfhost](../../cloud/selfhost/README.md) を見てください。
+中国本土で使う場合は `workers.dev` にアクセスできないため、デプロイ時に Cloudflare で管理しているドメインのホスト名を入力してください。コマンドラインでは `atonacht sync deploy --token-stdin < token.txt` のあとに `atonacht sync pair` を実行します。[Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost) ボタンからもデプロイできます。詳しくは [cloud/selfhost](../../cloud/selfhost/README.md) を見てください。
 
 ## パフォーマンス
 
@@ -168,9 +168,9 @@ Quiet アカウントを使いたくない場合は、Quiet の同期サービ�
 
 ## コントリビューター
 
-Quiet の開発に協力してくださったすべての方に感謝します。issue を歓迎します。現在はプルリクエストよりも issue をおすすめしています。ビルド、テスト、コードの規約については [CONTRIBUTING.md](../../CONTRIBUTING.md) をご覧ください。
+Atonacht の開発に協力してくださったすべての方に感謝します。issue を歓迎します。現在はプルリクエストよりも issue をおすすめしています。ビルド、テスト、コードの規約については [CONTRIBUTING.md](../../CONTRIBUTING.md) をご覧ください。
 
-[![コントリビューター](https://raw.githubusercontent.com/s1dashu/quiet-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/quiet-md/graphs/contributors)
+[![コントリビューター](https://raw.githubusercontent.com/s1dashu/atonacht-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/atonacht-md/graphs/contributors)
 
 ## 最近の更新
 
@@ -189,8 +189,8 @@ Quiet の開発に協力してくださったすべての方に感謝します�
 - **0.2.4**（12 月 9 日）: タブと分割表示、コメント、スペルチェック、ドキュメント情報の行、Markdown のプロパティ、画像のマソンリー表示。初回の同期が数倍速くなり、メールのコードや Apple でサインインでき、同期の不具合を多数修正。
 - **0.2.3**（12 月 5 日）: デスクトップ版で Google アカウントによる同期のサインインができなかった問題（0.2.2）を修正。
 - **0.2.2**（12 月 5 日）: デバイス間の同期（ベータ）、Vim モード、ピンイン検索、両端揃えと字下げ、フォルダーごとの並べ替え、キーボードだけでの操作、Mermaid 図の復活。アイドル時の CPU 使用はほぼゼロに。Markdown ファイルと Obsidian 保管庫をずっと忠実に保つようになりました。
-- **0.2.1**（12 月 1 日）: アプリの名前が Quiet に。大きなライブラリでのメモリー使用量が大きく減って動作も滑らかになり、0.2.0 以降に寄せられた問題も多数修正しました。
-- **0.2.0**（11 月 28 日）: フォルダーが最上位になり独立したホームを廃止、shadcn/ui に倣ったひとつのデザインシステム、誰でも使えるデータベース、集中・タイプライター・段落フォーカスの 3 つの執筆モード、AI エージェントが使える `quiet` コマンドライン、見やすくなったダークモード、ライブラリの FORMAT 6 へのアップグレード。
+- **0.2.1**（12 月 1 日）: アプリの名前が Atonacht に。大きなライブラリでのメモリー使用量が大きく減って動作も滑らかになり、0.2.0 以降に寄せられた問題も多数修正しました。
+- **0.2.0**（11 月 28 日）: フォルダーが最上位になり独立したホームを廃止、shadcn/ui に倣ったひとつのデザインシステム、誰でも使えるデータベース、集中・タイプライター・段落フォーカスの 3 つの執筆モード、AI エージェントが使える `atonacht` コマンドライン、見やすくなったダークモード、ライブラリの FORMAT 6 へのアップグレード。
 - **0.1.14**（11 月 22 日）: 正規表現による検索と置換、Obsidian の `[[ウィキリンク]]` からノートを開く、トルコ語と右から左に表示するアラビア語のインターフェース、インターフェースと書類のフォントの選択、使われていない画像とファイルの整理、大きなライブラリでの検索とまとめて削除の高速化。
 - **0.1.13**（11 月 17 日）: ボード（Excalidraw から移植したホワイトボード）をノートの中でも `.excalidraw` ファイルとしても。すべてのノートにバージョン履歴、フランス語とアラビア語のインターフェース、Markdown としてコピー、Web から貼り付けた画像はライブラリに保存。
 - **0.1.12**（11 月 14 日）: Finder からサイドバーのフォルダーへ直接ドラッグ、ホームのカードを連続曲線の角に、「Finder で開く」、ノートの領域を確保するウインドウの最小幅。
@@ -200,13 +200,13 @@ Quiet の開発に協力してくださったすべての方に感謝します�
 - **0.1.8**（11 月 9 日）: ローカル Markdown ファイルをその場で編集、ドラッグと取り消しに対応した階層フォルダー、画像のメモリー削減、実験的な Linux AppImage。
 - **0.1.7**（11 月 6 日）: より安全な複数ウインドウでの保存と競合からの復元、Markdown エクスポートでのインライン添付ファイルの保持。
 - **0.1.6**（11 月 6 日）: より滑らかな入力とウインドウ切り替え、より広い表、macOS では ⌥ Space でクイックノート、Windows で画像の貼り付け・PDF エクスポート・印刷。
-- **0.1.5**（11 月 5 日）: 名前を Quiet.md に変更、複数の書類をまとめて管理、ゴミ箱をワンステップで空に。
+- **0.1.5**（11 月 5 日）: 名前を Atonacht.md に変更、複数の書類をまとめて管理、ゴミ箱をワンステップで空に。
 - **0.1.4**（11 月 5 日）: 署名で検証されるアプリ内アップデート、すべてのテーマにダークモード。
 - **0.1.3**（11 月 4 日）: macOS のダークモードでもサイドバーの文字が読みやすく。
 - **0.1.2**（11 月 4 日）: macOS 標準のメニューとショートカット、Dock アイコンでウインドウを再び開く。
 - **0.1.1**（11 月 3 日）: 初の Windows x64 リリース。
 
-各バージョンの詳しいリリースノートは [Releases](https://github.com/s1dashu/quiet-md/releases) にあります。
+各バージョンの詳しいリリースノートは [Releases](https://github.com/s1dashu/atonacht-md/releases) にあります。
 
 ## ライセンス
 
@@ -215,13 +215,13 @@ Quiet の開発に協力してくださったすべての方に感謝します�
 次のものは MIT ライセンスの対象外で、フォークでは置き換える必要があります。
 
 - `assets/icons/` の 82 個と `assets/editor-icons/` の 24 個の Nucleo アイコンは、Nucleo の商用ライセンスのもとにあります。単独で取り出したり再配布したりしないでください。
-- 「Quiet」という名前と、アプリのアイコン。
+- 「Atonacht」という名前と、アプリのアイコン。
 
 ## Star History
 
-<a href="https://www.star-history.com/#s1dashu/quiet-md&type=date">
+<a href="https://www.star-history.com/#s1dashu/atonacht-md&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/quiet-md&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/quiet-md&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date" />
   </picture>
 </a>

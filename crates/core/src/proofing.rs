@@ -193,7 +193,7 @@ impl Words {
         self.0.remove(&norm(w))
     }
     /// Whether `word` is one taught: a word taught in lower case matches in
-    /// any case (`quiet`: Quiet, QUIET), one with capitals matches as taught
+    /// any case (`atonacht`: Atonacht, ATONACHT), one with capitals matches as taught
     /// or in all capitals (`GitHub`: GITHUB), as macOS's learned words do.
     pub fn knows(&self, word: &str) -> bool {
         let w = norm(word);
@@ -648,12 +648,12 @@ mod tests {
 
     #[test]
     fn taught_words_match_as_macos_learned_words_do() {
-        let mut d = Words::parse("quiet\nGitHub\n\n# comment\n");
-        assert!(d.knows("quiet") && d.knows("QUIET"));
+        let mut d = Words::parse("atonacht\nGitHub\n\n# comment\n");
+        assert!(d.knows("atonacht") && d.knows("ATONACHT"));
         assert!(d.knows("GitHub") && d.knows("GITHUB") && !d.knows("github"));
         assert!(d.add("don’t") && d.knows("don't") && !d.add("don't"));
         assert!(!d.add("two words") && !d.add("  "));
-        assert!(d.remove("quiet") && !d.knows("quiet"));
+        assert!(d.remove("atonacht") && !d.knows("atonacht"));
         assert_eq!(Words::parse(&d.to_text()), d);
     }
 

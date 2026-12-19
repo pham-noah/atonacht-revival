@@ -1,7 +1,7 @@
 //! On-disk library (FORMAT 5): the folders on disk are the library's folders
 //! and each document is a file named after its title (`工作/周报.xml`,
 //! `随手记.md`). What the files cannot say (pinned, order …) is kept per
-//! device in `.quiet/meta/` (`meta.rs`; `.quiet/index.json` in FORMAT 4), a
+//! device in `.atonacht/meta/` (`meta.rs`; `.atonacht/index.json` in FORMAT 4), a
 //! cache that can be lost; state that
 //! belongs to this computer only (recently opened, window sizes, 本机文件)
 //! is kept outside the library.
@@ -95,7 +95,7 @@ pub struct Meta {
     /// 隐藏引用列表 (the "…" menu's 显示引用列表 switch off).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub refs_hidden: bool,
-    /// A folder emptied here (what was in it moved or deleted in Quiet): shown
+    /// A folder emptied here (what was in it moved or deleted in Atonacht): shown
     /// while empty, as one made here is, and as the Finder shows it.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub kept: bool,
@@ -178,7 +178,7 @@ impl Meta {
             && !self.markdown
             && crate::table::obsidian_base::is_base_name(self.file_name())
     }
-    /// A page of another program's file that Quiet reads and never writes: an `.html`, a `.base`.
+    /// A page of another program's file that Atonacht reads and never writes: an `.html`, a `.base`.
     pub fn read_only_file(&self) -> bool {
         self.kind.is_doc() && !self.markdown && read_only_name(self.file_name())
     }
@@ -388,7 +388,7 @@ pub struct FolderSort {
     pub dir: Option<String>,
 }
 
-/// Window-level UI state: `.quiet/settings.json`, except the window sizes,
+/// Window-level UI state: `.atonacht/settings.json`, except the window sizes,
 /// which belong to this computer.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Settings {
@@ -476,7 +476,7 @@ pub struct Settings {
     /// 版本历史: snapshots kept per document (1–30). None is the default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_limit: Option<u32>,
-    /// 保存本机历史版本 off (#611): no snapshot is written under `.quiet/history/` any more; those there stay
+    /// 保存本机历史版本 off (#611): no snapshot is written under `.atonacht/history/` any more; those there stay
     /// until cleared. The cloud's history is its own. None is on.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub local_history: Option<bool>,
@@ -512,7 +512,7 @@ impl Settings {
     }
 }
 
-/// A document in the 回收站, as kept in `.quiet/trash/index.json`.
+/// A document in the 回收站, as kept in `.atonacht/trash/index.json`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Trashed {
     pub meta: Meta,
@@ -548,7 +548,7 @@ pub struct Entry {
     pub icon: Option<String>,
     /// Plain text body, used for search and the list snippet.
     pub body: std::sync::Arc<str>,
-    /// Its 属性: the YAML between a Markdown file's `---` lines (a Quiet page's
+    /// Its 属性: the YAML between a Markdown file's `---` lines (a Atonacht page's
     /// `<properties>`), as `props::parse` reads it. None for anything else.
     pub props: Option<std::sync::Arc<str>>,
     /// Its 日期提醒, for the system notifications.
@@ -590,7 +590,7 @@ pub struct Store {
     /// Each listed page's and folder's file as `list` last found it or this library last wrote
     /// it, by id (`file_ids`): a file renamed or moved outside this library (in the Finder, or
     /// through a top-level folder nested in or holding this one) is known by it where it turns
-    /// up, and keeps its id. Kept in `.quiet/local/<device>/files.json`, so also after a restart.
+    /// up, and keeps its id. Kept in `.atonacht/local/<device>/files.json`, so also after a restart.
     inodes: BTreeMap<String, crate::file_ids::Seen>,
     /// `inodes` changed since it was written.
     inodes_due: std::cell::Cell<bool>,
@@ -598,7 +598,7 @@ pub struct Store {
     writes: std::cell::Cell<u64>,
     top_dir: PathBuf,
     /// Every document and folder by its id. Ids are handed out per library
-    /// and remembered in `.quiet/index.json`, but nothing in a file refers
+    /// and remembered in `.atonacht/index.json`, but nothing in a file refers
     /// to them: links are relative paths.
     index: HashMap<String, Meta>,
     /// Index entries for files this build does not know (a newer build's
@@ -855,7 +855,7 @@ fn lock_file(path: &Path) -> Result<crate::vfs::File> {
 /// with the folder: the app (by folder key), the CLI and a lone
 /// `open_at` (by `library_key`) all take the same one. Without an id yet
 /// (before one is added, the old layout) it is `library_key`, and those
-/// formats take `.quiet/.lock` as well.
+/// formats take `.atonacht/.lock` as well.
 fn lock_path_at(root: &Path) -> PathBuf {
     let id = reread::<FormatMarker>(&root.join(INTERNAL).join("format.json"))
         .map(|m| m.id)
@@ -881,10 +881,10 @@ struct Batch {
     dirs: std::cell::RefCell<Vec<PathBuf>>,
 }
 
-/// Version of the on-disk layout, kept in `.quiet/format.json`. Bump it when
+/// Version of the on-disk layout, kept in `.atonacht/format.json`. Bump it when
 /// a change would make older builds misread the library. 4: real folders,
-/// files named by title, internal data in `.quiet/`. 5: what the files
-/// cannot say split by device, `.quiet/meta/<device id>.json` (`meta.rs`).
+/// files named by title, internal data in `.atonacht/`. 5: what the files
+/// cannot say split by device, `.atonacht/meta/<device id>.json` (`meta.rs`).
 pub const FORMAT: u32 = 6;
 
 /// Markdown pages this big are read and parsed off the main thread when opened (`Store::markdown_load`):
@@ -929,7 +929,7 @@ pub const COMMENTS: &str = "comments";
 pub const ASSETS: &str = ".assets";
 
 /// The internal folder name holding `root`'s own data: `.atonacht` for new
-/// libraries, `.quiet` only where an older library still has it and has not
+/// libraries, `.atonacht` only where an older library still has it and has not
 /// been migrated yet. Use this whenever a library is *opened* (read paths must
 /// see an unmigrated library); freshly created parts go under `.atonacht`.
 pub fn internal_name_at(root: &Path) -> &'static str {
@@ -941,7 +941,7 @@ pub fn internal_name_at(root: &Path) -> &'static str {
     }
 }
 
-/// Move a library's internal folder from `.quiet` to `.atonacht` (whole-tree
+/// Move a library's internal folder from `.atonacht` to `.atonacht` (whole-tree
 /// rename) when only the legacy folder exists. Idempotent; refuses when both
 /// exist so nothing is silently merged. Called before a library is opened.
 pub fn migrate_internal_folder(root: &Path) -> Result<()> {
@@ -995,7 +995,7 @@ pub use across::Place;
 #[derive(Serialize, Deserialize)]
 struct FormatMarker {
     format: u32,
-    /// The library's own id, made with its `.quiet/` and synced with it: what
+    /// The library's own id, made with its `.atonacht/` and synced with it: what
     /// tells two top-level folders apart on every device (sync.md 3.6). Older builds
     /// ignore it; one written without it gets one on opening.
     #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -1160,9 +1160,9 @@ struct Local {
 /// The default library's folder, in the user's Documents (`Store::default_in`).
 pub const DEFAULT_NAME: &str = "Atonacht";
 /// What earlier builds named it; kept as a fallback when `Atonacht` is absent.
-pub const OLD_DEFAULT_NAME: &str = "Quiet.md";
+pub const OLD_DEFAULT_NAME: &str = "Atonacht.md";
 /// The interim name between `OLD_DEFAULT_NAME` and `DEFAULT_NAME`.
-pub const MID_DEFAULT_NAME: &str = "Quiet Notes";
+pub const MID_DEFAULT_NAME: &str = "Atonacht Notes";
 
 /// `library.json`: where the library is when it isn't the default.
 #[derive(Serialize, Deserialize)]
@@ -1183,7 +1183,7 @@ pub struct OutsideMerge {
 
 /// The library this run uses once first launch has picked it.
 static ROOT: std::sync::RwLock<Option<PathBuf>> = std::sync::RwLock::new(None);
-/// The web build in an agent's panel: where its server shows Quiet's preferences (read only).
+/// The web build in an agent's panel: where its server shows Atonacht's preferences (read only).
 #[cfg(target_family = "wasm")]
 static WEB_SETTINGS: std::sync::RwLock<Option<PathBuf>> = std::sync::RwLock::new(None);
 
@@ -1554,7 +1554,7 @@ fn load_json<T: serde::de::DeserializeOwned + Default>(
 }
 
 /// A JSON file as another copy of the app left it, if it can be read right now.
-/// The entries of `.quiet/index.json` for files of kinds this build does not know.
+/// The entries of `.atonacht/index.json` for files of kinds this build does not know.
 fn foreign_of(disk: &DiskIndex) -> DiskIndex {
     disk.iter()
         .filter(|(k, _)| {
@@ -1718,7 +1718,7 @@ fn local_base(root: &Path) -> PathBuf {
     }
 }
 
-/// This computer's application data folder (`quiet-md/`), a temporary one
+/// This computer's application data folder (`atonacht-md/`), a temporary one
 /// for tests and each scripted run's home (`ATONACHT_HOME`): history, conflict records
 /// and the rest of its state live there.
 pub fn local_data_dir() -> PathBuf {
@@ -1763,7 +1763,7 @@ fn unlisted_part(p: &str) -> bool {
 fn recovery_dir_for(key: &str) -> PathBuf {
     crate::app_dirs::data_local()
         .unwrap_or_else(crate::vfs::temp_dir)
-        .join("quiet-md/recovery")
+        .join("atonacht-md/recovery")
         .join(key)
 }
 
@@ -1857,7 +1857,7 @@ impl Store {
 
     /// Whether `root` is the place every build finds the library without
     /// `library.json`: the default folder (`Atonacht`) or the oldest
-    /// default folder (`Quiet.md`) in `docs`.
+    /// default folder (`Atonacht.md`) in `docs`.
     fn needs_no_pointer(root: &Path, docs: &Path) -> bool {
         root == docs.join(DEFAULT_NAME) || root == docs.join(OLD_DEFAULT_NAME)
     }
@@ -1886,8 +1886,8 @@ impl Store {
 
     /// The default library in `docs` (the user's Documents): `Atonacht`
     /// whenever that folder is there; otherwise an earlier build's folder
-    /// (`Quiet Notes`, then `Quiet.md`). `Atonacht` stops losing to a
-    /// stale `Quiet Notes`: nothing is renamed or moved.
+    /// (`Atonacht Notes`, then `Atonacht.md`). `Atonacht` stops losing to a
+    /// stale `Atonacht Notes`: nothing is renamed or moved.
     pub fn default_in(docs: &Path) -> PathBuf {
         let atonacht = docs.join(DEFAULT_NAME);
         if atonacht.fs_is_dir() {
@@ -1904,7 +1904,7 @@ impl Store {
 
     /// 应用级设置: preferences, shortcuts, themes, emoji and the window's
     /// state, this computer's and apart from every top-level folder (each top-level folder keeps its
-    /// own in its `.quiet/`). Test runs (`ATONACHT_HOME`) and the web build keep
+    /// own in its `.atonacht/`). Test runs (`ATONACHT_HOME`) and the web build keep
     /// them beside their library, as before. The first run after top-level folders copies
     /// them from the library that held them; that copy stays for older builds.
     pub fn settings_dir() -> PathBuf {
@@ -1973,8 +1973,8 @@ impl Store {
         d
     }
 
-    /// Top-level folder `root`'s look: its `look` in `.quiet/settings.json`, else what its
-    /// `.quiet/preferences.json` (where builds before top-level folders kept it) says.
+    /// Top-level folder `root`'s look: its `look` in `.atonacht/settings.json`, else what its
+    /// `.atonacht/preferences.json` (where builds before top-level folders kept it) says.
     /// FORMAT 5: the `look.` fields of `_root` in the devices' files.
     pub fn look_at(root: &Path) -> FolderLook {
         let internal = if Self::flat_at(root) {
@@ -2486,7 +2486,7 @@ impl Store {
     }
 
     /// Take the sweep's files out of the asset folder into
-    /// `.quiet/removed-assets/<date>/`, where the Finder can reach them:
+    /// `.atonacht/removed-assets/<date>/`, where the Finder can reach them:
     /// nothing is destroyed on the spot, so a picture the sweep got wrong can
     /// be dragged back by hand. A day's folder is cleared once it is older
     /// than the 回收站's own `TRASH_DAYS` — by its name, since a moved file
@@ -2582,8 +2582,8 @@ impl Store {
 
     /// Use `root` for the rest of this run, and from now on unless
     /// `ATONACHT_HOME` says otherwise. Only `~/Documents/Atonacht` and
-    /// `~/Documents/Quiet.md` need no pointer: every build looks there
-    /// without one, and every other place is written down, `Quiet Notes`
+    /// `~/Documents/Atonacht.md` need no pointer: every build looks there
+    /// without one, and every other place is written down, `Atonacht Notes`
     /// too, so an installed earlier build (which reads only this file) follows a rename
     /// rather than starting an empty library where the old one was.
     pub fn remember_dir(root: PathBuf) -> Result<()> {
@@ -2650,14 +2650,14 @@ impl Store {
     }
 
     /// Move the library at `root` to the new layout (FORMAT 4), or leave it
-    /// as it was on failure. The old layout is kept in `.quiet/` as a backup.
+    /// as it was on failure. The old layout is kept in `.atonacht/` as a backup.
     pub fn migrate(root: &Path) -> Result<MigrationReport> {
         let mut warnings = vec![];
         migrate::run(root, &mut warnings)
     }
 
     /// Go back to the layout from before the move: the backup returns, and what
-    /// the new layout holds now is set aside in `.quiet/` (not deleted).
+    /// the new layout holds now is set aside in `.atonacht/` (not deleted).
     pub fn restore_backup(root: &Path) -> Result<RestoreReport> {
         migrate::restore(root)
     }
@@ -2675,7 +2675,7 @@ impl Store {
 
     /// A top-level folder, as it is: one that is not there (an
     /// unplugged disk, renamed in the Finder) is an error, never made anew.
-    /// A plain folder gets its `.quiet/`; an old layout is not moved.
+    /// A plain folder gets its `.atonacht/`; an old layout is not moved.
     pub fn open_top_folder(root: &Path) -> Result<Self> {
         Self::open_top_folder_as(root, &library_key(root))
     }
@@ -2799,7 +2799,7 @@ impl Store {
     }
 
     /// New ids for entries whose ids another top-level folder already uses: a folder
-    /// copied whole, `.quiet/` and all, or a file at the same path in two of them
+    /// copied whole, `.atonacht/` and all, or a file at the same path in two of them
     /// (found ones take the id their path gives, `meta::path_id`), or downloaded
     /// so. Nothing in a file names an id, so only the index changes, and the new
     /// id is written into it. It comes from the library's id and the old one,
@@ -2853,7 +2853,7 @@ impl Store {
         Self::open_as(root, key, device())
     }
 
-    /// `open_at` for tools beside the app (the `quiet` CLI): copies left by
+    /// `open_at` for tools beside the app (the `atonacht` CLI): copies left by
     /// a crash stay for the app to restore and report.
     pub fn open_for_tools(root: PathBuf) -> Result<Self> {
         let key = library_key(&root);
@@ -2872,7 +2872,7 @@ impl Store {
 
     fn open_with(root: PathBuf, key: &str, me: Device, recover: bool) -> Result<Self> {
         crate::vfs::create_dir_all(&root)?;
-        // Atonacht rename: `.quiet` -> `.atonacht` whole-folder migration
+        // Atonacht rename: `.atonacht` -> `.atonacht` whole-folder migration
         // (before any marker read). Failure leaves the legacy folder in place.
         let _ = migrate_internal_folder(&root);
         Self::adopt_path_data(&root, key);
@@ -2938,7 +2938,7 @@ impl Store {
                             id: uuid::Uuid::new_v4().to_string(),
                         })?,
                     )?;
-                    // A vault already in git keeps Quiet's local files out of it; once, so the person's edits stay.
+                    // A vault already in git keeps Atonacht's local files out of it; once, so the person's edits stay.
                     let ignore = internal.join(".gitignore");
                     if !ignore.fs_exists() {
                         let _ = write_atomic(
@@ -3115,9 +3115,9 @@ impl Store {
         }
     }
 
-    /// The format `root`'s `.quiet/format.json` names (0: none).
+    /// The format `root`'s `.atonacht/format.json` names (0: none).
     /// One still only in iCloud: 5 when the per-device index folder is
-    /// there, else 4 (the formats with a `.quiet/`).
+    /// there, else 4 (the formats with a `.atonacht/`).
     fn format_at(root: &Path) -> u32 {
         let marker = root.join(internal_name_at(root)).join("format.json");
         // 5, not 6, when it cannot tell: a write checks the marker again and stops.
@@ -3496,14 +3496,14 @@ impl Store {
         (now, Some(gone), changes)
     }
 
-    /// Where the library keeps its own files: `.quiet/`, the top in the old layout.
-    /// 版本历史 lives in `.quiet/` in either layout, so a library that has
+    /// Where the library keeps its own files: `.atonacht/`, the top in the old layout.
+    /// 版本历史 lives in `.atonacht/` in either layout, so a library that has
     /// not moved to folders yet never grows a visible `history/` folder.
     fn history_base(&self) -> PathBuf {
         self.top_dir.join(INTERNAL)
     }
 
-    /// `.quiet/comments/`: Markdown pages' 评论, a folder per device (`comments::Sidecar`).
+    /// `.atonacht/comments/`: Markdown pages' 评论, a folder per device (`comments::Sidecar`).
     fn comments_base(&self) -> PathBuf {
         self.top_dir.join(INTERNAL).join(COMMENTS)
     }
@@ -3648,7 +3648,7 @@ impl Store {
     }
 
     /// The write locks, this computer's first. Before FORMAT 5 older builds,
-    /// which may have the library open too, lock `.quiet/.lock` (the top's
+    /// which may have the library open too, lock `.atonacht/.lock` (the top's
     /// `.lock` in the old layout), so that one is held as well; FORMAT 5,
     /// which they cannot open, no longer makes it.
     fn lock_files(&self, v5: bool) -> Result<Vec<crate::vfs::File>> {
@@ -3768,7 +3768,7 @@ impl Store {
         reread(&self.local_file()).unwrap_or_default()
     }
 
-    /// The in-memory index from `.quiet/index.json` and this computer's state.
+    /// The in-memory index from `.atonacht/index.json` and this computer's state.
     /// Folders without an entry of their own (made in the Finder) get one.
     fn from_disk(&self, disk: &DiskIndex, local: &Local) -> HashMap<String, Meta> {
         let mut index: HashMap<String, Meta> = HashMap::new();
@@ -3837,7 +3837,7 @@ impl Store {
         index
     }
 
-    /// What `.quiet/index.json` holds: this build's entries and the ones it keeps for others.
+    /// What `.atonacht/index.json` holds: this build's entries and the ones it keeps for others.
     fn disk_index(&self) -> DiskIndex {
         let mut disk = self.to_disk();
         for (k, a) in &self.foreign {
@@ -4327,7 +4327,7 @@ impl Store {
     }
 
     /// The libraries page `id` names its pictures from, innermost first: this one's top and every
-    /// folder above the page holding a library of its own (`.quiet/`). One top-level folder nested
+    /// folder above the page holding a library of its own (`.atonacht/`). One top-level folder nested
     /// in another shares its pages with it; a page there reads and writes `.assets/x.png` the
     /// same way through either (the innermost library that has the file). Just this one's top
     /// when nothing nests.
@@ -5570,7 +5570,7 @@ impl Store {
         }
     }
 
-    /// `inodes` written, when it changed (`.quiet/local/`: this computer's alone, no lock).
+    /// `inodes` written, when it changed (`.atonacht/local/`: this computer's alone, no lock).
     fn save_inodes(&self) {
         // A library whose folder is gone is never made anew by this.
         if self.flat || !self.inodes_due.get() || !self.internal().fs_is_dir() {
@@ -6478,7 +6478,7 @@ impl Store {
         Ok(doc)
     }
 
-    /// Accept an external revision (another program, the `quiet` CLI, an
+    /// Accept an external revision (another program, the `atonacht` CLI, an
     /// agent writing a 画板) only when the caller has a clean editor. Documents
     /// and 画板; a 数据表 follows its file its own way. An error (a file
     /// caught half written, a 画板 emptied before it is written again) keeps
@@ -6570,7 +6570,7 @@ impl Store {
         }
         let ext = if self.is_markdown(id) { "md" } else { "xml" };
         let base = self.history_base();
-        // Recording into the object store: the text is a commit there, and `.quiet/history/` no longer grows.
+        // Recording into the object store: the text is a commit there, and `.atonacht/history/` no longer grows.
         if self.recording() {
             return self.record_previous(id, previous.as_bytes(), force);
         }
@@ -6838,7 +6838,7 @@ impl Store {
             .insert(id.to_string(), disk.clone());
         self.written.borrow_mut().insert(id.to_string(), false);
         let by = self.outside_author(id);
-        // Nobody known (another Quiet on this computer, an editor): one person's edits one after the
+        // Nobody known (another Atonacht on this computer, an editor): one person's edits one after the
         // other, the later — this save — taking the blocks both changed, no bar (cloud-sync.md §6.5.1);
         // the text it replaces is a version to take back. An agent's change is the person's to weigh.
         let regions = if !regions.is_empty() && by == "另一个程序" {
@@ -9160,7 +9160,7 @@ impl Store {
         Ok(meta)
     }
 
-    /// 转换为 Markdown / 转换为 Quiet 文档: the document written in the
+    /// 转换为 Markdown / 转换为 Atonacht 文档: the document written in the
     /// other format (as a Markdown file saves it, or as DocxXML) to a file of
     /// the same name beside it, numbered when that name is taken. It keeps
     /// its id, so its place, settings and history stay; its text before is
@@ -9331,7 +9331,7 @@ mod tests {
     thread_local!(pub static STAY_5: std::cell::Cell<bool> = const { std::cell::Cell::new(false) });
 
     #[test]
-    fn someone_new_gets_quiet_notes_and_an_old_library_stays_the_default() {
+    fn someone_new_gets_atonacht_notes_and_an_old_library_stays_the_default() {
         let docs = crate::vfs::TestDir::new("fdl-test-docs");
         crate::vfs::create_dir_all(&docs).unwrap();
         assert_eq!(
@@ -9339,23 +9339,23 @@ mod tests {
             docs.join("Atonacht"),
             "a new install"
         );
-        crate::vfs::create_dir_all(docs.join("Quiet Notes")).unwrap();
+        crate::vfs::create_dir_all(docs.join("Atonacht Notes")).unwrap();
         assert_eq!(
             Store::default_in(&docs),
-            docs.join("Quiet Notes"),
+            docs.join("Atonacht Notes"),
             "the interim folder stays the default while Atonacht is absent"
         );
-        crate::vfs::create_dir_all(docs.join("Quiet.md")).unwrap();
+        crate::vfs::create_dir_all(docs.join("Atonacht.md")).unwrap();
         assert_eq!(
             Store::default_in(&docs),
-            docs.join("Quiet Notes"),
+            docs.join("Atonacht Notes"),
             "both old folders there (no Atonacht): the interim one, newest first"
         );
         crate::vfs::create_dir_all(docs.join("Atonacht")).unwrap();
         assert_eq!(
             Store::default_in(&docs),
             docs.join("Atonacht"),
-            "Atonacht there: it wins over stale Quiet folders"
+            "Atonacht there: it wins over stale Atonacht folders"
         );
         let elsewhere = docs.join("Elsewhere");
         assert_eq!(
@@ -9369,10 +9369,10 @@ mod tests {
             "a pointer that isn't a place: the default"
         );
         // Earlier builds read only library.json and look in the oldest folder without it: anywhere else is written down.
-        assert!(Store::needs_no_pointer(&docs.join("Quiet.md"), &docs));
+        assert!(Store::needs_no_pointer(&docs.join("Atonacht.md"), &docs));
         assert!(Store::needs_no_pointer(&docs.join("Atonacht"), &docs));
         assert!(
-            !Store::needs_no_pointer(&docs.join("Quiet Notes"), &docs)
+            !Store::needs_no_pointer(&docs.join("Atonacht Notes"), &docs)
                 && !Store::needs_no_pointer(&elsewhere, &docs)
         );
         let _ = crate::vfs::remove_dir_all(&docs);
@@ -9590,7 +9590,7 @@ mod tests {
 
     #[test]
     fn local_history_off_writes_no_versions_and_clearing_removes_them() {
-        // The old per-page snapshots (`.quiet/history/`), as a library without the object store keeps them.
+        // The old per-page snapshots (`.atonacht/history/`), as a library without the object store keeps them.
         crate::objects::snapshots(|| {
             let lib = Lib::new("history-off");
             let mut s = lib.open();
@@ -9862,7 +9862,7 @@ mod tests {
 
     #[test]
     fn saves_keep_previous_versions_and_follow_the_trash() {
-        // The old per-page snapshots (`.quiet/history/`), as a library without the object store keeps them.
+        // The old per-page snapshots (`.atonacht/history/`), as a library without the object store keeps them.
         crate::objects::snapshots(|| {
             let lib = Lib::new("versions");
             let mut s = lib.open();
@@ -9870,7 +9870,7 @@ mod tests {
             s.load_for_edit(&id, false).unwrap();
             s.save(&id, &doc_with("second", "beta")).unwrap();
             assert_eq!(s.versions(&id).len(), 1);
-            // Snapshots stay in `.quiet/`: never a folder in the sidebar or the Finder,
+            // Snapshots stay in `.atonacht/`: never a folder in the sidebar or the Finder,
             // and still found after the retitle renamed the file.
             assert!(
                 lib.0
@@ -11061,7 +11061,7 @@ mod tests {
         );
     }
 
-    /// 评论 on a Markdown file live beside it (`.quiet/comments/<device>/<id>.json`), its text
+    /// 评论 on a Markdown file live beside it (`.atonacht/comments/<device>/<id>.json`), its text
     /// untouched; they find their words again after another editor moved them, merge with
     /// another device's file, and a thread deleted here stays deleted.
     #[test]
@@ -11811,7 +11811,7 @@ mod tests {
         assert!(s.take_outside_merge(&id).is_none());
     }
 
-    /// Both changed the same paragraph, the other a program nobody knows (another Quiet on this
+    /// Both changed the same paragraph, the other a program nobody knows (another Atonacht on this
     /// computer, an editor): one person's edits one after the other — the save, the later, keeps its
     /// paragraph with no bar, and the text on disk before it is a version to take back.
     #[test]
@@ -11848,7 +11848,7 @@ mod tests {
     }
 
     /// An agent (the CLI, which remembers itself as the file's last writer) changes a page open in
-    /// Quiet. Another paragraph: the save merges it in quietly, no conflict record. The same
+    /// Atonacht. Another paragraph: the save merges it in quietly, no conflict record. The same
     /// paragraph: a record named after the agent, whose three picks (保留我的 / 用它的 / 都保留)
     /// each put the file right. None of this needs a Git history.
     #[test]
@@ -11996,7 +11996,7 @@ mod tests {
             .unwrap();
         s.load_for_edit(&id, false).unwrap();
         assert!(s.refresh_external(&id).unwrap().is_none());
-        // `quiet` (another Store on the same folder) saves the document.
+        // `atonacht` (another Store on the same folder) saves the document.
         let mut cli = Store::open_for_tools(lib.0.to_path_buf()).unwrap();
         cli.list();
         let mut doc = cli.load(&id).unwrap();
@@ -12667,7 +12667,7 @@ mod tests {
     /// back): what it showed, the text it replaces, is a version.
     #[test]
     fn an_external_revision_keeps_what_it_replaces() {
-        // The old per-page snapshots' interval (`.quiet/history/`); the object store's: `the_object_store_keeps_what_was_read_and_left`.
+        // The old per-page snapshots' interval (`.atonacht/history/`); the object store's: `the_object_store_keeps_what_was_read_and_left`.
         crate::objects::snapshots(|| {
             let lib = Lib::new("external-kept");
             let mut s = lib.open();
@@ -12698,7 +12698,7 @@ mod tests {
     /// what that device wrote, and leaving it keeps what was written here last.
     #[test]
     fn a_text_read_is_kept_whatever_the_interval() {
-        // The old per-page snapshots' interval (`.quiet/history/`); the object store's: `the_object_store_keeps_what_was_read_and_left`.
+        // The old per-page snapshots' interval (`.atonacht/history/`); the object store's: `the_object_store_keeps_what_was_read_and_left`.
         crate::objects::snapshots(|| {
             let lib = Lib::new("read-kept");
             let mut s = lib.open();
@@ -15456,7 +15456,7 @@ mod tests {
         let outside = Lib::new("ids-outside");
         crate::vfs::create_dir_all(&outside.0).unwrap();
         crate::vfs::write(outside.0.join("victim.xml"), b"keep").unwrap();
-        // From `.quiet/trash/` up to the temporary folder, then into `outside`.
+        // From `.atonacht/trash/` up to the temporary folder, then into `outside`.
         let evil = format!(
             "../../../{}/victim",
             outside.0.file_name().unwrap().to_string_lossy()
@@ -15629,7 +15629,7 @@ mod tests {
     }
 
     /// A move's plan that leads anywhere a move never writes (out of the library, through a
-    /// link, the old layout's own files, an unknown entry of `.quiet/`) removes nothing: it
+    /// link, the old layout's own files, an unknown entry of `.atonacht/`) removes nothing: it
     /// is kept aside, a warning says so, and the move goes ahead (#2).
     #[test]
     fn a_plan_that_leads_elsewhere_is_set_aside() {
@@ -15661,7 +15661,7 @@ mod tests {
             #[cfg(unix)]
             std::os::unix::fs::symlink(&outside.0, lib.0.join("link")).unwrap();
             if n == 6 {
-                // `.quiet/trash` a link elsewhere: a plan naming it is taken (it is one a move
+                // `.atonacht/trash` a link elsewhere: a plan naming it is taken (it is one a move
                 // writes), and the link goes, not what it leads to.
                 #[cfg(unix)]
                 std::os::unix::fs::symlink(outside.0.join("dir"), lib.0.join(".atonacht/trash"))
@@ -16109,7 +16109,7 @@ mod tests {
     /// files are named by title (clashes numbered, illegal characters
     /// replaced), links become relative paths, Markdown stays Markdown,
     /// 本机文件 stay where they are, the 回收站 and the app's own files move
-    /// into `.quiet/`, and the old layout is kept whole as a backup.
+    /// into `.atonacht/`, and the old layout is kept whole as a backup.
     #[test]
     fn format_3_moves_to_real_folders() {
         let lib = Lib::new("to-folders");
@@ -17359,7 +17359,7 @@ mod tests {
 
     #[test]
     fn a_new_library_keeps_its_local_files_out_of_git_once() {
-        let lib = Lib::new("quiet-gitignore");
+        let lib = Lib::new("atonacht-gitignore");
         let ignore = lib.0.join(INTERNAL).join(".gitignore");
         drop(lib.open());
         let g = crate::vfs::read_to_string(&ignore).unwrap();
@@ -17997,7 +17997,7 @@ mod tests {
     #[cfg(not(target_family = "wasm"))]
     #[test]
     fn a_table_unchanged_since_its_version_is_not_read_again() {
-        // The old per-page snapshots (`.quiet/history/`), as a library without the object store keeps them.
+        // The old per-page snapshots (`.atonacht/history/`), as a library without the object store keeps them.
         crate::objects::snapshots(|| {
             let lib = Lib::new("table-kept");
             let mut s = lib.open();
@@ -18223,7 +18223,7 @@ mod tests {
     }
 
     /// What is done in the Finder shows: new folders and files, removed ones,
-    /// iCloud files not downloaded yet. Deleting `.quiet/` loses only the
+    /// iCloud files not downloaded yet. Deleting `.atonacht/` loses only the
     /// attached information: notes, folders and links are all in the files.
     #[test]
     fn the_disk_is_the_library() {
@@ -18460,7 +18460,7 @@ mod tests {
             )
         };
         let moved = crate::vfs::temp_dir()
-            .join("elsewhere/Quiet.md/assets/p.png")
+            .join("elsewhere/Atonacht.md/assets/p.png")
             .to_string_lossy()
             .into_owned();
         let d = Document {
@@ -18481,7 +18481,7 @@ mod tests {
                 // Only through `.assets/x/` once moved: the fallback must not follow it.
                 image(
                     crate::vfs::temp_dir()
-                        .join("elsewhere/Quiet.md/assets/x/../../secret.png")
+                        .join("elsewhere/Atonacht.md/assets/x/../../secret.png")
                         .to_string_lossy()
                         .into_owned(),
                 ),
@@ -18609,11 +18609,11 @@ mod tests {
     fn synced_folders_are_recognised() {
         let home = dirs::home_dir().unwrap();
         assert_eq!(
-            sync_of(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Quiet.md")),
+            sync_of(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Atonacht.md")),
             SyncService::ICloud
         );
         assert_eq!(
-            sync_of(&home.join("Library/CloudStorage/OneDrive-Personal/Quiet.md")),
+            sync_of(&home.join("Library/CloudStorage/OneDrive-Personal/Atonacht.md")),
             SyncService::Provider("OneDrive".into())
         );
         assert_eq!(
@@ -18622,12 +18622,12 @@ mod tests {
         );
         // Which service, for Settings › Sync's note (another copy kept in step there).
         assert_eq!(
-            sync_drive(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Quiet.md"))
+            sync_drive(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Atonacht.md"))
                 .as_deref(),
             Some("icloud")
         );
         assert_eq!(
-            sync_drive(&home.join("Library/CloudStorage/OneDrive-Personal/Quiet.md")).as_deref(),
+            sync_drive(&home.join("Library/CloudStorage/OneDrive-Personal/Atonacht.md")).as_deref(),
             Some("onedrive")
         );
         assert_eq!(
@@ -18942,7 +18942,7 @@ mod tests {
         page_at(
             &lib,
             "note.md",
-            "![](/Users/x/Quiet.md/.assets/1a2b-Screen%20Shot%202026-11-17%20at%2010.00.png)",
+            "![](/Users/x/Atonacht.md/.assets/1a2b-Screen%20Shot%202026-11-17%20at%2010.00.png)",
         );
         page_at(&lib, "sub/deep.md", "![](../.assets/a&amp;b.png)");
         // One link that does not decode to UTF-8 leaves the rest decodable,
@@ -18992,7 +18992,7 @@ mod tests {
         // Text not saved yet, and a snapshot Undo can still bring back.
         let live = vec![
             ".assets/unsaved.png".to_string(),
-            "/Users/x/Quiet.md/.assets/undone.png".to_string(),
+            "/Users/x/Atonacht.md/.assets/undone.png".to_string(),
         ];
         assert!(spare_assets(&lib, live).is_empty());
     }
@@ -19037,7 +19037,7 @@ mod tests {
         page_at(
             &lib,
             "note.xml",
-            "<title>N</title>\n<file src=\"D:\\App File\\quiet\\.assets\\files\\a1\\kept by xml.pdf\" name=\"kept by xml.pdf\"/>",
+            "<title>N</title>\n<file src=\"D:\\App File\\atonacht\\.assets\\files\\a1\\kept by xml.pdf\" name=\"kept by xml.pdf\"/>",
         );
         page_at(
             &lib,
@@ -19517,8 +19517,8 @@ mod tests {
         };
         let gone = "C:\\Users\\me\\Pictures\\别处.png";
         let old = page(
-            "C:\\Users\\me\\Documents\\Quiet.md\\.assets\\c.png",
-            "/Users/me/Documents/Quiet.md/.assets/p.png",
+            "C:\\Users\\me\\Documents\\Atonacht.md\\.assets\\c.png",
+            "/Users/me/Documents/Atonacht.md/.assets/p.png",
             &crate::docxml::esc_attr(&moved.to_string_lossy()),
             gone,
         );
@@ -19546,8 +19546,8 @@ mod tests {
         );
         // A board keeps its images' paths as written and reads them here too.
         for w in [
-            "C:\\Users\\me\\Documents\\Quiet.md\\.assets\\p.png",
-            "/Users/me/Documents/Quiet.md/.assets/p.png",
+            "C:\\Users\\me\\Documents\\Atonacht.md\\.assets\\p.png",
+            "/Users/me/Documents/Atonacht.md/.assets/p.png",
             ".assets\\p.png",
             ".assets/p.png",
         ] {

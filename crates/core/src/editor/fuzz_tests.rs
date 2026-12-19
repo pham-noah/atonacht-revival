@@ -2415,13 +2415,13 @@ pub(crate) fn run_seeds(
     }
     let next = std::sync::atomic::AtomicU64::new(seeds.start);
     let fails = std::sync::Mutex::new(vec![]);
-    // Quiet only on the seed threads: other tests running alongside keep their panic messages.
-    thread_local! { static QUIET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
+    // Atonacht only on the seed threads: other tests running alongside keep their panic messages.
+    thread_local! { static ATONACHT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) } }
     static HOOK: std::sync::Once = std::sync::Once::new();
     HOOK.call_once(|| {
         let prev = std::panic::take_hook();
         std::panic::set_hook(Box::new(move |i| {
-            if !QUIET.with(|q| q.get()) {
+            if !ATONACHT.with(|q| q.get()) {
                 prev(i)
             }
         }))
@@ -2430,7 +2430,7 @@ pub(crate) fn run_seeds(
         for _ in 0..std::thread::available_parallelism().map_or(4, |n| n.get()) {
             s.spawn(|| {
                 loop {
-                    QUIET.with(|q| q.set(true));
+                    ATONACHT.with(|q| q.set(true));
                     let seed = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     if seed >= seeds.end {
                         break;

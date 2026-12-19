@@ -22,7 +22,7 @@ import time
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-sort-stable-")
+work = scratch_dir("atonacht-sort-stable-")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 NAMES = ["Alpha", "Beta", "Gamma", "Delta"]
 PROBE = "hoverrow __rows__"
@@ -34,8 +34,8 @@ def run(name, script):
     """The script on a fresh library; the four pages' rows in the order the sidebar drew them."""
     out = work / name
     lib = out / "lib"
-    (lib / ".quiet").mkdir(parents=True)
-    (lib / ".quiet" / "preferences.json").write_text(PREFS)
+    (lib / ".atonacht").mkdir(parents=True)
+    (lib / ".atonacht" / "preferences.json").write_text(PREFS)
     (lib / "Project").mkdir()
     now = time.time()
     for i, t in enumerate(NAMES):

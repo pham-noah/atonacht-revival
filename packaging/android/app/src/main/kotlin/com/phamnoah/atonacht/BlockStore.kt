@@ -19,11 +19,11 @@ import java.util.concurrent.TimeUnit
  * threads; on the main thread a read answers nothing and a write goes on without waiting.
  */
 object BlockStore {
-    /** One entry per service and account: `quiet_e2ee_<hash of host and account>` (Block Store's keys take letters, digits, `_` and `-`). */
+    /** One entry per service and account: `atonacht_e2ee_<hash of host and account>` (Block Store's keys take letters, digits, `_` and `-`). */
     private fun key(service: String, account: String): String {
         val host = Uri.parse(service).host ?: service
         val h = MessageDigest.getInstance("SHA-256").digest("$host/$account".toByteArray(Charsets.UTF_8))
-        return "quiet_e2ee_" + h.take(16).joinToString("") { "%02x".format(it) }
+        return "atonacht_e2ee_" + h.take(16).joinToString("") { "%02x".format(it) }
     }
 
     @Volatile private var e2ee: Boolean? = null

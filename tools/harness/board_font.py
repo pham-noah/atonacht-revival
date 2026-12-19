@@ -2,7 +2,7 @@
 (src/font_downloads.rs, src/board/font_hint.rs, docs/FONTS.md).
 
 Build with --release --features devtools, then run this file. FDL_BIN selects
-another build. A local HTTP server stands in for download.quiet.md
+another build. A local HTTP server stands in for download.atonacht.md
 (ATONACHT_FONT_URL, which also makes the build ignore its compiled-in copy);
 the font cache is a temporary folder (ATONACHT_FONT_DIR). Screenshots land in
 the work folder printed at the end (or BOARD_FONT_OUT).
@@ -37,7 +37,7 @@ here = Path(__file__).resolve().parent
 repo = here.parent.parent
 font = repo / "assets/fonts/excalidraw/Xiaolai-Regular.ttf.zlib"
 name = next(e for e in json.loads((repo / "packaging/fonts.json").read_text())["fonts"] if e["id"] == "xiaolai")["files"][0]["name"]
-work = Path(os.environ.get("BOARD_FONT_OUT") or scratch_dir("quiet-board-font-"))
+work = Path(os.environ.get("BOARD_FONT_OUT") or scratch_dir("atonacht-board-font-"))
 work.mkdir(parents=True, exist_ok=True)
 serve = work / "serve"
 serve.mkdir(exist_ok=True)

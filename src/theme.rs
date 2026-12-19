@@ -578,7 +578,7 @@ impl Theme {
     pub fn bg_body() -> Hsla {
         c(craft::N00)
     }
-    /// Light fills inside the note (code blocks, quiet cards).
+    /// Light fills inside the note (code blocks, atonacht cards).
     pub fn bg_overlay() -> Hsla {
         c(craft::N100)
     }
@@ -696,8 +696,8 @@ impl Theme {
         c(craft::old::G500)
     }
 
-    // ---- Quiet shell
-    /// A light gray tint separates the sidebar from the white page while keeping wallpaper colors quiet.
+    // ---- Atonacht shell
+    /// A light gray tint separates the sidebar from the white page while keeping wallpaper colors atonacht.
     /// The document pane paints its own opaque white surface.
     pub fn window() -> Hsla {
         // 外观 › 窗口背景: an opaque window keeps a moving desktop from showing
@@ -1017,7 +1017,7 @@ pub fn callout_border_swatch(name: &str) -> Option<Hsla> {
 
 /// The sidebar is 273pt wide plus its 7pt inset; the sunken
 /// sidebar keeps that footprint.
-/// A phone-sized pane (iOS, Android, or a phone's browser at app.quiet.md): the page drops its wide
+/// A phone-sized pane (iOS, Android, or a phone's browser at app.atonacht.md): the page drops its wide
 /// margins, the sidebar is a drawer, settings go list then page. Desktop windows never count, however
 /// narrow; a browser window does, as a phone's browser is one (the web client follows the native app).
 pub fn compact(width: f32) -> bool {
@@ -1031,7 +1031,7 @@ pub const SIDEBAR_MIN_CONTENT: f32 = 540.0;
 /// Left inset of the header controls that sit beside the macOS traffic lights.
 // On PC, 12pt padding + 4pt margin + half the 28pt button aligns with the sidebar icon at 30pt.
 // The web demo is framed as a macOS window, its traffic lights drawn by the page; the web client
-// (app.quiet.md) fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
+// (app.atonacht.md) fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
 // none, so there its controls sit at the left as on Windows.
 /// Whether the window has traffic lights at its top left (macOS).
 pub fn traffic_lights() -> bool {
@@ -1109,7 +1109,7 @@ mod linux_tests {
                 .unwrap_or_else(|e| panic!("{name} ({family}): {e}"));
             (
                 format!("{:?}", ts.font_metrics(id)),
-                "Quiet 中"
+                "Atonacht 中"
                     .chars()
                     .map(|c| ts.glyph_for_char(id, c))
                     .collect::<Vec<_>>(),

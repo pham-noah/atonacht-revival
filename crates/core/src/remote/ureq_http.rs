@@ -20,7 +20,7 @@ pub struct UreqHttp {
     good: Arc<Mutex<Option<Option<String>>>>,
 }
 
-/// The largest body read back: one object or batch is at most 32 MB, the panel's web build (`quiet`'s
+/// The largest body read back: one object or batch is at most 32 MB, the panel's web build (`atonacht`'s
 /// panel/web.rs) about 35.
 const MAX_BODY: u64 = 64 * 1024 * 1024;
 
@@ -52,7 +52,7 @@ impl UreqHttp {
         }
     }
 
-    /// The way the last request that went through used: a proxy's URL, or None directly (`quiet sync check`).
+    /// The way the last request that went through used: a proxy's URL, or None directly (`atonacht sync check`).
     pub fn way(&self) -> Option<Option<String>> {
         self.good.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
@@ -220,7 +220,7 @@ impl Http for UreqHttp {
 
 impl UreqHttp {
     /// A GET told how much of the body has come as it comes (`got`: the bytes so far), for a long
-    /// download that says how far it has got (the panel's web build, `quiet`'s panel/web.rs).
+    /// download that says how far it has got (the panel's web build, `atonacht`'s panel/web.rs).
     pub fn get_counted(&self, url: &str, got: &dyn Fn(u64)) -> Result<Response> {
         self.send_maybe(
             Request {
@@ -270,7 +270,7 @@ impl UreqHttp {
             Error::Offline(m) => Error::Offline(format!("{host}: {m}")),
             e => e,
         });
-        // `QUIET_CLOUD_TRACE=1`: each request and how long it took, on stderr.
+        // `ATONACHT_CLOUD_TRACE=1`: each request and how long it took, on stderr.
         if crate::app_dirs::env_var_os("CLOUD_TRACE").is_some() {
             let what = match &r {
                 Ok(x) => x.status.to_string(),

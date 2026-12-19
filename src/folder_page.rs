@@ -1,5 +1,5 @@
 //! A folder's page: the one-row header (`topbar`, folder_header.rs), then one level of the
-//! tree as cards or a list, in the order 显示 picks. Dressed as 所有文档: a hairline list with quiet
+//! tree as cards or a list, in the order 显示 picks. Dressed as 所有文档: a hairline list with atonacht
 //! hover fills, white cards and pills, native menus.
 
 use crate::app::{RowMenu, Workspace};

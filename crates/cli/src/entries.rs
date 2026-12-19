@@ -21,7 +21,7 @@ pub(crate) struct Item {
 
 impl Session {
     /// The document or folder `spec` names. A document made in this run is
-    /// `not_yet`; a top-level folder is `top_folder` (`quiet folders` handles those).
+    /// `not_yet`; a top-level folder is `top_folder` (`atonacht folders` handles those).
     pub(crate) fn item_at(&mut self, spec: &str, rev: Option<&str>) -> R<Item> {
         let s = spec.trim();
         let folder_only = s.len() > 1 && s.ends_with('/');
@@ -75,7 +75,7 @@ impl Session {
                     "top_folder",
                     format!("{} is a top-level folder", self.top_name(&k)),
                 )
-                .hint("`quiet folders rename|remove|order` changes the top-level folders")),
+                .hint("`atonacht folders rename|remove|order` changes the top-level folders")),
                 Ok(None) => Err(fail("bad_args", "主页 itself is no document or folder")),
                 Err(f) => Err(match doc {
                     Some(Err(e)) => e,
@@ -161,7 +161,7 @@ impl Session {
         Ok(json!({ "path": path, "id": id, "kind": kind, "locked": on }))
     }
 
-    /// `quiet templates [--in FOLDER]`: the templates of a top-level folder (the one FOLDER is in,
+    /// `atonacht templates [--in FOLDER]`: the templates of a top-level folder (the one FOLDER is in,
     /// else every one's), each by its path, name and kind.
     pub(crate) fn templates(&mut self, a: &Value) -> R<Value> {
         let tops: Vec<String> = match self.locate(arg(a, "folder"))? {
@@ -212,8 +212,9 @@ impl Session {
             }
             [] => self.item_at(spec, None).map_err(|e| {
                 if e.code == "not_found" {
-                    fail("not_found", format!("no template {want:?}"))
-                        .hint("`quiet templates` lists them; `quiet template save ITEM` makes one")
+                    fail("not_found", format!("no template {want:?}")).hint(
+                        "`atonacht templates` lists them; `atonacht template save ITEM` makes one",
+                    )
                 } else {
                     e
                 }
@@ -226,7 +227,7 @@ impl Session {
         }
     }
 
-    /// `quiet new [TITLE] --template NAME [--in FOLDER]`: 从模板新建.
+    /// `atonacht new [TITLE] --template NAME [--in FOLDER]`: 从模板新建.
     pub(crate) fn template_new(&mut self, a: &Value) -> R<Value> {
         let (top, folder) = self.landing(arg(a, "folder"))?;
         let it = self.template_at(need(a, "template")?, &top)?;
@@ -235,7 +236,7 @@ impl Session {
                 "bad_args",
                 "a template is copied within its own top-level folder",
             )
-            .hint("save it as a template there first: `quiet template save ITEM`"));
+            .hint("save it as a template there first: `atonacht template save ITEM`"));
         }
         let rel = folder
             .as_deref()
@@ -256,7 +257,7 @@ impl Session {
         )
     }
 
-    /// `quiet template save ITEM`: 存为模板.
+    /// `atonacht template save ITEM`: 存为模板.
     pub(crate) fn template_save(&mut self, a: &Value) -> R<Value> {
         let it = self.item(a)?;
         self.pending
@@ -289,7 +290,7 @@ impl Session {
                         "a document or folder goes in a top-level folder, not beside them",
                     )
                     .hint(format!(
-                        "move it to the top of one: `quiet mv … {}`",
+                        "move it to the top of one: `atonacht mv … {}`",
                         self.top_name(&it.top)
                     )));
                 }
@@ -507,8 +508,9 @@ impl Session {
             Some("none" | "") => Some(None),
             Some(p) => {
                 if self.sandbox {
-                    return Err(fail("sandbox", "a script cannot bring in a picture")
-                        .hint("set the cover with `quiet props DOC --cover FILE` from the shell"));
+                    return Err(fail("sandbox", "a script cannot bring in a picture").hint(
+                        "set the cover with `atonacht props DOC --cover FILE` from the shell",
+                    ));
                 }
                 let dir = self.top_dir(&it.top);
                 let assets = fdl_core::store::Store::assets_in(&dir);
@@ -628,7 +630,7 @@ impl Session {
     }
 }
 
-/// One change to a page's 属性, as `quiet props` takes them.
+/// One change to a page's 属性, as `atonacht props` takes them.
 enum PropEdit {
     Yaml(String),
     Rename(String, String),
@@ -784,7 +786,7 @@ impl PropEdit {
     }
 }
 
-/// A page's 属性 for `quiet props`: name, type, value (a list's items, a checkbox's bool, a
+/// A page's 属性 for `atonacht props`: name, type, value (a list's items, a checkbox's bool, a
 /// number as written; what the panel doesn't edit as `yaml`, its lines as they are).
 fn properties_json(yaml: &str) -> Value {
     let mut seen = std::collections::HashSet::new();
@@ -825,7 +827,7 @@ impl Session {
         if self.sandbox {
             return Err(
                 fail("sandbox", "a script cannot write files outside the library")
-                    .hint("export from the shell: quiet export DOC --to FILE"),
+                    .hint("export from the shell: atonacht export DOC --to FILE"),
             );
         }
         let it = self.item(a)?;
@@ -851,7 +853,7 @@ impl Session {
             "doc" | "md" | "board" => self.doc_arg(&json!({ "doc": it.id }))?,
             "table" => {
                 return Err(fail("bad_args", format!("{} is a table", it.path))
-                    .hint("tables export as CSV: quiet table export TABLE --csv FILE"));
+                    .hint("tables export as CSV: atonacht table export TABLE --csv FILE"));
             }
             k => {
                 return Err(fail(

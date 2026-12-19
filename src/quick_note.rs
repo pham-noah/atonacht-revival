@@ -363,7 +363,7 @@ mod hotkey {
             });
         }
     }
-    /// Hotkey `id` (1 快速笔记, 2 打开上次的文档, 3 显示 / 隐藏 Quiet) on `combo`; an empty `combo` turns it off.
+    /// Hotkey `id` (1 快速笔记, 2 打开上次的文档, 3 显示 / 隐藏 Atonacht) on `combo`; an empty `combo` turns it off.
     pub fn install(
         cx: &mut App,
         id: u32,
@@ -441,7 +441,7 @@ pub fn install(cx: &mut App, hotkey: bool) -> bool {
     hotkey && register(cx)
 }
 
-/// Why each global hotkey (快速笔记, 打开上次的文档, 显示 / 隐藏 Quiet) isn't registered, if it failed.
+/// Why each global hotkey (快速笔记, 打开上次的文档, 显示 / 隐藏 Atonacht) isn't registered, if it failed.
 static HOTKEY_ERROR: std::sync::Mutex<[Option<String>; 3]> =
     std::sync::Mutex::new([None, None, None]);
 pub fn hotkey_error(id: u32) -> Option<String> {
@@ -674,12 +674,12 @@ pub fn set_hotkey(combo: &str, cx: &mut App) -> anyhow::Result<()> {
 pub fn set_last_hotkey(combo: &str, cx: &mut App) -> anyhow::Result<()> {
     set(2, combo, cx)
 }
-/// 显示 / 隐藏 Quiet (#408); empty: off.
+/// 显示 / 隐藏 Atonacht (#408); empty: off.
 pub fn set_toggle_hotkey(combo: &str, cx: &mut App) -> anyhow::Result<()> {
     set(3, combo, cx)
 }
 
-/// 显示 / 隐藏 Quiet: in front, the app hides (macOS's ⌘H); hidden or behind another app, it comes
+/// 显示 / 隐藏 Atonacht: in front, the app hides (macOS's ⌘H); hidden or behind another app, it comes
 /// forward, with a main window if every window was closed.
 #[cfg(target_os = "macos")]
 fn toggle_app(cx: &mut App) {

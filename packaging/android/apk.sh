@@ -6,8 +6,8 @@
 # dist/android-<version>/atonacht-<version>-android-arm64.apk and its .sha256
 # (scripts/publish-downloads.sh takes it as it is).
 #
-# The key is never in the repository: the keystore (PKCS12, alias "quiet") is in the login keychain
-# as `quiet-android-keystore` (base64) and its password as `quiet-android-keystore-password`; it
+# The key is never in the repository: the keystore (PKCS12, alias "atonacht") is in the login keychain
+# as `atonacht-android-keystore` (base64) and its password as `atonacht-android-keystore-password`; it
 # is written to a temporary file for the build and removed after. Lose it and installed copies can't
 # be updated (Android only takes an update signed with the same key), so a copy is kept offline.
 set -e
@@ -18,9 +18,9 @@ version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 [[ -n $SKIP_RUST ]] || ABIS="$abis" PROFILE=dist packaging/android/build-rust.sh
 
 tmp=$(mktemp -d); trap 'rm -rf $tmp' EXIT
-security find-generic-password -s quiet-android-keystore -w | base64 -d > $tmp/quiet.p12
-export QUIET_ANDROID_KEYSTORE=$tmp/quiet.p12 QUIET_ANDROID_KEY_ALIAS=quiet
-export QUIET_ANDROID_KEYSTORE_PASSWORD="$(security find-generic-password -s quiet-android-keystore-password -w)"
+security find-generic-password -s atonacht-android-keystore -w | base64 -d > $tmp/atonacht.p12
+export ATONACHT_ANDROID_KEYSTORE=$tmp/atonacht.p12 ATONACHT_ANDROID_KEY_ALIAS=atonacht
+export ATONACHT_ANDROID_KEYSTORE_PASSWORD="$(security find-generic-password -s atonacht-android-keystore-password -w)"
 (cd packaging/android && ./gradlew -q --no-daemon assembleRelease)
 
 bt=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)

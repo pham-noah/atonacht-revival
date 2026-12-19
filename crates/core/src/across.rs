@@ -1,6 +1,6 @@
 //! A page or folder moved into another top-level folder: in the Finder, a
 //! file put somewhere else. Each top-level folder is a library of its own
-//! (its `.quiet/`, its index), so the move is one library handing entries to
+//! (its `.atonacht/`, its index), so the move is one library handing entries to
 //! another: the files go over (renamed on the same disk, else copied and the
 //! originals removed), the entries keep their ids and everything the index
 //! says about them (pins, order, 页宽 …), and the source writes them
@@ -23,11 +23,11 @@
 //!
 //! The order keeps both libraries whole at every step (a crash leaves the
 //! page in one of them, at worst in both, never half of it): a copy is made
-//! under the target's `.quiet/moving/` first, out of every listing; the
+//! under the target's `.atonacht/moving/` first, out of every listing; the
 //! target's index names the entries before their files arrive (an entry
 //! without its file is dropped by the next `list`); the files arrive by one
 //! rename; only then does the source let go of them. Whatever is left in
-//! `.quiet/moving/` afterwards is a copy the move no longer needs, and the
+//! `.atonacht/moving/` afterwards is a copy the move no longer needs, and the
 //! next move clears it.
 
 use super::*;
@@ -119,7 +119,7 @@ impl Store {
         self.internal().join("moving")
     }
 
-    /// What an earlier move left in `.quiet/moving/` (see the top of this file): never needed again.
+    /// What an earlier move left in `.atonacht/moving/` (see the top of this file): never needed again.
     fn clear_moving(&self) {
         let Ok(list) = crate::vfs::read_dir(self.moving_dir()) else {
             return;
@@ -429,7 +429,7 @@ impl Store {
             }
         };
 
-        // A copy first when the target is on another disk: in its `.quiet/moving/`, listed nowhere.
+        // A copy first when the target is on another disk: in its `.atonacht/moving/`, listed nowhere.
         let (from, dest) = (self.abs(&m.rel), to.abs(&rel));
         let token = uuid::Uuid::new_v4().to_string();
         let staged = to.moving_dir().join(&token).join(base_name(&rel));
@@ -689,7 +689,7 @@ impl Store {
     }
 }
 
-/// `id`'s 版本历史 (`.quiet/history/<id>/`) into another library's, beside what is there;
+/// `id`'s 版本历史 (`.atonacht/history/<id>/`) into another library's, beside what is there;
 /// whether all of it is there now (none to move counts).
 fn copy_history(from: &Path, to: &Path, id: &str) -> bool {
     let (a, b) = (from.join("history").join(id), to.join("history").join(id));
@@ -728,7 +728,7 @@ mod tests {
         s.list().into_iter().find(|e| e.id == id)
     }
     fn moving_left(l: &Lib) -> usize {
-        crate::vfs::read_dir(l.0.join(".quiet/moving"))
+        crate::vfs::read_dir(l.0.join(".atonacht/moving"))
             .map(|d| d.count())
             .unwrap_or(0)
     }
@@ -994,7 +994,7 @@ mod tests {
     }
 
     /// The process dies midway: opened again, the page is in one library or the other,
-    /// whole, and what the move left in `.quiet/moving/` goes with the next one.
+    /// whole, and what the move left in `.atonacht/moving/` goes with the next one.
     #[test]
     fn a_move_cut_short_leaves_both_libraries_whole() {
         for (step, other) in [(1, false), (1, true), (2, false), (2, true)] {

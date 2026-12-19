@@ -82,7 +82,11 @@ pub(super) fn step(
             // Caught half written: nothing changes, nothing is cleared, it is read again until whole.
             let whole = with_shape(ws, "agent-2");
             std::fs::write(file(ws), &whole[..whole.len() / 2]).unwrap();
-            std::fs::write(std::env::temp_dir().join("quiet-board-reload-whole"), whole).unwrap();
+            std::fs::write(
+                std::env::temp_dir().join("atonacht-board-reload-whole"),
+                whole,
+            )
+            .unwrap();
         }
         "half" => {
             assert_eq!(
@@ -90,7 +94,7 @@ pub(super) fn step(
                 ["agent-1"],
                 "a half-written file leaves the board as it was"
             );
-            let whole = std::env::temp_dir().join("quiet-board-reload-whole");
+            let whole = std::env::temp_dir().join("atonacht-board-reload-whole");
             std::fs::write(file(ws), std::fs::read(&whole).unwrap()).unwrap();
             let _ = std::fs::remove_file(whole);
         }
@@ -101,7 +105,7 @@ pub(super) fn step(
             let theirs = with_shape(ws, "agent-3");
             std::fs::write(file(ws), &theirs).unwrap();
             std::fs::write(
-                std::env::temp_dir().join("quiet-board-reload-theirs"),
+                std::env::temp_dir().join("atonacht-board-reload-theirs"),
                 theirs,
             )
             .unwrap();
@@ -116,7 +120,7 @@ pub(super) fn step(
             });
         }
         "conflict" => {
-            let theirs = std::env::temp_dir().join("quiet-board-reload-theirs");
+            let theirs = std::env::temp_dir().join("atonacht-board-reload-theirs");
             assert_eq!(
                 std::fs::read_to_string(file(ws)).unwrap(),
                 std::fs::read_to_string(&theirs).unwrap(),

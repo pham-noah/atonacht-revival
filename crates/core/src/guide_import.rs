@@ -216,7 +216,7 @@ impl Store {
 fn bundle_order(files: &[(&str, std::borrow::Cow<'_, [u8]>)]) -> HashMap<String, String> {
     let mut out = HashMap::new();
     for (_, b) in files.iter().filter(|(n, _)| {
-        (n.starts_with(".atonacht/meta/") || n.starts_with(".quiet/meta/"))
+        (n.starts_with(".atonacht/meta/") || n.starts_with(".atonacht/meta/"))
             && !n.ends_with("/device.json")
     }) {
         let Ok(shard) = serde_json::from_slice::<serde_json::Value>(b) else {

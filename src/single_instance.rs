@@ -1,4 +1,4 @@
-//! Files opened while Quiet runs go to the copy already running (#436). Windows'
+//! Files opened while Atonacht runs go to the copy already running (#436). Windows'
 //! Open With and Linux's desktop entry start a new process for each file; macOS
 //! sends them to the running app itself (`on_open_urls`), so this is Windows and Linux only.
 //! Every copy listens (a named pipe, or a socket in `$XDG_RUNTIME_DIR`), one per user,
@@ -262,8 +262,8 @@ mod tests {
         let k = super::key("u", "/opt/Atonacht.AppImage", "");
         assert_eq!(k, super::key("u", "/opt/Atonacht.AppImage", ""));
         assert!(k.starts_with("atonacht-") && k.len() == 25 && k.is_ascii());
-        assert_ne!(k, super::key("v", "/opt/Quiet.AppImage", ""));
+        assert_ne!(k, super::key("v", "/opt/Atonacht.AppImage", ""));
         assert_ne!(k, super::key("u", "/opt/Other.AppImage", ""));
-        assert_ne!(k, super::key("u", "/opt/Quiet.AppImage", "/tmp/lib"));
+        assert_ne!(k, super::key("u", "/opt/Atonacht.AppImage", "/tmp/lib"));
     }
 }

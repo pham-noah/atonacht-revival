@@ -2,7 +2,7 @@
 # make-dmg.sh <Atonacht.app> <out.dmg>: the disk image people install from (release.sh calls it; it
 # signs and notarizes the result). One window, laid out once by Finder and kept in the image's
 # .DS_Store: the website's pixel-art meadow with a title and an arrow (packaging/macos/
-# render-dmg-background.py makes the .tiff beside it), Quiet on the left, the Applications link on
+# render-dmg-background.py makes the .tiff beside it), Atonacht on the left, the Applications link on
 # the right, 196 pt icons with 16 pt names, no toolbar, sidebar or status bar. LZMA-compressed (ULMO, macOS 10.15+). Finder lays out the window
 # through Apple Events: the first run asks to let the terminal control Finder. DMG_PLAIN=1 skips the
 # layout (an undecorated window), and so does a failed layout on an ad-hoc (CI) package.
@@ -21,7 +21,7 @@ cp packaging/macos/dmg-background.tiff "$stage/.background/background.tiff"
 layout() {
   # Laid out under a name of its own: Finder finds disks by name, and another "Atonacht" may be
   # mounted (an earlier download). Renamed afterwards; the window keeps its background.
-  local rw="$work/rw.dmg" name="Quiet layout $$" mount dev
+  local rw="$work/rw.dmg" name="Atonacht layout $$" mount dev
   hdiutil create -quiet -volname "$name" -srcfolder "$stage" -fs HFS+ -format UDRW "$rw"
   mount=$(hdiutil attach -readwrite -noverify -noautoopen "$rw" 2>/dev/null | sed -n 's|^/dev/.*\(/Volumes/.*\)$|\1|p')
   [ -d "$mount" ] || return 1

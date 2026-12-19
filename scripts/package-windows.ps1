@@ -71,7 +71,7 @@ try {
     $zipStage = Join-Path $stage 'portable'
     New-Item -ItemType Directory -Force $zipStage | Out-Null
     Copy-Item "$stage/atonacht.exe", "$stage/atonacht-cli.exe", "$stage/vcruntime140.dll", LICENSE, THIRD_PARTY.md $zipStage -Force
-    $marker = "Quiet keeps its settings, folder list, logs and caches in the data folder beside this file,`r`nnot in AppData. Delete this file to use AppData instead.`r`n"
+    $marker = "Atonacht keeps its settings, folder list, logs and caches in the data folder beside this file,`r`nnot in AppData. Delete this file to use AppData instead.`r`n"
     [System.IO.File]::WriteAllText((Join-Path $zipStage 'portable.txt'), $marker, [System.Text.Encoding]::ASCII)
     $zip = Join-Path $output $zipName
     Remove-Item $zip -Force -ErrorAction SilentlyContinue

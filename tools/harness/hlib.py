@@ -14,18 +14,18 @@ from pathlib import Path
 
 def scratch_dir(prefix):
     """A temporary folder of the script's own, removed when the script ends, passed or failed (the
-    harness runs all day on a shared machine). QUIET_KEEP_TEST_DIRS=1 keeps it and prints where, to
+    harness runs all day on a shared machine). ATONACHT_KEEP_TEST_DIRS=1 keeps it and prints where, to
     look at its screenshots and logs."""
     d = Path(tempfile.mkdtemp(prefix=prefix))
     def done():
-        if os.environ.get("QUIET_KEEP_TEST_DIRS") == "1": print(f"kept {d}", file=sys.stderr)
+        if os.environ.get("ATONACHT_KEEP_TEST_DIRS") == "1": print(f"kept {d}", file=sys.stderr)
         else: shutil.rmtree(d, ignore_errors=True)
     atexit.register(done)
     return d
 
 
 def docs(lib, ext="xml"):
-    """Documents of library `lib` (FORMAT 4), skipping `.quiet`, `.assets` and other hidden entries."""
+    """Documents of library `lib` (FORMAT 4), skipping `.atonacht`, `.assets` and other hidden entries."""
     lib = Path(lib)
     return sorted(p for p in lib.rglob(f"*.{ext}") if not any(part.startswith(".") for part in p.relative_to(lib).parts))
 

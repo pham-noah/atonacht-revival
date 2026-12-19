@@ -4,13 +4,13 @@
 //! (`revert`), itself a commit. Pure Rust (gix, no `git` on the system, no
 //! network), so the phones build it too.
 //!
-//! Our commits go on `refs/quiet/history/<library id>` only: never the user's
+//! Our commits go on `refs/atonacht/history/<library id>` only: never the user's
 //! branches, HEAD, index or working tree, so a folder that is the user's own
 //! repository keeps its state; the user's own commits are read beside ours as
 //! history (`log`). A folder in iCloud, Dropbox, OneDrive, Google Drive or
-//! synced by Quiet's cloud gets no `.git` inside it: its repository lives in the
+//! synced by Atonacht's cloud gets no `.git` inside it: its repository lives in the
 //! app's local data (`external_dir`), history on this computer only. What goes
-//! in: the folder's files except `.git`, `.quiet/`, what the scan never goes into
+//! in: the folder's files except `.git`, `.atonacht/`, what the scan never goes into
 //! (`shown::skips_dir`), what `.gitignore` leaves out, and files over `MAX_FILE`.
 
 use crate::vfs::PathExt as _;
@@ -22,7 +22,7 @@ use std::path::{Path, PathBuf};
 /// Files larger than this (pictures, PDFs, videos) stay out of the history.
 pub const MAX_FILE: u64 = 20 << 20;
 /// The address our commits are written under (no mail is ever sent).
-const EMAIL: &str = "history@quiet.local";
+const EMAIL: &str = "history@atonacht.local";
 
 /// Where a folder's repository is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -39,7 +39,7 @@ pub enum Place {
     Outside(PathBuf),
 }
 
-/// Whether a cloud service (or Quiet's own sync, `synced`) keeps this folder:
+/// Whether a cloud service (or Atonacht's own sync, `synced`) keeps this folder:
 /// then a `.git` inside it would be uploaded, conflicted and mangled.
 pub fn cloud_kept(folder: &Path, synced: bool) -> bool {
     if synced {
@@ -91,7 +91,7 @@ pub fn find(folder: &Path, library_id: &str) -> Option<Place> {
         let dot = d.join(".git");
         if dot.exists() {
             let ours =
-                dot.join("atonacht-made").fs_is_file() || dot.join("quiet-made").fs_is_file();
+                dot.join("atonacht-made").fs_is_file() || dot.join("atonacht-made").fs_is_file();
             if ours && d == folder {
                 return Some(Place::Inside(dot));
             }
@@ -268,7 +268,7 @@ impl Kind {
             .lines()
             .find_map(|l| {
                 l.strip_prefix("Atonacht: ")
-                    .or_else(|| l.strip_prefix("Quiet: "))
+                    .or_else(|| l.strip_prefix("Atonacht: "))
             })
             .map(str::trim)
         {
@@ -277,7 +277,7 @@ impl Kind {
             Some("outside") => Kind::Outside,
             // before the line was written (the first builds of 改动记录)
             _ if message.starts_with("开始记录") => Kind::Start,
-            _ if message.starts_with("Atonacht 之外") || message.starts_with("Quiet 之外") => {
+            _ if message.starts_with("Atonacht 之外") || message.starts_with("Atonacht 之外") => {
                 Kind::Outside
             }
             _ if message.starts_with("改了 ") || message.starts_with("编辑 ") => Kind::Edit,
@@ -347,7 +347,7 @@ pub struct Commit {
     pub message: String,
     /// Seconds since the epoch.
     pub time: i64,
-    /// One of ours (`refs/quiet/history/…`), or the user's own.
+    /// One of ours (`refs/atonacht/history/…`), or the user's own.
     pub ours: bool,
     /// Our commit that this one reverts (`Revert: <id>` in its message).
     pub reverts: Option<String>,
@@ -454,10 +454,10 @@ impl History {
 
     /// The folder's files as a tree: (path relative to the folder → blob), written to the object store.
     /// A file whose size and modification time match the last look keeps its blob
-    /// without being read (`quiet-stat.json` beside the repository, one per folder).
+    /// without being read (`atonacht-stat.json` beside the repository, one per folder).
     fn worktree(&self) -> Result<BTreeMap<String, gix::ObjectId>> {
         let stat_path = self.repo.path().join(format!(
-            "quiet-stat-{}.json",
+            "atonacht-stat-{}.json",
             self.reference.rsplit('/').next().unwrap_or("x")
         ));
         let old: Stats = crate::vfs::read(&stat_path)
@@ -617,7 +617,7 @@ impl History {
         out
     }
 
-    /// Whether file `rel` belongs in the history: not in `.git`, `.quiet/` or a
+    /// Whether file `rel` belongs in the history: not in `.git`, `.atonacht/` or a
     /// skipped folder, not ignored, not over `MAX_FILE`.
     fn belongs(&self, rel: &str, len: u64) -> bool {
         if len > MAX_FILE {
@@ -1001,7 +1001,7 @@ impl History {
 #[derive(Default, PartialEq, serde::Serialize, serde::Deserialize)]
 struct Stats(BTreeMap<String, (u64, u64, String)>);
 
-/// A folder's library id (`.quiet/format.json`), what its history's reference and choices go by.
+/// A folder's library id (`.atonacht/format.json`), what its history's reference and choices go by.
 pub fn library_id(folder: &Path) -> Option<String> {
     #[derive(serde::Deserialize)]
     struct Marker {
@@ -1070,7 +1070,7 @@ impl History {
 }
 
 fn reference(library_id: &str) -> String {
-    format!("refs/quiet/history/{library_id}")
+    format!("refs/atonacht/history/{library_id}")
 }
 
 /// Write the nested trees for `files` (path → blob) and return the top one.
@@ -1160,7 +1160,7 @@ mod tests {
     }
 
     fn folder(tag: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("quiet-git-{tag}-{}", uuid::Uuid::new_v4()));
+        let d = std::env::temp_dir().join(format!("atonacht-git-{tag}-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&d).unwrap();
         d
     }
@@ -1169,8 +1169,8 @@ mod tests {
     fn commits_record_who_and_a_revert_undoes_one_round() {
         let f = folder("revert");
         std::fs::write(f.join("周报.md"), "# 周报\n\n第一段\n").unwrap();
-        std::fs::create_dir_all(f.join(".quiet")).unwrap();
-        std::fs::write(f.join(".quiet/meta.json"), "{}").unwrap();
+        std::fs::create_dir_all(f.join(".atonacht")).unwrap();
+        std::fs::write(f.join(".atonacht/meta.json"), "{}").unwrap();
         let h = History::init(&f, "lib1", false).unwrap();
         assert!(matches!(h.place(), Place::Inside(_)));
         assert!(h.commit("你", "我的编辑").unwrap().is_some());
@@ -1194,8 +1194,8 @@ mod tests {
             [("周报.md", Change::Modified), ("新建.md", Change::Added)]
         );
         assert!(
-            changes.iter().all(|c| !c.path.starts_with(".quiet")),
-            ".quiet stays out"
+            changes.iter().all(|c| !c.path.starts_with(".atonacht")),
+            ".atonacht stays out"
         );
         let r = h.revert(&agent, "你", &[]).unwrap();
         assert_eq!(r.restored.len(), 2);
@@ -1224,7 +1224,7 @@ mod tests {
             "HEAD untouched"
         );
         assert!(!f.join(".git/index").exists(), "index untouched");
-        assert!(repo.find_reference("refs/quiet/history/lib2").is_ok());
+        assert!(repo.find_reference("refs/atonacht/history/lib2").is_ok());
         std::fs::remove_dir_all(&f).unwrap();
     }
 

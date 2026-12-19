@@ -105,7 +105,7 @@ pub(crate) fn set_pop(p: Option<Pop>, cx: &mut Context<BoardView>) {
 
 /// The chrome as its own view, so GPUI keeps its layout and paint from the
 /// last frame (`AnyView::cached`) while only the drawing changes: on a
-/// pointer move that hovers or drags the selection (`BoardView::chrome_quiet`)
+/// pointer move that hovers or drags the selection (`BoardView::chrome_atonacht`)
 /// with the app state and the selected elements as they were (moves aside:
 /// `BoardView::scope_unchanged`), it isn't told to redraw; every other
 /// change to the board redraws it.
@@ -122,14 +122,14 @@ impl ChromeView {
     pub(crate) fn new(board: &Entity<BoardView>, cx: &mut Context<Self>) -> Self {
         let watch = cx.observe(board, |me, board, cx| {
             let b = board.read(cx);
-            let quiet = b.chrome_quiet.replace(false);
+            let atonacht = b.chrome_atonacht.replace(false);
             // (the stats panel shows where things are: any change redraws it)
             let same = me.seen.as_ref().is_some_and(|(s, a)| {
                 *a == b.app
                     && b.scope_unchanged(s)
                     && !(b.app.stats.open && s.content != b.scene.content_nonce())
             });
-            if quiet && same {
+            if atonacht && same {
                 return;
             }
             if !same {

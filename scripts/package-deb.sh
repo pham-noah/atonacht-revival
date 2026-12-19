@@ -50,7 +50,7 @@ deb="$out/atonacht_${version}_amd64.deb"
 dpkg-deb --root-owner-group --build -Zxz "$root" "$deb" >/dev/null
 # Install it as a user would and run what it put on the PATH.
 sudo apt-get install -y "$deb" >/dev/null
-QUIET_NO_TELEMETRY=1 atonacht-cli version | grep -q '^atonacht-cli '
+ATONACHT_NO_TELEMETRY=1 atonacht-cli version | grep -q '^atonacht-cli '
 test -x /usr/bin/atonacht
 sudo apt-get remove -y atonacht >/dev/null
 (cd "$out" && sha256sum "$(basename "$deb")" > "$(basename "$deb").sha256")

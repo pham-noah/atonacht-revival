@@ -65,7 +65,6 @@ fn skipped_dir(name: &str) -> bool {
     matches!(
         name,
         ".atonacht"
-            | ".quiet"
             | ".assets"
             | ".git"
             | ".hg"

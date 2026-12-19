@@ -43,7 +43,7 @@ pub fn window(a: &mut Args, out: &mut String) -> R<()> {
                 .ok_or_else(|| fail(
                     "bad_args",
                     format!(
-                        "--screen {n}: a number from 1 (quiet window status shows each window's)"
+                        "--screen {n}: a number from 1 (atonacht window status shows each window's)"
                     )
                 ))?
         );
@@ -186,7 +186,7 @@ fn line(w: &Value) -> String {
     s + "\n"
 }
 
-/// The running Atonacht to ask: one started from beside this `quiet` first (the installed app's own
+/// The running Atonacht to ask: one started from beside this `atonacht` first (the installed app's own
 /// CLI drives the installed app), else the newest.
 fn running() -> Option<Instance> {
     let all = control::instances();
@@ -203,7 +203,7 @@ fn canonical(p: &std::path::Path) -> PathBuf {
 }
 
 /// The app this `atonacht` came with: `atonacht` beside it (in Atonacht.app, the install folder, the
-/// .tar.gz), this program itself when it is the app run as `quiet` (Windows' `--cli`, a link on
+/// .tar.gz), this program itself when it is the app run as `atonacht` (Windows' `--cli`, a link on
 /// macOS), or the AppImage.
 fn own_app() -> Option<PathBuf> {
     if let Some(a) = std::env::var_os("APPIMAGE") {

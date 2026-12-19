@@ -1,4 +1,4 @@
-//! Who is writing: the app, the `quiet` CLI on its own or inside an agent
+//! Who is writing: the app, the `atonacht` CLI on its own or inside an agent
 //! (Claude Code, Codex …), an MCP client, a script, a sync, or a program we
 //! cannot name. Each process says once who it is (`set_actor`). Nothing here is
 //! threaded through `Store`'s methods: the library asks `actor()` when it
@@ -26,7 +26,7 @@ pub enum ActorKind {
 }
 
 impl ActorKind {
-    /// Not a person in Quiet.
+    /// Not a person in Atonacht.
     pub fn is_agent(self) -> bool {
         matches!(
             self,
@@ -76,7 +76,7 @@ impl Actor {
     }
 
     /// The command line tool, named after the agent it runs in when the environment
-    /// says (`QUIET_ACTOR` first: an agent or script that names itself).
+    /// says (`ATONACHT_ACTOR` first: an agent or script that names itself).
     pub fn cli(kind: ActorKind) -> Actor {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
         let name = crate::app_dirs::env_var("ACTOR")

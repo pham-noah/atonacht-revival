@@ -4,7 +4,7 @@ use crate::object::{encode_tree, object_sha};
 struct Dir(crate::vfs::TestDir);
 impl Dir {
     fn new(name: &str) -> Dir {
-        let d = crate::vfs::TestDir::new(&format!("quiet-objects-{name}"));
+        let d = crate::vfs::TestDir::new(&format!("atonacht-objects-{name}"));
         std::fs::create_dir_all(d.join(".atonacht")).unwrap();
         Dir(d)
     }
@@ -118,7 +118,10 @@ fn saves_of_a_stretch_are_one_commit_and_the_next_stretch_another() {
     d.write("a.md", "four");
     o.note(["a.md"]).unwrap();
     let agent = o
-        .commit_pending(&|_| "Quiet-By: Codex\tr1\ta.md\n".into(), 1000 + 11 * MIN)
+        .commit_pending(
+            &|_| "Atonacht-By: Codex\tr1\ta.md\n".into(),
+            1000 + 11 * MIN,
+        )
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -129,7 +132,10 @@ fn saves_of_a_stretch_are_one_commit_and_the_next_stretch_another() {
     d.write("a.md", "five");
     o.note(["a.md"]).unwrap();
     let sealed = o
-        .commit_pending(&|_| "Quiet-By: Codex\tr1\ta.md\n".into(), 1000 + 12 * MIN)
+        .commit_pending(
+            &|_| "Atonacht-By: Codex\tr1\ta.md\n".into(),
+            1000 + 12 * MIN,
+        )
         .unwrap()
         .unwrap();
     assert_eq!(
@@ -150,7 +156,7 @@ fn an_agents_round_is_one_commit_whatever_files_it_writes() {
     let d = Dir::new("agent");
     let o = d.store("a");
     o.baseline(&[], 0).unwrap();
-    let by = |ps: &[String]| format!("Quiet-By: Codex\tr1\t{}\n", ps.join("\t"));
+    let by = |ps: &[String]| format!("Atonacht-By: Codex\tr1\t{}\n", ps.join("\t"));
     d.write("a.md", "a");
     o.note(["a.md"]).unwrap();
     let c1 = o.commit_pending(&by, MIN).unwrap().unwrap();
@@ -160,7 +166,7 @@ fn an_agents_round_is_one_commit_whatever_files_it_writes() {
     let c = o.commit(&c2).unwrap();
     assert_eq!(c.parent, o.commit(&c1).unwrap().parent);
     // The trailer names every file of the round, the first commit's and this one's.
-    assert_eq!(c.message, "Quiet-By: Codex\tr1\ta.md\tb.md\n");
+    assert_eq!(c.message, "Atonacht-By: Codex\tr1\ta.md\tb.md\n");
 }
 
 #[test]
@@ -296,7 +302,7 @@ fn the_history_reads_as_a_past() {
     d.write("a.md", "v2");
     o.note(["a.md"]).unwrap();
     let c3 = o
-        .commit_pending(&|_| "Quiet-By: Claude Code\tr\ta.md\n".into(), 20 * MIN)
+        .commit_pending(&|_| "Atonacht-By: Claude Code\tr\ta.md\n".into(), 20 * MIN)
         .unwrap()
         .unwrap();
     std::fs::remove_file(d.0.join("a.md")).unwrap();
@@ -327,7 +333,7 @@ fn the_history_reads_as_a_past() {
     assert_eq!(o.blobs(&[v2.clone(), "f".repeat(40)]).unwrap().len(), 1);
 }
 
-/// How long a big folder's baseline takes: `QUIET_OBJECTS_BENCH=<folder>` (only read: the store goes to a temporary directory).
+/// How long a big folder's baseline takes: `ATONACHT_OBJECTS_BENCH=<folder>` (only read: the store goes to a temporary directory).
 #[test]
 #[ignore]
 fn baseline_of_a_big_folder() {

@@ -34,15 +34,15 @@ import sys
 from hlib import scratch_dir
 
 here = Path(__file__).resolve().parent
-work = scratch_dir("quiet-optimistic-rename-")
+work = scratch_dir("atonacht-optimistic-rename-")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 DELAY = "1500"
 
 
 def library(root):
     """A folder of pages that link to each other and to a picture, a page outside linking in, and a folder that cannot be renamed."""
-    (root / ".quiet").mkdir(parents=True)
-    (root / ".quiet" / "preferences.json").write_text(PREFS)
+    (root / ".atonacht").mkdir(parents=True)
+    (root / ".atonacht" / "preferences.json").write_text(PREFS)
     (root / "Project" / "img").mkdir(parents=True)
     (root / "Project" / "img" / "p.png").write_bytes(bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de0000000c4944415408d763f8cfc000000301010018dd8db00000000049454e44ae426082"))
     (root / "Project" / "Alpha.xml").write_text('<title>Alpha</title>\n<p>first</p>\n<p>See <cite type="doc" href="Beta.xml" file-type="docx">Beta</cite></p>\n')
@@ -152,8 +152,8 @@ def fails():
 
 def moving(root):
     """A folder to move, one to move it into, and a page outside mentioning a page of the first."""
-    (root / ".quiet").mkdir(parents=True)
-    (root / ".quiet" / "preferences.json").write_text(PREFS)
+    (root / ".atonacht").mkdir(parents=True)
+    (root / ".atonacht" / "preferences.json").write_text(PREFS)
     for d in ("Project", "Target"): (root / d).mkdir()
     (root / "Project" / "Alpha.xml").write_text('<title>Alpha</title>\n<p>a</p>\n<p>See <cite type="doc" href="../Outside.xml" file-type="docx">Outside</cite></p>\n')
     (root / "Target" / "Keep.xml").write_text("<title>Keep</title>\n<p>k</p>\n")
@@ -194,8 +194,8 @@ def move_fails():
 def top_taken():
     src = work / "src-top"
     for name in ("One", "Two"):
-        (src / name / ".quiet").mkdir(parents=True)
-        (src / name / ".quiet" / "preferences.json").write_text(PREFS)
+        (src / name / ".atonacht").mkdir(parents=True)
+        (src / name / ".atonacht" / "preferences.json").write_text(PREFS)
         (src / name / f"In {name}.xml").write_text(f"<title>In {name}</title>\n<p>x</p>\n")
     lib = work / "top_taken" / "lib"
     folders = work / "folders.json"
@@ -209,8 +209,8 @@ def top_taken():
 def top_open():
     src = work / "src-top-open"
     for name in ("One", "Two"):
-        (src / name / ".quiet").mkdir(parents=True)
-        (src / name / ".quiet" / "preferences.json").write_text(PREFS)
+        (src / name / ".atonacht").mkdir(parents=True)
+        (src / name / ".atonacht" / "preferences.json").write_text(PREFS)
         (src / name / f"In {name}.xml").write_text(f"<title>In {name}</title>\n<p>x</p>\n")
     lib = work / "top_open" / "lib"
     folders = work / "folders-open.json"

@@ -47,7 +47,7 @@ pub enum Error {
     /// The account's space or a size limit is used up (cloud sync): the
     /// message says which, for the interface to put in plain words.
     Quota(String),
-    /// The service no longer speaks this app's protocol: update Quiet.
+    /// The service no longer speaks this app's protocol: update Atonacht.
     Upgrade,
     /// The folder on this device could not be read or written.
     Local(String),

@@ -128,7 +128,7 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
                 && p.get("name").map(String::as_str) == Some(r"{userprograms}\Atonacht.lnk")
                 && p.get("tasks").map(String::as_str) == Some("not startmenu")
                 && p.get("check").map(String::as_str) == Some("not IsStage")),
-        "unchecking startmenu on upgrade must remove existing Quiet.lnk"
+        "unchecking startmenu on upgrade must remove existing Atonacht.lnk"
     );
 
     // Explorer folder context menu writes are gated on `contextmenu`, and unticking removes the old key.
@@ -143,8 +143,8 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
         .iter()
         .filter(|p| {
             p.get("subkey").is_some_and(|s| {
-                s == r"Software\Classes\Directory\shell\QuietMd"
-                    || s.starts_with(r"Software\Classes\Directory\shell\QuietMd\")
+                s == r"Software\Classes\Directory\shell\AtonachtMd"
+                    || s.starts_with(r"Software\Classes\Directory\shell\AtonachtMd\")
             })
         })
         .collect();
@@ -160,7 +160,7 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
     assert_eq!(
         writes.len(),
         3,
-        "expected 3 registry write entries for Directory\\shell\\QuietMd"
+        "expected 3 registry write entries for Directory\\shell\\AtonachtMd"
     );
     for w in writes {
         assert_eq!(w.get("tasks").map(String::as_str), Some("contextmenu"));
@@ -175,13 +175,14 @@ fn windows_installer_tasks_control_start_menu_and_context_menu() {
                 .unwrap_or("")
                 .split_whitespace()
                 .collect();
-            p.get("subkey").map(String::as_str) == Some(r"Software\Classes\Directory\shell\QuietMd")
+            p.get("subkey").map(String::as_str)
+                == Some(r"Software\Classes\Directory\shell\AtonachtMd")
                 && p.get("valuetype").map(String::as_str) == Some("none")
                 && flags.contains(&"deletekey")
                 && flags.contains(&"dontcreatekey")
                 && p.get("tasks").map(String::as_str) == Some("not contextmenu")
                 && p.get("check").map(String::as_str) == Some("not IsStage")
         }),
-        "unchecking contextmenu on upgrade must delete Software\\Classes\\Directory\\shell\\QuietMd"
+        "unchecking contextmenu on upgrade must delete Software\\Classes\\Directory\\shell\\AtonachtMd"
     );
 }

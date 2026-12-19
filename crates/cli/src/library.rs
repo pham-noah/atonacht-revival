@@ -691,7 +691,7 @@ fn app_language_is_chinese() -> bool {
     app_language() == "zh"
 }
 
-/// Quiet's interface language's code (`settings::Lang::code`), from its preferences as the app
+/// Atonacht's interface language's code (`settings::Lang::code`), from its preferences as the app
 /// reads them; "en" when it has none.
 pub(crate) fn app_language() -> String {
     let prefs = [
@@ -877,7 +877,7 @@ pub(crate) fn picture_copy(
     ))
 }
 
-/// A setting of 设置 › 编辑 as `quiet settings` shows and sets it: its name here, its field in
+/// A setting of 设置 › 编辑 as `atonacht settings` shows and sets it: its name here, its field in
 /// the app's preferences.json (`src/settings.rs` `Preferences`), the words it takes with the JSON
 /// each writes, and the app's default.
 pub(crate) struct EditPref {
@@ -968,7 +968,7 @@ pub(crate) const EDITING: &[EditPref] = &[
     switch("grammar_check", "grammar_check", "false"),
 ];
 
-/// 设置 › 网络与隐私's switches that are the app's alone (匿名使用统计 is `quiet telemetry`'s):
+/// 设置 › 网络与隐私's switches that are the app's alone (匿名使用统计 is `atonacht telemetry`'s):
 /// 发送崩溃报告 (`src/crash.rs`).
 pub(crate) const PRIVACY: &[EditPref] = &[switch("crash_reports", "crash_reports", "true")];
 

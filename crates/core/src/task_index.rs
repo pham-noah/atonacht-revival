@@ -24,7 +24,7 @@ const SKIP: [&str; 7] = [
     ".assets",
     ".git",
 ];
-/// The extensions quiet reads as Markdown.
+/// The extensions atonacht reads as Markdown.
 const MARKDOWN: [&str; 3] = ["md", "markdown", "mdown"];
 
 /// A file's stamp: last change in whole seconds, and its length. A write that

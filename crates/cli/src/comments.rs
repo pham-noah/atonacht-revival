@@ -12,7 +12,7 @@ use crate::blocks;
 use crate::fail::{R, fail};
 use crate::session::{Session, arg, flag, need};
 
-/// Who writes: `author`, else `QUIET_AUTHOR`, else the system user's name.
+/// Who writes: `author`, else `ATONACHT_AUTHOR`, else the system user's name.
 pub(crate) fn author(a: &Value) -> String {
     arg(a, "author")
         .map(str::to_string)

@@ -67,7 +67,7 @@ impl Collation {
 static CURRENT: AtomicU8 = AtomicU8::new(0);
 
 /// Sort names as the interface in language `code` lists them (the app when its language is
-/// set, the CLI from Quiet's preferences); English until then.
+/// set, the CLI from Atonacht's preferences); English until then.
 pub fn set_language(code: &str) {
     let c = Collation::of(code);
     CURRENT.store(

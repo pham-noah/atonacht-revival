@@ -29,7 +29,7 @@ pub fn down(me: &mut BoardView, p: [f64; 2], cx: &mut Context<BoardView>) {
 
 pub fn drag(me: &mut BoardView, p: [f64; 2], cx: &mut Context<BoardView>) -> Option<Gesture> {
     me.laser.add_point_to_path(p[0], p[1], now());
-    quiet_notify(me, cx);
+    atonacht_notify(me, cx);
     Some(Gesture::Laser)
 }
 
@@ -45,10 +45,10 @@ pub fn up(
 }
 
 /// A redraw for the trail alone: the chrome stays as it was.
-fn quiet_notify(me: &BoardView, cx: &mut Context<BoardView>) {
-    me.chrome_quiet.set(true);
+fn atonacht_notify(me: &BoardView, cx: &mut Context<BoardView>) {
+    me.chrome_atonacht.set(true);
     cx.notify();
-    super::super::canvas::end_quiet(cx);
+    super::super::canvas::end_atonacht(cx);
 }
 
 /// Frames asked for so far (board-state's `laser_frames`: none while idle).
@@ -81,7 +81,7 @@ pub(crate) fn tick(me: &mut BoardView, window: &mut Window, cx: &mut Context<Boa
         FRAMES_ASKED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let board = cx.entity().downgrade();
         window.on_next_frame(move |_, cx| {
-            let _ = board.update(cx, |me, cx| quiet_notify(me, cx));
+            let _ = board.update(cx, |me, cx| atonacht_notify(me, cx));
         });
     }
 }

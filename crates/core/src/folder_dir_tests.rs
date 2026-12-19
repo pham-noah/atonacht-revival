@@ -6,7 +6,7 @@ use std::cell::RefCell;
 // ------------------------------------------------------------ rules
 
 #[test]
-fn only_quiet_mds_files_are_synced() {
+fn only_atonacht_mds_files_are_synced() {
     for p in [
         "周报.xml",
         "a/b/提案.md",
@@ -17,14 +17,14 @@ fn only_quiet_mds_files_are_synced() {
         ".assets/a1b2.png",
         ".assets/x/y.pdf",
         ".atonacht/format.json",
-        ".quiet/meta/device-1.json",
-        ".quiet/meta/device-1/device.json",
-        ".quiet/meta/device-1/3f.json",
-        ".quiet/meta/device-1/07 2.json",
-        ".quiet/trash/周报.xml",
-        ".quiet/trash/a/b.png",
-        ".quiet/themes/暖色.json",
-        ".quiet/comments/device-1/3e5c.json",
+        ".atonacht/meta/device-1.json",
+        ".atonacht/meta/device-1/device.json",
+        ".atonacht/meta/device-1/3f.json",
+        ".atonacht/meta/device-1/07 2.json",
+        ".atonacht/trash/周报.xml",
+        ".atonacht/trash/a/b.png",
+        ".atonacht/themes/暖色.json",
+        ".atonacht/comments/device-1/3e5c.json",
         // An Obsidian vault's attachments wherever it keeps them, and the setting that says where.
         "photo.png",
         "Vault/attachments/截图 1.PNG",
@@ -38,13 +38,13 @@ fn only_quiet_mds_files_are_synced() {
         assert!(synced(p), "{p}")
     }
     for p in [
-        ".quiet/history/周报/1.xml",
-        ".quiet/history-trash/x.xml",
-        ".quiet/index.json",
-        ".quiet/settings.json",
-        ".quiet/.lock",
-        ".quiet/meta/x.txt",
-        ".quiet/trash",
+        ".atonacht/history/周报/1.xml",
+        ".atonacht/history-trash/x.xml",
+        ".atonacht/index.json",
+        ".atonacht/settings.json",
+        ".atonacht/.lock",
+        ".atonacht/meta/x.txt",
+        ".atonacht/trash",
         ".assets/thumbs/a.png",
         ".assets",
         "表.sqlite-journal",
@@ -68,22 +68,22 @@ fn only_quiet_mds_files_are_synced() {
         "node_modules/v/.obsidian/app.json",
         "a/.gitignore",
         "x.lock",
-        ".quiet/trash/index.json",
-        ".quiet/trash/index.json.v5",
-        ".quiet/meta/device-1.json.single",
-        ".quiet/meta/device-1.tmp/07.json",
-        ".quiet/meta/device-1.tmp/device.json",
-        ".quiet/meta/device-1/07.json.bak",
-        ".quiet/meta/device-1/07.json.1234.tmp",
-        ".quiet/meta/device-1/x/07.json",
-        ".quiet/comments/x.json",
-        ".quiet/comments/device-1/a.json.1234.tmp",
-        ".quiet/comments/device-1/x/a.json",
+        ".atonacht/trash/index.json",
+        ".atonacht/trash/index.json.v5",
+        ".atonacht/meta/device-1.json.single",
+        ".atonacht/meta/device-1.tmp/07.json",
+        ".atonacht/meta/device-1.tmp/device.json",
+        ".atonacht/meta/device-1/07.json.bak",
+        ".atonacht/meta/device-1/07.json.1234.tmp",
+        ".atonacht/meta/device-1/x/07.json",
+        ".atonacht/comments/x.json",
+        ".atonacht/comments/device-1/a.json.1234.tmp",
+        ".atonacht/comments/device-1/x/a.json",
     ] {
         assert!(!synced(p), "{p}")
     }
     // A conversion's folder is not even looked into.
-    assert!(skipped_dir(".quiet/meta/device-1.tmp") && !skipped_dir(".quiet/meta/device-1"));
+    assert!(skipped_dir(".atonacht/meta/device-1.tmp") && !skipped_dir(".atonacht/meta/device-1"));
     assert!(
         !skipped_dir("Vault/.obsidian")
             && skipped_dir("Vault/.obsidian/plugins")
@@ -99,7 +99,7 @@ fn gitignore_keeps_the_persons_rules() {
     assert!(
         block.starts_with("# >>> Atonacht")
             && block.ends_with("# <<< Atonacht\n")
-            && block.contains("\n.quiet/history/\n"),
+            && block.contains("\n.atonacht/history/\n"),
         "{block}"
     );
     // Added after what is there.
@@ -109,16 +109,19 @@ fn gitignore_keeps_the_persons_rules() {
     );
     assert_eq!(gitignore("a\n"), format!("a\n\n{block}"));
     // An old part replaced, the rest left as it was.
-    let old = "a\n# >>> Quiet.md（旧）\nold-rule\n# <<< Quiet.md\nb\n";
+    let old = "a\n# >>> Atonacht.md（旧）\nold-rule\n# <<< Atonacht.md\nb\n";
     assert_eq!(gitignore(old), format!("a\n{block}b\n"));
     assert_eq!(gitignore(&gitignore(old)), gitignore(old));
     // An end marker gone: the part ran to the end.
-    assert_eq!(gitignore("a\n# >>> Quiet.md\nold\n"), format!("a\n{block}"));
+    assert_eq!(
+        gitignore("a\n# >>> Atonacht.md\nold\n"),
+        format!("a\n{block}")
+    );
 }
 
 #[test]
-fn the_quiet_folders_own_gitignore() {
-    let g = quiet_gitignore();
+fn the_atonacht_folders_own_gitignore() {
+    let g = atonacht_gitignore();
     for r in [
         "history/",
         "index.json",
@@ -132,9 +135,9 @@ fn the_quiet_folders_own_gitignore() {
     ] {
         assert!(g.lines().any(|l| l == r), "{r}: {g}")
     }
-    // Only rules for .quiet/ and for any folder; the trash itself is synced.
+    // Only rules for .atonacht/ and for any folder; the trash itself is synced.
     assert!(
-        !g.contains(".quiet/") && !g.contains(".assets") && !g.lines().any(|l| l == "trash/"),
+        !g.contains(".atonacht/") && !g.contains(".assets") && !g.lines().any(|l| l == "trash/"),
         "{g}"
     );
     assert!(g.ends_with('\n'));
@@ -147,7 +150,7 @@ fn titles_of_the_documents() {
         "周报.xml",
         ".assets/a.png",
         "周报.xml",
-        ".quiet/meta/d.json",
+        ".atonacht/meta/d.json",
         "白板.excalidraw",
     ]
     .map(String::from);
@@ -164,7 +167,7 @@ struct Device {
 }
 
 fn temp(what: &str) -> vfs::TestDir {
-    vfs::TestDir::new(&format!("quiet-sync-{what}"))
+    vfs::TestDir::new(&format!("atonacht-sync-{what}"))
 }
 
 fn copy_name(name: &str, path: &str) -> String {
@@ -698,22 +701,22 @@ fn first_sync_three_ways() {
     );
 }
 
-/// A device that only opened the empty library (the web, the phone: Quiet's own `.quiet/` and
+/// A device that only opened the empty library (the web, the phone: Atonacht's own `.atonacht/` and
 /// nothing else) puts nothing there; one that did all the same (0.2.3's web, while a computer's
 /// first upload was going) is no reason to ask: the upload goes on, the marker merged.
 #[test]
-fn quiet_files_alone_never_need_a_choice() {
+fn atonacht_files_alone_never_need_a_choice() {
     let (r, web, mac) = (
         FakeRemote::new(),
         Device::new("Chrome"),
         Device::new("MacBook"),
     );
     web.write(".atonacht/format.json", "{\"format\":6,\"id\":\"web\"}");
-    web.write(".quiet/meta/web/device.json", "{}");
+    web.write(".atonacht/meta/web/device.json", "{}");
     let o = web.sync(&r);
     assert!(o.commit.is_none() && o.uploaded.is_empty());
     assert_eq!(r.head("main").unwrap(), None);
-    // As 0.2.3's web left it: a first commit of `.quiet/` alone.
+    // As 0.2.3's web left it: a first commit of `.atonacht/` alone.
     let first = r
         .commit(
             "main",
@@ -800,8 +803,8 @@ fn an_icloud_placeholder_is_its_file_as_last_synced() {
     );
 }
 
-/// A folder downloaded into (Quiet already wrote its own marker there) takes the library's
-/// marker: no conflict over `.quiet/format.json`, and ours goes nowhere.
+/// A folder downloaded into (Atonacht already wrote its own marker there) takes the library's
+/// marker: no conflict over `.atonacht/format.json`, and ours goes nowhere.
 #[test]
 fn joining_takes_the_librarys_marker() {
     let (r, a, b) = (
@@ -836,33 +839,33 @@ fn metadata_shards_sync_and_the_conversions_leftovers_stay() {
         Device::new("iPad"),
     );
     a.write(".atonacht/format.json", "{\"format\":6}");
-    a.write(".quiet/meta/aaaa/device.json", "{\"id\":\"aaaa\"}");
-    a.write(".quiet/meta/aaaa/07.json", "{\"v\":1}");
-    a.write(".quiet/meta/aaaa/07.json.bak", "old");
-    a.write(".quiet/meta/aaaa.json.single", "whole");
-    a.write(".quiet/meta/aaaa.tmp/07.json", "half");
+    a.write(".atonacht/meta/aaaa/device.json", "{\"id\":\"aaaa\"}");
+    a.write(".atonacht/meta/aaaa/07.json", "{\"v\":1}");
+    a.write(".atonacht/meta/aaaa/07.json.bak", "old");
+    a.write(".atonacht/meta/aaaa.json.single", "whole");
+    a.write(".atonacht/meta/aaaa.tmp/07.json", "half");
     a.write("周报.xml", "1");
     a.sync(&r);
-    b.write(".quiet/meta/bbbb/3f.json", "{\"v\":1}");
+    b.write(".atonacht/meta/bbbb/3f.json", "{\"v\":1}");
     b.sync(&r);
     a.sync(&r);
     let want = map(&[
         ("周报.xml", "1"),
         (".atonacht/format.json", "{\"format\":6}"),
-        (".quiet/meta/aaaa/device.json", "{\"id\":\"aaaa\"}"),
-        (".quiet/meta/aaaa/07.json", "{\"v\":1}"),
-        (".quiet/meta/bbbb/3f.json", "{\"v\":1}"),
+        (".atonacht/meta/aaaa/device.json", "{\"id\":\"aaaa\"}"),
+        (".atonacht/meta/aaaa/07.json", "{\"v\":1}"),
+        (".atonacht/meta/bbbb/3f.json", "{\"v\":1}"),
     ]);
     assert_eq!((remote_text(&r), b.files()), (want.clone(), want));
     assert_eq!(
-        a.read(".quiet/meta/bbbb/3f.json").as_deref(),
+        a.read(".atonacht/meta/bbbb/3f.json").as_deref(),
         Some("{\"v\":1}")
     );
     // A later write of one shard moves that shard alone.
-    a.write(".quiet/meta/aaaa/07.json", "{\"v\":1,\"items\":{}}");
+    a.write(".atonacht/meta/aaaa/07.json", "{\"v\":1,\"items\":{}}");
     assert_eq!(
         a.sync(&r).uploaded,
-        [".quiet/meta/aaaa/07.json"].map(String::from)
+        [".atonacht/meta/aaaa/07.json"].map(String::from)
     );
 }
 
@@ -884,8 +887,8 @@ fn only_managed_files_move_and_the_rest_of_the_remote_stays() {
     a.write("周报.xml", "1");
     for p in [
         ".DS_Store",
-        ".quiet/history/周报/1.xml",
-        ".quiet/index.json",
+        ".atonacht/history/周报/1.xml",
+        ".atonacht/index.json",
         ".assets/thumbs/t.png",
         "song.mp3",
         ".git/HEAD",
@@ -1158,7 +1161,7 @@ const NAMES: &[&str] = &[
     ".assets/i.png",
     "b/c/丙.xml",
     ".DS_Store",
-    ".quiet/history/h.xml",
+    ".atonacht/history/h.xml",
 ];
 
 /// Two devices edit, rename, remove, sync, get pushed ahead of, go
@@ -1251,7 +1254,7 @@ fn checked_sync(d: &Device, r: &FakeRemote, seed: u64) {
         .map(|(_, s)| s)
         .collect();
     let before = remote_text(r);
-    // Another device's push landing mid-sync replaces files too; only a quiet remote tells who did.
+    // Another device's push landing mid-sync replaces files too; only a atonacht remote tells who did.
     let racing = r.racing();
     match d.sync_with(r, |o| o.retries = 2) {
         Ok(_) | Err(Error::Offline(_)) | Err(Error::Rejected) => {}
@@ -1384,7 +1387,7 @@ fn the_marker_is_the_librarys_and_never_a_conflict() {
     a.write(".atonacht/format.json", "{\"format\":6,\"id\":\"lib-a\"}");
     a.write("周报.xml", "1");
     a.sync(&r);
-    // Quiet opened b's folder before the library came and made a marker of its own.
+    // Atonacht opened b's folder before the library came and made a marker of its own.
     b.write(".atonacht/format.json", "{\"format\":6,\"id\":\"new-b\"}");
     let found = RefCell::new(vec![]);
     let record = |f: &Found| {
@@ -1435,7 +1438,7 @@ fn a_first_download_brings_the_librarys_records_first() {
         a.write(&format!(".assets/{i}.png"), &big);
     }
     a.write(".atonacht/format.json", "{\"format\":6,\"id\":\"lib\"}");
-    a.write(".quiet/meta/aaaa/device.json", "{\"id\":\"aaaa\"}");
+    a.write(".atonacht/meta/aaaa/device.json", "{\"id\":\"aaaa\"}");
     a.sync(&r);
     let taken = std::cell::Cell::new(0u64);
     let on = |n: u64, _: u64| taken.set(n);
@@ -1444,7 +1447,7 @@ fn a_first_download_brings_the_librarys_records_first() {
     assert!(o.stopped);
     assert!(
         b.read(".atonacht/format.json").is_some()
-            && b.read(".quiet/meta/aaaa/device.json").is_some(),
+            && b.read(".atonacht/meta/aaaa/device.json").is_some(),
         "{:?}",
         b.files()
     );
@@ -1539,7 +1542,7 @@ fn a_first_download_tells_the_remote_its_next_batch_before_writing() {
 
 impl Device {
     /// A sync as the app makes one: documents merged by block, conflicts recorded (their paths
-    /// kept in `found`), this device's own metadata under `.quiet/meta/<its name>/`; `big`: the
+    /// kept in `found`), this device's own metadata under `.atonacht/meta/<its name>/`; `big`: the
     /// push in small requests (a first upload's way).
     fn cloud_sync(
         &self,
@@ -1578,7 +1581,7 @@ fn lost_answer_then(para: usize, big: bool) {
         Device::new("iPad"),
     );
     let found = RefCell::new(vec![]);
-    let shard = ".quiet/meta/Chrome/0e.json";
+    let shard = ".atonacht/meta/Chrome/0e.json";
     a.write("段落.xml", &xml(&["一", "二", "三"]));
     a.write(shard, "{\"段落\":1}");
     a.cloud_sync(&r, &found, big).unwrap();
@@ -1730,7 +1733,10 @@ fn a_lost_answer_is_known_by_its_files_where_the_commit_is_not() {
 fn this_devices_own_metadata_never_conflicts() {
     let (r, a) = (FakeRemote::new(), Device::new("Chrome"));
     let found = RefCell::new(vec![]);
-    let (mine, other) = (".quiet/meta/Chrome/0e.json", ".quiet/meta/iPad/0e.json");
+    let (mine, other) = (
+        ".atonacht/meta/Chrome/0e.json",
+        ".atonacht/meta/iPad/0e.json",
+    );
     a.write(mine, "1");
     a.write(other, "1");
     a.cloud_sync(&r, &found, false).unwrap();
@@ -1774,7 +1780,7 @@ fn random_lost_answers_never_conflict_with_oneself() {
                         "段落.xml",
                         &xml(&paras.iter().map(String::as_str).collect::<Vec<_>>()),
                     );
-                    a.write(".quiet/meta/Chrome/0e.json", &format!("{{\"n\":{n}}}"));
+                    a.write(".atonacht/meta/Chrome/0e.json", &format!("{{\"n\":{n}}}"));
                 }
                 3 => r.lose_reply(1 + rng.below(2)),
                 _ => match a.cloud_sync(&r, &found, rng.below(2) == 0) {
@@ -1796,7 +1802,7 @@ fn random_lost_answers_never_conflict_with_oneself() {
     }
 }
 
-/// An agent's files go up named in a `Quiet-By:` trailer, and the notes it carried go.
+/// An agent's files go up named in a `Atonacht-By:` trailer, and the notes it carried go.
 #[test]
 fn an_agents_files_are_named_in_the_commit() {
     let (r, a) = (FakeRemote::new(), Device::new("MacBook"));

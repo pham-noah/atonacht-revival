@@ -10,7 +10,7 @@
 
 use crate::model::{Document, Marks, RichText};
 
-/// What a top-level templates folder may be called: what Quiet names it in each interface
+/// What a top-level templates folder may be called: what Atonacht names it in each interface
 /// language, and the usual English and Chinese names, matched without case.
 pub const FOLDER_NAMES: &[&str] = &[
     "模板",

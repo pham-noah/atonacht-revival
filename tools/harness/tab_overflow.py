@@ -26,7 +26,7 @@ import tempfile
 from PIL import Image
 
 here = Path(__file__).resolve().parent
-work = Path(tempfile.mkdtemp(prefix="quiet-tab-overflow-"))
+work = Path(tempfile.mkdtemp(prefix="atonacht-tab-overflow-"))
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 W, H = 1200, 760
 TALL = 1500  # all 36 rows in the sidebar
@@ -36,8 +36,8 @@ PROBE = "hoverrow __rows__"
 def run(name, names, script, probe=True, h=H):
     out = work / name
     lib = out / "lib"
-    (lib / ".quiet").mkdir(parents=True)
-    (lib / ".quiet" / "preferences.json").write_text(PREFS)
+    (lib / ".atonacht").mkdir(parents=True)
+    (lib / ".atonacht" / "preferences.json").write_text(PREFS)
     (lib / "Project").mkdir()
     for t in names:
         (lib / "Project" / f"{t}.xml").write_text(f"<title>{t}</title>\n<p>{t} text</p>\n")

@@ -10,7 +10,7 @@ Contributions are welcome, and some kinds are much more likely to be merged than
 
 - Bug fixes, including small UI fixes: a crash, a wrong result, a misaligned or clipped element, a wrong color in dark mode, a typo or a missing translation.
 - Performance, reliability and platform fixes (Windows, Linux, older macOS).
-- Features that leave the interface as it is: import and export formats, the `quiet` CLI, the document engine in `crates/core`, sync back ends, tests, tooling and documentation.
+- Features that leave the interface as it is: import and export formats, the `atonacht` CLI, the document engine in `crates/core`, sync back ends, tests, tooling and documentation.
 
 **Please talk to us first:** changes to the UI or UX, which means how things look or how they behave when used. Examples: new buttons, menus, panels or settings; a different layout; changing what a click, drag or shortcut does; a different default order or default behavior. The interaction design is still changing quickly and is kept consistent across desktop, phone and web. Most large UI/UX changes we receive can't be merged as they are, even when the code is good, and we'd rather not waste your time. Open an issue describing the problem and your idea, and wait for a reply before writing the code.
 
@@ -30,7 +30,7 @@ macOS needs the Xcode Command Line Tools; Windows needs the Visual Studio 2022 C
 
 ```sh
 cargo build --release --locked
-./target/release/atonacht                        # uses ~/Documents/Atonacht (or an existing ~/Documents/Quiet.md or "Quiet Notes")
+./target/release/atonacht                        # uses ~/Documents/Atonacht (or an existing ~/Documents/Atonacht.md or "Atonacht Notes")
 ATONACHT_HOME=/tmp/lib ./target/release/atonacht   # uses another library
 ```
 
@@ -113,13 +113,13 @@ Uses Inno Setup 7. In a Visual Studio x64 Developer PowerShell:
 
 Signing uses `signtool.exe` from the Windows SDK; `-SignTool` sets its path. The timestamp URL should be the certificate authority's RFC 3161 service (Certum in the example). The script signs the app, the installer and the uninstaller separately, checks the publisher, the trusted signature and the timestamp, and stops on any failure. The final installer and its SHA-256 go to `dist/windows/signed/` or `dist/windows/unsigned/`; the intermediate directories are not for release.
 
-The installer lets you choose the location and an optional desktop shortcut, and by default installs for the current user only. Uninstalling keeps your documents. On Windows, documents live in `Atonacht` inside the system Documents folder (a `Quiet.md` or `Quiet Notes` folder from an older build is still detected and used as-is).
+The installer lets you choose the location and an optional desktop shortcut, and by default installs for the current user only. Uninstalling keeps your documents. On Windows, documents live in `Atonacht` inside the system Documents folder (a `Atonacht.md` or `Atonacht Notes` folder from an older build is still detected and used as-is).
 
 On every platform, never commit credentials, private keys or certificate files.
 
 ### Uploads and in-app updates
 
-`scripts/publish-downloads.sh <package>…` uploads packages to `v<version>/` and `latest/` on `download.quiet.md`, signs them with minisign, and finally writes `latest/update-<platform>.json` (`macos-arm64`, `macos-x86_64`, `windows-x64`). On macOS pass both the DMG and the ZIP: the site and README link to `latest/atonacht-macos-<arch>.dmg`, while the manifest always names the ZIP. (This fork's GitHub Releases are the download home; the upstream bucket/site remain upstream's until repointed.) That manifest is what the app reads. It checks 10 seconds after launch and every 12 hours after that, and again when a window comes to the front more than an hour after the last check (this can be turned off in Settings › General); **Check for Updates…** in the menu checks right away. The download starts only when the user clicks. The app verifies the minisign signature (its trusted comment must be the package's file name); on macOS the new package must also be signed by the same team as the running app. It then quits, swaps the package and reopens. See `src/update.rs`.
+`scripts/publish-downloads.sh <package>…` uploads packages to `v<version>/` and `latest/` on `download.atonacht.md`, signs them with minisign, and finally writes `latest/update-<platform>.json` (`macos-arm64`, `macos-x86_64`, `windows-x64`). On macOS pass both the DMG and the ZIP: the site and README link to `latest/atonacht-macos-<arch>.dmg`, while the manifest always names the ZIP. (This fork's GitHub Releases are the download home; the upstream bucket/site remain upstream's until repointed.) That manifest is what the app reads. It checks 10 seconds after launch and every 12 hours after that, and again when a window comes to the front more than an hour after the last check (this can be turned off in Settings › General); **Check for Updates…** in the menu checks right away. The download starts only when the user clicks. The app verifies the minisign signature (its trusted comment must be the package's file name); on macOS the new package must also be signed by the same team as the running app. It then quits, swaps the package and reopens. See `src/update.rs`.
 
 Generate the update signing key once (`brew install minisign`), keep the private key outside the repository and commit the public key:
 
@@ -139,4 +139,4 @@ Install Rust through rustup, then run `scripts/linux-deps.sh` on Ubuntu/Debian o
 
 The Linux build and full checks run on Ubuntu 22.04. `scripts/package-appimage.sh` also produces an x86_64 AppImage in `dist/linux`, using a pinned, SHA-256-verified linuxdeploy. It bundles shared dependencies, checks the payload against a glibc 2.35 baseline (graphics drivers remain system-provided), embeds `gh-releases-zsync` update information and `X-AppImage-*` desktop metadata, and writes a `.AppImage.zsync` file alongside the AppImage. SHA-256 and dependency reports are generated alongside it; upload the `.AppImage.zsync` file to the GitHub Release alongside the AppImage (it does not need to be passed to `scripts/publish-downloads.sh`). AppImage can be run after `chmod +x`; if FUSE is unavailable, use `--appimage-extract-and-run`. Interactive testing has been done on Omarchy 4.5 with Wayland, floating windows and 250% scaling, including Chinese title input. GNOME Wayland, X11 and systems without Noto fonts still need interactive verification; this is not a claim of support for every desktop distribution. Software Vulkan (`vulkan-swrast` on Arch) is useful in VMs or when no hardware Vulkan driver is available. Global quick-note shortcuts are not supported on Linux yet.
 
-Linux support in this fork comes from the upstream Quiet codebase; desktop integration and runtime fixes land in this repo.
+Linux support in this fork comes from the upstream Atonacht codebase; desktop integration and runtime fixes land in this repo.
