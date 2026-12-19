@@ -389,6 +389,9 @@ fn cli_args() -> Option<Vec<String>> {
         })
         .unwrap_or(false);
     let rest: Vec<String> = args.map(|a| a.to_string_lossy().into_owned()).collect();
+    if rest.first().is_some_and(|a| a == "--self-test") {
+        return None;
+    }
     (named || rest.first().is_some_and(|a| a == "--cli")).then_some(rest)
 }
 
