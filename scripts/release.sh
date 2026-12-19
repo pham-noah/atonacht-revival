@@ -53,12 +53,13 @@ ln -s atonacht "$app/Contents/MacOS/quiet"
 # Run it as the command line through the link (its name is what main.rs cli_args() keys on)
 # and bound it: a binary that starts the app instead would hang here forever, not fail.
 timeout_ok=0
+cli_version=
 for _ in 1 2 3 4 5 6 7 8 9 10; do
-  out=$("$app/Contents/MacOS/quiet" --version 2>/dev/null) && { timeout_ok=1; break; }
+  cli_version=$("$app/Contents/MacOS/quiet" --version 2>/dev/null) && { timeout_ok=1; break; }
   sleep 1
 done
 [ "$timeout_ok" = 1 ] || { echo "Contents/MacOS/quiet --version did not exit within 10s" >&2; exit 1; }
-printf '%s\n' "$out" | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/quiet does not run as the command line" >&2; exit 1; }
+printf '%s\n' "$cli_version" | grep -q '^atonacht-cli ' || { echo "Contents/MacOS/quiet does not run as the command line" >&2; exit 1; }
 # Kept beside the package, not in it: resolves the addresses a panic logs
 # (`atos -o <dSYM> -l <base> <addresses>`) and crash reports, matched by UUID.
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$binary.dSYM/" "$out/dSYM-atonacht-$version-macos-$arch.zip"
