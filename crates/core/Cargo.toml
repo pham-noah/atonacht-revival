@@ -29,7 +29,7 @@ uuid = { version = "1.28.0", features = ["v4"] }
 rustc-hash = "2.1"
 web-time = { version = "1", features = ["serde"] }
 html5ever = "0.27"
-markup5ever_rcdom = "0.3"
+markup5ever_rcdom = "0.40"
 miniz_oxide = "0.9"
 flate2 = "1.1"
 sha1_smol = "1.0"
