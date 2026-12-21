@@ -18,7 +18,7 @@ mermaid = ["dep:pele-rs"]
 anyhow = "1.0.104"
 base64 = "0.22"
 dirs = "7.0.0"
-quick-xml = "0.37"
+quick-xml = "0.41"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["float_roundtrip"] }
 regex = "1.13"
