@@ -43,7 +43,7 @@ raw-window-handle = "0.6"
 rustc-hash = "2.1"
 web-time = { version = "1", features = ["serde"] }
 regex = "1"
-html5ever = "0.27"
+html5ever = "0.40"
 markup5ever_rcdom = "0.3"
 base64 = "0.22"
 # the board's 复制为 PNG rasterizes its SVG (the same resvg GPUI draws SVGs with)
