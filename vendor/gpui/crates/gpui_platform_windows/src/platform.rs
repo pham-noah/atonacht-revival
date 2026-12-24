@@ -1949,7 +1949,7 @@ mod tests {
     #[test]
     #[ignore]
     fn reveals_from_a_background_thread() {
-        let base = std::env::temp_dir().join("quiet reveal 测试");
+        let base = std::env::temp_dir().join("atonacht reveal 测试");
         std::fs::create_dir_all(base.join("a b/云 端")).unwrap();
         std::fs::write(base.join("a b/云 端/clip.mp4"), b"x").unwrap();
         for p in [base.join(r"a b\云 端\clip.mp4"), base.join("a b/云 端/clip.mp4"), base.join("a b/nope.mp4")] {

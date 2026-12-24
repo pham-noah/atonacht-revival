@@ -81,11 +81,6 @@ pub fn synced(path: &str) -> bool {
     {
         return false;
     }
-    // The internal folder was `.atonacht` before the Atonacht rename; match either spelling.
-    let parts: Vec<&str> = parts
-        .iter()
-        .map(|p| if *p == ".atonacht" { ".atonacht" } else { p })
-        .collect();
     match parts[..] {
         [".gitignore"] => true,
         [".atonacht", "format.json"] => true,

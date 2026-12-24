@@ -1,4 +1,4 @@
-atonacht: Window::position_on_display / move_to: where a window is on its screen and putting it there, for `quiet window`
+atonacht: Window::position_on_display / move_to: where a window is on its screen and putting it there, for `atonacht window`
 
 diff --git a/crates/gpui/src/platform.rs b/crates/gpui/src/platform.rs
 index 6ebef802be964fc58c6e551954d32e8fe2b7ba9f..93153bd0c862e9b87cda2f4f9d36744c6cab130c 100644
