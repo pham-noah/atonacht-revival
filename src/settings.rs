@@ -951,20 +951,42 @@ pub fn apply_appearance(pref: &str) {
 }
 
 /// Draw light or dark as the preference and the system say; true when the look changed.
+/// While a rustyfiles `look.json` is active its theme is the answer, not the preference.
 pub fn sync_dark(cx: &App) -> bool {
-    let on = match prefs().appearance.as_str() {
-        "light" => false,
-        "dark" => true,
-        _ => matches!(
-            cx.window_appearance(),
-            WindowAppearance::Dark | WindowAppearance::VibrantDark
-        ),
+    let on = match crate::addon_look::dark() {
+        Some(d) => d,
+        None => match prefs().appearance.as_str() {
+            "light" => false,
+            "dark" => true,
+            _ => matches!(
+                cx.window_appearance(),
+                WindowAppearance::Dark | WindowAppearance::VibrantDark
+            ),
+        },
     };
     let changed = theme::set_dark(on);
     if changed {
         themes::touch();
     }
     changed
+}
+
+/// `look.json` was rewritten or removed (`addon_look`): take the new theme, palette, accent,
+/// font, text size and material on every window now, off the watcher's thread.
+pub(crate) fn addon_look_changed(cx: &mut App) {
+    sync_dark(cx);
+    themes::touch();
+    themes::load(&prefs().theme_id(), themes::all_loaded(), || {
+        cx.text_system().all_font_names()
+    });
+    crate::addon_look::check_fonts(cx);
+    crate::disk_watch::look_again();
+    crate::addon_glass::on_look(cx);
+    for h in cx.windows() {
+        if let Some(w) = h.downcast::<Workspace>() {
+            let _ = w.update(cx, |ws, _, cx| refresh_all(ws, cx));
+        }
+    }
 }
 
 /// The current preferences (loaded on first use).

@@ -1,0 +1,44 @@
+name: Add-on package
+
+# On a vX.Y.Z tag: build the Windows program from the tagged commit and attach the
+# RustyFiles add-on zip to that tag's release, as github-actions[bot]. The list entry
+# pins this zip's SHA-256 and size (docs/addons.md in gelenmedya/rustyfiles).
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  addon:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: addon
+      - name: Build the tagged commit (dist profile)
+        run: cargo build --profile dist --locked -p atonacht
+      - name: Zip atonacht.exe for the add-on list
+        shell: pwsh
+        run: |
+          $version = "${{ github.ref_name }}".TrimStart("v")
+          python tools/package_addon.py --version $version --dir target/dist
+      - name: Attach the zip to the release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $zip = "dist/atonacht-$version-x64.zip"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Atonacht $version" --notes "Atonacht $version"
+          }
+          gh release upload $tag $zip --clobber
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item $zip).Length
+          Write-Host "atonacht-$version-x64.zip: $size bytes, sha256 $hash"

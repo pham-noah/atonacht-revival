@@ -471,12 +471,13 @@ impl Incoming {
     /// entry's `%U` hands files over as `file://` links).
     pub fn from_args() -> Self {
         let me = Self::default();
-        me.push_args(
-            std::env::args_os()
-                .skip(1)
-                .filter_map(|a| a.into_string().ok())
-                .collect(),
-        );
+        let raw: Vec<String> = std::env::args_os()
+            .skip(1)
+            .filter_map(|a| a.into_string().ok())
+            .collect();
+        // `--theme <t>` and `--lang <code>` are rustyfiles' launch arguments (docs/addons.md),
+        // and any other `--flag` a later rustyfiles adds is accepted and ignored.
+        me.push_args(crate::addon_look::parse_args(&raw).rest);
         me
     }
 

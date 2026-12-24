@@ -160,6 +160,7 @@ Snapshot: Zed `e2f00a41ac67` (2026-11-15). Legacy numbers refer to the GPUI 0.2.
 | 0132 trailing-spaces-hang | New | `gpui/text_system/line_layout.rs` | `compute_wrap_boundaries` skips wrapping on ASCII space glyphs (`byte != b' '`), so trailing spaces hang past `wrap_width` instead of overflowing and pulling the preceding character/segment (e.g. `极。` followed by spaces) onto the next line (#764); a following non-space glyph still wraps at its own segment start. Test: `test_wrap_trailing_spaces_hang_without_pulling_last_word`. |
 
 | 0131 windows-clipboard-dib | New | `gpui_platform_windows/clipboard.rs` | `write_image` also writes `CF_DIB` (24-bit bottom-up `BI_RGB` `BITMAPINFOHEADER` + BGR rows, alpha composited onto white) alongside the registered `"PNG"` format so Windows apps that ignore `"PNG"` (Paint, WeChat, Word) can paste images copied from Atonacht (#774). |
+| 0135 hyperglass-scene-target | New | `gpui_renderer_d3d11/directx_renderer.rs` | DirectComposition allows one target per window, and only lets a second target with `topmost = false` join a window whose first target was created topmost. GPUI created its scene target with `false`, so `rf-glass`'s HyperGlass target behind the window failed with `DCOMPOSITION_ERROR_WINDOW_ALREADY_COMPOSED`; the DirectComposition branch of the add-on look (`look.json` material `glass`) needs it topmost. The scene target is now created with `true`, as rustyfiles' GPUI fork does. |
 
 ## Retired patches
 

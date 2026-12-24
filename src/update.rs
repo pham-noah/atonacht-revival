@@ -155,6 +155,12 @@ pub fn init(cx: &mut App) {
         policy_last: None,
         policy_busy: false,
     });
+    // An add-on of rustyfiles' list does not update itself (docs/addons.md, "no surprises"):
+    // rustyfiles updates it, and a copy it pinned must not move past that version.
+    if crate::addon_look::addon() {
+        set(State::Unsupported, cx);
+        return;
+    }
     let staged = cx.background_executor().spawn(async {
         if !supported() {
             return None;
@@ -297,6 +303,9 @@ pub fn check(manual: bool, cx: &mut App) {
 /// The check itself, by name, because `--self-test` drives it against its own
 /// local server.
 pub(crate) fn check_now(manual: bool, cx: &mut App) {
+    if crate::addon_look::addon() {
+        return;
+    }
     match state(cx) {
         State::Checking | State::Downloading(_) | State::Installing(_) => return,
         // A staged package waits for its pill; the automatic check still looks for a newer one.
