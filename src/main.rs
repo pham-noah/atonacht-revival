@@ -462,7 +462,7 @@ fn main() {
             fdl_core::top_folders::TopFolders::list_file().as_path(),
         ))
         || guides::seeded(&root).unwrap_or(false);
-    // A first launch goes straight in: the default library (an old `Atonacht.md`
+    // A first launch goes straight in: the default library (an old `Atonacht`
     // is kept, `Store::default_in`) gets the guides and becomes a top-level
     // folder; the window opens on its first guide (`open_start`). That and
     // opening the top-level folders (the guides come in the current format,

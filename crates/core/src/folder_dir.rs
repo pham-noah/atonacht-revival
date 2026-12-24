@@ -294,8 +294,8 @@ pub fn atonacht_gitignore() -> String {
 const GITIGNORE_START: &str = "# >>> Atonacht（自动生成，请勿修改这一段）";
 const GITIGNORE_END: &str = "# <<< Atonacht";
 /// The markers earlier builds wrote; recognised so their blocks are replaced, not duplicated.
-const OLD_GITIGNORE_START: &str = "# >>> Atonacht.md";
-const OLD_GITIGNORE_END: &str = "# <<< Atonacht.md";
+const OLD_GITIGNORE_START: &str = "# >>> Atonacht";
+const OLD_GITIGNORE_END: &str = "# <<< Atonacht";
 
 /// `.gitignore` with Atonacht's marked part put in or brought up to date;
 /// everything outside the markers stays as the person wrote it.
@@ -624,7 +624,7 @@ impl Folder for Dir {
 // ------------------------------------------------------------ what this device remembers
 
 /// What this device knows of the remote (`github.json` in the folder the
-/// caller gives, later `atonacht-md/sync/<root key>/`).
+/// caller gives, later `atonacht/sync/<root key>/`).
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct State {
     /// `owner/name`, for the caller; sync doesn't read it.

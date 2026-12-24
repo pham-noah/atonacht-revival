@@ -48,7 +48,7 @@ atonacht-cli folders add PATH                 put a folder in the app's sidebar 
 atonacht-cli open DOC#REF                     show the user a document in the app, at that block
 ```
 
-Paths start at a top folder's name (`Atonacht.md/工作/周报`, extension optional);
+Paths start at a top folder's name (`Atonacht/工作/周报`, extension optional);
 a title only one document has works too. New content is Markdown;
 `[[path or title]]` links another document. Reads print the document's
 **rev**: pass it back with `--expect-rev REV` when you write. Every write

@@ -2,7 +2,7 @@
 (src/font_downloads.rs, src/board/font_hint.rs, docs/FONTS.md).
 
 Build with --release --features devtools, then run this file. FDL_BIN selects
-another build. A local HTTP server stands in for download.atonacht.md
+another build. A local HTTP server stands in for github.com/pham-noah/atonacht-revival/releases
 (ATONACHT_FONT_URL, which also makes the build ignore its compiled-in copy);
 the font cache is a temporary folder (ATONACHT_FONT_DIR). Screenshots land in
 the work folder printed at the end (or BOARD_FONT_OUT).

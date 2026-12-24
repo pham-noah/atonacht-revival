@@ -14,24 +14,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1dashu/atonacht-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/atonacht-md?label=release&color=2f6feb" alt="最新版本"></a>
-  <a href="https://github.com/s1dashu/atonacht-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/atonacht-md/ci.yml?branch=main&event=schedule&label=CI" alt="CI 狀態"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest"><img src="https://img.shields.io/github/v/release/pham-noah/atonacht-revival?label=release&color=2f6feb" alt="最新版本"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pham-noah/atonacht-revival/ci.yml?branch=main&event=schedule&label=CI" alt="CI 狀態"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS、Windows 與 Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-dea584?logo=rust" alt="以 Rust 與 GPUI 打造">
-  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/atonacht-md?color=green" alt="MIT 授權條款"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/pham-noah/atonacht-revival?color=green" alt="MIT 授權條款"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta 測試版">
 </p>
 
 <p align="center">
-  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="下載 macOS 版"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="下載 macOS 版"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="下載 Windows 版"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="下載 Windows 版"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="下載 Linux 版"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="下載 Linux 版"></a>
 </p>
 
 <p align="center">
-  <a href="https://atonacht.md/?lang=zh-Hant"><b>官方網站</b></a> ·
+  <a href="https://github.com/pham-noah/atonacht-revival/?lang=zh-Hant"><b>官方網站</b></a> ·
   <a href="#下載"><b>下載</b></a> ·
   <a href="#主要功能">主要功能</a> ·
   <a href="#效能表現">效能表現</a> ·
@@ -43,7 +43,7 @@
 </p>
 
 > [!NOTE]
-> Atonacht 目前處於 **beta 測試階段**，版本迭代相當迅速。如果你遇到臭蟲或有任何想法，歡迎[回報 Issue](https://github.com/s1dashu/atonacht-md/issues)。目前更建議回報 Issue 而非送出 Pull Request：我們審核 PR 的人力有限。
+> Atonacht 目前處於 **beta 測試階段**，版本迭代相當迅速。如果你遇到臭蟲或有任何想法，歡迎[回報 Issue](https://github.com/pham-noah/atonacht-revival/issues)。目前更建議回報 Issue 而非送出 Pull Request：我們審核 PR 的人力有限。
 
 ## 為什麼選擇 Atonacht
 
@@ -86,7 +86,7 @@
 - **外觀**：內建 Craft、Feishu、Notion 與 Obsidian 四套樣式，每套皆有深色版本，也可以用 CSS 自行撰寫（見 [docs/THEMES.md](../../docs/THEMES.md)）。介面字型與文件字型都能選擇。
 - **快速鍵**：按下 `⌘ /` 檢視所有快速鍵，每一組都能重新設定，也能清除。在 Windows 與 Linux 上，以 Ctrl 對應 ⌘、Alt 對應 ⌥。
 - **命令列與 Agent**：隨應用程式附帶的命令列工具 `atonacht` 讓 Claude Code、Codex 等 AI Agent 讀寫你的文件庫，和你用的是同一個引擎。「設定 › Agent」提供一句話傳給 Agent，它會自己安裝好；macOS 上一鍵安裝命令列工具。詳見[英文 README](../../README.md#work-with-agents)。
-- **在 Codex 和 Claude 裡用 Atonacht**：裝上 Atonacht 外掛（`codex plugin marketplace add s1dashu/atonacht-md`，Claude Code 用 `claude plugin marketplace add s1dashu/atonacht-md`），Atonacht 本身就開在 Codex 對話的側欄裡，和桌面版改的是同一批檔案：文件、資料表、畫板都能直接編輯；選取一段文字、幾列表格或畫板上的圖形點「問 Codex」，帶著位置引用進輸入框。說明見 [integrations/codex](../../integrations/codex/README.md)。
+- **在 Codex 和 Claude 裡用 Atonacht**：裝上 Atonacht 外掛（`codex plugin marketplace add pham-noah/atonacht-revival`，Claude Code 用 `claude plugin marketplace add pham-noah/atonacht-revival`），Atonacht 本身就開在 Codex 對話的側欄裡，和桌面版改的是同一批檔案：文件、資料表、畫板都能直接編輯；選取一段文字、幾列表格或畫板上的圖形點「問 Codex」，帶著位置引用進輸入框。說明見 [integrations/codex](../../integrations/codex/README.md)。
 - **語言**：英文、簡體中文、繁體中文、日文、韓文、西班牙文、法文、阿拉伯文與土耳其文。阿拉伯文會正確連寫，由右至左排列。
 - **清理**：「設定 › 同步」裡每個資料夾的 ⋯ 選單能找出不再有任何筆記使用的圖片與檔案，確認後才會移出。
 - **更新**：新版本在應用程式內安裝，安裝前會驗證簽章。自動檢查可以關閉。
@@ -111,31 +111,31 @@
 ## 下載
 
 <p align="center">
-  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="下載 macOS 版"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="下載 macOS 版"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="下載 Windows 版"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="下載 Windows 版"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="下載 Linux 版"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="下載 Linux 版"></a>
 </p>
 
 | 平台 | 安裝套件 | 系統需求 |
 |---|---|---|
-| **macOS**（Apple Silicon） | [atonacht-md-macos-arm64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg) | macOS 13 以上版本 |
-| **Windows**（x64） | [atonacht-md-windows-x64-setup.exe](https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe) | Windows 10 1809 以上版本 |
-| **Windows**（x64，免安裝版） | [atonacht-md-windows-x64-portable.zip](https://download.atonacht.md/latest/atonacht-md-windows-x64-portable.zip) | Windows 10 1809 以上版本 |
-| **Linux**（x86_64，實驗性） | [atonacht-md-x86_64.AppImage](https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage) | glibc 2.35 以上版本（Ubuntu 22.04 及更新版本） |
-| **Linux**（x86_64，實驗性） | [atonacht-md_amd64.deb](https://download.atonacht.md/latest/atonacht-md_amd64.deb) | Debian/Ubuntu x86_64 |
-| **macOS**（Intel） | [atonacht-md-macos-x86_64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-x86_64.dmg) | macOS 13 以上版本 |
+| **macOS**（Apple Silicon） | [atonacht-macos-arm64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg) | macOS 13 以上版本 |
+| **Windows**（x64） | [atonacht-windows-x64-setup.exe](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe) | Windows 10 1809 以上版本 |
+| **Windows**（x64，免安裝版） | [atonacht-windows-x64-portable.zip](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-portable.zip) | Windows 10 1809 以上版本 |
+| **Linux**（x86_64，實驗性） | [atonacht-x86_64.AppImage](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage) | glibc 2.35 以上版本（Ubuntu 22.04 及更新版本） |
+| **Linux**（x86_64，實驗性） | [atonacht_amd64.deb](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht_amd64.deb) | Debian/Ubuntu x86_64 |
+| **macOS**（Intel） | [atonacht-macos-x86_64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-x86_64.dmg) | macOS 13 以上版本 |
 
-- **macOS**：打開 `.dmg`，將 Atonacht 拖到旁邊的「應用程式」捷徑上，再從「應用程式」打開。應用程式與磁碟映像都已完成 Apple 簽章與公證。Releases 頁面上的 `.zip` 是同一個應用程式，供應用程式內更新下載。也可以用 Homebrew 安裝：`brew install --cask atonacht-md`（同時把 `atonacht` 放進 PATH）。
+- **macOS**：打開 `.dmg`，將 Atonacht 拖到旁邊的「應用程式」捷徑上，再從「應用程式」打開。應用程式與磁碟映像都已完成 Apple 簽章與公證。Releases 頁面上的 `.zip` 是同一個應用程式，供應用程式內更新下載。也可以用 Homebrew 安裝：`brew install --cask atonacht`（同時把 `atonacht` 放進 PATH）。
 - **Windows**：執行安裝程式，預設僅為目前使用者安裝，解除安裝時絕不會刪除你的筆記。若首次啟動出現 SmartScreen 提示，請點選**其他資訊 → 仍要執行**。
 - **Windows 免安裝版**：解壓縮 ZIP 就能使用，不必安裝。設定、記錄檔、快取和雲端同步登入都存在程式旁邊的 `data` 資料夾裡，整個資料夾可以帶到隨身碟或別台電腦繼續用（登入資訊也在裡面，交給別人前請先登出）；文件庫仍是你選的資料夾。免安裝版不會自動更新，有新版時下載新的 ZIP 覆蓋解壓縮。
-- **Linux**（實驗性）：執行 `chmod +x atonacht-md-*.AppImage` 後即可啟動，若系統未安裝 FUSE 則加上 `--appimage-extract-and-run` 參數。AppImage 0.1.10 以上版本支援應用程式內更新，較舊的 Linux 版本需手動重新安裝一次，目前已在 Wayland 環境下的 Omarchy 完成互動實測，詳情請參閱 [Linux 說明](../../CONTRIBUTING.md#linux-experimental)。
-- **Linux .deb**（Debian、Ubuntu）：`sudo apt install ./atonacht-md_*_amd64.deb`，內附 `atonacht` 命令列工具。.deb 版不會在應用程式內自動更新，安裝新版 .deb 覆蓋即可；想要應用程式內更新請用 AppImage。
+- **Linux**（實驗性）：執行 `chmod +x atonacht-*.AppImage` 後即可啟動，若系統未安裝 FUSE 則加上 `--appimage-extract-and-run` 參數。AppImage 0.1.10 以上版本支援應用程式內更新，較舊的 Linux 版本需手動重新安裝一次，目前已在 Wayland 環境下的 Omarchy 完成互動實測，詳情請參閱 [Linux 說明](../../CONTRIBUTING.md#linux-experimental)。
+- **Linux .deb**（Debian、Ubuntu）：`sudo apt install ./atonacht_*_amd64.deb`，內附 `atonacht` 命令列工具。.deb 版不會在應用程式內自動更新，安裝新版 .deb 覆蓋即可；想要應用程式內更新請用 AppImage。
 
-你也可以前往 [atonacht.md](https://atonacht.md/?lang=zh-Hant) 官方網站下載，所有發行版本與對應的 SHA-256 雜湊值皆公布於 [GitHub Releases](https://github.com/s1dashu/atonacht-md/releases)。
+你也可以前往 [pham-noah/atonacht-revival](https://github.com/pham-noah/atonacht-revival/?lang=zh-Hant) 官方網站下載，所有發行版本與對應的 SHA-256 雜湊值皆公布於 [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases)。
 
-首次啟動會直接開啟「文件」裡的 **Atonacht Notes** 資料夾（先前版本建過 `Atonacht.md` 資料夾的，就沿用它），裡面附有一份 **Getting started** 入門指南，帶你在十分鐘內逛完主要功能，且絕不會覆寫任何既有筆記。其他資料夾或其他應用程式裡的筆記，隨時都能從「檔案」選單加入或匯入。
+首次啟動會直接開啟「文件」裡的 **Atonacht Notes** 資料夾（先前版本建過 `Atonacht` 資料夾的，就沿用它），裡面附有一份 **Getting started** 入門指南，帶你在十分鐘內逛完主要功能，且絕不會覆寫任何既有筆記。其他資料夾或其他應用程式裡的筆記，隨時都能從「檔案」選單加入或匯入。
 
 ## 用自己的伺服器同步
 
@@ -144,7 +144,7 @@
 1. 在電腦上的 Atonacht 裡打開 設定 › 同步 › **自己的伺服器** › 部署到 Cloudflare。點「打開 Cloudflare」，在打開的頁面裡建立權杖，權限已經填好。把權杖貼回來，點「部署」，大約 20 秒，這台電腦就連上了。
 2. 另一台電腦：在這台電腦上點「新增裝置」，把它給的連結貼到同一個頁面。
 
-在中國大陸使用，部署時要填一個你託管在 Cloudflare 上的網域下的位址，因為 `workers.dev` 在大陸連不上。命令列可以用 `atonacht sync deploy --token-stdin < token.txt`，再用 `atonacht sync pair`。也可以用 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost) 按鈕部署。詳細說明見 [cloud/selfhost](../../cloud/selfhost/README.md)。
+在中國大陸使用，部署時要填一個你託管在 Cloudflare 上的網域下的位址，因為 `workers.dev` 在大陸連不上。命令列可以用 `atonacht sync deploy --token-stdin < token.txt`，再用 `atonacht sync pair`。也可以用 [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/pham-noah/atonacht-revival/tree/main/cloud/selfhost) 按鈕部署。詳細說明見 [cloud/selfhost](../../cloud/selfhost/README.md)。
 
 ## 效能表現
 
@@ -170,7 +170,7 @@
 
 感謝每一位協助打造 Atonacht 的貢獻者。歡迎回報 Issue，目前更建議 Issue 而非 Pull Request。建置流程、測試方式與程式碼規範請參閱 [CONTRIBUTING.md](../../CONTRIBUTING.md)。
 
-[![Contributors](https://raw.githubusercontent.com/s1dashu/atonacht-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/atonacht-md/graphs/contributors)
+[![Contributors](https://raw.githubusercontent.com/pham-noah/atonacht-revival/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/pham-noah/atonacht-revival/graphs/contributors)
 
 ## 近期更新
 
@@ -200,13 +200,13 @@
 - **0.1.8**（11 月 9 日）：原位編輯本機 Markdown 檔案；多層資料夾，支援拖曳與復原；圖片更省記憶體；實驗性 Linux AppImage。
 - **0.1.7**（11 月 6 日）：強化多視窗儲存與衝突復原；匯出 Markdown 時保留行內附件。
 - **0.1.6**（11 月 6 日）：打字與切換視窗更順暢，表格更寬，macOS 快速筆記改用 ⌥ Space；Windows 支援貼上圖片、匯出 PDF 與列印。
-- **0.1.5**（11 月 5 日）：更名為 Atonacht.md；一次管理多份文件；一鍵清空垃圾桶。
+- **0.1.5**（11 月 5 日）：更名為 Atonacht；一次管理多份文件；一鍵清空垃圾桶。
 - **0.1.4**（11 月 5 日）：應用程式內更新，並驗證簽章；所有主題都有深色模式。
 - **0.1.3**（11 月 4 日）：macOS 深色模式下側邊欄文字清晰可讀。
 - **0.1.2**（11 月 4 日）：補齊標準 macOS 選單與快速鍵；點選 Dock 圖示可重新開啟視窗。
 - **0.1.1**（11 月 3 日）：首個 Windows x64 發行版。
 
-各版本完整更新紀錄請見 [Releases](https://github.com/s1dashu/atonacht-md/releases)。
+各版本完整更新紀錄請見 [Releases](https://github.com/pham-noah/atonacht-revival/releases)。
 
 ## 授權條款
 
@@ -219,9 +219,9 @@
 
 ## Star History
 
-<a href="https://www.star-history.com/#s1dashu/atonacht-md&type=date">
+<a href="https://www.star-history.com/#pham-noah/atonacht-revival&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date" />
   </picture>
 </a>

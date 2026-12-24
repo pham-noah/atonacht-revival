@@ -44,7 +44,7 @@ $server = Start-Job -ArgumentList $srv, $port -ScriptBlock {
 $manifest = @{ version = $version; url = "http://127.0.0.1:$port/v$version/$name"; size = (Get-Item $New).Length; signature = [IO.File]::ReadAllText("$New.minisig") }
 [IO.File]::WriteAllText("$srv\latest\update-windows-x64.json", ($manifest | ConvertTo-Json))
 $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{59DC98EE-A136-40C9-A7BD-EB0CC50E37C2}_is1'
-$cache = Join-Path $env:LOCALAPPDATA 'atonacht.md\updates'
+$cache = Join-Path $env:LOCALAPPDATA 'atonacht\updates'
 $results = [Collections.ArrayList]::new()
 function Check($what, $ok, $detail = '') { [void]$results.Add([pscustomobject]@{ check = $what; ok = [bool]$ok; detail = "$detail" }); "{0} {1} {2}" -f ($(if ($ok) { 'PASS' } else { 'FAIL' })), $what, $detail }
 function Now { [DateTimeOffset]::Now.ToUnixTimeMilliseconds() }
@@ -124,7 +124,7 @@ try {
         Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
         $r = Update 'chain' $dir $Swap
         "update: " + ($r | ConvertTo-Json -Compress)
-        $log = Get-Content (Join-Path $env:LOCALAPPDATA 'atonacht.md\logs\atonacht.log') -Tail 30 | Out-String
+        $log = Get-Content (Join-Path $env:LOCALAPPDATA 'atonacht\logs\atonacht.log') -Tail 30 | Out-String
         if ($Swap -eq 1) { Check 'update moved the files in' ($log -match "$version moved in and started") }
         Check 'update: entry says 9.9.9' ((Get-ItemProperty $key).DisplayVersion -eq $version) (Get-ItemProperty $key).DisplayVersion
         Check 'update: DisplayName follows' ((Get-ItemProperty $key).DisplayName -eq "Atonacht $version") (Get-ItemProperty $key).DisplayName
@@ -145,7 +145,7 @@ try {
             Check 'locked: old installs' ((Install $Old $dir "$Out\locked-install-old.log") -eq 0)
             $r = Update 'locked' $dir 1 -LockStaged
             "locked update: " + ($r | ConvertTo-Json -Compress)
-            $log = Get-Content (Join-Path $env:LOCALAPPDATA 'atonacht.md\logs\atonacht.log') -Tail 30 | Out-String
+            $log = Get-Content (Join-Path $env:LOCALAPPDATA 'atonacht\logs\atonacht.log') -Tail 30 | Out-String
             Check 'locked: the move gave way to the installer' ($log -match 'moving the new files in failed')
             Start-Sleep -Seconds 3
             Check 'locked: entry says 9.9.9 (installer)' ((Get-ItemProperty $key).DisplayVersion -eq $version)

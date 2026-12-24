@@ -152,7 +152,7 @@ the path would find another document from here, so copied sections keep
 their links.
 **Where the library is.** Every folder the user has open in Atonacht on
 this computer: its top folders. Paths start with one of them: the
-first part is the top folder's name (any case), e.g. `Atonacht.md/工作/周报`;
+first part is the top folder's name (any case), e.g. `Atonacht/工作/周报`;
 `atonacht-cli ls` lists the top folders, where each is on disk, and why one is
 unavailable. Every path the CLI prints is such a path. A path or title only
 one document has works without the top folder; one that several have is

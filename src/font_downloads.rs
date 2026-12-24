@@ -467,7 +467,7 @@ pub fn cache_dir() -> PathBuf {
     }
     fdl_core::app_dirs::data_local()
         .unwrap_or_else(fdl_core::vfs::temp_dir)
-        .join("atonacht.md")
+        .join("atonacht")
         .join("fonts")
 }
 

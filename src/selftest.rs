@@ -177,7 +177,7 @@ fn drive(dir: &Path, report: &Path) -> anyhow::Result<bool> {
         }
     }
     let json = serde_json::json!({
-        "app": "atonacht.md", "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
+        "app": "atonacht", "version": env!("CARGO_PKG_VERSION"), "os": std::env::consts::OS, "arch": std::env::consts::ARCH,
         "exe": exe, "library": library, "ok": ok, "ms": start.elapsed().as_millis() as u64, "scenarios": all,
     });
     if let Some(p) = report.parent() {
@@ -851,7 +851,7 @@ impl Run {
 // ---- the update server
 
 const UPDATE_VERSION: &str = "99.0.0";
-const UPDATE_PACKAGE: &[u8] = b"atonacht.md self-test package\n";
+const UPDATE_PACKAGE: &[u8] = b"atonacht self-test package\n";
 /// A throwaway minisign key (not the release key) and its signatures of
 /// `UPDATE_PACKAGE` under each platform's package name for `UPDATE_VERSION`.
 const UPDATE_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";

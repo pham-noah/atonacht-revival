@@ -132,10 +132,10 @@ fi
 archive="$out/atonacht-$version-macos-$arch$suffix.zip"
 # No extended attributes: ditto stores them as `._*` entries, which unzip and
 # other tools unpack as real files inside the bundle, breaking its signature
-# ("damaged and can't be opened", #407). The bundle goes in as atonacht.md.app, its name
+# ("damaged and can't be opened", #407). The bundle goes in as atonacht.app, its name
 # before 0.2.1: the updater of 0.2.0 and earlier looks for it (the signature does not
 # cover the folder's name); later updaters take either and install Atonacht.app.
-legacy="$out/zip-root/atonacht.md.app"
+legacy="$out/zip-root/atonacht.app"
 mkdir "$out/zip-root"
 ditto --norsrc --noextattr --noqtn "$app" "$legacy"
 ditto -c -k --norsrc --noextattr --noqtn --keepParent "$legacy" "$archive"

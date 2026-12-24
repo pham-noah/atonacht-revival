@@ -18,7 +18,7 @@
    npx wrangler secret put APPLE_TEAM_ID -c api/wrangler.jsonc --env prod
    ```
    staging 把三条里的 `--env prod` 换成 `--env staging` 再跑一遍。
-3. **Services ID**：只有网页端也要用 Apple 登录时才需要（Identifiers › + › Services IDs，例如 `md.atonacht.signin`，勾 Sign in with Apple，Configure 里 Domains 填 `atonacht.md`、`api.atonacht.md`，Return URL 填服务端给的回调地址）。iOS App 本身不需要它，可以先不建。
+3. **Services ID**：只有网页端也要用 Apple 登录时才需要（Identifiers › + › Services IDs，例如 `md.atonacht.signin`，勾 Sign in with Apple，Configure 里 Domains 填 `atonacht`、`api.atonacht`，Return URL 填服务端给的回调地址）。iOS App 本身不需要它，可以先不建。
 4. **证书和描述文件**：不用手建。Xcode › Settings › Accounts 登录团队账号后，`archive.sh` 用自动签名（`-allowProvisioningUpdates`）会自己建 Apple Distribution 证书和 App Store 描述文件。
 
 ## 2. App Store Connect（appstoreconnect.apple.com）
@@ -26,7 +26,7 @@
 1. **新建 App**：My Apps › + › New App：平台 iOS；名字 `Atonacht`（被占用就用 `Atonacht Notes` 之类，名字只影响商店显示）；主要语言 简体中文 或 English；Bundle ID 选 `com.phamnoah.atonacht`；SKU 随便填（如 `atonacht-ios`）；User Access 选 Full Access。
 2. **App 信息**：类别 生产力工具（Productivity），次要类别 工具；内容版权：不含第三方内容。
 3. **年龄分级**：问卷全部选「无」，结果是 4+。
-4. **隐私政策网址**：`https://atonacht.md/privacy`（若网站还没有这个页面，先让网页会话补一页）。支持网址：`https://atonacht.md` 或 GitHub issues 地址。
+4. **隐私政策网址**：`https://github.com/pham-noah/atonacht-revival/privacy`（若网站还没有这个页面，先让网页会话补一页）。支持网址：`https://github.com/pham-noah/atonacht-revival` 或 GitHub issues 地址。
 5. **App 隐私问卷**（App Privacy › Get Started）：收集数据 选「是」，勾 **联系信息 › 电子邮件地址**、**联系信息 › 姓名**、**标识符 › 用户 ID**、**用户内容 › 其他用户内容**；每一项都选：用途「App 功能」，「与用户身份关联」是，「用于追踪」否。和 App 里的 PrivacyInfo.xcprivacy 一致。
 6. **账号删除**：审核备注里写一句「设置 › 同步 › 注销账号 可在 App 内删除账号」。
 7. ~~审核用演示账号~~ **不需要**：Sign-in required 照勾，Notes 写「用 Sign in with Apple 登录即可，不需要测试账号」（见 RELEASE-DECISIONS.md）。

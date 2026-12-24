@@ -18,8 +18,8 @@ pub fn dir() -> PathBuf {
     #[cfg(target_os = "macos")]
     let base = dirs::home_dir().map(|h| h.join("Library").join("Logs").join("Atonacht"));
     #[cfg(not(target_os = "macos"))]
-    let base = fdl_core::app_dirs::data_local().map(|d| d.join("atonacht.md").join("logs"));
-    base.unwrap_or_else(|| fdl_core::vfs::temp_dir().join("atonacht.md-logs"))
+    let base = fdl_core::app_dirs::data_local().map(|d| d.join("atonacht").join("logs"));
+    base.unwrap_or_else(|| fdl_core::vfs::temp_dir().join("atonacht-logs"))
 }
 
 /// The file actually written (the temp fallback included).
@@ -48,7 +48,7 @@ struct Logger;
 impl log::Log for Logger {
     fn enabled(&self, m: &log::Metadata) -> bool {
         m.level() <= log::Level::Warn
-            || (m.target().starts_with("atonacht") || m.target().starts_with("atonacht_md"))
+            || m.target().starts_with("atonacht")
     }
     fn log(&self, r: &log::Record) {
         // fonts::resolves asks on purpose for a family no system has; GPUI's warning of it is noise.

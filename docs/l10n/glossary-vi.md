@@ -18,7 +18,7 @@ Reference for translating Atonacht's interface into Vietnamese (`src/l10n/vi.rs`
 | Plurals | Vietnamese has only the CLDR `other` form: write `{n}` / `{}` directly, never a plural block. |
 | Numbers / dates | Thousands separator `.` (*2.000 × 400*). Dates day-first: `{d}/{mo}/{y}`, `{d}/{mo}`, *Tháng {vm} năm {vy}*. Format specs (`:02`) only work in the template, so translations write plain `{d}`. Weekdays *Thứ Hai … Chủ Nhật*, short *T2 … CN*. Relative: *vừa xong*, *{} phút trước*, *hôm qua*, *hôm kia*. |
 | Keys | *Enter*, *Esc*, *Backspace*, *phím cách* (in prose) / *Space* (in Markdown syntax hints). Keep ⌘⇧⌥⌃ and *Ctrl+Shift+M* exactly as in the source. |
-| Product | **Atonacht** (never Atonacht.md). CLI `atonacht` lowercase. Keep `.atonacht`, `.gitignore`, `.assets`, `.excalidraw`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan, Obsidian, Feishu/Lark, Skill, Agent, CLI as is. |
+| Product | **Atonacht** (never Atonacht). CLI `atonacht` lowercase. Keep `.atonacht`, `.gitignore`, `.assets`, `.excalidraw`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan, Obsidian, Feishu/Lark, Skill, Agent, CLI as is. |
 | Length | Menu items and buttons stay short (*Bỏ ghim*, not *Gỡ khỏi “Ghim”*). |
 
 ## macOS menus and system terms

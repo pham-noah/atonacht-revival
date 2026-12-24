@@ -3,8 +3,8 @@
 推到「可以提交 App Store」时按产品原则自己定的事，一条一行，写清楚为什么。用户第二天可以逐条推翻。
 
 - 2026-12-04 合并：feat/mobile-sync 合进 feat/cloud-sync（dffbaf53）；`local.rs` 的 `UreqHttp` 保留 iOS 排除（iOS 走 NSURLSession）；`shared-mock/library-zh` 两边都改过，按合并后的指南源码用 `build.py --lang zh` 重新生成，不手拼。
-- 2026-12-04 打包用 xcodegen 生成 Xcode 工程（`packaging/ios/project.yml`，工程不进仓库）：App Store 要求 asset catalog 图标、dSYM、归档和自动签名，手搓 .app 做不到；工程没有自己的源码，构建阶段跑 cargo 把 `atonacht_md` 放进 bundle，Xcode 负责签名和归档。日常真机调试仍用 device.sh（不改签名、不碰账号）。
-- 2026-12-04 环境按编译配置区分：Release（App Store）连 `https://api.atonacht.md`；Debug、device.sh 和 simulator.sh 也默认连正式环境（用户 2026-12-04 定：手测一律用正式环境），只有自动化端到端（`test:` 测试登录）和服务端改动的先行冒烟显式设 `ATONACHT_CLOUD_API=https://staging.api.atonacht.md`；地址在编译时写进二进制（`ATONACHT_CLOUD_API`），正式包里没有切环境的入口。
+- 2026-12-04 打包用 xcodegen 生成 Xcode 工程（`packaging/ios/project.yml`，工程不进仓库）：App Store 要求 asset catalog 图标、dSYM、归档和自动签名，手搓 .app 做不到；工程没有自己的源码，构建阶段跑 cargo 把 `atonacht` 放进 bundle，Xcode 负责签名和归档。日常真机调试仍用 device.sh（不改签名、不碰账号）。
+- 2026-12-04 环境按编译配置区分：Release（App Store）连 `https://api.atonacht`；Debug、device.sh 和 simulator.sh 也默认连正式环境（用户 2026-12-04 定：手测一律用正式环境），只有自动化端到端（`test:` 测试登录）和服务端改动的先行冒烟显式设 `ATONACHT_CLOUD_API=https://staging.api.atonacht.example`；地址在编译时写进二进制（`ATONACHT_CLOUD_API`），正式包里没有切环境的入口。
 - 2026-12-04 版本号用工作区的版本（三个 Cargo.toml），build 号用 HEAD 的提交数：同一条分支上只增不减，不用手维护；`BUILD=<n>` 可以覆盖。
 - 2026-12-04 隐私清单只声明真用到的：邮箱、名字、用户 ID、用户内容（都只为功能、都关联账户、都不追踪）；Required Reason API 只有文件时间戳（C617.1，容器内）和开机时间（35F9.1，Rust `Instant` 的 mach_absolute_time）。没有磁盘空间、UserDefaults 的调用，不声明。
 - 出口合规（2026-12-13 改，12-04 那条 `false` 已作废）：Atonacht 自己实现了端到端加密，申报为 `true`（标准算法，5D992.c），结论和每次上传怎么回答见 [cloud-e2ee.md「出口合规」](../design/cloud-e2ee.md)。任何 build 都不报 `false`，Info.plist 不写 `ITSAppUsesNonExemptEncryption=false`；由发版会话在 App Store Connect 上按实情填。TestFlight 1996、1998 曾被误报为 `false`（API 不让改已填的值），不再给它们加测试员、不再分发。

@@ -14,7 +14,7 @@ Terms and conventions for `src/l10n/ja.rs`. Chinese is the source and English is
 | Spacing | Put a half-width space between Japanese text and Latin words, numbers or placeholders: 「Markdown ファイル」, 「{} 個」, 「最大 4 組」. Exception: compact time expressions and dates have no space: 「5分前」, 「{}時間前」, 「1日前」, 「{y}年{mo}月{d}日」. |
 | Long vowels | Follow Apple. Drop the trailing ー on フォルダ, コンピュータ, サーバ, ブラウザ, エディタ, フィルタ, ポインタ, プレースホルダ, マネージャ, インストーラ, ユーザ. Keep it where Apple or Microsoft keep it: サイドバー, リマインダー, カレンダー, メンバー, レイヤー, ギャラリー, エクスプローラー (Windows name). Use インターフェイス, the Apple spelling. |
 | Keys | Write key names as Enter, Esc, Backspace, Space (スペース in prose), Tab, Ctrl, Alt, Shift. Copy ⌘⇧⌥⌃ and shortcuts such as Ctrl+Shift+M exactly. 「Enter で保存」. |
-| Product | **Atonacht**, never Atonacht.md, except in the website domain. The CLI is lowercase `atonacht`. Leave .atonacht, .gitignore, .assets, Markdown, CSV, DocxXML, YAML front matter, PDF, PNG and SVG untranslated. |
+| Product | **Atonacht**, never Atonacht, except in the website domain. The CLI is lowercase `atonacht`. Leave .atonacht, .gitignore, .assets, Markdown, CSV, DocxXML, YAML front matter, PDF, PNG and SVG untranslated. |
 | Third-party names | SiYuan (思源笔记), Feishu (飞书, as in the English UI), Obsidian, Notion, iCloud Drive (iCloud 云盘), Baidu. |
 
 ## Core concepts

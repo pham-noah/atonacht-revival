@@ -10,14 +10,14 @@
 
 > 术语（2026-11-24 用户定）：「文件夹就是普通的 folder，没有 root 这些东西，只有一个我们自己的主页，那个是真正的 root，叫 root 或者叫 home 都行」。本稿原先说的「根」「根文件夹」「工作区」，现在一律叫**主页下的顶层文件夹**；主页（我的文档，代码里的 `home::Home`）是唯一的根。（2026-11-26 用户定：没有单独的主页了，每个顶层文件夹页面就是它自己的主页；代码里的集合改名 `top_folders::TopFolders`，主页概念从代码移除。下文是当时的草稿。）代码里：`Workspace` → `Home`，`Root` → `TopFolder`，`roots.json` → `folders.json`（旧名启动时自动迁移），「根 key」→ 文件夹 key，`Meta.root_order` → `top_order`（磁盘上仍叫 `root_order`），设备元数据里的 `_root` 保留条目名不变（代码里 `FOLDER_ITEM`）。CLI 的路径一律从主页算起，第一段就是顶层文件夹名。
 
-相关草案：[sync.md](sync.md)（同步，worktree `cross-platform-sync-architecture-3a798c`）、mobile.md（移动端，worktree `mobile-plan-76ad65`）、#357 子文档（s1dashu/atonacht-md#360）。
+相关草案：[sync.md](sync.md)（同步，worktree `cross-platform-sync-architecture-3a798c`）、mobile.md（移动端，worktree `mobile-plan-76ad65`）、#357 子文档（pham-noah/atonacht-revival#360）。
 
 ## 0. 现状
 
 | 事实 | 位置 | 和本方案的关系 |
 |---|---|---|
 | 整个应用只有一个 `Store`，包在全局的 `SharedStore` 里；启动时打不开就直接退出 | `src/shared_store.rs`、`src/main.rs:163`、`src/app.rs:445` | 要变成「一组」，而且一组可以是空的 |
-| 库在哪：`ATONACHT_HOME` → 本机 `library.json`（`store::Location { path }`）→ `~/Documents/Atonacht Notes`（已有 `~/Documents/Atonacht.md` 时用它，2026-11-26）| `store.rs:477`、`Store::root_dir` | 被顶层文件夹列表取代（2.9） |
+| 库在哪：`ATONACHT_HOME` → 本机 `library.json`（`store::Location { path }`）→ `~/Documents/Atonacht Notes`（已有 `~/Documents/Atonacht` 时用它，2026-11-26）| `store.rs:477`、`Store::root_dir` | 被顶层文件夹列表取代（2.9） |
 | **已经有「本机文件夹」**（56f67656，0.1.13 起）：`打开文件夹…`、⌘⇧O、拖到「本机文件」、系统「打开方式」。文件夹在原地编辑，显示在侧栏「本机文件」下；只记文件夹本身（本机的 `Local.files`），内容每次 `list` 时从磁盘读，id 由路径哈希得到 | `crates/core/src/mounts.rs`、`src/local_folders.rs` | 这就是一个简化版的多个顶层文件夹。新模型把它升级成和文档库同等的顶层文件夹，`mounts.rs` 的单独代码路径删掉 |
 | 本机文件夹里能新建 Markdown 和文件夹、改名、在同一个文件夹内拖动；删除进系统废纸篓（新模型改用各顶层文件夹的应用回收站）；和「我的文档」之间只能复制。**不写 `.atonacht/`**，没有置顶、星标、手动排序、历史版本，不能新建 XML 文档、画板、数据表 | 同上 | 新模型补齐这些 |
 | 单个本机文件（`Meta.path`，文档库外的 md 原地编辑）也在「本机文件」下 | `src/local_files.rs` | 保留 |
@@ -42,10 +42,10 @@
 ```text
 主页
 置顶                ← 跨文件夹汇总，每项标出所在的顶层文件夹
-Atonacht.md         ← 从旧版升级来的文档库（~/Documents/Atonacht.md），按文件夹名显示（W5）
+Atonacht         ← 从旧版升级来的文档库（~/Documents/Atonacht），按文件夹名显示（W5）
   ├ 工作/
   └ 读书笔记.md
-atonacht-md-notes      ← 用户打开的 git 仓库
+atonacht-notes      ← 用户打开的 git 仓库
   └ …
 Obsidian Vault      ← 用户打开的 Obsidian 库
   └ …
@@ -61,8 +61,8 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 用户 2026-11-22 定的原则：**每个文件夹自包含，包括它自己的设置和废纸篓**。所以设置拆成三类，没有哪个顶层文件夹「装全局设置」：
 
 - **文件夹级**：放在 `<文件夹>/.atonacht/`，跟着文件夹走，也跟着同步。凡是和这个文件夹的内容有关的都算。
-- **应用级**：只放在本机 `atonacht-md/settings/`。只限和这台机器、这个应用本身有关的东西。第一期提供「导出 / 导入设置」（sync.md D5）。
-- **本机·按顶层文件夹**：这台设备对某个顶层文件夹的缓存和状态，不是设置，放在本机按文件夹 key 分（`atonacht-md/roots/<key>/`）。丢了只损失速度或「最近打开」这类本机信息，不影响文件夹自包含。
+- **应用级**：只放在本机 `atonacht/settings/`。只限和这台机器、这个应用本身有关的东西。第一期提供「导出 / 导入设置」（sync.md D5）。
+- **本机·按顶层文件夹**：这台设备对某个顶层文件夹的缓存和状态，不是设置，放在本机按文件夹 key 分（`atonacht/roots/<key>/`）。丢了只损失速度或「最近打开」这类本机信息，不影响文件夹自包含。
 
 现有每一项的归类：
 
@@ -92,9 +92,9 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 
 **文件夹级设置怎么存**（和 sync.md 对齐）：不能是各设备都去改写的一个 `.atonacht/settings.json`，否则两台设备各改一项，同步盘就会生成 `settings 2.json`，和 `index.json` 的老问题一样。FORMAT 5（sync 1a）里文件夹级设置放进设备元数据的保留条目：`.atonacht/meta/<设备id>.json` 的 `items` 里加 `"_root": { "history_limit": [值, 时间戳], … }`，逐字段后写者胜，和置顶、星标走同一套合并。旧库的 `.atonacht/settings.json` 在 FORMAT 4 → 5 升级时转进去，原件留给旧版本。第一步（FORMAT 4）仍读写 `.atonacht/settings.json`。将来如果主题这类设置成了文件夹级，带文件的（`themes/*.css`）作为普通文件放 `.atonacht/themes/`，按内容命名、只增不改。
 
-**升级时的迁移**：新版本第一次启动，`atonacht-md/settings/` 还不存在时，从旧文档库的 `.atonacht/` **复制**应用级的部分过来（`preferences.json`、`shortcuts.json`、`themes/`、`emoji.json`，以及 `settings.json` 里的应用级字段）。是复制，不是搬：旧版本还要读原来那份，降级不会丢设置。文件夹级的部分本来就在库里，不用动。
+**升级时的迁移**：新版本第一次启动，`atonacht/settings/` 还不存在时，从旧文档库的 `.atonacht/` **复制**应用级的部分过来（`preferences.json`、`shortcuts.json`、`themes/`、`emoji.json`，以及 `settings.json` 里的应用级字段）。是复制，不是搬：旧版本还要读原来那份，降级不会丢设置。文件夹级的部分本来就在库里，不用动。
 
-**代码**：`Store::internal_dir()` 这组静态函数拆开：应用级用新的 `settings_dir()`（`atonacht-md/settings/`，和顶层文件夹无关）；文件夹级的读写走各自 `Store` 的 `.atonacht/`。`Store::settings()` 拆成应用级的 `AppSettings` 和文件夹级的 `RootSettings`。
+**代码**：`Store::internal_dir()` 这组静态函数拆开：应用级用新的 `settings_dir()`（`atonacht/settings/`，和顶层文件夹无关）；文件夹级的读写走各自 `Store` 的 `.atonacht/`。`Store::settings()` 拆成应用级的 `AppSettings` 和文件夹级的 `RootSettings`。
 
 ### 2.2 跨文件夹的移动、链接和图片
 
@@ -169,7 +169,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 - **空状态**：侧栏只有「主页」和底部的设置，主区域显示一个居中的空状态，按钮：「打开文件夹…」「查看开始指南」。要新的文件夹，在系统打开窗口里新建（2026-11-25 起不再单独提供「新建文件夹…」）。拖文件夹到窗口任何地方也能打开。
 - **需要一个顶层文件夹才能做的操作**：
   - 新建文档（⌘N）、快速笔记、导入：弹出同样的空状态面板，先选或建一个文件夹，完成后接着做原来的操作。
-  - 打开单个文件（「本机文件」）不需要顶层文件夹，照常工作：这时由应用数据目录里应用自己的库 `atonacht-md/loose-files/`（`TopFolders::loose`）记着它，不在用户的目录里建任何东西，也不是新建文档的去处（#520）。
+  - 打开单个文件（「本机文件」）不需要顶层文件夹，照常工作：这时由应用数据目录里应用自己的库 `atonacht/loose-files/`（`TopFolders::loose`）记着它，不在用户的目录里建任何东西，也不是新建文档的去处（#520）。
 - **快速笔记存到哪**：设置里加一项「快速笔记保存到」，选一个顶层文件夹，默认是侧栏第一个可用的顶层文件夹。选中的顶层文件夹被移除或不可用时，退回到第一个可用的顶层文件夹；一个都没有就走上面的空状态面板。
 - **新建文档（⌘N）存到哪**：当前选中的文件夹或打开的文档所在的顶层文件夹，没有就用侧栏第一个可用的顶层文件夹。
 - 应用本身不依赖任何顶层文件夹就能启动：设置、主题、快捷键都在本机（2.1），`SharedStore` 允许空列表。
@@ -188,7 +188,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 | 开始指南在「打开空的默认库」时写入 | 改到「新建文件夹」和帮助菜单（2.7） |
 | 快速笔记、⌘N、导入的默认目标 | 2.8 的规则：当前顶层文件夹 → 设置里选的顶层文件夹 → 第一个可用的顶层文件夹 → 空状态 |
 | 主页的默认视图 | 主页本来就是全部顶层文件夹的汇总，没有「默认文件夹」；视图设置挪到本机 |
-| 侧栏「我的文档」标题、面包屑起点「我的文档」（`app.rs:1526`） | 显示顶层文件夹的文件夹名（W5、2.11）；从旧版升级来的库显示「Atonacht.md」，这是代价，写进更新日志 |
+| 侧栏「我的文档」标题、面包屑起点「我的文档」（`app.rs:1526`） | 显示顶层文件夹的文件夹名（W5、2.11）；从旧版升级来的库显示「Atonacht」，这是代价，写进更新日志 |
 | 设置 › 文档库：位置、「移动…」 | 改成「文件夹」列表，每个顶层文件夹一行：文件夹名、路径、可达性（2.10）、在访达中显示、重命名（改文件夹名）、移除；每个顶层文件夹都有「移动…」（搬动整个文件夹，连同 `.atonacht/`） |
 | CLI 默认操作的库 | 路径从主页算起，第一段是顶层文件夹名；新建的东西进 `--in` 指的文件夹，否则侧栏第一个可用的顶层文件夹（见 docs/design/CLI.md） |
 | 跨文件夹 id：原计划「默认文件夹不加前缀」 | 所有顶层文件夹一视同仁：门面层给每个顶层文件夹的 id 都加 `<文件夹 key>:` 前缀（W14）。设置里存过的少数 id（快速笔记目标、最后打开的文档）在升级那一次加上前缀 |
@@ -207,10 +207,10 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 ### 2.11 顶层文件夹的名字和重命名（W5）
 
 - **顶层文件夹显示的名字就是文件夹名**，不另存显示名（用户 2026-11-22：「顶层文件夹的显示名就是文档名可以吗？」，这里的「文档名」理解为文件夹名）。准确说是系统给这个文件夹的显示名（macOS `URL.localizedName` / `NSFileManager.displayName(atPath:)`，其他平台就是文件夹名），普通文件夹两者一样；只有 App 的 iCloud 容器这类系统特殊文件夹不同，见下面 iOS 一条。
-- **代价**：从旧版升级上来的库叫 `~/Documents/Atonacht.md`，侧栏这一节显示「Atonacht.md」，不再是「我的文档」；面包屑起点也跟着变。这是老用户唯一会看到的界面变化，在更新日志里写一句。引导页新建的文件夹默认名仍是「Atonacht」（W17 的位置不影响名字）。
+- **代价**：从旧版升级上来的库叫 `~/Documents/Atonacht`，侧栏这一节显示「Atonacht」，不再是「我的文档」；面包屑起点也跟着变。这是老用户唯一会看到的界面变化，在更新日志里写一句。引导页新建的文件夹默认名仍是「Atonacht」（W17 的位置不影响名字）。
 - **在侧栏里重命名一个顶层文件夹，就是改磁盘上的文件夹名**：
   - 做法：先停掉这个顶层文件夹的文件监听和形状比较、刷掉待写入的保存（`flush_view_state`、编辑器的待保存内容），`vfs::rename(旧路径, 同目录下的新名字)`，成功后把 `Store` 的根目录换成新路径，更新 `folders.json` 的 `path`（macOS 顺便刷新 `bookmark`），再恢复监听。打开着的文档不用重开：门面层的 id 前缀用的是稳定的文件夹 key（见下一条），不随路径变。
-  - **文件夹 key 不能再由路径算出**（原计划沿用 `library_key(path)`）：改名会让 key 变掉，锁、基准快照（`atonacht-md/sync/<key>/`）、解析缓存、恢复目录全都对不上，打开着的文档 id 也会变。改成 `folders.json` 里每一项一个随机 UUID，添加顶层文件夹时生成，改名、移动都不变。升级时已有的按 `library_key` 命名的本机数据（解析缓存、恢复副本）在生成 `folders.json` 时按新 key 改名一次；解析缓存丢了也只是慢一次。
+  - **文件夹 key 不能再由路径算出**（原计划沿用 `library_key(path)`）：改名会让 key 变掉，锁、基准快照（`atonacht/sync/<key>/`）、解析缓存、恢复目录全都对不上，打开着的文档 id 也会变。改成 `folders.json` 里每一项一个随机 UUID，添加顶层文件夹时生成，改名、移动都不变。升级时已有的按 `library_key` 命名的本机数据（解析缓存、恢复副本）在生成 `folders.json` 时按新 key 改名一次；解析缓存丢了也只是慢一次。
   - 文件名规则：和文档、文件夹改名用同一套（`file_name_for`：替换非法字符、去掉开头的点、Windows 保留名加下划线）。
   - **改名失败时**，名字退回原样，toast 说明原因：
     - 同一个上级目录里已有同名的文件或文件夹：「已经有一个叫 X 的文件夹」；
@@ -239,11 +239,11 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 
 **同步（sync.md）**
 - 每个顶层文件夹是一个独立的 `Store`，同步也按顶层文件夹开：每个顶层文件夹自己的 `.atonacht/meta/<设备id>.json`、自己的同步方式。设备 id 全局一份，所有顶层文件夹共用。
-- 本机锁 `atonacht-md/locks/<文件夹 key>.lock` 按顶层文件夹各一把，基准快照 `atonacht-md/sync/<文件夹 key>/` 也按顶层文件夹分。**文件夹 key 是 `folders.json` 里每一项的随机 UUID**，不再由路径算出，顶层文件夹改名或移动后不变（2.11）。
+- 本机锁 `atonacht/locks/<文件夹 key>.lock` 按顶层文件夹各一把，基准快照 `atonacht/sync/<文件夹 key>/` 也按顶层文件夹分。**文件夹 key 是 `folders.json` 里每一项的随机 UUID**，不再由路径算出，顶层文件夹改名或移动后不变（2.11）。
 - 每个顶层文件夹都有 `.atonacht/`，元数据就在文件夹里，同步开着就跟着 iCloud 或 Git 走，**开同步不需要迁移或升级**（原来的「同步文件 / 同步元数据」两层和 sync.md D17 作废）。放在 iCloud 云盘里的顶层文件夹，不管开不开 Atonacht 的同步，iCloud 都在同步它的文件，所以占位文件、冲突副本识别、文件监听、基准快照、三方合并对每个顶层文件夹照常生效。
 - sync.md 3.3 里「外部文件的 id = 相对路径的哈希」只在一个顶层文件夹里唯一，两个顶层文件夹都有 `Notes.md` 时会撞。文件夹里面照这么做没问题，跨文件夹的唯一性由门面层负责（W14）。**文件夹 key 前缀只出现在内存和门面层，从不写进文件夹里的文件**：设备元数据、索引、链接里存的都是文件夹内 id。文件夹 key 是每台设备自己生成的随机 UUID（2.11），同一个顶层文件夹在两台电脑上 key 不同，写盘就对不上。文件夹 key 只用来给本机数据命名（锁、基准快照、解析缓存、恢复目录）。
 - **先后**（sync.md 3.6）：顶层文件夹第一步和 sync 的 1a 都要改 `Store::internal()` 那一片。顶层文件夹第一步先合，1a 在它之上直接按「每个顶层文件夹一份元数据」写。
-- **设置（D5）**：文件夹级设置在各顶层文件夹的 `.atonacht/` 里，随文件夹同步；应用级设置在本机 `atonacht-md/settings/`，sync.md D5 第一期不同步，提供「导出 / 导入设置」。以后要同步应用级设置，前提是不重新引入特殊顶层文件夹（D5 的 B：任意一个顶层文件夹上勾选「应用设置跟着这个顶层文件夹同步」，最多一个，可随时取消）。
+- **设置（D5）**：文件夹级设置在各顶层文件夹的 `.atonacht/` 里，随文件夹同步；应用级设置在本机 `atonacht/settings/`，sync.md D5 第一期不同步，提供「导出 / 导入设置」。以后要同步应用级设置，前提是不重新引入特殊顶层文件夹（D5 的 B：任意一个顶层文件夹上勾选「应用设置跟着这个顶层文件夹同步」，最多一个，可随时取消）。
 - `library.json` 不再是「库在哪」的来源（2.9）。D12 的 iCloud 容器只是顶层文件夹可能放的一个位置，引导页「新建文件夹」的默认位置见 W17。
 
 **移动端（mobile.md）**
@@ -252,7 +252,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 - 移动端直接用同一个门面，只是列表里只有一项，不需要另写一套单库代码。
 - iOS 上文件夹级设置随文件夹（在容器里）走，应用级设置放 App 沙盒。
 
-**#357 子文档**（规则见 s1dashu/atonacht-md#360 的 FORMAT.md「Child pages: a folder's own document」：`X/X.xml` 或 `X/X.md` 是文件夹 `X/` 的正文）
+**#357 子文档**（规则见 pham-noah/atonacht-revival#360 的 FORMAT.md「Child pages: a folder's own document」：`X/X.xml` 或 `X/X.md` 是文件夹 `X/` 的正文）
 - 子文档逻辑只需要在 `Store` 里实现一次，所有顶层文件夹自动都有。现在 `note_shape` 排除了 `local()` 条目，所以本机文件夹里的 `X/X.md` 不认；本机文件夹升级成顶层文件夹以后，它们是顶层文件夹自己 `Store` 里的普通条目，不再是 `local()`，这条限制自然消失，不用单独放开。
 - 外部文件夹（Obsidian 库、git 仓库）里原有的 `X/X.md` 也会按这个约定显示，默认套用，见 W18。
 - 顶层文件夹本身没有父目录，永远不是谁的正文：`顶层文件夹/顶层文件夹.md` 是顶层文件夹下面的普通文档。侧栏的顶层文件夹节标题因此没有「正文」可打开，点击只折叠。本机文件夹那条单独的代码路径（`create_in_mount`、`move_in_mount`）第一步就会删掉，不用给它补子文档。
@@ -265,7 +265,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 
 1. **多个顶层文件夹，所有顶层文件夹平等，文件夹内完整可编辑**
    - 门面层取代单个 `SharedStore`，允许空列表；顶层文件夹列表 `folders.json`；升级时从 `library.json` 和本机文件夹生成。
-   - 设置拆成文件夹级和应用级（2.1 的表），应用级升级时从旧库复制到本机 `atonacht-md/settings/`。
+   - 设置拆成文件夹级和应用级（2.1 的表），应用级升级时从旧库复制到本机 `atonacht/settings/`。
    - `open_at` 不建根目录本身（顶层文件夹不存在就是不可用）；普通文件夹打开时建 `.atonacht/`，不迁移；打开时的提示和「加入 .gitignore」按钮。
    - 现有的本机文件夹迁移成顶层文件夹，删掉 `mounts.rs` 的单独路径。
    - 侧栏一节一个顶层文件夹，每个顶层文件夹都能移除；任何顶层文件夹不可用都不致命；嵌套检查（2.6，现有逻辑搬过来）；空状态（2.8）。
@@ -283,7 +283,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 - `store.rs`
   - `open_at(root)` 改成：不 `create_dir_all`，根目录不存在就返回「不可用」错误；有 `.atonacht/format.json` 就用它；没有就建 `.atonacht/` 并写 `format.json`（现状），同时告诉调用方「这是第一次」，界面据此显示 2.5 的提示；旧格式返回「需要同意迁移」（升级那一次的旧库除外，见 2.7）。另加 `create_folder_root(path)`：建目录、写 `.atonacht/`。
   - `Store::open()`、`root_dir()`、`set_root_dir()`、`Location` 退役：只在升级那一次读 `library.json`，之后只负责按 2.9 的规则写它。
-  - `internal_dir()` 改成 `settings_dir()`（`atonacht-md/settings/`，`ATONACHT_HOME` 下放临时位置），加升级时从旧库 `.atonacht/` 复制的逻辑。
+  - `internal_dir()` 改成 `settings_dir()`（`atonacht/settings/`，`ATONACHT_HOME` 下放临时位置），加升级时从旧库 `.atonacht/` 复制的逻辑。
   - `Settings` 拆成本机的应用设置和每个顶层文件夹的 `RootSettings`（只剩 `scroll_top`）。
   - 文件夹 key：`folders.json` 每一项一个随机 UUID（2.11）。`local_file_for`、恢复目录、解析缓存原来用 `library_key(root)`，改成用文件夹 key；升级时把已有的本机数据按新 key 改名一次。
   - 迁移：`Local.files` 里文件夹形态的条目（`mounted() && parent.is_none()`）转进 `folders.json` 后从 `Local.files` 删掉。降级到旧版本后这些文件夹要重新打开一次，在更新日志里写一句。
@@ -336,7 +336,7 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 | W2 | 哪些顶层文件夹写 `.atonacht/` | — | **已定：每个顶层文件夹都写**，打开时提示一次；git 仓库给「加入 .gitignore」按钮 |
 | W3 | 设置放哪 | — | **已定（按原则改）：拆成文件夹级（`.atonacht/`）和应用级（本机），见 2.1 的表** |
 | W4 | 最初建的文件夹能不能移除 | — | **已定：能，所有顶层文件夹平等** |
-| W5 | 顶层文件夹的节标题 | — | **用户倾向（2026-11-22）：就是文件夹名，不另存显示名**；侧栏重命名 = 改磁盘上的文件夹名；升级来的库显示「Atonacht.md」（代价）。见 2.11 |
+| W5 | 顶层文件夹的节标题 | — | **用户倾向（2026-11-22）：就是文件夹名，不另存显示名**；侧栏重命名 = 改磁盘上的文件夹名；升级来的库显示「Atonacht」（代价）。见 2.11 |
 | W6 | 跨文件夹链接 | — | **已定：第一步禁掉**（`@` 面板只列同顶层文件夹，不新建跨文件夹链接）；读取时仍按路径解析，以后再开 |
 | W7 | 跨文件夹拖动 | — | **已做（2026-11-27）**：移动文档或文件夹到另一个顶层文件夹，保留 id 和索引字段，见 2.2。单个本机文件拖进文件夹里导入（复制）的现有行为保留 |
 | W8 | 用户打开的文件夹里图片放哪 | `.assets/` / Obsidian 库按它的附件目录设置 / 和文档同级 | **`.assets/`**，第二步再认 Obsidian 的设置 |
@@ -348,8 +348,8 @@ Obsidian Vault      ← 用户打开的 Obsidian 库
 | W14 | 跨文件夹 id | — | **实现时改为：不加前缀**。id 本来就是 UUID 且不写进文件，跨文件夹天然不重复；整个文件夹连 `.atonacht/` 被复制时，后打开的顶层文件夹给撞号的条目重新分配 id（`Store::rekey`，只改它的 `index.json`）。门面层按 id → 顶层文件夹的映射转发。**2026-12-03 补**：磁盘上找到的文件 id 是相对路径的哈希，两个顶层文件夹里同一路径的文件（中英文指南、同步下载下来的同名文件）会撞号。打开和每次列出后都查（`TopFolders::separate`），每对撞号里库 id 排后的那个换号，新 id 由库 id 和旧 id 算出并写进元数据，各设备算出来相同，同步后一致。例外：窗口已经显示过这个 id 的那个顶层文件夹保留它（运行中才冒出的撞号，例如同步下载、访达放进文件、添加文件夹），否则打开着的文档的 id 会改指另一个文件夹的文件、下一次保存写过去；只有一起打开时才完全按库 id 定。换号时版本历史（本机的 `.atonacht/history/`，不同步）和内存里的加载基线、解析缓存一起搬到新 id（`reid.rs`）。`build.py` 生成的中文指南 id 另用一组（`zh/<key>`），旧库靠上面的规则分开 |
 | W15 | 主页、搜索、回收站第一步就汇总 | 第一步 / 第二步 | **第一步**（回收站因为没有默认文件夹，必须第一步汇总） |
 | W16 | 「本机文件」节 | 保留给单个文件 / 去掉，打开单个文件就打开它所在的文件夹 | ~~保留给单个文件~~ **2026-11-26 改为去掉**：侧栏只放顶层文件夹；单个 Markdown 文件在自己的窗口里原位编辑，不进侧栏，只进最近浏览；以前登记过的不再显示，文件本身不动 |
-| W17 | 引导页「新建文件夹」在 Mac 上的默认位置 | `~/Documents/Atonacht.md` / 登录了 iCloud 时推荐 App 的 iCloud 容器（`~/Library/Mobile Documents/iCloud~com~phamnoah~atonacht/Documents`），和 iPhone、iPad 自动共用 / 强制用容器 | **登录了 iCloud 就推荐容器，可改**；前提是先验证没装带权限的 App 时 Mac 上这个容器仍然会同步（mobile.md、sync.md D12）。验证通过前维持 `~/Documents/Atonacht.md` |
-| W18 | **已定：默认套用**。用户打开的外部文件夹（Obsidian 库、git 仓库）里，`X/X.md` 也当成文件夹 `X/` 的正文吗（#357 / s1dashu/atonacht-md#360 的约定） | 默认套用 / 默认不套用 / 每个顶层文件夹各自设置 | **默认套用，第一步不加开关**。理由：和 Obsidian folder notes 插件的写法一致，那些用户期待的正是这种显示；约定只改侧栏显示、不动磁盘，关掉后目录原样回来；每个顶层文件夹一套规则会让「顶层文件夹和顶层文件夹没有区别」打折。打开文件夹时，**只有里面确实有 `X/X.md` 的才**提示一次「同名文档会显示成文件夹的正文」。以后有人反馈再加按顶层文件夹的开关（存在顶层文件夹的本机数据或 `.atonacht/settings.json` 里） |
+| W17 | 引导页「新建文件夹」在 Mac 上的默认位置 | `~/Documents/Atonacht` / 登录了 iCloud 时推荐 App 的 iCloud 容器（`~/Library/Mobile Documents/iCloud~com~phamnoah~atonacht/Documents`），和 iPhone、iPad 自动共用 / 强制用容器 | **登录了 iCloud 就推荐容器，可改**；前提是先验证没装带权限的 App 时 Mac 上这个容器仍然会同步（mobile.md、sync.md D12）。验证通过前维持 `~/Documents/Atonacht` |
+| W18 | **已定：默认套用**。用户打开的外部文件夹（Obsidian 库、git 仓库）里，`X/X.md` 也当成文件夹 `X/` 的正文吗（#357 / pham-noah/atonacht-revival#360 的约定） | 默认套用 / 默认不套用 / 每个顶层文件夹各自设置 | **默认套用，第一步不加开关**。理由：和 Obsidian folder notes 插件的写法一致，那些用户期待的正是这种显示；约定只改侧栏显示、不动磁盘，关掉后目录原样回来；每个顶层文件夹一套规则会让「顶层文件夹和顶层文件夹没有区别」打折。打开文件夹时，**只有里面确实有 `X/X.md` 的才**提示一次「同名文档会显示成文件夹的正文」。以后有人反馈再加按顶层文件夹的开关（存在顶层文件夹的本机数据或 `.atonacht/settings.json` 里） |
 | W19 | 开始指南写到哪、什么时候写 | 引导页「新建文件夹」且为空时写入，之后从「帮助 › 开始指南」另建一个顶层文件夹 / 做成内置的只读顶层文件夹，不落盘 / 不自动写，只在帮助菜单里 | **新建时写入 + 帮助菜单另建一个顶层文件夹**：和现在的效果一样，用户打开的已有文件夹不会多出文档；内置只读顶层文件夹要另写一套不落盘的 `Store`，不值得 |
-| W20 | **已定**：iOS 上 iCloud 容器顶层文件夹显示什么 | 用系统显示名（容器显示成「Atonacht」） / 容器里再建一层 `Atonacht.md/` 当顶层文件夹 / iOS 上写死名字 | **系统显示名，容器不能改名**（移动端同意）。Mac 上已实测：非沙盒进程对别的 App 的容器调 `displayName(atPath:)` / `localizedName`，即使 Mac 上没装那个 App 也返回 App 名，所以 Mac 按路径打开我们的容器会显示 App 的 `CFBundleDisplayName`。iOS 上待 spike 在模拟器确认。注意：两端的 App 显示名必须统一成「Atonacht」，否则文件夹名两边不同 |
+| W20 | **已定**：iOS 上 iCloud 容器顶层文件夹显示什么 | 用系统显示名（容器显示成「Atonacht」） / 容器里再建一层 `Atonacht/` 当顶层文件夹 / iOS 上写死名字 | **系统显示名，容器不能改名**（移动端同意）。Mac 上已实测：非沙盒进程对别的 App 的容器调 `displayName(atPath:)` / `localizedName`，即使 Mac 上没装那个 App 也返回 App 名，所以 Mac 按路径打开我们的容器会显示 App 的 `CFBundleDisplayName`。iOS 上待 spike 在模拟器确认。注意：两端的 App 显示名必须统一成「Atonacht」，否则文件夹名两边不同 |
 | W21 | 文档主题、文档字体、自定义主题 | — | **已定：文件夹级**（见 2.1）；以后的文档级样式优先于文件夹级 |

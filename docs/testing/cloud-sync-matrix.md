@@ -2,7 +2,7 @@
 
 0.2.3 一天里出了 5 个线上同步问题（见文末），这份矩阵把「同步要测什么、在哪测、自动还是手测」定下来。新功能或修复改到同步，就在这里补一行，标明由哪个测试覆盖。
 
-只用 staging（`staging.api.atonacht.md`）或本机 workerd / FakeCloud，不碰 prod 数据。staging 的测试登录密钥在钥匙串 `atonacht-cloud-test-secret`（account `staging`），同一份也在 `~/.config/atonacht/staging-test-secret`；e2e 用的邮箱域名 `@test.atonacht.md` 要在 staging 白名单里。
+只用 staging（`staging.api.atonacht.example`）或本机 workerd / FakeCloud，不碰 prod 数据。staging 的测试登录密钥在钥匙串 `atonacht-cloud-test-secret`（account `staging`），同一份也在 `~/.config/atonacht/staging-test-secret`；e2e 用的邮箱域名 `@test.atonacht.example` 要在 staging 白名单里。
 
 ## 分层
 
@@ -21,7 +21,7 @@
 慢链路代理：`python3 tools/sync-chaos/slow_proxy.py <端口> <字节每秒> <平均断连秒数>`（CONNECT 代理，所有连接共用带宽，每条连接活到一个随机时长就掐断），然后
 
 ```sh
-ATONACHT_SLOW_PROXY=http://127.0.0.1:<端口> ATONACHT_CLOUD_BASE=https://staging.api.atonacht.md \
+ATONACHT_SLOW_PROXY=http://127.0.0.1:<端口> ATONACHT_CLOUD_BASE=https://staging.api.atonacht.example \
 ATONACHT_CLOUD_TEST_SECRET="$(security find-generic-password -s atonacht-cloud-test-secret -w)" \
   cargo test --release -p fdl_core --test cloud_staging a_slow_flaky -- --ignored --nocapture
 ```
@@ -43,7 +43,7 @@ ATONACHT_CLOUD_TEST_SECRET="$(security find-generic-password -s atonacht-cloud-t
 | 删除、移动、改名 | A 引擎 + 模糊 | A | M | M | M | M | — |
 | 嵌套根、借用外层 .assets | A `Borrowing` 测试（local_tests） | — 补 | M | — | — | — | — |
 | 图片和附件 | A 首次下载测试、模糊 | A `a_slow_flaky…` | M | M | M | M | — |
-| `.assets/` 以外的附件（Obsidian `attachments/`、PDF） | A `a_vaults_attachments_folder_comes_along_and_its_notes_show_the_pictures`（B 端打开笔记，两种引用都指向真实文件）、`only_atonacht_mds_files_are_synced` | — | M | — | — | — | — |
+| `.assets/` 以外的附件（Obsidian `attachments/`、PDF） | A `a_vaults_attachments_folder_comes_along_and_its_notes_show_the_pictures`（B 端打开笔记，两种引用都指向真实文件）、`only_atonachts_files_are_synced` | — | M | — | — | — | — |
 | 大文件（>32 MB 分块） | A `a_first_download…`（40 MB） | A `big_files_go_in_chunks` | — | — | — | — | — |
 | 上万个小文件 | A `store_bench` 外；— 补 15k 首次上传 | — 补（nightly） | M 大库测试 15k | — | — | — | — |
 | NFD / Unicode 文件名 | A engine `safe_path` 等 | — 补 | — | — | — | — | — |
@@ -91,7 +91,7 @@ ATONACHT_CLOUD_TEST_SECRET="$(security find-generic-password -s atonacht-cloud-t
 1. **Google secret 编进去了**：`atonacht sync login` 往回调口送假 code，回 `invalid_grant` 才对（`invalid_request` = 没编进去，不能发）。x86_64 要分段查。
 2. **登录**：在应用里用 Google 登录，设置 › 同步显示账号。
 3. **首次上传**：一个含图片、子文件夹、几百个文件的文件夹打开同步，进度的文件数和字节都往前走，显示「已同步」。
-4. **另一端首次下载**：另一台（或另一个临时 home）把它同步下来，文件和图片逐字节一致；网页 app.atonacht.md 和手机（TestFlight）也能看到文件和图片。
+4. **另一端首次下载**：另一台（或另一个临时 home）把它同步下来，文件和图片逐字节一致；网页 pham-noah/atonacht-revival 和手机（TestFlight）也能看到文件和图片。
 5. **暂停**：再开一个大文件夹上传，点暂停，界面立刻变「已暂停」，进度停住；继续后接着传，不从头来。
 6. **慢网络**（发版前至少一次）：上面的慢链路测试跑通。
 7. **staging e2e 全绿**：`cloud_staging`、`cloud_live_staging` 全部 `--ignored` 用例。

@@ -40,7 +40,7 @@
 
 | # | 在哪里 | 点什么 | 要等 | 人工 |
 |---|---|---|---|---|
-| 1 | README、atonacht.md 自部署页、或 Atonacht 设置 › 同步 › 自己的服务器 | 「Deploy to Cloudflare」 | — | 是 |
+| 1 | README、atonacht 自部署页、或 Atonacht 设置 › 同步 › 自己的服务器 | 「Deploy to Cloudflare」 | — | 是 |
 | 2 | Cloudflare | 登录；没有账号就注册并点验证邮件 | 收邮件 | 是（已有账号跳过） |
 | 3 | Cloudflare → GitHub | 连接 GitHub：Authorize → Install（All repositories）→ 开了两步验证的要输码；回到 Cloudflare 若落在「Select a repository」，重新点按钮链接，在 Git account 里选自己 | 约 1 分钟 | 是（只第一次） |
 | 4 | 部署设置页 | 其余不改，点「Deploy」 | 实测约 40 秒 | 是 |
@@ -53,7 +53,7 @@
 **按钮放哪里**：
 
 - README（七种语言）的自部署一节放按钮。
-- atonacht.md 官网的自部署页放按钮和上面这张步骤表。
+- atonacht 官网的自部署页放按钮和上面这张步骤表。
 - 应用的「设置 › 同步 › 自己的服务器」：主按钮「用 Cloudflare 一键部署」在浏览器里打开按钮链接，部署后由 Worker 页面的「在 Atonacht 中打开」回到应用。现在的令牌方式（不需要 GitHub）放在「其他部署方式」里，和「已经有服务器？连接它」并列。
 - 「设置 › Agent」：加一句「部署自己的同步服务器」，复制 Skill。
 

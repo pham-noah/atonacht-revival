@@ -30,7 +30,7 @@ macOS needs the Xcode Command Line Tools; Windows needs the Visual Studio 2022 C
 
 ```sh
 cargo build --release --locked
-./target/release/atonacht                        # uses ~/Documents/Atonacht (or an existing ~/Documents/Atonacht.md or "Atonacht Notes")
+./target/release/atonacht                        # uses ~/Documents/Atonacht (or an existing ~/Documents/Atonacht or "Atonacht Notes")
 ATONACHT_HOME=/tmp/lib ./target/release/atonacht   # uses another library
 ```
 
@@ -113,13 +113,13 @@ Uses Inno Setup 7. In a Visual Studio x64 Developer PowerShell:
 
 Signing uses `signtool.exe` from the Windows SDK; `-SignTool` sets its path. The timestamp URL should be the certificate authority's RFC 3161 service (Certum in the example). The script signs the app, the installer and the uninstaller separately, checks the publisher, the trusted signature and the timestamp, and stops on any failure. The final installer and its SHA-256 go to `dist/windows/signed/` or `dist/windows/unsigned/`; the intermediate directories are not for release.
 
-The installer lets you choose the location and an optional desktop shortcut, and by default installs for the current user only. Uninstalling keeps your documents. On Windows, documents live in `Atonacht` inside the system Documents folder (a `Atonacht.md` or `Atonacht Notes` folder from an older build is still detected and used as-is).
+The installer lets you choose the location and an optional desktop shortcut, and by default installs for the current user only. Uninstalling keeps your documents. On Windows, documents live in `Atonacht` inside the system Documents folder (a `Atonacht` or `Atonacht Notes` folder from an older build is still detected and used as-is).
 
 On every platform, never commit credentials, private keys or certificate files.
 
 ### Uploads and in-app updates
 
-`scripts/publish-downloads.sh <package>…` uploads packages to `v<version>/` and `latest/` on `download.atonacht.md`, signs them with minisign, and finally writes `latest/update-<platform>.json` (`macos-arm64`, `macos-x86_64`, `windows-x64`). On macOS pass both the DMG and the ZIP: the site and README link to `latest/atonacht-macos-<arch>.dmg`, while the manifest always names the ZIP. (This fork's GitHub Releases are the download home; the upstream bucket/site remain upstream's until repointed.) That manifest is what the app reads. It checks 10 seconds after launch and every 12 hours after that, and again when a window comes to the front more than an hour after the last check (this can be turned off in Settings › General); **Check for Updates…** in the menu checks right away. The download starts only when the user clicks. The app verifies the minisign signature (its trusted comment must be the package's file name); on macOS the new package must also be signed by the same team as the running app. It then quits, swaps the package and reopens. See `src/update.rs`.
+`scripts/publish-downloads.sh <package>…` uploads packages to `v<version>/` and `latest/` on `github.com/pham-noah/atonacht-revival/releases`, signs them with minisign, and finally writes `latest/update-<platform>.json` (`macos-arm64`, `macos-x86_64`, `windows-x64`). On macOS pass both the DMG and the ZIP: the site and README link to `latest/atonacht-macos-<arch>.dmg`, while the manifest always names the ZIP. (This fork's GitHub Releases are the download home; the upstream bucket/site remain upstream's until repointed.) That manifest is what the app reads. It checks 10 seconds after launch and every 12 hours after that, and again when a window comes to the front more than an hour after the last check (this can be turned off in Settings › General); **Check for Updates…** in the menu checks right away. The download starts only when the user clicks. The app verifies the minisign signature (its trusted comment must be the package's file name); on macOS the new package must also be signed by the same team as the running app. It then quits, swaps the package and reopens. See `src/update.rs`.
 
 Generate the update signing key once (`brew install minisign`), keep the private key outside the repository and commit the public key:
 

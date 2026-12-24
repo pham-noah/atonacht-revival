@@ -2,12 +2,12 @@
 
 ## Library directory (FORMAT 6)
 
-The default library is a folder users can browse and back up at `~/Documents/Atonacht Notes` (`Store::default_in`; a `~/Documents/Atonacht.md` from builds before 2026-11-26 stays the default when it is there, so nobody's library is renamed or doubled). Users can select a different location on first launch. The app stores it in `atonacht-md/library.json` in the local application data directory. The `store::Location` record currently has one field, `path`. Add `#[serde(default)]` to future fields. Set `ATONACHT_HOME` for a temporary override and always use it for tests.
+The default library is a folder users can browse and back up at `~/Documents/Atonacht Notes` (`Store::default_in`; a `~/Documents/Atonacht` from builds before 2026-11-26 stays the default when it is there, so nobody's library is renamed or doubled). Users can select a different location on first launch. The app stores it in `atonacht/library.json` in the local application data directory. The `store::Location` record currently has one field, `path`. Add `#[serde(default)]` to future fields. Set `ATONACHT_HOME` for a temporary override and always use it for tests.
 
 The sidebar mirrors the filesystem. Folders are directories and each document is a file named after its title. See `layout::file_name_for` for escaping. A duplicate gets a suffix such as ` (2)`; ` 2` from older versions is still read as one. The design is described in [Real folders](design/real-folders.md).
 
 ```text
-Atonacht.md/
+Atonacht/
 ├── Work/
 │   ├── Weekly report.xml   DocxXML document
 │   └── Proposal.md         Markdown document
@@ -35,7 +35,7 @@ Atonacht.md/
 
 A document's right-click menu converts it between the two formats (`Store::convert`). The new file takes the old one's name, with a numbered suffix if that name is taken, and keeps the document's ID, so its place, settings and history stay with it. The old body is saved as a version and the old file goes to the trash as a separate page. Mentions, links and `[[…]]` naming the old file follow it to the new one, as for a rename. A folder's own document (`Plan/Plan.xml`) stays DocxXML; its child pages can each be converted on their own. Before converting to Markdown, the app lists what the file can't keep (`markdown::losses`, checked against what the writer and reader actually do). Going the other way, the front matter goes over as the page's `<properties>`.
 
-The scanner recursively finds the files a folder shows (below), including files added in Finder. It skips names beginning with a dot, including `.atonacht`, `.assets`, `.git` and `.obsidian`. Window dimensions belong to the device and live in local application data. Standalone whiteboards use official Excalidraw JSON and take their title from the filename. Older versions skip this extension. The write lock allows multiple app instances. It is local to the computer, in the application data folder (`atonacht-md/locks/<library id>.lock`, the id in `format.json`, so every copy of the app and the CLI opening the folder share it), and is held briefly for each write: a lock inside the library would only sync to other devices and lock nothing there. A FORMAT 4 library also takes `.atonacht/.lock`, which older versions use.
+The scanner recursively finds the files a folder shows (below), including files added in Finder. It skips names beginning with a dot, including `.atonacht`, `.assets`, `.git` and `.obsidian`. Window dimensions belong to the device and live in local application data. Standalone whiteboards use official Excalidraw JSON and take their title from the filename. Older versions skip this extension. The write lock allows multiple app instances. It is local to the computer, in the application data folder (`atonacht/locks/<library id>.lock`, the id in `format.json`, so every copy of the app and the CLI opening the folder share it), and is held briefly for each write: a lock inside the library would only sync to other devices and lock nothing there. A FORMAT 4 library also takes `.atonacht/.lock`, which older versions use.
 
 ### What a folder shows
 
@@ -57,7 +57,7 @@ Nothing that is not shown gets an entry, so adding a code checkout writes a few 
 A document can have child pages without a second kind of tree. **A folder holding a document with the folder's own name is that document, and the rest of the folder are its child pages:**
 
 ```text
-Atonacht.md/
+Atonacht/
 └── Plan/
     ├── Plan.xml        The page "Plan" (the folder's own document)
     ├── Budget.md       A child page of "Plan" (a Markdown file, which has no child pages of its own)
@@ -96,7 +96,7 @@ The same mapping (a page with children ⇄ a folder with its own document) is me
 
 ### Metadata by device (.atonacht/meta/, FORMAT 5 and 6)
 
-What the files cannot say is split by device so a synced library never has two computers writing one file ([sync design](design/sync.md) 3.3, `crates/core/src/meta.rs`). Each device writes only its own files: FORMAT 5 one file, `meta/<device id>.json`; FORMAT 6 a folder of shards, `meta/<device id>/` (below). The device id is made once per computer and kept in the local application data folder (`atonacht-md/device.json`), shared by every top-level folder. A FORMAT 5 file:
+What the files cannot say is split by device so a synced library never has two computers writing one file ([sync design](design/sync.md) 3.3, `crates/core/src/meta.rs`). Each device writes only its own files: FORMAT 5 one file, `meta/<device id>.json`; FORMAT 6 a folder of shards, `meta/<device id>/` (below). The device id is made once per computer and kept in the local application data folder (`atonacht/device.json`), shared by every top-level folder. A FORMAT 5 file:
 
 ```json
 { "v": 1, "device": { "id": "9b2f…", "name": "", "platform": "macos" },
@@ -323,6 +323,6 @@ Each file in `.atonacht/history/<id>/` contains the on-disk body **before** a sa
 
 Each write uses a unique temporary file in the destination directory. The app syncs the file before renaming and also syncs the parent directory on Unix. If the library write lock is unavailable, users can still list notes in read-only mode. If another instance has changed the document on disk, the app preserves that version and offers to reload or save a copy.
 
-If a save fails during system shutdown, the app stores the document body in `atonacht-md/recovery/<library-id>/` in local application data. When the same library next opens, it creates a recovered copy and removes the recovery file after a successful write. This mechanism handles failed shutdown saves separately from version history.
+If a save fails during system shutdown, the app stores the document body in `atonacht/recovery/<library-id>/` in local application data. When the same library next opens, it creates a recovered copy and removes the recovery file after a successful write. This mechanism handles failed shutdown saves separately from version history.
 
 Export checks canonical paths and rejects files outside the library, including symlinks that escape it. HTML reads up to 20 MiB per embedded image. Markdown copies assets up to 256 MiB each and counts missing, rejected or oversized assets in the export warnings. Both inline and block attachments export as links with copied files.

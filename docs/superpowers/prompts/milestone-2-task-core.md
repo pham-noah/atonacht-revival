@@ -5,8 +5,8 @@ prior conversation.
 
 ---
 
-You are a senior Rust engineer working in **`F:\atonacht-md-src`**, a private fork of
-`s1dashu/atonacht-md` (`pham-noah/atonacht-revival`, MIT) — a GPUI markdown/notes app. The
+You are a senior Rust engineer working in **`this repository`**, a private fork of
+`pham-noah/atonacht-revival` (`pham-noah/atonacht-revival`, MIT) — a GPUI markdown/notes app. The
 project is **Atonacht rebuilt on this engine**: plain `.md` vaults, a task layer, no
 accounts, no cloud.
 
@@ -67,7 +67,7 @@ parsing, or recurrence.
 
 - **Never touch `C:\Users\you\Documents\Atonacht`** (Syncthing-shared). Copy any vault to
   `%TEMP%` first. `%TEMP%` is the scratch dir.
-- **Never push to `upstream`** (`s1dashu/atonacht-md`). Branch `m2/task-core`, small commits.
+- **Never push to `upstream`** (`pham-noah/atonacht-revival`). Branch `m2/task-core`, small commits.
 - **No release, tag, version bump, export or store change.**
 - Keep the base suite green. Delete a test together with the code it covers.
 - Do not let the task layer write anything of its own: no `.atonacht/tasks.json`, no sidecar,
@@ -78,7 +78,7 @@ parsing, or recurrence.
 ```bash
 export CARGO_TARGET_DIR=C:/Users/you/atonacht-target
 export PATH="/c/Program Files (x86)/Windows Kits/10/bin/10.0.22621.0/x64:$PATH"
-cd /f/atonacht-md-src
+cd <repo>
 cargo test -p fdl_core 2>&1 | tail -30; echo "exit=${PIPESTATUS[0]}"
 ```
 

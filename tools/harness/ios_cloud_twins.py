@@ -3,7 +3,7 @@
 What a phone saw: a 「Atonacht Notes」 of its own (an older build's), and the account's 「Atonacht Notes」 came
 down beside it as 「Atonacht Notes (2)」. Build for the simulator against staging first:
 
-  ATONACHT_CLOUD_API=https://staging.api.atonacht.md IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p atonacht --target aarch64-apple-ios-sim
+  ATONACHT_CLOUD_API=https://staging.api.atonacht.example IPHONEOS_DEPLOYMENT_TARGET=17.0 cargo build -p atonacht --target aarch64-apple-ios-sim
   cargo build --release -p atonacht_cli
   ATONACHT_CLOUD_TEST_SECRET=… python3 tools/harness/ios_cloud_twins.py [same|differs] [--device 'iPhone 17 Pro']
 
@@ -32,7 +32,7 @@ here = Path(__file__).resolve().parent
 repo = here.parent.parent
 secret = os.environ.get("ATONACHT_CLOUD_TEST_SECRET")
 if not secret: sys.exit("ATONACHT_CLOUD_TEST_SECRET is needed (staging's test sign-in)")
-API = "https://staging.api.atonacht.md"
+API = "https://staging.api.atonacht.example"
 BUNDLE = "com.phamnoah.atonacht"
 PNG = bytes([0x89, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3])
 ap = argparse.ArgumentParser()
@@ -68,7 +68,7 @@ def bundle(work):
 
 def case(name, dev):
     work = scratch_dir(f"atonacht-ios-twins-{name}-").resolve()
-    email = f"ios-twins-{uuid.uuid4().hex[:10]}@test.atonacht.md"
+    email = f"ios-twins-{uuid.uuid4().hex[:10]}@test.atonacht.example"
     common = {"PATH": "/usr/bin:/bin", "ATONACHT_CLOUD_API": API, "ATONACHT_CLOUD_TEST_SECRET": secret, "ATONACHT_CLOUD_TEST_EMAIL": email}
     if "TMPDIR" in os.environ: common["TMPDIR"] = os.environ["TMPDIR"]
     # The first computer's 「Atonacht Notes」, in the cloud.

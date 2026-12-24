@@ -17,18 +17,18 @@ Measures shipped (release) builds of every version the same way, without devtool
 ```sh
 P=/path/to/perf          # anywhere outside the repo
 python3 tools/perf/launch/fixtures.py $P/fixtures
-tools/perf/launch/mkbundle.sh <shipped atonacht.md.app> $P/apps/0.2.1.app 0.2.1
-tools/perf/launch/mkbundle.sh <shipped atonacht.md.app> $P/apps/0.1.14.app 0.1.14 <v0.1.14 dist binary>
+tools/perf/launch/mkbundle.sh <shipped atonacht.app> $P/apps/0.2.1.app 0.2.1
+tools/perf/launch/mkbundle.sh <shipped atonacht.app> $P/apps/0.1.14.app 0.1.14 <v0.1.14 dist binary>
 python3 tools/perf/launch/run.py --check --fixtures $P/fixtures --out $P/check --app 0.2.1=$P/apps/0.2.1.app
 python3 tools/perf/launch/run.py --fixtures $P/fixtures --out $P/results --app 0.2.1=$P/apps/0.2.1.app --runs 5 launch-guides launch-1k
 python3 tools/perf/launch/summarize.py $P/results/runs.jsonl
 ```
 
-A dist binary of another tag: `git archive <tag> | tar -x -C <dir>`, then in it `MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --profile dist --locked --bin atonacht_md`, as `scripts/release.sh` does.
+A dist binary of another tag: `git archive <tag> | tar -x -C <dir>`, then in it `MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --profile dist --locked --bin atonacht`, as `scripts/release.sh` does.
 
 ## Rules it keeps
 
-- **The user's library and settings are never touched.** Every run uses a copy of a template under `$TMPDIR` as `ATONACHT_HOME`, which also keeps both versions' per-computer data in `$TMPDIR/atonacht-md-local`. Logs go to the run's folder (`ATONACHT_LOG_DIR`). Preferences in the copy turn off update checks (`auto_update: false`) and telemetry (`ATONACHT_NO_TELEMETRY`, `DO_NOT_TRACK`).
+- **The user's library and settings are never touched.** Every run uses a copy of a template under `$TMPDIR` as `ATONACHT_HOME`, which also keeps both versions' per-computer data in `$TMPDIR/atonacht-local`. Logs go to the run's folder (`ATONACHT_LOG_DIR`). Preferences in the copy turn off update checks (`auto_update: false`) and telemetry (`ATONACHT_NO_TELEMETRY`, `DO_NOT_TRACK`).
 - **Test windows never show in the middle of the user's screens, and never take focus.**
   - With `QPERF_FRONT` (always set by `run.py`), the injected library pins every titled window's frame, whatever the app asks for (placing, restoring, centring), before it first shows.
   - By default (`--park sliver`) the window sits past the leftmost display's left edge with 24 pt showing, as devtools parks scripted windows.

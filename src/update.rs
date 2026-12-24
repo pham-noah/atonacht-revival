@@ -1,5 +1,5 @@
 //! 自动更新. A copy installed from a release package reads
-//! `https://download.atonacht.md/latest/update-<platform>.json` (written last by
+//! `https://github.com/pham-noah/atonacht-revival/releases/latest/download/update-<platform>.json` (written last by
 //! scripts/publish-downloads.sh) 10s after launch, then hourly while one of its
 //! windows is in front and every 6h while none is, when a window comes forward
 //! an hour after the last look, and after the computer wakes, while
@@ -23,7 +23,7 @@
 //! does the same once: download quietly, then the pill.
 //!
 //! The manifest itself is not signed, so what it may say is narrowed (#41): the
-//! package must come from download.atonacht.md over HTTPS (redirects included), and
+//! package must come from github.com/pham-noah/atonacht-revival/releases over HTTPS (redirects included), and
 //! its signature's trusted comment must name that package, version and all.
 //!
 //! 强制更新 (docs/UPDATES.md): `latest/policy.json`, signed with the same key,
@@ -203,10 +203,6 @@ pub fn init(cx: &mut App) {
         }
     })
     .detach();
-    #[cfg(target_os = "macos")]
-    cx.background_executor()
-        .spawn(async { tidy_renamed() })
-        .detach();
     #[cfg(target_os = "windows")]
     std::thread::spawn(tidy_moved_aside);
     // The policy, regardless of 自动检查更新: soon after launch, then whenever it is due.
@@ -633,7 +629,7 @@ fn release_manifest(version: &str) -> Result<Manifest, String> {
     Ok(m)
 }
 
-/// 回滚到此版本, once confirmed: `version`'s package from download.atonacht.md, checked as an
+/// 回滚到此版本, once confirmed: `version`'s package from github.com/pham-noah/atonacht-revival/releases, checked as an
 /// update is (size, signature under its own name, on macOS the team), then installed as one
 /// (the bundle swapped, the installer run, the AppImage replaced) and Atonacht restarted. 自动检查更新
 /// goes off first, so the older copy does not update itself straight back (it reads the same
@@ -888,7 +884,7 @@ fn policy_comment(policy: &str) -> String {
     use sha2::Digest;
     let hash = sha2::Sha256::digest(policy.as_bytes());
     format!(
-        "atonacht-md-policy sha256:{}",
+        "atonacht-policy sha256:{}",
         hash.iter().map(|b| format!("{b:02x}")).collect::<String>()
     )
 }
@@ -1324,7 +1320,7 @@ fn updates_dir() -> PathBuf {
     if cfg!(target_os = "macos") {
         base.join("com.phamnoah.atonacht").join("updates")
     } else {
-        base.join("atonacht.md").join("updates")
+        base.join("atonacht").join("updates")
     }
 }
 
@@ -1391,12 +1387,10 @@ fn stage(m: &Manifest, download: bool) -> Result<PathBuf, String> {
                 .arg(&file)
                 .arg(&unpacked))
             .map_err(|e| failed(&e))?;
-            // Atonacht.app from 0.2.1 on; the zip keeps the old atonacht.md.app so 0.2.0 and earlier still update.
-            let app = ["Atonacht.app", "Atonacht.app", "atonacht.md.app"]
-                .map(|n| unpacked.join(n))
-                .into_iter()
-                .find(|a| a.is_dir())
-                .ok_or_else(|| failed("bundle"))?;
+            let app = unpacked.join("Atonacht.app");
+            if !app.is_dir() {
+                return Err(failed("bundle"));
+            }
             run(Command::new("/usr/bin/codesign")
                 .args(["--verify", "--deep", "--strict"])
                 .arg(&app))
@@ -2075,8 +2069,7 @@ fn developer_id(app: &Path) -> bool {
 
 /// Waits for `pid` to exit, swaps the bundles (putting the old one back if the
 /// new one cannot move in) and opens whichever is in place. The new bundle goes
-/// in at `dest`: the running one's path, or Atonacht.app beside an old atonacht.md.app
-/// (the app's name before 0.2.1). `open` starts apps without the caller's
+/// in at `dest`: the running one's path. `open` starts apps without the caller's
 /// environment, so a copy run with its own library (`ATONACHT_HOME`) or update
 /// folder gets them back through `--env` ([`relaunch_args`]). The wait is a read of
 /// [`exit_pipe`]: it ends the moment this process does.
@@ -2089,86 +2082,6 @@ if mv "$app" "$old"; then
   if mv "$new" "$dest"; then rm -rf "$old"; else mv "$old" "$app"; dest=$app; fi
 else dest=$app; fi
 /usr/bin/open -n "$@" "$dest""#;
-
-/// After the rename to Atonacht.app (0.2.1), for a copy running as Atonacht.app: links to
-/// the `atonacht` tool in a atonacht.md.app beside it (Settings › Agent's, Homebrew's,
-/// one made by hand) point here again, and that old copy, left beside a new
-/// download, goes to the Trash unless it is running. Only a bundle of this app.
-#[cfg(target_os = "macos")]
-fn tidy_renamed() {
-    use objc::runtime::{BOOL, Object};
-    use objc::{class, msg_send, sel, sel_impl};
-    let Some(me) = app_bundle() else { return };
-    if renamed(&me) != me
-        || me
-            .file_name()
-            .is_some_and(|n| n.eq_ignore_ascii_case("atonacht.md.app"))
-    {
-        return;
-    }
-    let old = me.with_file_name("atonacht.md.app");
-    let (old_cli, cli) = (
-        old.join("Contents/MacOS/atonacht"),
-        me.join("Contents/MacOS/atonacht"),
-    );
-    let links = [
-        dirs::home_dir().map(|h| h.join(".local/bin/atonacht")),
-        Some("/usr/local/bin/atonacht".into()),
-        Some("/opt/homebrew/bin/atonacht".into()),
-    ];
-    for link in links.into_iter().flatten() {
-        if std::fs::read_link(&link).is_ok_and(|t| t == old_cli) && cli.exists() {
-            let _ =
-                std::fs::remove_file(&link).and_then(|_| std::os::unix::fs::symlink(&cli, &link));
-        }
-    }
-    // Same name on a case-insensitive disk: this is the old copy (renamed() said so above).
-    if !old.is_dir() || old.canonicalize().ok() == me.canonicalize().ok() {
-        return;
-    }
-    let id = Command::new("/usr/bin/plutil")
-        .args(["-extract", "CFBundleIdentifier", "raw", "-o", "-"])
-        .arg(old.join("Contents/Info.plist"))
-        .output();
-    if !id.is_ok_and(|o| {
-        o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == "com.phamnoah.atonacht"
-    }) {
-        return;
-    }
-    let running = Command::new("/usr/bin/pgrep")
-        .arg("-f")
-        .arg(old.join("Contents/MacOS/atonacht"))
-        .stdout(Stdio::null())
-        .status();
-    if running.is_ok_and(|s| s.success()) {
-        return;
-    }
-    let path = old.to_string_lossy().into_owned();
-    unsafe {
-        let ns: *mut Object = msg_send![class!(NSString), alloc];
-        let ns: *mut Object =
-            msg_send![ns, initWithBytes:path.as_ptr() length:path.len() encoding:4usize];
-        let url: *mut Object = msg_send![class!(NSURL), fileURLWithPath:ns];
-        let fm: *mut Object = msg_send![class!(NSFileManager), defaultManager];
-        let _: BOOL = msg_send![fm, trashItemAtURL:url resultingItemURL:std::ptr::null_mut::<*mut Object>() error:std::ptr::null_mut::<*mut Object>()];
-        let _: () = msg_send![ns, release];
-    }
-}
-
-/// Where an update of the bundle at `app` goes: Atonacht.app in place of atonacht.md.app
-/// (renamed with the app) unless an Atonacht.app is there already; else `app`.
-#[cfg(target_os = "macos")]
-fn renamed(app: &Path) -> PathBuf {
-    let dest = app.with_file_name("Atonacht.app");
-    let old = app
-        .file_name()
-        .is_some_and(|n| n.eq_ignore_ascii_case("atonacht.md.app"));
-    if old && std::fs::symlink_metadata(&dest).is_err() {
-        dest
-    } else {
-        app.to_path_buf()
-    }
-}
 
 /// A pipe's reading end that sees the end of the file when this process exits: the writing end
 /// is held here until then (no child inherits it: Rust opens pipes close-on-exec). The helper
@@ -2219,7 +2132,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
     }
     // The folder must take the new bundle (a standard user cannot write to /Applications).
     let probe = parent.join(format!(
-        ".atonacht.md-update-{}",
+        ".atonacht-update-{}",
         fdl_core::vfs::process_id()
     ));
     if let Err(e) = std::fs::create_dir(&probe) {
@@ -2235,7 +2148,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
     }
     let _ = std::fs::remove_dir(&probe);
     let old = parent.join(format!(
-        ".atonacht.md-old-{}.app",
+        ".atonacht-old-{}.app",
         fdl_core::vfs::process_id()
     ));
     let env = relaunch_args();
@@ -2247,7 +2160,7 @@ fn start_installer(new: &Path) -> Result<(), String> {
         .arg(&app)
         .arg(new)
         .arg(&old)
-        .arg(renamed(&app))
+        .arg(&app)
         .args(env)
         .stdin(exit_pipe()?)
         .stdout(Stdio::null())
@@ -2297,7 +2210,7 @@ fn start_installer(setup: &Path) -> Result<(), String> {
 /// `.update-old-<pid>` (renaming a running program is allowed, this one included), starts the new
 /// version and brings the uninstaller's entry up to it (version, size, date); the uninstaller's
 /// own record still holds, as the files are the same ones. Only when both installs agree on what
-/// they register (`registration`, packaging/windows/atonacht-md.iss) and the new one adds nothing;
+/// they register (`registration`, packaging/windows/atonacht.iss) and the new one adds nothing;
 /// anything that fails puts back what moved and runs the installer silently as before
 /// (`/UPDATE=1` starts the app again). `ATONACHT_UPDATE_SWAP=0` always runs it (testing).
 #[cfg(target_os = "windows")]
@@ -2704,25 +2617,21 @@ mod tests {
         assert!(!newer("0.1.15-rc.1", "0.1.15"));
     }
 
-    // A throwaway key (not the release key) and its signature of b"atonacht.md"
-    // as atonacht-md-0.2.0-macos-arm64.zip; the trusted comment names that
+    // A throwaway key (not the release key) and its signature of b"atonacht"
+    // as atonacht-0.2.0-macos-arm64.zip; the trusted comment names that
     // package, so validate() only accepts it under that name.
-    const TEST_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";
-    const TEST_SIG: &str = "untrusted comment: signature from minisign secret key
-RUQKNGIVuJ7pq1IgllAJ+piBXELS9zn93a1L1VugNrgvo1ogzqVu8FfQoO0BWUK/UZSh5WsG3p23RhR5BSDcDWpm7H6RepRNrgU=
-trusted comment: atonacht-md-0.2.0-macos-arm64.zip
-XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqus2QYBg==
-";
+    const TEST_KEY: &str = "RUQRIjNEVWZ3iNUgR8UsNC3S4aupDpFMItWvNwcD+GnoUC7ZEGoTAslw";
+    const TEST_SIG: &str = "untrusted comment: signature from minisign secret key\nRUQRIjNEVWZ3iHTcj/vwvyEJpmaKq33/vBh8rrwPJnHE5Rb1r1dUO8VTkCXCCZmRygiikIAa7ylqdubkV0wUkuLzhAJazcbImQE=\ntrusted comment: atonacht-0.2.0-macos-arm64.zip\n22spKnJxo3ZrmYcnjKIS+ofpc9pq5+ScD+iw1yPc5xV9cVyAVogiCmSOYcsu6jGgRt88OdxkiGIdGWAd9MmsDQ==";
 
     fn manifest(version: &str, url: &str, comment: &str) -> Manifest {
         let signature = TEST_SIG.replace(
-            "trusted comment: atonacht-md-0.2.0-macos-arm64.zip",
+            "trusted comment: atonacht-0.2.0-macos-arm64.zip",
             &format!("trusted comment: {comment}"),
         );
         Manifest {
             version: version.into(),
             url: url.into(),
-            size: 11,
+            size: 8,
             signature,
         }
     }
@@ -2730,11 +2639,11 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
     #[core::prelude::v1::test]
     fn packages_verify_only_under_their_own_name() {
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
-        let name = "atonacht-md-0.2.0-macos-arm64.zip";
-        assert!(signed(b"atonacht.md", TEST_SIG, name, &key));
-        assert!(!signed(b"atonacht.mD", TEST_SIG, name, &key));
+        let name = "atonacht-0.2.0-macos-arm64.zip";
+        assert!(signed(b"atonacht", TEST_SIG, name, &key));
+        assert!(!signed(b"attacker", TEST_SIG, name, &key));
         assert!(!signed(
-            b"atonacht.md",
+            b"atonacht",
             TEST_SIG,
             "atonacht-0.9.0-macos-arm64.zip",
             &key
@@ -2742,7 +2651,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         // Rewriting the trusted comment breaks the signature.
         let renamed = TEST_SIG.replace("0.2.0", "0.9.0");
         assert!(!signed(
-            b"atonacht.md",
+            b"atonacht",
             &renamed,
             "atonacht-0.9.0-macos-arm64.zip",
             &key
@@ -2755,7 +2664,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         use std::io::{BufRead, Write};
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!(
-            "http://{}/v0.2.0/atonacht-md-0.2.0-macos-arm64.zip",
+            "http://{}/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
             listener.local_addr().unwrap()
         );
         let seen = std::thread::spawn(move || {
@@ -2791,15 +2700,15 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         // The fixture signature's trusted comment names this package; it
         // cannot be re-signed under the fork's asset name.
-        let name = "atonacht-md-0.2.0-macos-arm64.zip";
+        let name = "atonacht-0.2.0-macos-arm64.zip";
         let dir = fdl_core::vfs::TestDir::new("atonacht-update-test");
         std::fs::create_dir_all(&dir).unwrap();
         let part = dir.join(format!("{name}.part"));
         // A stale copy first (a cache's), then the real one.
-        let (url, seen) = serve(vec![b"stale package", b"atonacht.md"]);
+        let (url, seen) = serve(vec![b"stale package", b"atonacht"]);
         let m = manifest("0.2.0", &url, name);
         assert_eq!(download_verified(&m, name, &key, &part), Ok(()));
-        assert_eq!(std::fs::read(&part).unwrap(), b"atonacht.md");
+        assert_eq!(std::fs::read(&part).unwrap(), b"atonacht");
         let asked = seen.join().unwrap();
         assert!(
             !asked[0].contains("nocache") && !asked[0].to_lowercase().contains("cache-control"),
@@ -2807,7 +2716,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
             asked[0]
         );
         assert!(
-            asked[1].starts_with("GET /v0.2.0/atonacht-md-0.2.0-macos-arm64.zip?nocache="),
+            asked[1].starts_with("GET /v0.2.0/atonacht-0.2.0-macos-arm64.zip?nocache="),
             "{}",
             asked[1]
         );
@@ -2818,7 +2727,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
             asked[1]
         );
         // Wrong twice (same size, not signed): the error says what to do.
-        let (url, seen) = serve(vec![b"atonacht.mD", b"atonacht.mD"]);
+        let (url, seen) = serve(vec![b"attacker", b"attacker"]);
         let err = download_verified(&manifest("0.2.0", &url, name), name, &key, &part).unwrap_err();
         assert_eq!(seen.join().unwrap().len(), 2);
         assert!(
@@ -2828,7 +2737,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         assert!(err.ends_with("(signature)"), "{err}");
         assert_eq!(
             std::fs::read(&part).unwrap(),
-            b"atonacht.mD",
+            b"attacker",
             "the second copy stays to look at (the next download clears it)"
         );
         let _ = std::fs::remove_dir_all(&dir);
@@ -2845,11 +2754,11 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         let key = minisign_verify::PublicKey::from_base64(TEST_KEY).unwrap();
         // The fixture signature's trusted comment names this package; it
         // cannot be re-signed under the fork's asset name.
-        let name = "atonacht-md-0.2.0-macos-arm64.zip";
+        let name = "atonacht-0.2.0-macos-arm64.zip";
         let root = temp();
         let dir = root.join("0.2.0");
         // The first time: downloaded, staged with its manifest, no partial file left.
-        let (url, seen) = serve(vec![b"atonacht.md"]);
+        let (url, seen) = serve(vec![b"atonacht"]);
         let m = manifest("0.2.0", &url, name);
         assert_eq!(
             stage_package(&m, &dir, name, &key, true),
@@ -2878,12 +2787,12 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
             Ok(dir.join(name))
         );
         // Tampered with on disk: discarded, manifest and all, rather than installed.
-        std::fs::write(dir.join(name), b"atonacht.mD").unwrap();
+        std::fs::write(dir.join(name), b"attacker").unwrap();
         assert!(stage_package(&m, &dir, name, &key, false).is_err());
         assert!(!dir.join(name).exists() && !dir.join("manifest.json").exists());
         assert_eq!(newest_staged(&root, "0.1.9"), None);
         // Signed by nobody we know, twice: nothing stays, not even the partial file.
-        let (url, seen) = serve(vec![b"atonacht.mD", b"atonacht.mD"]);
+        let (url, seen) = serve(vec![b"attacker", b"attacker"]);
         let err =
             stage_package(&manifest("0.2.0", &url, name), &dir, name, &key, true).unwrap_err();
         assert_eq!(seen.join().unwrap().len(), 2);
@@ -2903,7 +2812,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         let m = |v: &str| {
             serde_json::to_string(&manifest(
                 v,
-                &format!("https://download.atonacht.md/v{v}/atonacht-{v}-macos-arm64.zip"),
+                &format!("https://github.com/pham-noah/atonacht-revival/releases/download/v{v}/atonacht-{v}-macos-arm64.zip"),
                 "x",
             ))
             .unwrap()
@@ -2934,7 +2843,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         put("0.9.0/manifest.json", &m("0.4.0"));
         // The layout before per-version folders.
         put("atonacht-0.2.0-macos-arm64.zip", "loose");
-        put("app/atonacht.md.app/Contents/Info.plist", "loose");
+        put("app/Atonacht.app/Contents/Info.plist", "loose");
         tidy_in(&root, "0.2.1", |pid| pid == 41);
         let mut left: Vec<String> = walkdir(&root);
         left.sort();
@@ -3025,8 +2934,8 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
     #[core::prelude::v1::test]
     fn no_cache_queries_join_what_is_there() {
         assert!(
-            uncached("https://download.atonacht.md/v1/a.zip")
-                .starts_with("https://download.atonacht.md/v1/a.zip?nocache=")
+            uncached("https://github.com/pham-noah/atonacht-revival/releases/download/v1/a.zip")
+                .starts_with("https://github.com/pham-noah/atonacht-revival/releases/download/v1/a.zip?nocache=")
         );
         assert!(
             uncached("https://x.example/a.zip?sig=1")
@@ -3066,7 +2975,7 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         assert!(validate(&renamed, "macos-arm64", false).is_err());
         let http = manifest(
             "0.2.0",
-            "http://download.atonacht.md/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
+            "http://github.com/pham-noah/atonacht-revival/releases/download/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
             "atonacht-0.2.0-macos-arm64.zip",
         );
         assert!(validate(&http, "macos-arm64", false).is_err());
@@ -3074,8 +2983,8 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         // A genuine signature does not make another host acceptable.
         for url in [
             "https://evil.example/v0.2.0/atonacht-0.2.0-macos-arm64.zip",
-            "https://download.atonacht.md.evil.example/atonacht-0.2.0-macos-arm64.zip",
-            "https://evil.example/download.atonacht.md/atonacht-0.2.0-macos-arm64.zip",
+            "https://github.com/pham-noah/atonacht-revival/releases.evil.example/atonacht-0.2.0-macos-arm64.zip",
+            "https://evil.example/github.com/pham-noah/atonacht-revival/releases/atonacht-0.2.0-macos-arm64.zip",
         ] {
             assert!(
                 validate(
@@ -3110,10 +3019,10 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
     }
 
     // Another throwaway key and a policy.json it signed (requires 0.2.0, 0.3.0 on Windows).
-    const POLICY_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";
+    const POLICY_KEY: &str = "RUQRIjNEVWZ3iNUgR8UsNC3S4aupDpFMItWvNwcD+GnoUC7ZEGoTAslw";
     const OTHER_KEY: &str = "RWS/jltwgkWSZi1xiI1u1/qE2OJj9UswI7SlTEaGdJnTie28IxU+EsMO";
 
-    const POLICY: &str = r#"{"policy": "{\"message_en\":\"Fixes data loss.\",\"message_zh\":\"修复数据丢失。\",\"min_version\":\"0.2.0\",\"platforms\":{\"windows-x64\":\"0.3.0\"}}", "signature": "untrusted comment: signature from minisign secret key\nRUQKNGIVuJ7pq5NrIH1lUR1RhKN59zV+Sw+wcry8ew/8pe4GDq6EZAhdEaIaF4FqIoSSOJ/n+nmIMfb3RRR+CQrlpO/FGlS8zg4=\ntrusted comment: atonacht-md-policy sha256:ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5\nbTV8FYwzvkFd+bcKNtbhj2Io/0aKw3qsdSEygIgiyHHkIUQ30RPO6ufm6aAzXvDKTZS8gj7uLspnYbQz2Y+9Dw==\n"}"#;
+    const POLICY: &str = r#"{"policy": "{\"message_en\":\"Fixes data loss.\",\"message_zh\":\"修复数据丢失。\",\"min_version\":\"0.2.0\",\"platforms\":{\"windows-x64\":\"0.3.0\"}}", "signature": "untrusted comment: signature from minisign secret key\nRUQRIjNEVWZ3iB9hkBP/Dqi52234sFAXDjtJukU0nmjC1PHrBz8GZLtnITmVsMFal+cPLhnVebbRUGPjKPmQ9hhocvzz1oCs2w0=\ntrusted comment: atonacht-policy sha256:ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5\nB/CaMJRmupKZn6+NhRAN3zyul551F5mRzDlmU4dAzBaUm6cbfWqisywwPjPHkK8pv5Tjkm2hIyte+uLuosqsDw=="}"#;
 
     #[core::prelude::v1::test]
     fn policies_verify_only_as_signed() {
@@ -3145,12 +3054,12 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
         let rehashed = raised.replace(
             "ee553349d0473ae4478131f7fb7f00448d9cef47d746f9491f4536ab4e1b17a5",
             policy_comment(body["policy"].as_str().unwrap())
-                .trim_start_matches("atonacht-md-policy sha256:"),
+                .trim_start_matches("atonacht-policy sha256:"),
         );
         assert!(verify_policy(rehashed.as_bytes(), &key).is_none());
         // A package's signature (trusted comment: its file name) is no policy, even over the same bytes.
         let package_sig =
-            serde_json::json!({ "policy": "atonacht.md", "signature": TEST_SIG }).to_string();
+            serde_json::json!({ "policy": "atonacht", "signature": TEST_SIG }).to_string();
         assert!(
             verify_policy(
                 package_sig.as_bytes(),
@@ -3164,9 +3073,9 @@ XfnO64pG/SYYoZMGpB8ciRQn2oNxbgZKc2/SrP93+4BxnaWbtwkmKwBLLsh+sxePsypAHODc0WtNcOqu
             .unwrap()
             .to_string();
         assert!(!signed(
-            b"atonacht.md",
+            b"atonacht",
             &sig,
-            "atonacht-md-0.2.0-macos-arm64.zip",
+            "atonacht-0.2.0-macos-arm64.zip",
             &key
         ));
         // Not JSON, or a manifest from before policies existed.

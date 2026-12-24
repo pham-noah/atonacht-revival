@@ -4,7 +4,7 @@
 
 文中「**批注**」写的是这样定的理由和要注意的坑，给以后改这套体系的人看。
 
-- 现有实现：桌面端 `src/usage.rs`，命令行 `crates/cli/src/usage.rs`，服务端 `services/stats`，看板 stats.atonacht.md（代码不在本仓库）。
+- 现有实现：桌面端 `src/usage.rs`，命令行 `crates/cli/src/usage.rs`，服务端 `services/stats`，看板 stats.atonacht.example（代码不在本仓库）。
 - CLI 统计的细节见 [CLI.md](CLI.md)「使用统计」一节。
 
 ---
@@ -59,8 +59,8 @@
 
 | 来源 | 粒度 | 去重方式 | 回答 | 局限 |
 |---|---|---|---|---|
-| Cloudflare：download.atonacht.md | 每天 | IP | 下载（Q3）、检查更新的设备（Q1 的旧口径） | 只保留 31 天；按 IP 去重，换网络会多算；免费套餐看不到来源和查询参数 |
-| Cloudflare：atonacht.md 首页 | 每天 | IP | 官网访客（Q3） | 同上；走代理的显示成代理所在地 |
+| Cloudflare：github.com/pham-noah/atonacht-revival/releases | 每天 | IP | 下载（Q3）、检查更新的设备（Q1 的旧口径） | 只保留 31 天；按 IP 去重，换网络会多算；免费套餐看不到来源和查询参数 |
+| Cloudflare：atonacht 首页 | 每天 | IP | 官网访客（Q3） | 同上；走代理的显示成代理所在地 |
 | GitHub | 每天一次快照 | 无 | Release 下载、star、fork | 只有累计值；某天采集失败会缺一天 |
 | 应用上报 `/v1/app`（0.2.0 起） | 每天 × 安装 ID | 安装 ID | 日活、周活、月活、打开次数、新安装、留存、版本（Q1、Q2、Q6） | 只覆盖 0.2.0 及以后、开着统计的安装。0.2.3 及以前：一天的数据要等下次打开才发，晚到 1 到 2 天，只打开过一次的安装永远不出现；0.2.4 起当天就发（批注 4b），只漏掉 10 秒内就关掉、或一直没联网的 |
 | CLI 上报 `/v1/cli` | 每天 × 安装 ID | 安装 ID | CLI 用户、调用次数、命令分布 | 同上 |
@@ -104,7 +104,7 @@
 现在的 v1 是两套专用字段：应用发 `opens`，CLI 发 `runs`、`errors`、`commands`。要统计更多东西，就得把协议改成通用的「计数表」。v1 继续收，不影响老版本。
 
 ```jsonc
-POST https://telemetry.atonacht.md/v2/report
+POST https://telemetry.atonacht/v2/report
 {
   "v": 2,
   "surface": "app",              // app | cli | web | ios
@@ -189,7 +189,7 @@ POST https://telemetry.atonacht.md/v2/report
 | P2 | 协议 v2 和登记表，加第 6.1、6.4 节（激活、规模、环境），设置页的说明链接到登记表 | 是，下一版 | 待做 |
 | P3 | 第 6.2、6.3 节（功能使用、质量），看板加「功能渗透率」「各版本质量」 | 是 | 待做 |
 | P4 | 网页端、iOS 接入同一套协议（`surface` 不同）；云同步服务端的账号数、同步量等服务端指标 | 是 | 待做 |
-| P5 | 下载来源归因：README、各平台帖子、官网各用不同的下载路径（如 `download.atonacht.md/r/<渠道>/…` 重定向到 latest），Cloudflare 按路径就能区分来源 | 否（改链接和 Worker） | 待做 |
+| P5 | 下载来源归因：README、各平台帖子、官网各用不同的下载路径（如 `github.com/pham-noah/atonacht-revival/releases/r/<渠道>/…` 重定向到 latest），Cloudflare 按路径就能区分来源 | 否（改链接和 Worker） | 待做 |
 
 > **批注 P5**：免费套餐的统计看不到查询参数和来源页，所以只能靠不同的路径来区分来源。这样不需要 cookie，也不需要在客户端做任何事，符合第 2 节。
 
@@ -225,14 +225,14 @@ POST https://telemetry.atonacht.md/v2/report
 
 **记什么**（`src/crash.rs`）：
 - panic：出错的源码位置（`src/…:行:列`）、消息（去掉引号里的文字、非 ASCII、路径、`@`、长数字，最多 300 字）、线程名、栈（模块名 + 偏移，没有地址）。
-- 原生崩溃：Linux/Android 用信号处理（SEGV、BUS、ILL、FPE、ABRT），Windows 用未处理异常过滤器，写同样的记录；macOS 下次启动时读系统的 `~/Library/Logs/DiagnosticReports/atonacht_md-*.ips`，只抄出错线程的栈和异常类型，不抄路径。
+- 原生崩溃：Linux/Android 用信号处理（SEGV、BUS、ILL、FPE、ABRT），Windows 用未处理异常过滤器，写同样的记录；macOS 下次启动时读系统的 `~/Library/Logs/DiagnosticReports/atonacht-*.ips`，只抄出错线程的栈和异常类型，不抄路径。
 - 「之前的操作」：最近 40 个操作名（如 `open.board`、`board.tool rectangle`），只有固定的名字，没有标题、文件名或内容。
 - 版本、提交、系统、系统大版本、架构、日期、随机安装 ID（`crashes/.id`，和使用统计的 ID 无关）。
 
-**怎么发**：崩溃时只写本地文件（`<日志目录>/crashes/`），下次启动 20 秒后在后台 POST 到 `telemetry.atonacht.md/v1/crash`，不弹窗。发完改名 `.sent.json`，最多留 30 份。开关关掉、`DO_NOT_TRACK`、`ATONACHT_NO_TELEMETRY`、`ATONACHT_NO_CRASH_REPORTS`、CI、预览和测试实例：只记本地，不发。
+**怎么发**：崩溃时只写本地文件（`<日志目录>/crashes/`），下次启动 20 秒后在后台 POST 到 `telemetry.atonacht/v1/crash`，不弹窗。发完改名 `.sent.json`，最多留 30 份。开关关掉、`DO_NOT_TRACK`、`ATONACHT_NO_TELEMETRY`、`ATONACHT_NO_CRASH_REPORTS`、CI、预览和测试实例：只记本地，不发。
 
-**服务端**（`services/stats`）：`crash_reports` 表按 `(install, rid)` 去重；签名 `sig` = panic 的位置和消息（数字换成 `#`），原生崩溃取异常类型加栈顶五个 Atonacht 自己的偏移。看板 stats.atonacht.md 的「崩溃」页按签名分组，显示次数、设备、版本、首次和最近，点开看栈。
+**服务端**（`services/stats`）：`crash_reports` 表按 `(install, rid)` 去重；签名 `sig` = panic 的位置和消息（数字换成 `#`），原生崩溃取异常类型加栈顶五个 Atonacht 自己的偏移。看板 stats.atonacht.example 的「崩溃」页按签名分组，显示次数、设备、版本、首次和最近，点开看栈。
 
-**符号化**：发版时把调试符号（macOS dSYM、Windows PDB、Linux `.dwp`）用 `scripts/upload-symbols.sh` 传到私有 R2 桶 `atonacht-md-symbols/<版本>/<系统>-<架构>/`（绝不进公开下载）。`node services/stats/symbolicate.mjs` 把还没符号化的签名解成函数名和行号，写回 `crash_symbols`，看板就显示可读的栈。
+**符号化**：发版时把调试符号（macOS dSYM、Windows PDB、Linux `.dwp`）用 `scripts/upload-symbols.sh` 传到私有 R2 桶 `atonacht-symbols/<版本>/<系统>-<架构>/`（绝不进公开下载）。`node services/stats/symbolicate.mjs` 把还没符号化的签名解成函数名和行号，写回 `crash_symbols`，看板就显示可读的栈。
 
 > **批注**：崩溃报告比使用统计多带了一段文字（panic 消息）。所以要过滤：消息只留 Rust 标准库和我们自己写的固定文字，用户的内容在源头就去掉了；服务端还会再校验一遍长度和字符。设置页的说明写的是「只包含出错位置和版本，不含文档内容」，新加字段如果超出这句话，就要退回重做。

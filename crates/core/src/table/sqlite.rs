@@ -2757,7 +2757,7 @@ mod tests {
         CREATE TABLE _views (id INTEGER PRIMARY KEY, table_id INTEGER, table_name TEXT, name TEXT, position INTEGER, type TEXT, config TEXT);
         INSERT INTO _views VALUES (4, 1, '书', '表格', 0, 'grid', '{"frozen":1}'), (8, 5, '人', '表格', 0, 'grid', '{"frozen":1}');
         CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT);
-        INSERT INTO _meta VALUES ('format', '1'), ('app', 'Atonacht.md'), ('next_id', '8');
+        INSERT INTO _meta VALUES ('format', '1'), ('app', 'Atonacht'), ('next_id', '8');
     "#;
 
     #[test]
@@ -2891,7 +2891,7 @@ mod tests {
         CREATE TABLE _views (id INTEGER PRIMARY KEY, table_id INTEGER, table_name TEXT, name TEXT, position INTEGER, type TEXT, config TEXT);
         INSERT INTO _views VALUES (104, 101, '书', '表格', 0, 'grid', '{"frozen":1}');
         CREATE TABLE _meta (key TEXT PRIMARY KEY, value TEXT);
-        INSERT INTO _meta VALUES ('format', '2'), ('app', 'Atonacht.md');
+        INSERT INTO _meta VALUES ('format', '2'), ('app', 'Atonacht');
     "#;
 
     #[test]

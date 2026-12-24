@@ -28,7 +28,7 @@
   - 推送：`GET info/refs?service=git-receive-pack` → 本机 tip 的对象闭包减去远端已有的 → 写一个不做增量的 pack v2 → `POST git-receive-pack`（`report-status`）。
   - 拉取：协议 v2 的 `ls-refs` + `fetch`，收到的 pack 交给 `gix_pack::Bundle::write_to_directory` 建索引。
   - 本机 `git http-backend`（git 2.55）：首次推送、增量推送、首次拉取、增量拉取（`have` 生效，只拿 4 个对象）都通过 `git fsck --strict`。
-  - **GitHub**：推到 `s1dashu/atonacht-md` 的临时分支（推完即删），`unpack ok`，receive-pack 1.4 秒（含 TLS 握手，经本机代理）；拉回空库 `fsck --strict` 通过；`ls-refs` 热连接 0.36–0.40 秒；删分支也用同一套代码。
+  - **GitHub**：推到 `pham-noah/atonacht-revival` 的临时分支（推完即删），`unpack ok`，receive-pack 1.4 秒（含 TLS 握手，经本机代理）；拉回空库 `fsck --strict` 通过；`ls-refs` 热连接 0.36–0.40 秒；删分支也用同一套代码。
 - **体积**：原型二进制 4.72 MB，对照组（应用已经有的 gix 对象读写 + ureq + flate2）3.76 MB，多约 0.97 MB。gix 联网版（reqwest）9.7 MB。
 - **git2（libgit2）**：Android 要交叉编译 OpenSSL，实测 NDK 27 下第一次编译失败（缺 `aarch64-linux-android-ranlib`），补了工具链才过，单独的库 6.2 MB；iOS 用苹果已弃用的 SecureTransport，4.35 MB；libgit2 走自己的网络层，用不上 0.2.4 的代理设置（含 SOCKS），也编不进网页版。不推荐。
 - 要注意的细节：Git 协议 v2 只覆盖 upload-pack，推送永远是 v0/v1 的 receive-pack，一次推送要 GET + POST 两个请求；gix 建索引会留 `.keep` 文件，更新引用后要删掉。
@@ -51,7 +51,7 @@
 | 一年没用的令牌 | 自动吊销 | [token-expiration](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/token-expiration-and-revocation) |
 
 - Gitea / Forgejo：令牌可当 Basic 密码，Forgejo 的令牌可以只给指定仓库（[token-scope](https://forgejo.org/docs/latest/user/token-scope/)）；OAuth2 只有授权码 + PKCE、要先在每个实例注册应用，所以默认用令牌。git 接口默认也不发 CORS 头（`[repository] ACCESS_CONTROL_ALLOW_ORIGIN`，[config cheat sheet](https://docs.gitea.com/administration/config-cheat-sheet)）。
-- 轮询成本：v0 广告对分支多的仓库每次 44 KB（atonacht-md 实测），v2 `ls-refs` 加 `ref-prefix` 只回一行。镜像只推不拉，查远端状态时用 v2 `ls-refs`。
+- 轮询成本：v0 广告对分支多的仓库每次 44 KB（atonacht 实测），v2 `ls-refs` 加 `ref-prefix` 只回一行。镜像只推不拉，查远端状态时用 v2 `ls-refs`。
 
 ### 1.3 Cloudflare 成本估算
 

@@ -1194,7 +1194,7 @@ pub fn callout_border_swatch(name: &str) -> Option<Hsla> {
 
 /// The sidebar is 273pt wide plus its 7pt inset; the sunken
 /// sidebar keeps that footprint.
-/// A phone-sized pane (iOS, Android, or a phone's browser at app.atonacht.md): the page drops its wide
+/// A phone-sized pane (iOS, Android, or the web client): the page drops its wide
 /// margins, the sidebar is a drawer, settings go list then page. Desktop windows never count, however
 /// narrow; a browser window does, as a phone's browser is one (the web client follows the native app).
 pub fn compact(width: f32) -> bool {
@@ -1208,7 +1208,7 @@ pub const SIDEBAR_MIN_CONTENT: f32 = 540.0;
 /// Left inset of the header controls that sit beside the macOS traffic lights.
 // On PC, 12pt padding + 4pt margin + half the 28pt button aligns with the sidebar icon at 30pt.
 // The web demo is framed as a macOS window, its traffic lights drawn by the page; the web client
-// (app.atonacht.md) fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
+// fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
 // none, so there its controls sit at the left as on Windows.
 /// Whether the window has traffic lights at its top left (macOS).
 pub fn traffic_lights() -> bool {

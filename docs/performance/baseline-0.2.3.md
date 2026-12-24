@@ -4,7 +4,7 @@ The same harness and machine as [baseline-0.1.14-0.2.1.md](baseline-0.1.14-0.2.1
 
 | Item | Value |
 |---|---|
-| v0.2.3 | The shipped arm64 binary (`atonacht-md-0.2.3-macos-arm64.zip`, sha256 `752f2a982c01…`) |
+| v0.2.3 | The shipped arm64 binary (`atonacht-0.2.3-macos-arm64.zip`, sha256 `752f2a982c01…`) |
 | v0.2.1, v0.2.0 | Built from their tags with the shipped profile (`cargo build --profile dist --locked`) |
 | Bundles | Copies of the shipped bundle with their own bundle ids and ad-hoc signatures (`mkbundle.sh`) |
 | Runs | Builds alternate run by run. 5 runs for the 15,000-note launches and the 50 MB file, 4 for the rest. |

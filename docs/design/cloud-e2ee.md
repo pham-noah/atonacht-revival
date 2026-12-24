@@ -415,7 +415,7 @@ libraries.meta, libraries.plaintext_purged_at
 
 ### 9.4 分享
 
-现在没有公开分享。以后做时，按标准做法：分享链接是 `https://app.atonacht.md/s/<id>#<分享密钥>`。
+现在没有公开分享。以后做时，按标准做法：分享链接是 `https://github.com/pham-noah/atonacht-revival/s/<id>#<分享密钥>`。
 - 片段（`#` 后面）不会发给服务器；
 - 被分享的文件用分享密钥另存一份密文，和库密钥无关；
 - 撤销分享就删掉那份密文。

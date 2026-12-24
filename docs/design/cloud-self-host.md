@@ -46,11 +46,11 @@
 ### 1.3 网页
 
 - 服务器自己的首页（`https://<服务器>/`）：状态（版本、是否已设密钥、存储、区域）、怎么在 Atonacht 里连上、配对页（`/pair`，见 §2.5）。没有登录，不显示任何用户数据。
-- app.atonacht.md 的网页客户端：没登录时，设置 › 同步 顶部同样有「Atonacht 账号 / 自己的服务器」（`ui::own::shows_chooser`；网页一次只用一个，所以只在还没连上时显示）。选「自己的服务器」→ 粘贴连接链接（`https://<服务器>/pair#<密钥或配对码>`，或地址和密钥）→「连接」。没有「部署到 Cloudflare」：Cloudflare 的 API 不接受网页跨源调用，部署要在 Atonacht 应用里或用 `atonacht sync deploy`。
+- pham-noah/atonacht-revival 的网页客户端：没登录时，设置 › 同步 顶部同样有「Atonacht 账号 / 自己的服务器」（`ui::own::shows_chooser`；网页一次只用一个，所以只在还没连上时显示）。选「自己的服务器」→ 粘贴连接链接（`https://<服务器>/pair#<密钥或配对码>`，或地址和密钥）→「连接」。没有「部署到 Cloudflare」：Cloudflare 的 API 不接受网页跨源调用，部署要在 Atonacht 应用里或用 `atonacht sync deploy`。
   - **配对**：页面（`src/cloud/web.rs` 的 `connect`）把链接交给同步 Worker（`web/sync-worker.js` 的 `connect` 请求），Worker 里的引擎（`crates/web-sync` 的 `core::connect`）跨源调 `/v1/status`、`/v1/auth/pair`，把会话令牌存在 `<数据目录>/cloud/<主机>/session`、选中的服务器存在 `<数据目录>/cloud/server.json`（和桌面同一套 `local::connect_in` / `local::select`），都写进这个浏览器的 OPFS；然后页面重新载入到 设置 › 同步，Worker 按 `server.json` 改连这台服务器（`core::server_base`），云端的文件夹自己下来。已经登录 Atonacht 账号（或者账号的副本还在）时不让连，先退出。
-  - **同步**：Worker 的 `Xhr`（同步 XMLHttpRequest）跨源发到用户的服务器，不带 cookie，引擎照常带 `Authorization: Bearer <令牌>`（`Worker::api`/`run` 用这个服务器 Home 里的令牌；官方服务没有令牌，还是走 app.atonacht.md 的 cookie）。实时通道连 `wss://<服务器>/v1/libraries/<id>/live`，子协议 `atonacht, bearer.<令牌>`（浏览器的 WebSocket 不能加请求头；服务器回 `atonacht`，见 `cloud/api/src/auth.ts` 的 `socketBearer`）。页面自己的调用（设备列表、最近删除、导出、新建文件夹、添加设备、更换密钥）也带令牌直连服务器；`/v1/status` 给服务器卡片的版本、存储、区域。数据不经过 atonacht.md。
+  - **同步**：Worker 的 `Xhr`（同步 XMLHttpRequest）跨源发到用户的服务器，不带 cookie，引擎照常带 `Authorization: Bearer <令牌>`（`Worker::api`/`run` 用这个服务器 Home 里的令牌；官方服务没有令牌，还是走 pham-noah/atonacht-revival 的 cookie）。实时通道连 `wss://<服务器>/v1/libraries/<id>/live`，子协议 `atonacht, bearer.<令牌>`（浏览器的 WebSocket 不能加请求头；服务器回 `atonacht`，见 `cloud/api/src/auth.ts` 的 `socketBearer`）。页面自己的调用（设备列表、最近删除、导出、新建文件夹、添加设备、更换密钥）也带令牌直连服务器；`/v1/status` 给服务器卡片的版本、存储、区域。数据不经过 atonacht。
   - **已连接时**：和桌面一样的服务器卡片（添加设备的二维码和链接、更换密钥；没有「升级」）、文件夹、设备、最近删除、导出；侧栏账号行显示「自己的服务器」和主机名。**断开连接**：先在服务器上结束这个会话（`POST /v1/auth/logout`），再清掉这个浏览器的副本（OPFS，只留设备 id），令牌和 `server.json` 随之清掉，页面回到没登录的状态。会话在别处被移除时和官方一样：没上传的文件先让用户导出，再清。
-  - **跨源**：服务器默认只允许 `https://app.atonacht.md`（`ALLOWED_ORIGINS` 可改，逗号分隔）；连不上时提示检查地址和 `ALLOWED_ORIGINS`（CORS 被拒在浏览器里和断网看起来一样）。app.atonacht.md 的 CSP `connect-src` 因此放开到任意 `https:`/`wss:` 地址，外加本机的 `http://localhost:*`、`http://127.0.0.1:*`（开发用）。
+  - **跨源**：服务器默认只允许 `https://github.com/pham-noah/atonacht-revival`（`ALLOWED_ORIGINS` 可改，逗号分隔）；连不上时提示检查地址和 `ALLOWED_ORIGINS`（CORS 被拒在浏览器里和断网看起来一样）。pham-noah/atonacht-revival 的 CSP `connect-src` 因此放开到任意 `https:`/`wss:` 地址，外加本机的 `http://localhost:*`、`http://127.0.0.1:*`（开发用）。
   - **本地开发**：`cd cloud && npx wrangler dev -c api/wrangler.selfhost.jsonc --persist-to .wrangler/selfhost --port 8790 --var ALLOWED_ORIGINS:http://localhost:8788`（即 `npm run dev:selfhost` 加端口和本地源；测试密钥是配置里的 `ATONACHT_KEY`），网页端 `web/build-cloud.sh` + `npm run dev:web`（8788，需要同时跑 `npm run dev`），然后粘贴 `http://localhost:8790/pair#qk_test_key_for_the_tests_only_000000`。
 
 ### 1.4 CLI
@@ -144,7 +144,7 @@ pair_codes(hash TEXT PRIMARY KEY, created_at, expires_at, used_at, by_session)
 `cloud/selfhost/` 自成一体：`worker.js`（打包好的脚本，由 `npm run build:selfhost` 生成并提交，`npm test` 检查和源码一致）、`wrangler.jsonc`（D1 不写 id，部署时自动创建；不绑 R2，因为开 R2 要先在 Cloudflare 里加付款方式，按钮流程里会失败）、`.dev.vars.example`（列出 `ATONACHT_KEY`，部署页会让用户填）、`package.json`、`README.md`。按钮链接：
 
 ```
-https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost
+https://deploy.workers.cloudflare.com/?url=https://github.com/pham-noah/atonacht-revival/tree/main/cloud/selfhost
 ```
 
 ### 3.3 免费套餐
@@ -218,7 +218,7 @@ https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-m
 - 密钥 256 位、只存哈希、常数时间比较、按 IP 限流；用户自填的少于 16 字符拒绝。
 - 配对码 128 位、10 分钟、一次有效、只存哈希、只有已连接的设备能发。
 - 自部署没有多租户：所有设备都是同一个用户的；撤销设备 = 作废它的会话 + 断开实时通道。
-- CORS 只对 `ALLOWED_ORIGINS`（默认 app.atonacht.md）开放，`Authorization` 头必须显式带；没有 cookie。
+- CORS 只对 `ALLOWED_ORIGINS`（默认 pham-noah/atonacht-revival）开放，`Authorization` 头必须显式带；没有 cookie。
 - Cloudflare API 令牌只存钥匙串，只在部署和升级时发给 `api.cloudflare.com`。
 - 官方服务的行为不变：所有新代码在 `MODE !== "selfhost"` 时不生效（`api/wrangler.jsonc` 没改；`newSession` 从 `open()` 里抽出来，审计记录的文字和原来一字不差）。`test/security.test.ts` 断言官方环境下：`/v1/status` 没有 `mode`/`server`，`/v1/auth/pair` 401，`/v1/pair`、`/v1/selfhost/key` 404，没有 HTML 页面，跨源预检不放行。
 

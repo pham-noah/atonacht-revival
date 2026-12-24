@@ -1,9 +1,9 @@
 # 设计：Atonacht 官方云同步
 
-状态：用户已批准（2026-12-02），施工中；Day 1 的接口已冻结在 `cloud/shared/` 和 `crates/core/src/remote/cloud/`。用户已定：Beta 每人 2 GB；Beta 走单独的更新通道；其余按本稿建议。开发全部在长期分支 `feat/cloud-sync`（独立工作树）上进行，不进 main，用户明确同意后才合并；需要改共享代码的小而独立的改动先报总控，可能单独进 main。按最终形态写，不是最小可用版：多租户、可扩展的服务端，实时推送，服务端版本历史，配额和限流，可观测性和备份，删除账号和导出数据，协议版本，从本地迁到云端，大文件库，离线续传，全部冲突情形，三个桌面平台的完整界面，app.atonacht.md 网页客户端，CLI 对等，安全评审，隐私政策和条款。
+状态：用户已批准（2026-12-02），施工中；Day 1 的接口已冻结在 `cloud/shared/` 和 `crates/core/src/remote/cloud/`。用户已定：Beta 每人 2 GB；Beta 走单独的更新通道；其余按本稿建议。开发全部在长期分支 `feat/cloud-sync`（独立工作树）上进行，不进 main，用户明确同意后才合并；需要改共享代码的小而独立的改动先报总控，可能单独进 main。按最终形态写，不是最小可用版：多租户、可扩展的服务端，实时推送，服务端版本历史，配额和限流，可观测性和备份，删除账号和导出数据，协议版本，从本地迁到云端，大文件库，离线续传，全部冲突情形，三个桌面平台的完整界面，pham-noah/atonacht-revival 网页客户端，CLI 对等，安全评审，隐私政策和条款。
 
 进度（2026-12-02 晚，`feat/cloud-sync`）：
-- 测试环境已部署：`staging.api.atonacht.md`（api Worker + Account/Library DO + R2 + D1）、`staging.app.atonacht.md`（web Worker：登录、账号页、导出、删除账号、隐私和条款草稿）。免费套餐，长任务走 DO alarm + 每小时一个 Cron，没有用 Queues。
+- 测试环境已部署：`staging.api.atonacht.example`（api Worker + Account/Library DO + R2 + D1）、`staging.pham-noah/atonacht-revival`（web Worker：登录、账号页、导出、删除账号、隐私和条款草稿）。免费套餐，长任务走 DO alarm + 每小时一个 Cron，没有用 Queues。
 - 已完成：对象格式和协议、服务端全部接口（含恢复、撤销删除、导出、GC 和历史稀疏化、删除账号）、客户端引擎（AtonachtCloud、分块、续传、冲突记录、改名检测）、桌面运行时（每个文件夹一个同步线程 + 文件监听 + WebSocket 推送、系统浏览器 PKCE 登录、钥匙串）、`atonacht sync` CLI。
 - Google OAuth：客户端 id 见 4.4，web secret 已进 staging；真实 Google 账号的登录还没有人走过一遍（要在用户的 Google 账号上点同意）。
 - 进行中：桌面界面（设置 › 同步、冲突提示条、版本历史）、Windows 实测、端到端验收。
@@ -46,14 +46,14 @@
 - **离线**：照常编辑，图标变成离线，联网后自动补传。
 - **应用版本太旧**：出现「请更新 Atonacht 以继续同步」，附更新按钮。
 
-### 0.2 app.atonacht.md
+### 0.2 pham-noah/atonacht-revival
 
 - **登录页**：用 Google 登录。
 - **账号页**：谁登录、云空间用量、文件夹列表（每个的大小、最后同步时间）、导出全部数据、删除账号和全部数据、退出登录。
 - **网页客户端**：在浏览器里打开和编辑云端文件夹，界面和桌面端一致（wasm 版，见第 12 节）。
 - **隐私政策**、**服务条款**、**系统状态**。
 
-**定法（用户 2026-12-02）：** 云端的管理都在桌面端的 设置 › 同步 里完成（用量、文件夹、下载、从云端删除、最近删除、导出、注销），用户不必另学一个界面。网页客户端做好后，app.atonacht.md 就是网页客户端本身：账号页不再是单独的界面，而是它的一个子路径（如 `/settings/account`）。隐私政策、服务条款、系统状态也挂在它下面。在网页客户端完成之前，现在的账号页先留着，作为兜底（电脑丢了或卸载了应用的人也能导出、注销）。**2026-12-04 起（用户定）：** 单独的账号页已删，网页客户端左下角的账号直接进 设置 › 同步；`/account…`、`/settings/account` 跳到 `/?settings=sync`，注销仍由 设置 › 同步 提交到 `/settings/account/delete`（要近期登录）。
+**定法（用户 2026-12-02）：** 云端的管理都在桌面端的 设置 › 同步 里完成（用量、文件夹、下载、从云端删除、最近删除、导出、注销），用户不必另学一个界面。网页客户端做好后，pham-noah/atonacht-revival 就是网页客户端本身：账号页不再是单独的界面，而是它的一个子路径（如 `/settings/account`）。隐私政策、服务条款、系统状态也挂在它下面。在网页客户端完成之前，现在的账号页先留着，作为兜底（电脑丢了或卸载了应用的人也能导出、注销）。**2026-12-04 起（用户定）：** 单独的账号页已删，网页客户端左下角的账号直接进 设置 › 同步；`/account…`、`/settings/account` 跳到 `/?settings=sync`，注销仍由 设置 › 同步 提交到 `/settings/account/delete`（要近期登录）。
 
 ### 0.3 界面上不出现的词
 
@@ -66,7 +66,7 @@
 ```text
  桌面端 / CLI（Rust）                                  Cloudflare（全部）
  ┌───────────────────────────────┐   HTTPS / WSS    ┌──────────────────────────────────────────────────┐
- │ 同步运行时 src/cloud           │ ───────────────▶ │ api.atonacht.md  Worker「api」                       │
+ │ 同步运行时 src/cloud           │ ───────────────▶ │ api.atonacht  Worker「api」                       │
  │  ├ 登录（浏览器+PKCE+回环）    │                  │  ├ 鉴权中间件（会话、协议版本、限流）             │
  │  ├ 调度（改动/聚焦/推送）      │ ◀─── 推送 ─────── │  ├ 对象存储 R2「atonacht-objects」                   │
  │  ├ 文件监听（notify）          │                  │  ├ D1「atonacht-accounts」：账号、身份、会话、库、     │
@@ -76,13 +76,13 @@
  │  └ AtonachtCloudRemote（新）      │                  │  ├ DO「Account」每账号一个：用量计数、令牌桶限流   │
  │ 钥匙串：会话 token             │                  │  ├ DO 闹钟分步：删除、导出、垃圾回收、版本稀疏化  │
  └───────────────────────────────┘                  │  ├ Cron（每小时）：派发到期的删除、导出过期、补 GC │
- 浏览器 ─▶ app.atonacht.md  Worker「web」：页面、Google  │  └ Analytics Engine / Logpush：指标和日志          │
+ 浏览器 ─▶ pham-noah/atonacht-revival  Worker「web」：页面、Google  │  └ Analytics Engine / Logpush：指标和日志          │
           回调、账号页、wasm 网页客户端（静态资源）    └──────────────────────────────────────────────────┘
 ```
 
 - **同步单位**是顶层文件夹，云端叫「库」。一个账号有多个库，用户选哪些顶层文件夹同步。
 - **对象模型照搬 git 的思路**（第 2 节）：blob、tree、commit 都按内容寻址。`remote::engine` 的 `SyncRemote` 接口不变。
-- 两个 Worker：`api`（`api.atonacht.md`）和 `web`（`app.atonacht.md`）分开部署、分开限流；共用 D1 和 R2。
+- 两个 Worker：`api`（`api.atonacht`）和 `web`（`pham-noah/atonacht-revival`）分开部署、分开限流；共用 D1 和 R2。
 - **多租户隔离**：每个请求先由会话得到 `user_id`，库和对象的访问一律按 `user_id` 过滤；R2 的键带 `user_id` 前缀，就算别人知道某个 sha 也取不到。
 - **扩展性**：
   - 热点只在单个库的 DO（每库每秒的提交数有上限，见 5.3），库之间互不影响；
@@ -113,7 +113,7 @@
 
 ---
 
-## 3. 服务端 API（`api.atonacht.md`，`/v1`）
+## 3. 服务端 API（`api.atonacht`，`/v1`）
 
 通用约定：
 
@@ -200,7 +200,7 @@ audit(id, user_id, kind, detail, ip_hash, time)   -- 登录、删除、导出、
    - `redirect_uri=http://127.0.0.1:<端口>`；
    - `scope=openid email profile`；
    - 带 `code_challenge`（S256）。
-3. Google 跳回本机端口，应用核对 `state`。浏览器里显示一个页面：「已登录，可以回到 Atonacht 了」，样式和 app.atonacht.md 一致。
+3. Google 跳回本机端口，应用核对 `state`。浏览器里显示一个页面：「已登录，可以回到 Atonacht 了」，样式和 pham-noah/atonacht-revival 一致。
 4. 应用用 `code` + `code_verifier` 向 Google 换 `id_token`，再发给 `POST /v1/auth/google`。
 5. Worker 用 Google 的公钥（JWKS，按缓存头缓存）验签，核对：
    - `iss`；
@@ -217,7 +217,7 @@ audit(id, user_id, kind, detail, ip_hash, time)   -- 登录、删除、导出、
 - 为什么用回环地址、不用 `atonacht://`：Google 对桌面应用推荐回环地址，新建的桌面客户端不支持自定义 scheme；也省得在三个系统上分别注册 URL scheme。端口只在登录的那一分钟开着，只接受一次带正确 `state` 的回调。
 - 没有图形界面的机器：`atonacht sync login --device` 走 Google 的设备码流程（在另一台设备上打开链接、输入代码）。
 
-### 4.3 网页登录（app.atonacht.md）
+### 4.3 网页登录（pham-noah/atonacht-revival）
 
 「Web 应用」类型的客户端，服务端用授权码换 token（带 PKCE 和 `nonce`），验证后设 cookie：
 
@@ -230,12 +230,12 @@ audit(id, user_id, kind, detail, ip_hash, time)   -- 登录、删除、导出、
 
 **已建好（2026-12-02）**：Google Cloud 项目 `atonacht-516421`（控制台 https://console.cloud.google.com/auth/clients?project=atonacht-516421 ），不要再新建项目或客户端。
 
-- Web 客户端「Atonacht Web (app.atonacht.md)」：`314653000605-98hl6bdas5pa6t4ad6molvkcujpq9set.apps.googleusercontent.com`
-  - JavaScript 来源：`https://staging.app.atonacht.md`（正式域名上线时再加 `https://app.atonacht.md`）；
-  - 重定向：`https://app.atonacht.md/auth/google/callback`、`https://staging.app.atonacht.md/auth/google/callback`、`http://localhost:8787/auth/google/callback`。
+- Web 客户端「Atonacht Web (pham-noah/atonacht-revival)」：`314653000605-98hl6bdas5pa6t4ad6molvkcujpq9set.apps.googleusercontent.com`
+  - JavaScript 来源：`https://staging.pham-noah/atonacht-revival`（正式域名上线时再加 `https://github.com/pham-noah/atonacht-revival`）；
+  - 重定向：`https://github.com/pham-noah/atonacht-revival/auth/google/callback`、`https://staging.pham-noah/atonacht-revival/auth/google/callback`、`http://localhost:8787/auth/google/callback`。
 - 桌面客户端「Atonacht Desktop」：`314653000605-sa5f21o0eo34oc9js7s5qv3qeotsgqf3.apps.googleusercontent.com`
 - secret 只在维护者 Mac 的钥匙串：`atonacht-google-web-secret`、`atonacht-google-desktop-secret`（`security find-generic-password -s <名字> -w`）；Web 的同时在 web Worker 的 wrangler secret `GOOGLE_WEB_CLIENT_SECRET`。最初建的两条旧 secret（Web `****kgvj`、桌面 `****jNlO`）已于 2026-12-02 用户本人真实登录 staging 通过后删除。现用的是 Web `****mpa2`、桌面 `****21W3`。
-- 上线前待补：`cloud/web/src/legal.ts` 里的联系邮箱（privacy@ / hello@ / abuse@atonacht.md）是占位，邮箱建好前别启用正式域名。
+- 上线前待补：`cloud/web/src/legal.ts` 里的联系邮箱（privacy@ / hello@ / abuse@atonacht）是占位，邮箱建好前别启用正式域名。
 
 下面是最初的清单（项目名等以上面为准）：
 
@@ -243,16 +243,16 @@ audit(id, user_id, kind, detail, ip_hash, time)   -- 登录、删除、导出、
 2. **OAuth 同意屏幕**：
    - 用户类型：External；
    - 应用名：Atonacht；支持邮箱：维护者邮箱；Logo：Atonacht 图标；
-   - 首页：`https://atonacht.md`；
-   - 隐私政策：`https://app.atonacht.md/privacy`；服务条款：`https://app.atonacht.md/terms`；
-   - 授权域名：`atonacht.md`；
+   - 首页：`https://github.com/pham-noah/atonacht-revival`；
+   - 隐私政策：`https://github.com/pham-noah/atonacht-revival/privacy`；服务条款：`https://github.com/pham-noah/atonacht-revival/terms`；
+   - 授权域名：`atonacht`；
    - 范围只加 `openid`、`userinfo.email`、`userinfo.profile`（都是非敏感范围，不用 Google 安全审核，只要品牌验证）；
    - 发布状态：内测期是「测试」（最多 100 个测试用户）；公测前提交品牌验证，再切「正式」。
 3. **凭据 › 创建 OAuth 客户端 ID**，两个：
    - **「桌面应用」**，名字 `Atonacht desktop`：不用填重定向地址。
    - **「Web 应用」**，名字 `Atonacht web`：
-     - JavaScript 来源：`https://app.atonacht.md`、`https://staging.app.atonacht.md`；
-     - 重定向 URI：`https://app.atonacht.md/auth/google/callback`、`https://staging.app.atonacht.md/auth/google/callback`、`http://localhost:8787/auth/google/callback`。
+     - JavaScript 来源：`https://github.com/pham-noah/atonacht-revival`、`https://staging.pham-noah/atonacht-revival`；
+     - 重定向 URI：`https://github.com/pham-noah/atonacht-revival/auth/google/callback`、`https://staging.pham-noah/atonacht-revival/auth/google/callback`、`http://localhost:8787/auth/google/callback`。
 4. 把两个客户端 id 和 Web 客户端的 secret 交给同步线。secret 存进 Worker 的 secret，不进仓库。桌面客户端的 secret 按 Google 的规定不算机密，可以编进应用。
    落地：api 的 `GOOGLE_CLIENT_IDS` 写两个 id（逗号分隔）；web 的 `GOOGLE_WEB_CLIENT_ID` 写 Web 客户端 id；`npx wrangler secret put GOOGLE_WEB_CLIENT_SECRET -c web/wrangler.jsonc --env staging`（prod 同理），然后重新部署。
 
@@ -268,7 +268,7 @@ App Store 审核 4.8：有 Google 登录的 iOS 应用必须同时提供 Sign in
 - **删除账号**：`deleteAccount` 先对每个 Apple 身份调 `https://appleid.apple.com/auth/revoke`（`token_type_hint=refresh_token`），再删 `apple_tokens`、照常清除（审核 5.1.1(v)）。失败只记日志，不挡删除。
 - **密钥**（wrangler secret，api Worker，staging/prod 各一份）：`APPLE_P8`（.p8 文件全文；也认 `\n` 转义、钥匙串 `security -w` 输出的十六进制和去掉首尾行的正文）、`APPLE_KEY_ID`、`APPLE_TEAM_ID`。没配时校验和登录照常，换码和撤销跳过（日志 `apple: no .p8 key …`）。2026-12-04 已配：key id `4K785M39F5`，团队 `9UXM7M6CX5`，staging 和 prod 都有；.p8 备份在本机钥匙串 `atonacht-apple-siwa-p8`。自检：用它签的 client secret 拿假授权码调 `/auth/token`，回 `invalid_grant`（码无效）而不是 `invalid_client`，说明密钥被 Apple 认可。
 - **staging 测试登录**：和 Google 一样，`identity_token` 为 `test:<TEST_AUTH_SECRET>:<email>` 时跳过 Apple 校验（只在 staging/dev），邮箱视为已确认。
-- **网页和电脑**（2026-12-05）：Services ID `com.phamnoah.atonacht.web`（Apple 开发者后台的 “Atonacht Web”，绑主 App ID，域名 `app.atonacht.md`、`staging.app.atonacht.md`，回调 `https://<域名>/auth/apple/callback`；Apple 只回调 https 地址）。web Worker 的 `APPLE_SERVICES_ID` 配上它才显示「通过 Apple 登录」。流程：`GET /auth/apple` 记下 state、nonce 和用途（`__Host-atonacht_apple` cookie），跳到 Apple（`response_mode=form_post`）；Apple 从它自己的站点 POST 回 `/auth/apple/callback`，这个请求不带本站的 SameSite cookie，所以只把回答存进 `__Host-atonacht_apple_answer` cookie、303 到 `/auth/apple/finish`（顶层 GET，带得上 cookie），在那里核对 state 再登录。电脑上的 App 打开 `/auth/apple?desktop=<端口>&state=…&nonce_hash=…`（`signin::begin_apple`），finish 把 id token 和授权码交回 `http://127.0.0.1:<端口>/apple`，App 自己带 nonce 原文去换会话；nonce 原文不出 App。
+- **网页和电脑**（2026-12-05）：Services ID `com.phamnoah.atonacht.web`（Apple 开发者后台的 “Atonacht Web”，绑主 App ID，域名 `pham-noah/atonacht-revival`、`staging.pham-noah/atonacht-revival`，回调 `https://<域名>/auth/apple/callback`；Apple 只回调 https 地址）。web Worker 的 `APPLE_SERVICES_ID` 配上它才显示「通过 Apple 登录」。流程：`GET /auth/apple` 记下 state、nonce 和用途（`__Host-atonacht_apple` cookie），跳到 Apple（`response_mode=form_post`）；Apple 从它自己的站点 POST 回 `/auth/apple/callback`，这个请求不带本站的 SameSite cookie，所以只把回答存进 `__Host-atonacht_apple_answer` cookie、303 到 `/auth/apple/finish`（顶层 GET，带得上 cookie），在那里核对 state 再登录。电脑上的 App 打开 `/auth/apple?desktop=<端口>&state=…&nonce_hash=…`（`signin::begin_apple`），finish 把 id token 和授权码交回 `http://127.0.0.1:<端口>/apple`，App 自己带 nonce 原文去换会话；nonce 原文不出 App。
 - **登录方式（账号关联）**：设置 › 同步 › 登录方式列出账号的 Google 和 Apple，各自添加或移除（不能移除最后一个）。`GET /v1/me` 带 `sign_ins`；`POST /v1/me/sign-ins`（body 同登录，去掉设备字段，带 `provider`）加一个：这个身份已属于另一个账号时，那个账号**没有文件夹、没用空间**就并过来（它的身份和 Apple token 移到这里，会话作废，账号标删除；两边都有的同类身份保留这边的），有文件夹就拒（`LINK_IN_USE`）；这个账号已有另一个同类身份也拒（`LINK_HAS_ONE`）。`DELETE /v1/me/sign-ins/:provider` 去掉一个，Apple 的同时去 Apple 撤销授权。网页上添加走 `/auth/google?link=1`、`/auth/apple?link=1`，回到 `/?settings=sync&linked=<provider>` 或 `&link_error=<in_use|has_one|signed_out|failed|cancelled>`。审计记 `link`、`unlink`。
 - **iOS 的 Google 登录**：iOS 专用 Google OAuth 客户端建好后，把它的 client id 追加进三个环境的 `GOOGLE_CLIENT_IDS`（逗号分隔）再部署 api。
 
@@ -276,7 +276,7 @@ App Store 审核 4.8：有 Google 登录的 iOS 应用必须同时提供 Sign in
 
 服务端在 `cloud/api/src/email.ts`。`POST /v1/auth/email/start` `{ email }` 发码，`POST /v1/auth/email/verify` `{ email, code, device_id, device_name, platform }` 换会话（返回和 Google 一样的 `SignedIn`）。
 
-- **发信**：Cloudflare Email Service（Workers Paid 才能发给任意收件人），api Worker 的 `send_email` 绑定 `EMAIL`，发件人 `EMAIL_FROM` = `no-reply@atonacht.md`（绑定里 `allowed_sender_addresses` 只放这一个）。atonacht.md 用 `wrangler email sending enable atonacht.md` 开通，Cloudflare 自动建好记录：`cf-bounce.atonacht.md` 的 MX 和 SPF（`include:_spf.mx.cloudflare.net`）、`cf-bounce._domainkey.atonacht.md` 的 DKIM、`_dmarc.atonacht.md` 的 `p=reject`。Gmail 实测 SPF、DKIM（d=atonacht.md）、DMARC 都 PASS，3 秒进收件箱。每月 3000 封免费，之后每千封 $0.35。
+- **发信**：Cloudflare Email Service（Workers Paid 才能发给任意收件人），api Worker 的 `send_email` 绑定 `EMAIL`，发件人 `EMAIL_FROM` = `no-reply@atonacht`（绑定里 `allowed_sender_addresses` 只放这一个）。atonacht 用 `wrangler email sending enable atonacht` 开通，Cloudflare 自动建好记录：`cf-bounce.atonacht` 的 MX 和 SPF（`include:_spf.mx.cloudflare.net`）、`cf-bounce._domainkey.atonacht` 的 DKIM、`_dmarc.atonacht` 的 `p=reject`。Gmail 实测 SPF、DKIM（d=atonacht）、DMARC 都 PASS，3 秒进收件箱。每月 3000 封免费，之后每千封 $0.35。
 - **邮件**：中文在上、英文在下，验证码也放进标题（手机通知里直接看到），纯文本和 HTML 两份，没有图片和追踪。
 - **验证码**：6 位数字，均匀随机；只存 HMAC-SHA256（密钥是 wrangler secret `EMAIL_CODE_SECRET`，staging/prod 各一份，丢了重设即可，只会让没用的码失效），表 `email_codes`（迁移 0005），每个邮箱最多一条，再要一次就替换。10 分钟过期；5 次机会，每次先原子地扣次数再比对，所以并发猜也超不过 5 次；比对用 `timingSafeEqual`；对的那次用 `DELETE … RETURNING` 删掉，同一个码并发提交只有一个能换到会话。全角数字、空格、横线按同一个码处理。
 - **限流**：沿用每 IP 每分钟 20 次登录（`auth_per_ip_per_minute`），另加：同一邮箱 60 秒内只发一次（回 429 和 `retry_after`）、每小时 5 次；同一 IP 每小时 10 次发码。都在 `Limiter` Durable Object 里，按哈希命名，不存原文。
@@ -364,7 +364,7 @@ App Store 审核 4.8：有 Google 登录的 iOS 应用必须同时提供 Sign in
 ### 6.1 `AtonachtCloudRemote`
 
 - 实现 `SyncRemote`，只依赖已有的 `Http` trait：桌面用 `CurlHttp`，iOS 用 NSURLSession，网页用 `fetch`。
-- 对象缓存：本机应用数据 `atonacht-md/cloud/<user>/objects/`，存 tree 和 commit，blob 不缓存（磁盘上就有）。比较两次提交时只读不同的子树。
+- 对象缓存：本机应用数据 `atonacht/cloud/<user>/objects/`，存 tree 和 commit，blob 不缓存（磁盘上就有）。比较两次提交时只读不同的子树。
 - 下载并发 8 路，小对象用 `/objects/batch` 打包取（`client::PARALLEL`：电脑 8 路，手机 4 路；引擎每批电脑最多 256 个文件、32 MB，手机 200 个、16 MB，网页 192 个、12 MB，内存按批封顶）。服务端每个请求是独立的 Worker 调用，R2 读写一次只能 6 个，一个请求 32 个对象约 1 秒、跟字节数关系不大，所以快靠多个请求并行（2026-12-08 staging 实测：8 路约快 7 倍）。首次下载批与批流水线：引擎拿到一批就告诉远端下一批是哪些（`SyncRemote::prefetch`），云端在自己的线程里用一份客户端副本（同一个暂停开关）先取，写当前批的同时下一批在路上，下一次 `blobs` 直接用这份回答，缺的再补取；网页没有线程，由脚本预取（下面 §12.1），这一步有预取内容时引擎不另取。
 - 首次上传的 `/objects/upload` 也并行（`client::UPLOAD_PARALLEL`：电脑 8 路，手机 3 路，网页 1 路）：每个 40 个对象、约 4 MB，带 head 的最后一批（树和提交）等前面的全部存好才发；一个请求失败就不再开新的，已经在跑的跑完，整次推送报错，下次同步只传缺的；暂停时进行中的请求立刻放弃。进度在主线程上汇总（已完成的加上各个进行中请求已发出的字节），只进不退。
 - 推送时一次多个文件（首次上传每批 500 个）的合并基准只做有序落盘（`Flush::Ordered`），不逐个 F_FULLFSYNC（原来每个文件两次，1000 个文件要 4–20 秒，期间空闲的连接还会被断开）；随后 `State` 的保存做一次完整落盘。万一断电丢了某个基准，用到时从云端取回（`base_blob`）。单个文件的编辑照旧完整落盘。
@@ -398,7 +398,7 @@ App Store 审核 4.8：有 Google 登录的 iOS 应用必须同时提供 Sign in
 
 ### 6.5 冲突记录
 
-- 位置：本机 `atonacht-md/roots/<文件夹 key>/conflicts/<路径哈希>/<时间>.json`（按文件在文件夹里的路径，改名时 `conflict::rename` 跟着走；不按文档 id，因为文件里没有 id，非文档文件也要能记）。
+- 位置：本机 `atonacht/roots/<文件夹 key>/conflicts/<路径哈希>/<时间>.json`（按文件在文件夹里的路径，改名时 `conflict::rename` 跟着走；不按文档 id，因为文件里没有 id，非文档文件也要能记）。
 - 内容：`{path, theirs(base64 整个文件), theirs_device, theirs_device_id, regions: [{parent, start, len, ours, theirs, head}], time}`：`parent/start/len` 是合并结果里那几块的位置，`ours/theirs` 是两边那几块的 DocxXML 片段（文档被改动后靠 `ours` 重新找到位置）；`regions` 为空表示整个文件冲突。
 - 引擎通过 `Options::record_conflict` 回调交出冲突（`engine::Found`），`conflict::from_found` 生成记录；提示条的三个按钮走 `conflict::apply(当前文件, 记录, Mine/Theirs/Both)`。
 - 编辑器读取后在对应块上方显示提示条；处理完删除这条记录。
@@ -469,7 +469,7 @@ App Store 审核 4.8：有 Google 登录的 iOS 应用必须同时提供 Sign in
 
 ### 同名但内容不同（2026-12-11，界面待定）
 
-两台设备各有自己的默认文件夹「Atonacht.md」、内容不同时，第二台打开同步按上面的规则认不出来（第 5 步），新建「Atonacht.md (2)」，两边各看各的（用户反馈：自部署的 Mac + Windows）。界面怎么改待定（方向：同名顶层文件夹自动合并）；先有了底层：
+两台设备各有自己的默认文件夹「Atonacht」、内容不同时，第二台打开同步按上面的规则认不出来（第 5 步），新建「Atonacht (2)」，两边各看各的（用户反馈：自部署的 Mac + Windows）。界面怎么改待定（方向：同名顶层文件夹自动合并）；先有了底层：
 
 - `local::merge_into`：先把本机文件夹复制一份到应用数据的 `before-merge/<时间> <名>`（Mac 上是 APFS 克隆），再 `turn_on(Some("+<库>"))`，链接标 `apart`。`apart` 的第一次同步里，两边各自新建、内容不同的同一路径（没有共同版本）不按「后写者胜」，两份都留：云端那份留在原路径，本机那份放在旁边叫「<名> (<设备名>).<扩展名>」（`Options::both_kept`）。普通的合并（重新打开同步、认出来的库）不受影响。
 - `local::undo_merge`：停止同步，现在的文件夹交给调用方移走（废纸篓），快照放回原处。只恢复本机，已经并进云端的文件留在云端。
@@ -519,9 +519,9 @@ CLI 和应用在同一台机器上算同一台设备，共用钥匙串里的会�
 
 ## 9. 可观测性、备份、运维
 
-- **环境**：`dev`（本地 `wrangler dev`）、`staging`（`staging.api.atonacht.md`、`staging.app.atonacht.md`）、`prod`。每个环境各有一套 D1、R2、DO 命名空间，由 wrangler 的环境配置管理。部署走 CI：合进 main 自动部署 staging，打 tag 才部署 prod。
+- **环境**：`dev`（本地 `wrangler dev`）、`staging`（`staging.api.atonacht.example`、`staging.pham-noah/atonacht-revival`）、`prod`。每个环境各有一套 D1、R2、DO 命名空间，由 wrangler 的环境配置管理。部署走 CI：合进 main 自动部署 staging，打 tag 才部署 prod。
 - **日志**：Workers Logs，Logpush 写进 R2 的 `logs/`，保留 30 天。日志里只记路由、状态码、耗时、`user_id` 的哈希，不记文件名和内容。
-- **指标**：Analytics Engine，记录请求数和错误率（按路由）、提交延迟、对象上传字节、CAS 冲突率、WebSocket 连接数、配额拒绝次数。指标看板放进现有的统计看板（stats.atonacht.md）。
+- **指标**：Analytics Engine，记录请求数和错误率（按路由）、提交延迟、对象上传字节、CAS 冲突率、WebSocket 连接数、配额拒绝次数。指标看板放进现有的统计看板（stats.atonacht.example）。
 - **告警**：Cloudflare 通知（错误率、Worker 异常）加一个每分钟跑的健康检查 Cron（登录 → 建库 → 提交 → 读回 → 删除），失败就发通知给维护者。
 - **客户端错误上报**：同步失败的类别和次数（不含文件名和内容），沿用现有的匿名统计渠道，设置里可以关掉。
 - **备份**：
@@ -529,7 +529,7 @@ CLI 和应用在同一台机器上算同一台设备，共用钥匙串里的会�
   - Library DO：SQLite 存储有 30 天时间点恢复；提交日志同时写进 R2，DO 丢了也能重建；
   - R2 对象：只增不改，删除只经 GC，GC 有 7 天宽限；另设 R2 生命周期规则，GC 删的对象先进 `trash/` 前缀，保留 7 天。
 - **事故预案**：误删恢复、密钥泄露轮换、区域故障时的只读模式（服务端返回 503，客户端照常本地编辑、稍后重试）。
-- **系统状态页**：app.atonacht.md/status，读健康检查的结果。
+- **系统状态页**：pham-noah/atonacht-revival/status，读健康检查的结果。
 
 ---
 
@@ -555,7 +555,7 @@ CLI 和应用在同一台机器上算同一台设备，共用钥匙串里的会�
 
 ---
 
-## 11. 隐私政策和服务条款（app.atonacht.md/privacy、/terms）
+## 11. 隐私政策和服务条款（pham-noah/atonacht-revival/privacy、/terms）
 
 - **隐私政策**写清：
   - 收集什么：Google 账号的邮箱、名字、头像，同步的文件内容，设备名，用量；
@@ -570,15 +570,15 @@ CLI 和应用在同一台机器上算同一台设备，共用钥匙串里的会�
 
 ---
 
-## 12. 网页客户端（app.atonacht.md）
+## 12. 网页客户端（pham-noah/atonacht-revival）
 
-已实现（`feat/cloud-web-client`）。打开 app.atonacht.md 就是浏览器里的桌面版界面：登录后打开和编辑云端的文件夹；没登录也能用，开的是只在这个浏览器里的文件夹（第一次是开始指南），左下角提示登录。不碰本机文件。
+已实现（`feat/cloud-web-client`）。打开 pham-noah/atonacht-revival 就是浏览器里的桌面版界面：登录后打开和编辑云端的文件夹；没登录也能用，开的是只在这个浏览器里的文件夹（第一次是开始指南），左下角提示登录。不碰本机文件。
 
 ### 12.1 结构
 
 ```text
 页面（主线程）                                   Worker（web/sync-worker.js）
-  编辑器：wasm 版 atonacht_md，原样                     atonacht_web_sync（crates/web-sync）：
+  编辑器：wasm 版 atonacht，原样                     atonacht_web_sync（crates/web-sync）：
   src/cloud/web.rs：代替桌面的 runtime                 local::sync_in + 引擎，阻塞写法不变
     vfs 日志 → 改动（带代号）──── postMessage ────▶    合并/冲突记录 → 写 OPFS → 同步
     收文件、写 folders.json  ◀─── postMessage ────     改过的文件（带代号）
@@ -608,16 +608,16 @@ CLI 和应用在同一台机器上算同一台设备，共用钥匙串里的会�
 
 - Worker 把日志里的每个改动写进 OPFS 的 `atonacht/`，同样的路径（`createSyncAccessHandle`，Safari 也支持）；启动时整份读回内存，再同步。刷新不重新下载，离线也能打开上次的副本，联网后补传。
 - 内存（2026-12-04）：文件夹里 32 KB 以上的文件（图片、附件、大文档）Worker 不常驻：启动时只记下 OPFS 里的 `File`（`vfs::seed_backed`，大小和修改时间照旧，同步列目录不读内容），引擎要读时 `atonachtRead` 用 `FileReaderSync` 当场读；写进 OPFS 后 `vfs::evict` 放掉内存里那份。页面收到的 `.assets/` 里的图片是 `lazy`（不带字节；附件、数据表等照旧带字节，页面要同步读它们的大小和内容），显示时自己从 OPFS 读（`vfs::add_lazy`，读失败先重试几次），不再后台预读全部；没显示过的图片被复制或移动时，页面只发 `{path, from}`，Worker 从自己那份拷过去。
-- 同步状态、设备 id（每个浏览器一个设备）、打开了哪些库（`web/opened.json`）也在里面。请求 `navigator.storage.persist()`。设备 id 在 Worker 第一次起来时生成、立刻写进 OPFS，刷新、退出再登录都沿用（各种退出登录，包括页面自己的退出和「登录已失效」对话框的「清除」，清 OPFS 时都留着 `tmp/atonacht-md/device.json`，2026-12-05）；页面在打开任何文件夹之前从 `ready` 拿到它和名字（`Chrome on macOS`，平台 `web`），写成自己的 `device.json`，所以文件夹元数据里一个浏览器只有一个设备（2026-12-05 之前页面每次刷新都是一台没名字的新设备：库同步好以后，名字和平台都空的设备按「移除已停用的设备」并进这个浏览器，元数据不丢，目录随下一次同步从云端消失）。
+- 同步状态、设备 id（每个浏览器一个设备）、打开了哪些库（`web/opened.json`）也在里面。请求 `navigator.storage.persist()`。设备 id 在 Worker 第一次起来时生成、立刻写进 OPFS，刷新、退出再登录都沿用（各种退出登录，包括页面自己的退出和「登录已失效」对话框的「清除」，清 OPFS 时都留着 `tmp/atonacht/device.json`，2026-12-05）；页面在打开任何文件夹之前从 `ready` 拿到它和名字（`Chrome on macOS`，平台 `web`），写成自己的 `device.json`，所以文件夹元数据里一个浏览器只有一个设备（2026-12-05 之前页面每次刷新都是一台没名字的新设备：库同步好以后，名字和平台都空的设备按「移除已停用的设备」并进这个浏览器，元数据不丢，目录随下一次同步从云端消失）。
 - **库下完标记才列出来**（2026-12-05）：Worker 只把 `.atonacht/format.json` 已经到了的库（或同步过一遍的空库）列给页面（`listed`），首次下载先下 `.atonacht/` 下的文件。之前页面一开始就把空文件夹当新库打开，写了一个新 id 的 `format.json`，同步时和云端的撞成一条假冲突，还把新 id 传了上去。引擎这边 `format.json` 从此自己合并、不记冲突（第一次同步取云端的；之后取云端的 id、两边较新的 format），旧版本留下的这类冲突记录读到就删。桌面的「同步到这台电脑」也是先把空文件夹加进侧栏，同一个修法覆盖。
 - 没有 OPFS（个别浏览器的无痕窗口）时只在内存里，刷新要重新下载。
 - 退出登录：清掉 OPFS 里的全部副本和 localStorage，云端不受影响。页面自己清（停掉 Worker、删 OPFS `atonacht/`、清 localStorage），同时 POST `/auth/sign-out` 带 `Atonacht-Cleared: 1`，这时站点不再回 `Clear-Site-Data`（Chrome 处理它要 13–16 秒），点下去 1–2 秒回到未登录页。没带这个头的退出（网页上的表单）照旧回 `Clear-Site-Data`。登录时浏览器若还带着旧会话的 cookie，旧会话作废，不会每登录一次多一条设备。
 
 ### 12.5 登录
 
-- app.atonacht.md 的 Worker 把 `/v1/*` 原样转给 api（service binding `API_WORKER`），请求保留 app.atonacht.md 的地址和 HttpOnly 的 `__Host-atonacht_session` cookie。
-- api 只在请求地址的 origin 等于 `PUBLIC_WEB`（staging.app.atonacht.md / app.atonacht.md）时认这个 cookie：写操作和 WebSocket 的 `Origin` 必须是它（或 `Sec-Fetch-Site: same-origin`），带了别的 `Origin` 一律拒绝；会话必须是网页登录的（`kind = web`），桌面的 token 放进 cookie 不认。设备取 `Atonacht-Device` 头或 `device` 参数；协议版本可以放在 `protocol` 参数（WebSocket 设不了头）。
-- **app.atonacht.md 就是网页客户端**（第 0.2 节的定法）：`/` 不论登没登录都是客户端的页面。登录页只在带 `error`（登录失败）或 `next`（别的页面要求登录，登录后回去）时出现，客户端没部署时也是它。客户端的文件来自 Workers Static Assets（`cloud/web/public/`，由 `web/build-cloud.sh` 生成，不进仓库），页面以外都在 `/a/` 下，不会盖住站点自己的地址（见 12.7「打开速度」）；CSP 是 `APP_SECURITY`：`script-src 'self' 'wasm-unsafe-eval'`、`connect-src 'self'`，没有内联脚本。
+- pham-noah/atonacht-revival 的 Worker 把 `/v1/*` 原样转给 api（service binding `API_WORKER`），请求保留 pham-noah/atonacht-revival 的地址和 HttpOnly 的 `__Host-atonacht_session` cookie。
+- api 只在请求地址的 origin 等于 `PUBLIC_WEB`（staging.pham-noah/atonacht-revival / pham-noah/atonacht-revival）时认这个 cookie：写操作和 WebSocket 的 `Origin` 必须是它（或 `Sec-Fetch-Site: same-origin`），带了别的 `Origin` 一律拒绝；会话必须是网页登录的（`kind = web`），桌面的 token 放进 cookie 不认。设备取 `Atonacht-Device` 头或 `device` 参数；协议版本可以放在 `protocol` 参数（WebSocket 设不了头）。
+- **pham-noah/atonacht-revival 就是网页客户端**（第 0.2 节的定法）：`/` 不论登没登录都是客户端的页面。登录页只在带 `error`（登录失败）或 `next`（别的页面要求登录，登录后回去）时出现，客户端没部署时也是它。客户端的文件来自 Workers Static Assets（`cloud/web/public/`，由 `web/build-cloud.sh` 生成，不进仓库），页面以外都在 `/a/` 下，不会盖住站点自己的地址（见 12.7「打开速度」）；CSP 是 `APP_SECURITY`：`script-src 'self' 'wasm-unsafe-eval'`、`connect-src 'self'`，没有内联脚本。
 - 没有单独的账号页（2026-12-04）：导出、注销、最近删除、设备都在网页客户端的 设置 › 同步；`/account…`、`/settings/account` 跳到 `/?settings=sync`；`/privacy`、`/terms`、`/status` 网址不变。
 - 账号页每个库有「打开」（`/?library=<id>`，只开这个）；页头有「打开 Atonacht」（第一次打开全部库，之后打开上次开着的）。
 - 会话过期或没登录：Worker 照样开 OPFS 里的副本，不同步；左下角变成「登录」。退出登录清掉 OPFS 后回到 `/`（没登录的状态）。
@@ -669,7 +669,7 @@ CLI 和应用在同一台机器上算同一台设备，共用钥匙串里的会�
 | 首次打开 → 窗口画出 | 约 15 s | 4.8 s（骨架屏在 1.1 s 出现） |
 | 再次打开 → 窗口画出 | 2.0 s | 0.4 s（页面 2 ms、wasm 39 ms 从 Service Worker 出） |
 
-晚到包 2.75 MB（brotli）在窗口画出后才下载，不挡登录后的首屏。剩下的大头是 wasm 代码本身（twiggy：atonacht_md 3.9 MB、gpui 2.2 MB、fdl_core 2.2 MB、naga/wgpu 约 1.3 MB、图片解码约 1.2 MB）；再往下要拆 wasm（画板、数据表、导入按需加载），wasm-bindgen 目前不支持，暂不做。
+晚到包 2.75 MB（brotli）在窗口画出后才下载，不挡登录后的首屏。剩下的大头是 wasm 代码本身（twiggy：atonacht 3.9 MB、gpui 2.2 MB、fdl_core 2.2 MB、naga/wgpu 约 1.3 MB、图片解码约 1.2 MB）；再往下要拆 wasm（画板、数据表、导入按需加载），wasm-bindgen 目前不支持，暂不做。
 
 ### 12.8 限制和后续
 
@@ -720,7 +720,7 @@ tools/cloud-harness/       两设备模拟、混沌测试、大文件库生成�
 | **L5 桌面界面** | `src/cloud/ui/`；组件库面板；翻译 | 界面 | L4 的状态模型（先对着假状态开发） |
 | **L6 基础设施和安全** | wrangler 环境、CI 部署、日志、指标、告警、备份、状态检查、安全评审报告 | 三套环境、看板、告警 | L1 |
 | **L7 测试和质检** | `tools/cloud-harness/`：Rust 里的内存假服务端、两设备模拟、冲突全表测试、断网和中途杀进程、10 万文件库、压测；桌面 harness 脚本 | 假服务端（L3、L4 开发用）；回归测试 | 对象格式、API |
-| **L8 网页客户端** | `crates/web-sync`、`src/cloud/web.rs`、`web/`：Worker 里的同步 XHR 版 `Http`、OPFS、cookie 会话（第 12 节） | app.atonacht.md 上的编辑器 | L3、L2；公测后开始 |
+| **L8 网页客户端** | `crates/web-sync`、`src/cloud/web.rs`、`web/`：Worker 里的同步 XHR 版 `Http`、OPFS、cookie 会话（第 12 节） | pham-noah/atonacht-revival 上的编辑器 | L3、L2；公测后开始 |
 
 L1–L7 在批准后同时开工，L8 在公测前后开始。
 
@@ -730,7 +730,7 @@ L1–L7 在批准后同时开工，L8 在公测前后开始。
 
 | 天 | 内容 | 里程碑 |
 |---|---|---|
-| Day 0 | 用户确认本稿；建 Google OAuth 客户端；同意在 Cloudflare 上建 staging 环境和 `staging.*.atonacht.md` 的 DNS | — |
+| Day 0 | 用户确认本稿；建 Google OAuth 客户端；同意在 Cloudflare 上建 staging 环境和 `staging.*.atonacht` 的 DNS | — |
 | Day 1 | 接口定稿（对象格式、API、状态模型、冲突记录）；L1 路由和 DO 骨架；L3 对象格式和 tree 比较；L7 假服务端；L6 三套环境 | — |
 | Day 2–3 | L1 提交、对象、推送、配额；L2 登录和会话；L3 `AtonachtCloudRemote` 对假服务端和本地 `wrangler dev` 跑通；L4 登录和钥匙串、调度；L5 设置页和侧栏图标（假状态） | **Day 3：两台模拟设备经本地 `wrangler dev` 同步通过；CLI 能登录** |
 | Day 4–5 | L4 文件监听和 WebSocket；L5 接上真状态；L1 版本历史、GC、删除和导出；L2 账号页；L6 部署 staging、日志和指标；L7 冲突全表和断网测试 | **Day 5：内部试用**——维护者的 Mac 和 Windows 两台电脑对着 staging 日常使用 |
@@ -738,7 +738,7 @@ L1–L7 在批准后同时开工，L8 在公测前后开始。
 | Day 9 | 修内部试用发现的问题；Beta 更新通道（单独的 `latest-beta/update-*.json`，Beta 用户收到 Beta 版，正式版用户不受影响）；Google 测试用户名单 | **Day 9：封闭测试版**——100 位以内的测试用户 |
 | Day 10–12 | 根据封闭测试修问题；告警阈值调好；状态页；条款定稿；提交 Google 品牌验证；部署 prod | — |
 | Day 13–14 | Google 验证通过后切正式；开放注册 | **Day 13–14：公开测试**（取决于 Google 品牌验证的时间，这一步不在我们手里，可能要几天到几周） |
-| Day 13–17 | L8 网页客户端 | 公测后上线 app.atonacht.md 网页编辑 |
+| Day 13–17 | L8 网页客户端 | 公测后上线 pham-noah/atonacht-revival 网页编辑 |
 
 ---
 

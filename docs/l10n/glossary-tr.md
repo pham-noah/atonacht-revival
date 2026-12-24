@@ -18,7 +18,7 @@ Reference for translating Atonacht's interface into Turkish (`src/l10n/tr.rs`). 
 | Plurals | Turkish nouns stay singular after a number (*3 belge*, *5 dakika*). `{n}` / `{}` alone is enough; a `{n|one:…|other:…}` form is only needed when the wording really changes (*Seçili öğe* vs *Seçili # öğe*). |
 | Keys | *Enter*, *Esc*, *Boşluk* (Space), *Geri Sil* (Backspace), *Tab*. Keep ⌘⇧⌥⌃ and Ctrl+Shift+M exactly as in the source. |
 | Numbers / dates | Percent sign before the number: *%{}*. Dates day-first with dots: `{d}.{mo}.{y}`, `{d}.{mo}`, `{vm}.{vy}`. Thousands separator `.` (*2.000 × 400*). Weekdays short *Pzt Sal Çar Per Cum Cmt Paz*, full *Pazartesi … Pazar*. Relative: *{} dk önce*, *{} sa önce*, *az önce*, *Evvelsi gün*. |
-| Product | **Atonacht** (never Atonacht.md). The CLI is `atonacht` (lowercase). Keep `.atonacht`, `.gitignore`, `.assets`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan, Obsidian, Feishu, Base, Skill, PATH as they are. |
+| Product | **Atonacht** (never Atonacht). The CLI is `atonacht` (lowercase). Keep `.atonacht`, `.gitignore`, `.assets`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan, Obsidian, Feishu, Base, Skill, PATH as they are. |
 | Length | Menu items and buttons stay short; drop *lütfen*. |
 
 ## macOS menus and system terms

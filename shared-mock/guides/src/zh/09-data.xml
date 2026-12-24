@@ -8,7 +8,7 @@
 <h2>从 CSV 新建数据库</h2><p>在加号菜单里选 导入 › 从 CSV 新建数据库…，选一个 CSV 或 TSV 文件，它会变成一个数据库：第一行是字段名，每个字段的类型按内容自动判断。数据库的用法见 {{doc:data-tables}}。</p>
 <p>想在原位置编辑 Markdown 文件、不导入，见 {{doc:markdown}}。</p>
 <h1>导出</h1><p>打开文档的“更多”菜单，或右键点击侧栏中的条目，选择下载格式。</p><h2>PDF</h2><p>PDF 导出按 A4 纸张排版，保留文档样式、图片和表格。适合分享只读副本，或检查打印效果。要在每页底部写上页码，打开 设置 › 编辑 › 页码，打印时也有效。</p><h2>Markdown</h2><p>Markdown 导出的两种方式，以及富文本排版怎样写进 Markdown，见 {{doc:markdown}}。</p><h2>打印</h2><p>在文档菜单中选择“打印”，会打开系统的打印对话框。可以在那里选择打印机，或存储为 PDF。</p>
-<h1>文档文件夹</h1><p>默认位置是 <code>~/Documents/Atonacht Notes</code>（旧版本建的文档库仍在 <code>~/Documents/Atonacht.md</code>），首次打开 Atonacht 时也可以另选位置。在 设置 › 同步 中可以看到它在哪里。它就是一个普通文件夹，你在访达里看到的，就是侧栏里显示的。想同时使用另一个文件夹，点击侧栏顶部的“添加文件夹”（或按 <code>⌘ ⇧ O</code>）选择它，在选择窗口里也可以新建文件夹：它会和这个文件夹并列显示在侧栏里，文件仍留在原处。</p><pre lang="plaintext" caption="~/Documents/Atonacht Notes"><code>Atonacht Notes/
+<h1>文档文件夹</h1><p>默认位置是 <code>~/Documents/Atonacht Notes</code>（旧版本建的文档库仍在 <code>~/Documents/Atonacht</code>），首次打开 Atonacht 时也可以另选位置。在 设置 › 同步 中可以看到它在哪里。它就是一个普通文件夹，你在访达里看到的，就是侧栏里显示的。想同时使用另一个文件夹，点击侧栏顶部的“添加文件夹”（或按 <code>⌘ ⇧ O</code>）选择它，在选择窗口里也可以新建文件夹：它会和这个文件夹并列显示在侧栏里，文件仍留在原处。</p><pre lang="plaintext" caption="~/Documents/Atonacht Notes"><code>Atonacht Notes/
 ├── 工作/              侧栏里的文件夹，在这里也是文件夹
 │   ├── 周会.xml       每篇文档一个文件，以标题命名
 │   └── 计划.md        Markdown 文档仍是 Markdown

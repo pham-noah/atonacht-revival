@@ -8089,7 +8089,7 @@ fn angle_bracket_paths_with_spaces_parse_resolve_and_round_trip() {
     );
     assert_eq!(write_file(&parse_file(&md, "t", None), "", None), md);
     // With a base directory, relative `<…>` image paths resolve to disk.
-    let root = std::env::temp_dir().join(format!("atonacht-md-angle-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("atonacht-angle-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     std::fs::create_dir_all(root.join("My Images")).unwrap();
     let img = root.join("My Images/example.png");

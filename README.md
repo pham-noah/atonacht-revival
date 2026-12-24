@@ -126,18 +126,18 @@ The `atonacht` command line tool lets an AI agent (Claude Code, Codex and others
 - **Windows**: run the installer. By default it installs for the current user only, and uninstalling never deletes your notes. If SmartScreen appears on first launch, click **More info → Run anyway**.
 - **Windows portable**: unpack the ZIP and run it, no install needed. Settings, logs, caches and your sync sign-in stay in a `data` folder beside the program, so the whole folder can go on a USB drive or to another computer (your sign-in goes with it, so sign out before handing it to someone else); your library stays in the folder you chose. It doesn't update itself: unpack a newer ZIP over it.
 - **Inside RustyFiles**: the same program is packaged as an add-on for [RustyFiles](https://github.com/gelenmedya/rustyfiles), following its theme, accent, font and window material (HyperGlass included) from `look.json`. See [docs/ADDONS.md](docs/ADDONS.md).
-- **Linux** (experimental): `chmod +x atonacht-md-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. AppImage 0.1.10 and later support in-app updates; older Linux versions need a one-time manual install. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
-- **Linux .deb** (Debian, Ubuntu): `sudo apt install ./atonacht-md_*_amd64.deb`; it includes the `atonacht` command line tool. The .deb doesn't update itself in the app: install a newer .deb over it, or use the AppImage for in-app updates.
+- **Linux** (experimental): `chmod +x atonacht-*.AppImage` and run it; without FUSE, add `--appimage-extract-and-run`. AppImage 0.1.10 and later support in-app updates; older Linux versions need a one-time manual install. Interactive testing so far covers Omarchy on Wayland; see the [Linux notes](CONTRIBUTING.md#linux-experimental).
+- **Linux .deb** (Debian, Ubuntu): `sudo apt install ./atonacht_*_amd64.deb`; it includes the `atonacht` command line tool. The .deb doesn't update itself in the app: install a newer .deb over it, or use the AppImage for in-app updates.
 
 Every release and its SHA-256 checksums are on [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
-On first launch, Atonacht opens straight into an **Atonacht** folder in your Documents (a `Atonacht.md` or `Atonacht Notes` folder from an earlier version is still recognised and opened the same way) with a **Getting started** guide — a ten-minute tour of the main features. Existing notes are never overwritten. Add other folders or bring notes from other apps whenever you like, from the File menu.
+On first launch, Atonacht opens straight into an **Atonacht** folder in your Documents (an `Atonacht Notes` folder from an earlier version is still recognised and opened the same way) with a **Getting started** guide — a ten-minute tour of the main features. Existing notes are never overwritten. Add other folders or bring notes from other apps whenever you like, from the File menu.
 
 ## Use with AI agents
 
 > **Requires the latest Atonacht release.** The Agent settings page and the `atonacht` commands the skill relies on. If `atonacht` isn't found, a command is unknown, or Settings has no Agent, update to the latest Atonacht from [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
-Two pieces: the `atonacht` command line tool, which ships inside the Atonacht app, and the agent skill in [`skills/atonacht-md`](skills/atonacht-md/SKILL.md), which teaches the agent to use it.
+Two pieces: the `atonacht` command line tool, which ships inside the Atonacht app, and the agent skill in [`skills/atonacht`](skills/atonacht/SKILL.md), which teaches the agent to use it.
 
 1. **Install the skill** with the [skills](https://github.com/vercel-labs/skills) CLI (needs Node.js):
 
@@ -156,11 +156,11 @@ An agent can do all of this for you. Tell it: *Install the Atonacht skill and CL
 The Atonacht plugin opens Atonacht itself in a Codex thread's side panel (the ChatGPT app), editing the same files as the desktop app: documents, data tables and boards. Select a passage, table rows or shapes on a board and press **Ask Codex** to quote them in the composer with where they are. Needs `atonacht` on your PATH (step 2 above):
 
 ```sh
-codex plugin marketplace add s1dashu/atonacht-md
+codex plugin marketplace add pham-noah/atonacht-revival
 codex plugin add atonacht@atonacht
 ```
 
-Claude Code: `claude plugin marketplace add s1dashu/atonacht-md`, then `claude plugin install atonacht@atonacht` (the tools; the panel shows where a host renders MCP Apps). The first panel downloads a signed web build of Atonacht (about 30 MB) once per version. Details: [integrations/codex](integrations/codex/README.md), [integrations/claude](integrations/claude/README.md).
+Claude Code: `claude plugin marketplace add pham-noah/atonacht-revival`, then `claude plugin install atonacht@atonacht` (the tools; the panel shows where a host renders MCP Apps). The first panel downloads a signed web build of Atonacht (about 30 MB) once per version. Details: [integrations/codex](integrations/codex/README.md), [integrations/claude](integrations/claude/README.md).
 
 ## Sync through your own server
 
@@ -169,7 +169,7 @@ Prefer not to use a Atonacht account? Put Atonacht's sync service on your own Cl
 1. In Atonacht on a computer, open Settings › Sync › **Your own server** › Deploy to Cloudflare. **Open Cloudflare** makes an API token with the right permissions filled in. Paste it and choose **Deploy**. It takes about 20 seconds, and this computer is then connected.
 2. On another computer, choose **Add Device** on this one and paste the link it gives into the same page.
 
-In mainland China, enter a hostname on a domain you have on Cloudflare when deploying, because `workers.dev` can't be reached there. From the command line: `atonacht sync deploy --token-stdin < token.txt`, then `atonacht sync pair`. There's also a [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost) button, and the details are in [cloud/selfhost](cloud/selfhost/README.md).
+In mainland China, enter a hostname on a domain you have on Cloudflare when deploying, because `workers.dev` can't be reached there. From the command line: `atonacht sync deploy --token-stdin < token.txt`, then `atonacht sync pair`. There's also a [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/pham-noah/atonacht-revival/tree/main/cloud/selfhost) button, and the details are in [cloud/selfhost](cloud/selfhost/README.md).
 
 ## Performance
 
@@ -225,7 +225,7 @@ See the [contributor graph](https://github.com/pham-noah/atonacht-revival/graphs
 - **0.1.8** (Nov 9): edit local Markdown files in place; nested folders with drag and undo; lower image memory; an experimental Linux AppImage.
 - **0.1.7** (Nov 6): safer multi-window saving and conflict recovery; Markdown exports keep inline attachments.
 - **0.1.6** (Nov 6): smoother typing and window switching, wider tables, ⌥ Space for quick notes on macOS; image paste, PDF export and printing on Windows.
-- **0.1.5** (Nov 5): renamed to Atonacht.md; manage several documents at once; empty the Trash in one step.
+- **0.1.5** (Nov 5): renamed to Atonacht; manage several documents at once; empty the Trash in one step.
 - **0.1.4** (Nov 5): in-app updates, verified by signature; dark mode for every theme.
 - **0.1.3** (Nov 4): readable sidebar text when macOS is in dark mode.
 - **0.1.2** (Nov 4): the standard macOS menus and shortcuts; the Dock icon reopens a window.
