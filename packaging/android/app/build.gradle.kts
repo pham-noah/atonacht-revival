@@ -49,7 +49,7 @@ android {
 
 dependencies {
     // FileProvider: a document handed to another app through the share sheet.
-    implementation("androidx.core:core:1.17.0")
+    implementation("androidx.core:core:1.20.0")
     // Sign in with Google through the system's account sheet (Credential Manager).
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
