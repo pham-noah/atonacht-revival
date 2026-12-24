@@ -3,9 +3,18 @@ name: Add-on package
 # On a vX.Y.Z tag: build the Windows program from the tagged commit and attach the
 # RustyFiles add-on zip to that tag's release, as github-actions[bot]. The list entry
 # pins this zip's SHA-256 and size (docs/addons.md in gelenmedya/rustyfiles).
+#
+# A manual run (workflow_dispatch) is a dry run: the same build and zip, kept as an
+# artifact, with no tag and no release touched.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version the dry-run zip is named with (digits and dots)"
+        required: false
+        default: "0.0.1"
 
 permissions:
   contents: write
@@ -19,14 +28,24 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: addon
-      - name: Build the tagged commit (dist profile)
+      - name: Build the commit (dist profile)
         run: cargo build --profile dist --locked -p atonacht
       - name: Zip atonacht.exe for the add-on list
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".TrimStart("v")
+          $version = if ("${{ github.event_name }}" -eq "push") {
+            "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            "${{ inputs.version }}"
+          }
           python tools/package_addon.py --version $version --dir target/dist
+      - name: Keep the zip as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: addon-zip
+          path: dist/atonacht-*-x64.zip
       - name: Attach the zip to the release
+        if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

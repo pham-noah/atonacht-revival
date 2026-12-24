@@ -83,6 +83,10 @@ def main() -> int:
             "app from the File menu. Settings live in Settings and in the library's .atonacht folder; "
             "notes are plain files where you keep them."
         ),
+        "screenshots": [
+            f"{raw}/docs/screenshots/addon-home-dark.png",
+            f"{raw}/docs/screenshots/addon-home-light.png",
+        ],
         "uninstall": "--uninstall",
     }
     print(json.dumps(entry, indent=2))
