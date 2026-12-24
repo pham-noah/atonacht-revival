@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Atonacht's app icon, drawn from Atonacht's own mark.
 
-    python3 tools/branding/atonacht_icon.py   # writes app-icon.png / .ico / -dev.png
+    python3 tools/branding/atonacht_icon.py   # writes app-icon.png / .ico / -dev.png and -352.png
 
 The mark is the `Logo` component in Atonacht's own `src/ui/common.tsx`:
 a dark indigo square, a pale-lavender crescent (one circle cut by another),
@@ -75,6 +75,10 @@ print((BRAND / "app-icon.png").relative_to(ROOT))
 
 icon.save(BRAND / "app-icon.ico", sizes=[(s, s) for s in ICO_SIZES])
 print((BRAND / "app-icon.ico").relative_to(ROOT))
+
+# The 352px copy embedded in the binary (About page, tray, macOS bare binary).
+icon.resize((352, 352), Image.LANCZOS).save(BRAND / "app-icon-352.png", optimize=True)
+print((BRAND / "app-icon-352.png").relative_to(ROOT))
 
 dev(icon).save(BRAND / "app-icon-dev.png", optimize=True)
 print((BRAND / "app-icon-dev.png").relative_to(ROOT))
