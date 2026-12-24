@@ -5,8 +5,7 @@ prior conversation.
 
 ---
 
-You are a senior Rust engineer working in **`this repository`**, a private fork of
-`pham-noah/atonacht-revival` (`pham-noah/atonacht-revival`, base commit `51eccf4b`, MIT) — a GPUI
+You are a senior Rust engineer working in this repository (base commit `51eccf4b`, MIT), a GPUI
 markdown/notes app, 224k LOC Rust. The project is turning it into **Atonacht rebuilt on
 this engine**: plain `.md` vaults, a task layer, **no accounts, no cloud service**.
 
@@ -40,10 +39,9 @@ wiring, UI changes of any kind. Do not start them.
 
 ## Hard rules
 
-- **Never touch `C:\Users\you\Documents\Atonacht`.** For any runtime test, copy a vault to
-  `%TEMP%` first. That folder is Syncthing-shared and was already polluted once by an app
-  that auto-adopted it; the test for this milestone is that the app opens a *copy* and
-  writes back byte-identically apart from your intended edit.
+- **Never touch your real vault** (for example `~/Documents/Atonacht`). For any runtime
+  test, copy a vault to `%TEMP%` first; the test for this milestone is that the app opens
+  a *copy* and writes back byte-identically apart from your intended edit.
 - **Never push to `upstream`** (`pham-noah/atonacht-revival`). Work on a branch `m1/prune`, commit in
   small logical increments, push to `origin` only if asked.
 - **No release, tag, version bump, export or store change.** None.
@@ -55,7 +53,7 @@ wiring, UI changes of any kind. Do not start them.
 ## Build and verify (Windows, bash/MSYS shell)
 
 ```bash
-export CARGO_TARGET_DIR=C:/Users/you/atonacht-target
+export CARGO_TARGET_DIR=<target-dir>
 export PATH="/c/Program Files (x86)/Windows Kits/10/bin/10.0.22621.0/x64:$PATH"
 cd <repo>
 

@@ -583,11 +583,11 @@ mod tests {
 
     #[test]
     fn masking_keeps_offsets_and_blanks_what_is_no_prose() {
-        let s = "See https://example.com/x and ~/notes/a.md, #todo, main.rs, @Alex, `cdoe` 和中文 Teh end";
+        let s = "See https://example.com/x and ~/notes/a.md, #todo, main.rs, @alex, `cdoe` 和中文 Teh end";
         let m = masked_str(s);
         assert_eq!(m.len(), s.len());
         for gone in [
-            "https", "example", "notes", "a.md", "todo", "main", "Alex", "cdoe", "中文",
+            "https", "example", "notes", "a.md", "todo", "main", "alex", "cdoe", "中文",
         ] {
             assert!(!m.contains(gone), "{gone} in {m:?}")
         }

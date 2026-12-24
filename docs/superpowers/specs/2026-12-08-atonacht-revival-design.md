@@ -11,9 +11,8 @@ derived from `@status`. atonacht's value is its **engine and its look**: a GPUI 
 engine with version history, boards, tables, search, a CLI, and a UI the maintainer prefers.
 
 So: take atonacht, make `.md` the only document format, delete the account/cloud
-machinery, and rebuild Atonacht's task semantics as a native layer. The result opens
-the maintainer's existing vault (`C:\Users\you\Documents\Atonacht`) in place, keeps Syncthing and
-GitHub as the sync story, and needs no server.
+machinery, and rebuild Atonacht's task semantics as a native layer. The result opens an
+existing vault in place, keeps the folder as it is on disk, and needs no server.
 
 ## The contract (non-negotiable)
 

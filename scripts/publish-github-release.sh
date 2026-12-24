@@ -1,7 +1,7 @@
 #!/bin/bash
 # Upload installers to this fork's GitHub release. Nothing else.
 #
-# Releases carry ONLY the installer/APK assets (the maintainer's call, 2026-12-13):
+# Releases carry ONLY the installer/APK assets (maintainer's call, 2026-12-13):
 # no signed update manifests, no font files, no .minisig/.sha256 sidecars.
 # The app treats a missing manifest (404) as "no update offered", never an
 # error (src/update.rs fetch_manifest), and downloadable fonts silently fall
