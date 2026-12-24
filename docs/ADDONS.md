@@ -17,7 +17,8 @@ path in `RUSTYFILES_LOOK` when RustyFiles started it, otherwise `look.json` two 
 - `font` as the interface face and `text_percent` as the text size (percent of 13pt);
 - the window material: `solid`, `acrylic`, `mica`, `mica_alt` or `glass`. HyperGlass (`glass`)
   is drawn by rustyfiles' own `rf-glass` crate with the file's `frost`, `tint`, `refraction`
-  and `saturation`; until the engine has drawn the window waits on Mica (Acrylic where Mica
+  and `saturation`, and its `surface` is the strength of Atonacht's own window and content
+  wash over the glass; until the engine has drawn the window waits on Mica (Acrylic where Mica
   does not exist), and if the glass cannot start the window stays on Acrylic. Mica and Mica
   Alt need Windows 11 22H2; older Windows gets a solid window, which is what RustyFiles writes
   for them anyway;

@@ -35,8 +35,8 @@ pub const MATERIALS_BUILD: u32 = 22621;
 const HG_DEFAULT: [f32; 4] = [52., 50., 67., 62.];
 
 /// The `glass` block: frost, tint, refraction and saturation move the glass itself (0..100);
-/// surface is the strength of the add-on's own wash and lives in the colours (`colors.window`,
-/// `colors.content`).
+/// surface is the strength of the add-on's own wash over the glass (0..100), the alpha of the
+/// window and content colours once the glass is up, as rustyfiles' `glass_washes` lays them.
 #[derive(Debug, Clone, Default, PartialEq, serde::Deserialize)]
 pub struct GlassValues {
     #[serde(default)]
@@ -155,6 +155,8 @@ pub struct Resolved {
     pub palette: Palette,
     pub font: Option<&'static str>,
     pub text_percent: Option<u16>,
+    /// The `glass.surface` the launcher wrote (0..100), for the wash over HyperGlass.
+    pub surface: f32,
     pub material: Material,
     /// frost, tint, refraction, saturation while the material is Glass.
     pub glass: Option<[f32; 4]>,
@@ -283,6 +285,15 @@ pub fn resolve(f: &LookFile, build: u32) -> Resolved {
             v(g.and_then(|g| g.saturation), HG_DEFAULT[3]),
         ]
     });
+    let surface = if material == Material::Glass {
+        f.glass
+            .as_ref()
+            .and_then(|g| g.surface)
+            .map(|v| v.clamp(0., 100.))
+            .unwrap_or(50.)
+    } else {
+        50.
+    };
     let font = f
         .font
         .as_deref()
@@ -297,6 +308,7 @@ pub fn resolve(f: &LookFile, build: u32) -> Resolved {
         palette,
         font,
         text_percent: f.text_percent.map(|v| v.clamp(75, 150)),
+        surface,
         material,
         glass,
     }
@@ -407,8 +419,46 @@ pub fn accent_alpha(a: f32) -> Option<Hsla> {
     })
 }
 
+/// The alpha of the window and content washes over HyperGlass for the `surface` strength
+/// (0..100), as rustyfiles' `glass_washes`: 50 is the shipped veil (dark 0.18 / 0.22, light
+/// 0.20 / 0.35), 0 is none, 100 the Mica-strength veil (dark 0.40 / 0.45, light 0.30 / 0.50).
+/// Pure.
+pub fn glass_washes(dark: bool, surface: f32) -> (f32, f32) {
+    let ((w50, c50), (w100, c100)) = if dark {
+        ((0.18, 0.22), (0.40, 0.45))
+    } else {
+        ((0.20, 0.35), (0.30, 0.50))
+    };
+    let v = surface.clamp(0., 100.);
+    let lerp = |a: f32, b: f32, t: f32| a * (1. - t) + b * t;
+    if v <= 50. {
+        let t = v / 50.;
+        (lerp(0., w50, t), lerp(0., c50, t))
+    } else {
+        let t = (v - 50.) / 50.;
+        (lerp(w50, w100, t), lerp(c50, c100, t))
+    }
+}
+
+fn shown_palette(a: &Resolved, glass_up: bool) -> Palette {
+    let mut p = a.palette;
+    if glass_up && a.material == Material::Glass {
+        let (w, c) = glass_washes(a.dark, a.surface);
+        if let Some(col) = p.window.as_mut() {
+            col.a = w;
+        }
+        if let Some(col) = p.content.as_mut() {
+            col.a = c;
+        }
+        if let Some(col) = p.sidebar.as_mut() {
+            col.a = 0.;
+        }
+    }
+    p
+}
+
 pub fn palette() -> Option<Palette> {
-    active().map(|a| a.palette)
+    active().map(|a| shown_palette(&a, crate::addon_glass::running()))
 }
 
 pub fn font() -> Option<&'static str> {
@@ -635,6 +685,7 @@ mod tests {
         assert!(r.dark && !r.black);
         assert_eq!(r.material, Material::Glass);
         assert_eq!(r.glass, Some([40., 60., 70., 80.]));
+        assert_eq!(r.surface, 30.);
         assert_eq!(r.accent, parse_hex("#29F7FF"));
         assert_eq!(r.accent_text, parse_hex("#000000E6"));
         assert_eq!(r.font, Some("Segoe UI Variable Text"));
@@ -672,10 +723,40 @@ mod tests {
         let f: LookFile = serde_json::from_str(r##"{"theme":"dark","material":"glass"}"##).unwrap();
         let r = resolve(&f, 26100);
         assert_eq!(r.glass, Some(HG_DEFAULT));
+        assert_eq!(r.surface, 50.);
         let f: LookFile =
             serde_json::from_str(r##"{"theme":"dark","material":"acrylic","glass":{"frost":10}}"##)
                 .unwrap();
         assert_eq!(resolve(&f, 26100).glass, None);
+    }
+
+    #[test]
+    fn glass_washes_follow_the_surface_strength() {
+        let near = |got: (f32, f32), want: (f32, f32)| {
+            assert!((got.0 - want.0).abs() < 1e-4 && (got.1 - want.1).abs() < 1e-4, "{got:?} != {want:?}");
+        };
+        near(glass_washes(true, 50.), (0.18, 0.22));
+        near(glass_washes(false, 50.), (0.20, 0.35));
+        near(glass_washes(true, 0.), (0., 0.));
+        near(glass_washes(false, 0.), (0., 0.));
+        near(glass_washes(true, 100.), (0.40, 0.45));
+        near(glass_washes(false, 100.), (0.30, 0.50));
+        near(glass_washes(true, 25.), (0.09, 0.11));
+        near(glass_washes(true, 150.), glass_washes(true, 100.), );
+    }
+
+    #[test]
+    fn the_glass_wash_replaces_the_file_alpha_only_while_glass_is_up() {
+        let f: LookFile = serde_json::from_str(SAMPLE).unwrap();
+        let r = resolve(&f, 26100);
+        let up = shown_palette(&r, true);
+        // surface 30: 60% of the dark 50 veil
+        assert!((up.window.unwrap().a - 0.108).abs() < 1e-3);
+        assert!((up.content.unwrap().a - 0.132).abs() < 1e-3);
+        assert_eq!(up.sidebar.unwrap().a, 0.);
+        let down = shown_palette(&r, false);
+        assert_eq!(down.window, r.palette.window);
+        assert_eq!(down.content, r.palette.content);
     }
 
     #[test]

@@ -14,8 +14,11 @@ mod windows_glass {
     use raw_window_handle::{HasWindowHandle, RawWindowHandle};
     use std::collections::HashMap;
     use std::sync::Mutex;
+    use std::sync::atomic::{AtomicBool, Ordering};
 
     use crate::addon_look::Material;
+
+    static RUNNING: AtomicBool = AtomicBool::new(false);
 
     #[derive(Default)]
     struct Slot {
@@ -160,6 +163,7 @@ mod windows_glass {
             });
         }
         let mut guard = SLOTS.lock().unwrap_or_else(|e| e.into_inner());
+        let mut running = false;
         if let Some(map) = guard.as_mut() {
             map.retain(|hwnd, slot| {
                 if live.contains(hwnd) {
@@ -171,7 +175,18 @@ mod windows_glass {
                     false
                 }
             });
+            running = map.values().any(|s| s.transparent);
         }
+        drop(guard);
+        if RUNNING.swap(running, Ordering::AcqRel) != running {
+            cx.refresh_windows();
+        }
+    }
+
+    // (the doc comment above is kept on the function in the re-export below)
+    /// Whether the glass engine is up on any window.
+    pub fn running() -> bool {
+        RUNNING.load(Ordering::Acquire)
     }
 
     /// The look changed: drop the glass the old look attached and start again with the new one.
@@ -190,10 +205,15 @@ mod windows_glass {
 }
 
 #[cfg(target_os = "windows")]
-pub use windows_glass::{on_look, tick};
+pub use windows_glass::{on_look, running, tick};
 
 #[cfg(not(target_os = "windows"))]
 pub fn tick(_cx: &mut gpui::App) {}
 
 #[cfg(not(target_os = "windows"))]
 pub fn on_look(_cx: &mut gpui::App) {}
+
+#[cfg(not(target_os = "windows"))]
+pub fn running() -> bool {
+    false
+}
