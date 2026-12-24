@@ -53,7 +53,7 @@ dependencies {
     // Sign in with Google through the system's account sheet (Credential Manager).
     implementation("androidx.credentials:credentials:1.6.0")
     implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
-    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     // End-to-end encryption's recovery key, brought back on a new phone on the same Google account (BlockStore.kt).
     implementation("com.google.android.gms:play-services-auth-blockstore:16.4.0")
     // 扫码 when pairing a device: Google's code scanner, no camera permission (AtonachtActivity.scanQr).
