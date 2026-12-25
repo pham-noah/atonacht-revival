@@ -29,7 +29,16 @@ jobs:
         with:
           key: addon
       - name: Build the commit (dist profile)
-        run: cargo build --profile dist --locked -p atonacht
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'Visual Studio C++ tools were not found' }
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          & cargo build --profile dist --locked -p atonacht
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
       - name: Zip atonacht.exe for the add-on list
         shell: pwsh
         run: |
