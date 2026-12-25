@@ -67,21 +67,22 @@ def main() -> int:
         "icon": f"{raw}/assets/branding/app-icon-352.png",
         "summary": "Notes in plain Markdown folders, with to-dos, whiteboards and version history, on a native Rust window",
         "description": (
-            "Atonacht keeps every note as an ordinary .md file in real folders on your disk, and adds "
-            "to-dos, databases, a whiteboard inside the note (.excalidraw too), version history and a "
-            "command line tool that lets AI agents read and edit the same notes. Folders can be added "
-            "where they sit and notes imported from Obsidian, Logseq, iA Writer and Typora. The "
-            "interface is English. Network, only what is turned on: anonymous daily usage counts "
-            "(Settings > Network & Privacy turns them off), a crash report the next time it opens after "
-            "an error (same page), the fonts a person downloads for Chinese, Japanese or Korean "
-            "whiteboards or a chosen document font, and sync once someone sets up their own server. "
-            "RustyFiles updates it, so the built-in update check is off while installed here."
+            "Atonacht keeps every note as an ordinary .md file in folders on your disk, and adds "
+            "to-dos, databases, a whiteboard inside a note (.excalidraw files too), version history "
+            "and the atonacht command line tool that lets AI agents read and edit the same notes. "
+            "Any folder on the computer can be added where it sits, and a Markdown file opened on "
+            "its own is edited in place. The interface is English. What it sends over the network: "
+            "web images shown in notes (Settings > Network & Privacy turns them off), the fonts it "
+            "downloads when a whiteboard needs its Chinese, Japanese or Korean handwriting or a "
+            "document font is chosen, GitHub sync to a repository you set up, and the update "
+            "check — off while RustyFiles runs it, since RustyFiles updates it. "
+            "Version 0.1.6 is the current release."
         ),
         "usage": (
             "Install it and press Open: Atonacht opens on a notes folder in Documents with a Getting "
-            "started guide, or on your library if you used it before. Add folders or import from another "
-            "app from the File menu. Settings live in Settings and in the library's .atonacht folder; "
-            "notes are plain files where you keep them."
+            "started guide, or on your library if you used it before. Add folders from the File "
+            "menu. Settings live in Settings and in the library's .atonacht folder; notes stay as "
+            "plain files where you keep them."
         ),
         "screenshots": [
             f"{raw}/docs/screenshots/addon-home-dark.png",
