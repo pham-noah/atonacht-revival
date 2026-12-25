@@ -110,7 +110,7 @@ def run(n, work, app, srv_root, z, base, library=None, bump=False):
     while now() < end and p.poll() is None: time.sleep(0.001)
     t['exit'] = now()
     # A new version reads every document again: what it parsed last launch was another version's.
-    if bump: shutil.rmtree(os.path.join(d, 'home', 'Library', 'Caches', 'atonacht-md', 'list'), ignore_errors=True)
+    if bump: shutil.rmtree(os.path.join(d, 'home', 'Library', 'Caches', 'atonacht', 'list'), ignore_errors=True)
     while now() < end:
         try:
             if os.stat(exe).st_ino != ino: t['swap'] = now(); break

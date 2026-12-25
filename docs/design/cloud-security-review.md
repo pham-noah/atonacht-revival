@@ -75,10 +75,10 @@ H3–H6 和 D1 在第二轮（2026-12-04）修了，见文末「第二轮」。�
 | 改动类请求校验 Origin | **通过，但读请求有口子（F2，已修）**。 |
 | 删除要二次确认 + 10 分钟内登录 | **账号页通过，`/v1` 绕过（F3，已修）**。 |
 
-- **F2 中（本分支已修）**：读请求的 CSRF。`webToken` 对没有 Origin 的 GET 一律收 cookie，注释说「别的站发不出协议头」，但 `index.ts` 允许协议号放在 query（`?protocol=1`，本是给 WebSocket 用的）。于是别的站放一个链接 `app.atonacht.md/v1/…?protocol=1`，顶层导航会带上 Lax cookie 被接受。读到的内容攻击者拿不到（没有 CORS），但 GET 并非都无副作用：`GET /v1/me/export/:id` 每次都换一个新的下载 token，旧链接作废。修法：协议号只在 WebSocket 升级请求里可以放 query；没有 Origin 的读请求，浏览器标了 `Sec-Fetch-Site` 且不是 `same-origin`/`none` 的也拒。网页客户端只有 WebSocket 用 query（`web/sync-worker.js`），其余都发头，不受影响。
+- **F2 中（本分支已修）**：读请求的 CSRF。`webToken` 对没有 Origin 的 GET 一律收 cookie，注释说「别的站发不出协议头」，但 `index.ts` 允许协议号放在 query（`?protocol=1`，本是给 WebSocket 用的）。于是别的站放一个链接 `pham-noah/atonacht-revival/v1/…?protocol=1`，顶层导航会带上 Lax cookie 被接受。读到的内容攻击者拿不到（没有 CORS），但 GET 并非都无副作用：`GET /v1/me/export/:id` 每次都换一个新的下载 token，旧链接作废。修法：协议号只在 WebSocket 升级请求里可以放 query；没有 Origin 的读请求，浏览器标了 `Sec-Fetch-Site` 且不是 `same-origin`/`none` 的也拒。网页客户端只有 WebSocket 用 query（`web/sync-worker.js`），其余都发头，不受影响。
 - **F3 中（本分支已修）**：账号页删账号要求 10 分钟内登录过，但同一个 cookie 经 `/v1` 发 `DELETE /v1/me`（带 Origin、写对邮箱）就能删，不看登录时间。修法：带 cookie 的 `DELETE /v1/me` 一律 403，网页只能走账号页（网页客户端本来就不调这个接口）。桌面 / CLI 用 bearer 删账号仍只要邮箱确认，按设计如此。
-- **F4 低（本分支已修）**：api Worker 的响应（JSON、对象字节）没有 nosniff 和 CSP。网页客户端经 `app.atonacht.md/v1/*` 拿这些响应，等于在 app 的源下返回用户上传的任意字节（`application/octet-stream`）。现在主流浏览器不会把 octet-stream 嗅探成 HTML，但没理由赌。修法：所有响应（WebSocket 101 除外）加 `X-Content-Type-Options: nosniff` 和 `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'none'`。
-- **L3 低**：HSTS 没有 `includeSubDomains`（`atonacht.md` 下还有官网、stats 等），可在全站都确认 HTTPS 后加上并考虑 preload。
+- **F4 低（本分支已修）**：api Worker 的响应（JSON、对象字节）没有 nosniff 和 CSP。网页客户端经 `pham-noah/atonacht-revival/v1/*` 拿这些响应，等于在 app 的源下返回用户上传的任意字节（`application/octet-stream`）。现在主流浏览器不会把 octet-stream 嗅探成 HTML，但没理由赌。修法：所有响应（WebSocket 101 除外）加 `X-Content-Type-Options: nosniff` 和 `Content-Security-Policy: default-src 'none'; sandbox; frame-ancestors 'none'`。
+- **L3 低**：HSTS 没有 `includeSubDomains`（`atonacht` 下还有官网、stats 等），可在全站都确认 HTTPS 后加上并考虑 preload。
 - 观察：staging 上 `POST /auth/test` 现在总是跳到 `/?error=google`（同一个密钥直接调 api 的 `/v1/auth/google` 能登录），像是 web Worker 部署的版本和 api 不一致。不是安全问题，但网页端的自动化测试会因此失效，建议重新部署后再看。
 
 ### 5. 上传

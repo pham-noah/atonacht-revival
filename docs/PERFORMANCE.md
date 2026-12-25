@@ -38,7 +38,7 @@ bench "wheel 900 500 40" x100: step [p50 0.01 p95 0.02 max 0.02] frame [p50 2.08
 
 ## Reproduce the benchmark
 
-The test uses a temporary library and leaves the default library (`~/Documents/Atonacht Notes`, or `Atonacht.md` from earlier versions) untouched.
+The test uses a temporary library and leaves the default library (`~/Documents/Atonacht Notes`, or `Atonacht` from earlier versions) untouched.
 
 ```sh
 cargo build --release --locked --features devtools
@@ -381,7 +381,7 @@ python3 tools/perf/gen_gallery.py $TMPDIR/perf/vault
 python3 tools/perf/gen_scenarios.py $TMPDIR/perf/vault $TMPDIR/perf/work   # then the 数据库, as its docstring says
 # hover: frame log and the main thread meanwhile
 FDL_FRAMES=1 python3 tools/harness/run.py tools/harness/examples/hover-cards.txt $TMPDIR/perf/vault $TMPDIR/perf/hover &
-sleep 12; sample atonacht_md 10 -file $TMPDIR/perf/hover.sample; wait
+sleep 12; sample atonacht 10 -file $TMPDIR/perf/hover.sample; wait
 grep -a 'frame-time\|busy' $TMPDIR/perf/hover/log
 # memory by scenario
 python3 tools/perf/mem_probe.py tools/perf/mem/library.txt $TMPDIR/perf/vault $TMPDIR/perf/mem after

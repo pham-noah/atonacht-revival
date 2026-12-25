@@ -3,6 +3,8 @@
 
 pub(crate) const APP_ID: &str = "com.phamnoah.atonacht";
 
+mod addon_glass;
+mod addon_look;
 mod agent_connect;
 #[cfg(unix)]
 mod big_alloc;
@@ -362,6 +364,9 @@ pub(crate) fn init_app(cx: &mut App) {
     board::bind_late_keys(cx);
     regions::bind_keys(cx);
     settings::load();
+    // rustyfiles' look.json (an add-on of its list) before the appearance and themes are
+    // worked out: the theme, colours, accent, font, size and material it names win.
+    addon_look::init();
     settings::apply_appearance(&settings::prefs().appearance);
     settings::sync_dark(cx);
     themes::load(&settings::prefs().theme_id(), false, || {
@@ -369,6 +374,9 @@ pub(crate) fn init_app(cx: &mut App) {
     });
     emoji_style::init(cx);
     settings::check_fonts(cx);
+    addon_look::check_fonts(cx);
+    // Watch look.json while the app runs (a no-op unless a file was found at start).
+    addon_look::start_watch(cx);
     cx.observe_global::<font_downloads::Changed>(settings::font_changed)
         .detach();
 }
@@ -394,6 +402,11 @@ fn main() {
         .map(|_| std::env::args_os().skip(2).collect::<Vec<_>>())
     {
         std::process::exit(update::swap_main(&rest))
+    }
+    // rustyfiles' Remove runs an add-on with the argument its list entry names (`--uninstall`,
+    // docs/addons.md rule 5): put back what lives outside the program's own folder, then leave.
+    if std::env::args().skip(1).any(|a| a == "--uninstall") {
+        std::process::exit(addon_look::uninstall())
     }
     // `--self-test` first: it is the app's own mode, whatever name this binary runs as.
     // (On macOS/Windows the binary also answers as the CLI, but only under its CLI names --
@@ -449,7 +462,7 @@ fn main() {
             fdl_core::top_folders::TopFolders::list_file().as_path(),
         ))
         || guides::seeded(&root).unwrap_or(false);
-    // A first launch goes straight in: the default library (an old `Atonacht.md`
+    // A first launch goes straight in: the default library (an old `Atonacht`
     // is kept, `Store::default_in`) gets the guides and becomes a top-level
     // folder; the window opens on its first guide (`open_start`). That and
     // opening the top-level folders (the guides come in the current format,

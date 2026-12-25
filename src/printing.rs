@@ -822,7 +822,7 @@ pub(crate) mod webview2 {
         // The profile can't live next to the exe (Program Files is read-only).
         let data = fdl_core::app_dirs::data_local()
             .unwrap_or_else(fdl_core::vfs::temp_dir)
-            .join("atonacht.md")
+            .join("atonacht")
             .join("WebView2");
         let env_slot: Slot<windows::core::Result<ICoreWebView2Environment>> = Rc::default();
         let s = env_slot.clone();

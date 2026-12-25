@@ -207,7 +207,7 @@ shadcn 的表头、标签、按钮是 500，组件库目前都是常规字重（
   2. 浮层和卡片的边缘用 `shadow::popover()` / `shadow::frame()`，不照抄 shadcn 的 `ring-1` 加 `shadow-md`。
   3. 写成 `src/design/` 里的一个组件（`RenderOnce` 结构体），加进组件库面板（`src/gallery/pages.rs`，至少一个能操作的实例），登记到 COMPONENTS.md。
 - **缺一个 token：** 从 shadcn 的主题和比例尺里取，加进 `src/design/mod.rs`。新圆角写成 `R ± n` 的形式。
-- **组件库面板：** `scripts/components.sh` 编译并单独打开（就是 `atonacht_md --components`，UI 脚本里用 `ATONACHT_COMPONENTS=1`），不开主窗口、不碰文档库。左边是组件目录，右边是当前组件：先是能操作的实例（能点、能切换、能打字、菜单能开能选、弹窗能开关），再是悬停态、展开态、不可用等静态对照。顶部切换浅色、深色、浅深对照。改了 token 或组件，先在这里看一遍浅色和深色。
+- **组件库面板：** `scripts/components.sh` 编译并单独打开（就是 `atonacht --components`，UI 脚本里用 `ATONACHT_COMPONENTS=1`），不开主窗口、不碰文档库。左边是组件目录，右边是当前组件：先是能操作的实例（能点、能切换、能打字、菜单能开能选、弹窗能开关），再是悬停态、展开态、不可用等静态对照。顶部切换浅色、深色、浅深对照。改了 token 或组件，先在这里看一遍浅色和深色。
 
 ## 五、接下来
 

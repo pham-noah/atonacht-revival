@@ -6,7 +6,7 @@ use std::cell::RefCell;
 // ------------------------------------------------------------ rules
 
 #[test]
-fn only_atonacht_mds_files_are_synced() {
+fn only_atonachts_files_are_synced() {
     for p in [
         "周报.xml",
         "a/b/提案.md",
@@ -109,12 +109,12 @@ fn gitignore_keeps_the_persons_rules() {
     );
     assert_eq!(gitignore("a\n"), format!("a\n\n{block}"));
     // An old part replaced, the rest left as it was.
-    let old = "a\n# >>> Atonacht.md（旧）\nold-rule\n# <<< Atonacht.md\nb\n";
+    let old = "a\n# >>> Atonacht（旧）\nold-rule\n# <<< Atonacht\nb\n";
     assert_eq!(gitignore(old), format!("a\n{block}b\n"));
     assert_eq!(gitignore(&gitignore(old)), gitignore(old));
     // An end marker gone: the part ran to the end.
     assert_eq!(
-        gitignore("a\n# >>> Atonacht.md\nold\n"),
+        gitignore("a\n# >>> Atonacht\nold\n"),
         format!("a\n{block}")
     );
 }

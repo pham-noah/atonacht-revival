@@ -26,7 +26,7 @@
 
   ```sh
   SEC=$(security find-generic-password -s atonacht-cloud-test-secret -a staging -w)
-  adb shell am start -n com.phamnoah.atonacht/.AtonachtActivity --es env "'ATONACHT_CLOUD_API=https://staging.api.atonacht.md
+  adb shell am start -n com.phamnoah.atonacht/.AtonachtActivity --es env "'ATONACHT_CLOUD_API=https://staging.api.atonacht.example
   ATONACHT_CLOUD_TEST_SECRET=$SEC
   ATONACHT_CLOUD_TEST_EMAIL=android-e2e@example.com'"
   ```
@@ -39,7 +39,7 @@
   adb shell am broadcast -a com.phamnoah.atonacht.TEST_IME --es op commit --es text 你好     # 上屏
   ```
 - **断网**：`adb shell svc wifi disable; adb shell svc data disable`（恢复用 `enable`）。
-- **不碰的东西**：真实文档库 `~/Documents/Atonacht.md` 和正式环境。
+- **不碰的东西**：真实文档库 `~/Documents/Atonacht` 和正式环境。
 
 ## 用例
 
@@ -67,7 +67,7 @@
 | 20 | 导入 Markdown（系统文件选择器） | 通过（`15`） |
 | 21 | 导出 Markdown 到「下载」（另存为） | 通过；对话框原来比屏幕宽，已修（`17`） |
 | 22 | 分享文档 | 通过：系统分享面板里是文档文件（`16`） |
-| 23 | 正式包：从 `https://download.atonacht.md/latest/atonacht-md-android-arm64.apk` 下载，核对 SHA-256、minisign（`packaging/update-key.pub`）和证书 SHA-1，卸载调试版后安装、打开 | 通过：登录页正常 |
+| 23 | 正式包：从 `https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-android-arm64.apk` 下载，核对 SHA-256、minisign（`packaging/update-key.pub`）和证书 SHA-1，卸载调试版后安装、打开 | 通过：登录页正常 |
 | 24 | `atonacht://` 链接（0.2.8 起默认就理会 `connect=`；带 `--es env ATONACHT_SELFHOST=0` 启动则不理会）：`adb shell am start -a android.intent.action.VIEW -d 'atonacht://open?view=sync&connect=<atonacht sync pair 的配对链接>'`，冷启动和应用已在运行时各一次；点「连接」；再 `atonacht://open?view=trash` | 通过：登录页问「连接到你的服务器 atonacht-selfhost-test…？」，点连接后连上自部署测试服务器，云端文件夹下来；回收站链接打开回收站。设置 › 同步里断开后回到官方服务器的登录页 |
 | 25 | 系统「文件」应用（2026-12-12）：侧栏出现「Atonacht」，点进去能看到顶层文件夹和里面的文档（不显示 `.atonacht`）；从「下载」用「复制到…」复制一个 .md 进 Atonacht › lib | 通过：文件落在 Atonacht 的文件夹里，Atonacht 的列表里马上出现，能打开 |
 | 26 | 别的应用改 Atonacht 里的文件：自己编的测试应用（`ACTION_OPEN_DOCUMENT` 选 Atonacht › lib › 那个 .md，读出来追加一行再写回） | 通过：切回 Atonacht，打开的文档显示了追加的那行 |

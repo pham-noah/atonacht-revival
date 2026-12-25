@@ -14,24 +14,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1dashu/atonacht-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/atonacht-md?label=release&color=2f6feb" alt="최신 릴리스"></a>
-  <a href="https://github.com/s1dashu/atonacht-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/atonacht-md/ci.yml?branch=main&event=schedule&label=CI" alt="CI 상태"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest"><img src="https://img.shields.io/github/v/release/pham-noah/atonacht-revival?label=release&color=2f6feb" alt="최신 릴리스"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pham-noah/atonacht-revival/ci.yml?branch=main&event=schedule&label=CI" alt="CI 상태"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows, Linux 지원">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-dea584?logo=rust" alt="Rust와 GPUI로 제작">
-  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/atonacht-md?color=green" alt="MIT 라이선스"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/pham-noah/atonacht-revival?color=green" alt="MIT 라이선스"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="베타">
 </p>
 
 <p align="center">
-  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS용 다운로드"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS용 다운로드"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows용 다운로드"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows용 다운로드"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux용 다운로드"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux용 다운로드"></a>
 </p>
 
 <p align="center">
-  <a href="https://atonacht.md/?lang=en"><b>웹사이트</b></a> ·
+  <a href="https://github.com/pham-noah/atonacht-revival/?lang=en"><b>웹사이트</b></a> ·
   <a href="#다운로드"><b>다운로드</b></a> ·
   <a href="#기능">기능</a> ·
   <a href="#성능">성능</a> ·
@@ -43,7 +43,7 @@
 </p>
 
 > [!NOTE]
-> Atonacht은 **베타** 단계이며 빠르게 바뀌고 있습니다. 버그를 발견했거나 아이디어가 있다면 [이슈를 남겨 주세요](https://github.com/s1dashu/atonacht-md/issues). 지금은 PR을 검토할 여력이 부족해 풀 리퀘스트보다 이슈를 권장합니다.
+> Atonacht은 **베타** 단계이며 빠르게 바뀌고 있습니다. 버그를 발견했거나 아이디어가 있다면 [이슈를 남겨 주세요](https://github.com/pham-noah/atonacht-revival/issues). 지금은 PR을 검토할 여력이 부족해 풀 리퀘스트보다 이슈를 권장합니다.
 
 ## Atonacht을 쓰는 이유
 
@@ -86,7 +86,7 @@
 - **모양**: Craft, Feishu, Notion, Obsidian 네 가지 기본 스타일에 각각 다크 모드가 있고, CSS로 직접 만들 수도 있습니다([docs/THEMES.md](../../docs/THEMES.md)). 인터페이스 글꼴과 문서 글꼴도 고를 수 있습니다.
 - **단축키**: `⌘ /`를 누르면 모든 단축키가 보이고, 무엇이든 바꾸거나 지울 수 있습니다. Windows와 Linux에서는 ⌘ 대신 Ctrl, ⌥ 대신 Alt를 씁니다.
 - **명령줄과 에이전트**: 앱에 함께 들어 있는 명령줄 도구 `atonacht`로 Claude Code, Codex 같은 AI 에이전트가 앱과 같은 엔진으로 라이브러리를 읽고 씁니다. ‘설정 › 에이전트’에는 에이전트에게 붙여 넣을 한 줄이 있어 에이전트가 스스로 설치하고, macOS에서는 명령줄 도구를 한 번에 설치합니다. 자세한 내용은 [영어 README](../../README.md#work-with-agents)를 보세요.
-- **Codex와 Claude에서 Atonacht 사용**: Atonacht 플러그인(`codex plugin marketplace add s1dashu/atonacht-md`, Claude Code는 `claude plugin marketplace add s1dashu/atonacht-md`)을 설치하면 Atonacht 자체가 Codex 대화의 사이드 패널에서 열리고 데스크톱 앱과 같은 파일을 편집합니다. 문서, 데이터 테이블, 보드를 바로 편집하고, 문장이나 표의 행, 보드의 도형을 선택해 「Codex에 묻기」를 누르면 위치가 담긴 인용이 입력창에 들어갑니다. 자세한 내용은 [integrations/codex](../../integrations/codex/README.md).
+- **Codex와 Claude에서 Atonacht 사용**: Atonacht 플러그인(`codex plugin marketplace add pham-noah/atonacht-revival`, Claude Code는 `claude plugin marketplace add pham-noah/atonacht-revival`)을 설치하면 Atonacht 자체가 Codex 대화의 사이드 패널에서 열리고 데스크톱 앱과 같은 파일을 편집합니다. 문서, 데이터 테이블, 보드를 바로 편집하고, 문장이나 표의 행, 보드의 도형을 선택해 「Codex에 묻기」를 누르면 위치가 담긴 인용이 입력창에 들어갑니다. 자세한 내용은 [integrations/codex](../../integrations/codex/README.md).
 - **언어**: 영어, 중국어 간체, 중국어 번체, 일본어, 한국어, 스페인어, 프랑스어, 아랍어, 튀르키예어. 아랍어는 글자가 제대로 이어지고 오른쪽에서 왼쪽으로 표시됩니다.
 - **정리**: **설정 › 동기화**에서 폴더마다 있는 ⋯ 메뉴로 어떤 노트도 더 이상 쓰지 않는 이미지와 파일을 찾아, 확인한 뒤에 옮깁니다.
 - **업데이트**: 새 버전은 서명을 검증한 뒤 앱 안에서 설치됩니다. 자동 확인은 끌 수 있습니다.
@@ -111,31 +111,31 @@
 ## 다운로드
 
 <p align="center">
-  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS용 다운로드"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="macOS용 다운로드"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows용 다운로드"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Windows용 다운로드"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux용 다운로드"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Linux용 다운로드"></a>
 </p>
 
 | 플랫폼 | 패키지 | 요구 사항 |
 |---|---|---|
-| **macOS**(Apple Silicon) | [atonacht-md-macos-arm64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg) | macOS 13 이상 |
-| **Windows**(x64) | [atonacht-md-windows-x64-setup.exe](https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe) | Windows 10 버전 1809 이상 |
-| **Windows**(x64, 포터블) | [atonacht-md-windows-x64-portable.zip](https://download.atonacht.md/latest/atonacht-md-windows-x64-portable.zip) | Windows 10 버전 1809 이상 |
-| **Linux**(x86_64, 실험적) | [atonacht-md-x86_64.AppImage](https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage) | glibc 2.35 이상(Ubuntu 22.04 이상) |
-| **Linux**(x86_64, 실험적) | [atonacht-md_amd64.deb](https://download.atonacht.md/latest/atonacht-md_amd64.deb) | Debian/Ubuntu x86_64 |
-| **macOS**(Intel) | [atonacht-md-macos-x86_64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-x86_64.dmg) | macOS 13 이상 |
+| **macOS**(Apple Silicon) | [atonacht-macos-arm64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg) | macOS 13 이상 |
+| **Windows**(x64) | [atonacht-windows-x64-setup.exe](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe) | Windows 10 버전 1809 이상 |
+| **Windows**(x64, 포터블) | [atonacht-windows-x64-portable.zip](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-portable.zip) | Windows 10 버전 1809 이상 |
+| **Linux**(x86_64, 실험적) | [atonacht-x86_64.AppImage](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage) | glibc 2.35 이상(Ubuntu 22.04 이상) |
+| **Linux**(x86_64, 실험적) | [atonacht_amd64.deb](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht_amd64.deb) | Debian/Ubuntu x86_64 |
+| **macOS**(Intel) | [atonacht-macos-x86_64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-x86_64.dmg) | macOS 13 이상 |
 
-- **macOS**: `.dmg`를 열고 Atonacht을 옆의 응용 프로그램 바로 가기로 끌어다 놓은 뒤, 응용 프로그램 폴더에서 엽니다. 앱과 디스크 이미지는 Apple의 서명과 공증을 받았습니다. Releases 페이지의 `.zip`은 같은 앱이며, 앱 내 업데이트가 내려받는 파일입니다. Homebrew로도 설치할 수 있습니다: `brew install --cask atonacht-md` (`atonacht`도 PATH에 들어갑니다).
+- **macOS**: `.dmg`를 열고 Atonacht을 옆의 응용 프로그램 바로 가기로 끌어다 놓은 뒤, 응용 프로그램 폴더에서 엽니다. 앱과 디스크 이미지는 Apple의 서명과 공증을 받았습니다. Releases 페이지의 `.zip`은 같은 앱이며, 앱 내 업데이트가 내려받는 파일입니다. Homebrew로도 설치할 수 있습니다: `brew install --cask atonacht` (`atonacht`도 PATH에 들어갑니다).
 - **Windows**: 설치 프로그램을 실행합니다. 기본적으로 현재 사용자에게만 설치되며, 제거해도 노트는 지워지지 않습니다. 처음 실행할 때 SmartScreen 창이 뜨면 **추가 정보 → 실행**을 누르세요.
 - **Windows 포터블**: ZIP을 풀면 설치 없이 바로 씁니다. 설정, 로그, 캐시, 클라우드 동기화 로그인은 프로그램 옆 `data` 폴더에 저장되므로 폴더째 USB 드라이브나 다른 컴퓨터로 옮겨 쓸 수 있습니다(로그인 정보도 들어 있으니 남에게 주기 전에 로그아웃하세요). 라이브러리는 고른 폴더 그대로입니다. 자동으로 업데이트되지 않으니 새 ZIP을 덮어서 풀어 주세요.
-- **Linux**(실험적): `chmod +x atonacht-md-*.AppImage` 후 실행합니다. FUSE가 없으면 `--appimage-extract-and-run`을 붙이세요. AppImage 0.1.10부터는 앱 안에서 업데이트할 수 있고, 그 이전 Linux 버전은 한 번 직접 설치해야 합니다. 직접 써 보는 테스트는 지금까지 Wayland의 Omarchy에서만 했습니다. 자세한 내용은 [Linux 안내](../../CONTRIBUTING.md#linux-experimental)를 참고하세요.
-- **Linux .deb**(Debian, Ubuntu): `sudo apt install ./atonacht-md_*_amd64.deb`로 설치하며 `atonacht` 명령줄 도구도 들어 있습니다. 앱 안에서 업데이트되지 않으니 새 .deb를 덮어서 설치하세요. 앱 안 업데이트가 필요하면 AppImage를 쓰세요.
+- **Linux**(실험적): `chmod +x atonacht-*.AppImage` 후 실행합니다. FUSE가 없으면 `--appimage-extract-and-run`을 붙이세요. AppImage 0.1.10부터는 앱 안에서 업데이트할 수 있고, 그 이전 Linux 버전은 한 번 직접 설치해야 합니다. 직접 써 보는 테스트는 지금까지 Wayland의 Omarchy에서만 했습니다. 자세한 내용은 [Linux 안내](../../CONTRIBUTING.md#linux-experimental)를 참고하세요.
+- **Linux .deb**(Debian, Ubuntu): `sudo apt install ./atonacht_*_amd64.deb`로 설치하며 `atonacht` 명령줄 도구도 들어 있습니다. 앱 안에서 업데이트되지 않으니 새 .deb를 덮어서 설치하세요. 앱 안 업데이트가 필요하면 AppImage를 쓰세요.
 
-[atonacht.md](https://atonacht.md/?lang=en)에서도 내려받을 수 있습니다. 모든 릴리스와 SHA-256 체크섬은 [GitHub Releases](https://github.com/s1dashu/atonacht-md/releases)에 있습니다.
+[pham-noah/atonacht-revival](https://github.com/pham-noah/atonacht-revival/?lang=en)에서도 내려받을 수 있습니다. 모든 릴리스와 SHA-256 체크섬은 [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases)에 있습니다.
 
-처음 실행하면 도큐멘트의 **Atonacht Notes** 폴더(이전 버전이 만든 `Atonacht.md` 폴더가 있으면 그 폴더)가 바로 열리고, 그 안에 **Getting started** 가이드가 들어 있습니다. 주요 기능을 10분 만에 둘러보는 안내입니다. 이미 있는 노트는 덮어쓰지 않습니다. 다른 폴더 추가나 다른 앱의 노트 가져오기는 언제든 파일 메뉴에서 할 수 있습니다.
+처음 실행하면 도큐멘트의 **Atonacht Notes** 폴더(이전 버전이 만든 `Atonacht` 폴더가 있으면 그 폴더)가 바로 열리고, 그 안에 **Getting started** 가이드가 들어 있습니다. 주요 기능을 10분 만에 둘러보는 안내입니다. 이미 있는 노트는 덮어쓰지 않습니다. 다른 폴더 추가나 다른 앱의 노트 가져오기는 언제든 파일 메뉴에서 할 수 있습니다.
 
 ## 내 서버로 동기화하기
 
@@ -144,7 +144,7 @@ Atonacht 계정을 쓰고 싶지 않다면 Atonacht의 동기화 서비스를 �
 1. 컴퓨터의 Atonacht에서 설정 › 동기화 › **내 서버** › Cloudflare에 배포를 엽니다. **Cloudflare 열기**를 누르면 필요한 권한이 채워진 API 토큰 생성 페이지가 열립니다. 토큰을 붙여 넣고 **배포**를 누르면 20초쯤 뒤 이 컴퓨터가 연결됩니다.
 2. 다른 컴퓨터는 이 컴퓨터에서 **기기 추가**를 누르고 그 링크를 같은 페이지에 붙여 넣습니다.
 
-중국 본토에서는 `workers.dev`에 접속할 수 없으므로, 배포할 때 Cloudflare에 있는 도메인의 호스트 이름을 입력하세요. 명령줄에서는 `atonacht sync deploy --token-stdin < token.txt` 다음에 `atonacht sync pair`를 실행합니다. [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost) 버튼으로도 배포할 수 있고, 자세한 내용은 [cloud/selfhost](../../cloud/selfhost/README.md)에 있습니다.
+중국 본토에서는 `workers.dev`에 접속할 수 없으므로, 배포할 때 Cloudflare에 있는 도메인의 호스트 이름을 입력하세요. 명령줄에서는 `atonacht sync deploy --token-stdin < token.txt` 다음에 `atonacht sync pair`를 실행합니다. [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/pham-noah/atonacht-revival/tree/main/cloud/selfhost) 버튼으로도 배포할 수 있고, 자세한 내용은 [cloud/selfhost](../../cloud/selfhost/README.md)에 있습니다.
 
 ## 성능
 
@@ -170,7 +170,7 @@ Atonacht 계정을 쓰고 싶지 않다면 Atonacht의 동기화 서비스를 �
 
 Atonacht을 함께 만들어 주신 모든 분께 감사드립니다. 이슈를 환영합니다. 지금은 풀 리퀘스트보다 이슈를 권장합니다. 빌드, 테스트, 코드 규칙은 [CONTRIBUTING.md](../../CONTRIBUTING.md)에 있습니다.
 
-[![기여자](https://raw.githubusercontent.com/s1dashu/atonacht-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/atonacht-md/graphs/contributors)
+[![기여자](https://raw.githubusercontent.com/pham-noah/atonacht-revival/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/pham-noah/atonacht-revival/graphs/contributors)
 
 ## 최근 업데이트
 
@@ -200,13 +200,13 @@ Atonacht을 함께 만들어 주신 모든 분께 감사드립니다. 이슈를 
 - **0.1.8**(11월 9일): 로컬 Markdown 파일을 그 자리에서 편집, 끌어 놓기와 실행 취소를 지원하는 중첩 폴더, 이미지 메모리 절감, 실험적인 Linux AppImage.
 - **0.1.7**(11월 6일): 더 안전한 여러 창 저장과 충돌 복구, Markdown 내보내기에서 인라인 첨부 파일 유지.
 - **0.1.6**(11월 6일): 더 매끄러운 입력과 창 전환, 더 넓은 표, macOS에서 ⌥ Space로 빠른 노트, Windows에서 이미지 붙여넣기·PDF 내보내기·인쇄.
-- **0.1.5**(11월 5일): 이름을 Atonacht.md로 변경, 여러 문서를 한 번에 관리, 휴지통 한 번에 비우기.
+- **0.1.5**(11월 5일): 이름을 Atonacht로 변경, 여러 문서를 한 번에 관리, 휴지통 한 번에 비우기.
 - **0.1.4**(11월 5일): 서명으로 검증하는 앱 내 업데이트, 모든 테마에 다크 모드.
 - **0.1.3**(11월 4일): macOS 다크 모드에서도 잘 보이는 사이드바 글자.
 - **0.1.2**(11월 4일): macOS 표준 메뉴와 단축키, Dock 아이콘으로 창 다시 열기.
 - **0.1.1**(11월 3일): 첫 Windows x64 릴리스.
 
-버전별 전체 릴리스 노트는 [Releases](https://github.com/s1dashu/atonacht-md/releases)에 있습니다.
+버전별 전체 릴리스 노트는 [Releases](https://github.com/pham-noah/atonacht-revival/releases)에 있습니다.
 
 ## 라이선스
 
@@ -219,9 +219,9 @@ Atonacht을 함께 만들어 주신 모든 분께 감사드립니다. 이슈를 
 
 ## Star History
 
-<a href="https://www.star-history.com/#s1dashu/atonacht-md&type=date">
+<a href="https://www.star-history.com/#pham-noah/atonacht-revival&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date" />
   </picture>
 </a>

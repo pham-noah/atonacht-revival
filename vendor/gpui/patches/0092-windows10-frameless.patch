@@ -8,7 +8,7 @@ index c41b803e146042e238b38e39058581c9a57e8139..1bf34e155daddbc80a06e53adae625a5
              return None;
          }
  
-+        // quiet.md: no frame at all on Windows 10 (`WindowsWindow::new`); maximized,
++        // atonacht: no frame at all on Windows 10 (`WindowsWindow::new`); maximized,
 +        // the window still overhangs the screen by the frame, which the code below takes off.
 +        if self.frameless && !self.state.is_maximized() {
 +            return Some(0);
@@ -21,7 +21,7 @@ index c41b803e146042e238b38e39058581c9a57e8139..1bf34e155daddbc80a06e53adae625a5
          };
  
          unsafe { ScreenToClient(handle, &mut cursor_point).ok().log_err() };
-+        // quiet.md: a frameless window (Windows 10) has no resize border outside the client
++        // atonacht: a frameless window (Windows 10) has no resize border outside the client
 +        // area: its edges are the frame-wide strips just inside it.
 +        if self.frameless && !self.state.is_maximized() {
 +            let mut rect = RECT::default();
@@ -55,7 +55,7 @@ index d38fe50bfcf8426c129797163b7632e50997a295..eea991700e33ef720a000e3777f7ae4e
      system_settings: WindowsSystemSettings,
      pub(crate) handle: AnyWindowHandle,
      pub(crate) hide_title_bar: bool,
-+    /// quiet.md: Windows 10 window without a system title bar: the client area covers the
++    /// atonacht: Windows 10 window without a system title bar: the client area covers the
 +    /// whole window (see `WindowsWindow::new`).
 +    pub(crate) frameless: bool,
      pub(crate) is_movable: bool,
@@ -81,7 +81,7 @@ index d38fe50bfcf8426c129797163b7632e50997a295..eea991700e33ef720a000e3777f7ae4e
          .or_else(WindowsDisplay::primary_monitor)
          .context("failed to find any monitor")?;
          let appearance = system_appearance().unwrap_or_default();
-+        // quiet.md: Windows 10 draws its 1px window border only around the non-client frame. A
++        // atonacht: Windows 10 draws its 1px window border only around the non-client frame. A
 +        // window that takes back just the caption's room keeps the frame on the left, right and
 +        // bottom, so the border shows on those three edges and not on top: dark lines on a dark
 +        // system theme (tauri#16304, zed#63812). There the client area covers the whole window
@@ -106,7 +106,7 @@ index d38fe50bfcf8426c129797163b7632e50997a295..eea991700e33ef720a000e3777f7ae4e
  
          register_drag_drop(&this)?;
 +        if frameless {
-+            // quiet.md: a one-pixel glass ring under the content keeps the DWM shadow
++            // atonacht: a one-pixel glass ring under the content keeps the DWM shadow
 +            // of a window whose client area covers it all; the content hides the ring's lines.
 +            let margins = MARGINS { cxLeftWidth: 1, cxRightWidth: 1, cyTopHeight: 1, cyBottomHeight: 1 };
 +            unsafe { DwmExtendFrameIntoClientArea(hwnd, &margins) }.log_err();

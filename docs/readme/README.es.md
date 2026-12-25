@@ -14,24 +14,24 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/s1dashu/atonacht-md/releases/latest"><img src="https://img.shields.io/github/v/release/s1dashu/atonacht-md?label=release&color=2f6feb" alt="Última versión"></a>
-  <a href="https://github.com/s1dashu/atonacht-md/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/s1dashu/atonacht-md/ci.yml?branch=main&event=schedule&label=CI" alt="Estado de CI"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest"><img src="https://img.shields.io/github/v/release/pham-noah/atonacht-revival?label=release&color=2f6feb" alt="Última versión"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/pham-noah/atonacht-revival/ci.yml?branch=main&event=schedule&label=CI" alt="Estado de CI"></a>
   <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey" alt="macOS, Windows y Linux">
   <img src="https://img.shields.io/badge/built%20with-Rust%20%2B%20GPUI-dea584?logo=rust" alt="Hecha con Rust y GPUI">
-  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/s1dashu/atonacht-md?color=green" alt="Licencia MIT"></a>
+  <a href="../../LICENSE"><img src="https://img.shields.io/github/license/pham-noah/atonacht-revival?color=green" alt="Licencia MIT"></a>
   <img src="https://img.shields.io/badge/status-beta-orange" alt="Beta">
 </p>
 
 <p align="center">
-  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Descargar para macOS"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Descargar para macOS"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Descargar para Windows"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Descargar para Windows"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Descargar para Linux"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Descargar para Linux"></a>
 </p>
 
 <p align="center">
-  <a href="https://atonacht.md/?lang=en"><b>Sitio web</b></a> ·
+  <a href="https://github.com/pham-noah/atonacht-revival/?lang=en"><b>Sitio web</b></a> ·
   <a href="#descarga"><b>Descarga</b></a> ·
   <a href="#funciones">Funciones</a> ·
   <a href="#rendimiento">Rendimiento</a> ·
@@ -43,7 +43,7 @@
 </p>
 
 > [!NOTE]
-> Atonacht está en **beta** y cambia rápido. Si encuentras un error o tienes una idea, [abre un issue](https://github.com/s1dashu/atonacht-md/issues). Por ahora preferimos issues antes que pull requests: tenemos poco tiempo para revisar PR.
+> Atonacht está en **beta** y cambia rápido. Si encuentras un error o tienes una idea, [abre un issue](https://github.com/pham-noah/atonacht-revival/issues). Por ahora preferimos issues antes que pull requests: tenemos poco tiempo para revisar PR.
 
 ## Por qué Atonacht
 
@@ -86,7 +86,7 @@ Importar desde otra app… (en el menú Archivo) busca en el ordenador tus bibli
 - **Tu aspecto**: cuatro estilos integrados —Craft, Feishu, Notion y Obsidian—, cada uno con variante oscura, o tu propio CSS ([docs/THEMES.md](../../docs/THEMES.md)). Elige la fuente de la interfaz y la de los documentos.
 - **Tus teclas**: pulsa `⌘ /` para ver todos los atajos y reasignar o borrar cualquiera. En Windows y Linux, Ctrl sustituye a ⌘ y Alt a ⌥.
 - **Línea de comandos y agentes**: la herramienta `atonacht`, incluida en la app, permite que agentes de IA como Claude Code o Codex lean y editen tu biblioteca con el mismo motor que la app. Ajustes › Agentes te da una línea para pegarle a tu agente, que se instala solo; en macOS instala la herramienta con un clic. Más detalles en el [README en inglés](../../README.md#work-with-agents).
-- **Atonacht en Codex y Claude**: con el plugin de Atonacht (`codex plugin marketplace add s1dashu/atonacht-md`; en Claude Code, `claude plugin marketplace add s1dashu/atonacht-md`), Atonacht se abre en el panel lateral de la conversación de Codex y edita los mismos archivos que la app de escritorio: documentos, tablas de datos y pizarras. Selecciona un pasaje, filas de una tabla o formas de una pizarra y pulsa «Preguntar a Codex» para citarlos en el mensaje, con su ubicación. Más en [integrations/codex](../../integrations/codex/README.md).
+- **Atonacht en Codex y Claude**: con el plugin de Atonacht (`codex plugin marketplace add pham-noah/atonacht-revival`; en Claude Code, `claude plugin marketplace add pham-noah/atonacht-revival`), Atonacht se abre en el panel lateral de la conversación de Codex y edita los mismos archivos que la app de escritorio: documentos, tablas de datos y pizarras. Selecciona un pasaje, filas de una tabla o formas de una pizarra y pulsa «Preguntar a Codex» para citarlos en el mensaje, con su ubicación. Más en [integrations/codex](../../integrations/codex/README.md).
 - **Tu idioma**: inglés, chino simplificado, chino tradicional, japonés, coreano, español, francés, árabe y turco. El árabe une sus letras y se escribe de derecha a izquierda.
 - **Limpieza**: El menú ⋯ de cada carpeta en Ajustes › Sincronización encuentra las imágenes y archivos que ya no usa ninguna nota y los retira cuando lo confirmas.
 - **Actualizaciones**: las versiones nuevas se instalan desde la propia app tras verificar su firma. Las comprobaciones automáticas se pueden desactivar.
@@ -111,31 +111,31 @@ Importar desde otra app… (en el menú Archivo) busca en el ordenador tus bibli
 ## Descarga
 
 <p align="center">
-  <a href="https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Descargar para macOS"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg"><img src="../../docs/images/download-macos.svg" height="56" alt="Descargar para macOS"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Descargar para Windows"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe"><img src="../../docs/images/download-windows.svg" height="56" alt="Descargar para Windows"></a>
   &nbsp;
-  <a href="https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Descargar para Linux"></a>
+  <a href="https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage"><img src="../../docs/images/download-linux.svg" height="56" alt="Descargar para Linux"></a>
 </p>
 
 | Plataforma | Paquete | Requisitos |
 |---|---|---|
-| **macOS** (Apple Silicon) | [atonacht-md-macos-arm64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-arm64.dmg) | macOS 13 o posterior |
-| **Windows** (x64) | [atonacht-md-windows-x64-setup.exe](https://download.atonacht.md/latest/atonacht-md-windows-x64-setup.exe) | Windows 10 versión 1809 o posterior |
-| **Windows** (x64, portable) | [atonacht-md-windows-x64-portable.zip](https://download.atonacht.md/latest/atonacht-md-windows-x64-portable.zip) | Windows 10 versión 1809 o posterior |
-| **Linux** (x86_64, experimental) | [atonacht-md-x86_64.AppImage](https://download.atonacht.md/latest/atonacht-md-x86_64.AppImage) | glibc 2.35 o posterior (Ubuntu 22.04 o más reciente) |
-| **Linux** (x86_64, experimental) | [atonacht-md_amd64.deb](https://download.atonacht.md/latest/atonacht-md_amd64.deb) | Debian/Ubuntu x86_64 |
-| **macOS** (Intel) | [atonacht-md-macos-x86_64.dmg](https://download.atonacht.md/latest/atonacht-md-macos-x86_64.dmg) | macOS 13 o posterior |
+| **macOS** (Apple Silicon) | [atonacht-macos-arm64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-arm64.dmg) | macOS 13 o posterior |
+| **Windows** (x64) | [atonacht-windows-x64-setup.exe](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-setup.exe) | Windows 10 versión 1809 o posterior |
+| **Windows** (x64, portable) | [atonacht-windows-x64-portable.zip](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-windows-x64-portable.zip) | Windows 10 versión 1809 o posterior |
+| **Linux** (x86_64, experimental) | [atonacht-x86_64.AppImage](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-x86_64.AppImage) | glibc 2.35 o posterior (Ubuntu 22.04 o más reciente) |
+| **Linux** (x86_64, experimental) | [atonacht_amd64.deb](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht_amd64.deb) | Debian/Ubuntu x86_64 |
+| **macOS** (Intel) | [atonacht-macos-x86_64.dmg](https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-macos-x86_64.dmg) | macOS 13 o posterior |
 
-- **macOS**: abre el `.dmg`, arrastra Atonacht al acceso directo de Aplicaciones que hay al lado y ábrela desde Aplicaciones. La app y la imagen de disco están firmadas y notarizadas por Apple. El `.zip` de la página de Releases contiene la misma app; es lo que descargan las actualizaciones integradas. También puedes instalarla con Homebrew: `brew install --cask atonacht-md` (también pone `atonacht` en tu PATH).
+- **macOS**: abre el `.dmg`, arrastra Atonacht al acceso directo de Aplicaciones que hay al lado y ábrela desde Aplicaciones. La app y la imagen de disco están firmadas y notarizadas por Apple. El `.zip` de la página de Releases contiene la misma app; es lo que descargan las actualizaciones integradas. También puedes instalarla con Homebrew: `brew install --cask atonacht` (también pone `atonacht` en tu PATH).
 - **Windows**: ejecuta el instalador. Por defecto se instala solo para el usuario actual, y desinstalarla nunca borra tus notas. Si aparece SmartScreen en el primer arranque, haz clic en **Más información → Ejecutar de todas formas**.
 - **Windows portable**: descomprime el ZIP y ejecútala, sin instalar nada. Los ajustes, los registros, las cachés y tu sesión de sincronización se guardan en una carpeta `data` junto al programa, así que puedes llevar la carpeta entera en un USB o a otro ordenador (tu sesión va con ella: ciérrala antes de dársela a otra persona); tu biblioteca sigue en la carpeta que elegiste. No se actualiza sola: descomprime un ZIP más reciente encima.
-- **Linux** (experimental): `chmod +x atonacht-md-*.AppImage` y ejecútala; sin FUSE, añade `--appimage-extract-and-run`. La AppImage admite actualizaciones desde la app a partir de la 0.1.10; las versiones de Linux anteriores necesitan una instalación manual una sola vez. Por ahora solo se ha probado a mano en Omarchy con Wayland; consulta las [notas para Linux](../../CONTRIBUTING.md#linux-experimental).
-- **Linux .deb** (Debian, Ubuntu): `sudo apt install ./atonacht-md_*_amd64.deb`; incluye la herramienta de línea de comandos `atonacht`. El .deb no se actualiza desde la app: instala un .deb más reciente encima, o usa la AppImage para las actualizaciones desde la app.
+- **Linux** (experimental): `chmod +x atonacht-*.AppImage` y ejecútala; sin FUSE, añade `--appimage-extract-and-run`. La AppImage admite actualizaciones desde la app a partir de la 0.1.10; las versiones de Linux anteriores necesitan una instalación manual una sola vez. Por ahora solo se ha probado a mano en Omarchy con Wayland; consulta las [notas para Linux](../../CONTRIBUTING.md#linux-experimental).
+- **Linux .deb** (Debian, Ubuntu): `sudo apt install ./atonacht_*_amd64.deb`; incluye la herramienta de línea de comandos `atonacht`. El .deb no se actualiza desde la app: instala un .deb más reciente encima, o usa la AppImage para las actualizaciones desde la app.
 
-También puedes descargarla desde [atonacht.md](https://atonacht.md/?lang=en). Todas las versiones y sus sumas SHA-256 están en [GitHub Releases](https://github.com/s1dashu/atonacht-md/releases).
+También puedes descargarla desde [pham-noah/atonacht-revival](https://github.com/pham-noah/atonacht-revival/?lang=en). Todas las versiones y sus sumas SHA-256 están en [GitHub Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
-En el primer arranque, Atonacht abre directamente una carpeta **Atonacht Notes** en tus Documentos (o la carpeta `Atonacht.md` que creó una versión anterior) con la guía **Getting started**: un recorrido de diez minutos por las funciones principales. Nunca sobrescribe las notas que ya tengas. Añade otras carpetas o trae notas de otras apps cuando quieras, desde el menú Archivo.
+En el primer arranque, Atonacht abre directamente una carpeta **Atonacht Notes** en tus Documentos (o la carpeta `Atonacht` que creó una versión anterior) con la guía **Getting started**: un recorrido de diez minutos por las funciones principales. Nunca sobrescribe las notas que ya tengas. Añade otras carpetas o trae notas de otras apps cuando quieras, desde el menú Archivo.
 
 ## Sincroniza a través de tu propio servidor
 
@@ -144,7 +144,7 @@ En el primer arranque, Atonacht abre directamente una carpeta **Atonacht Notes**
 1. En Atonacht, en un ordenador, abre Ajustes › Sincronización › **Tu propio servidor** › Desplegar en Cloudflare. **Abrir Cloudflare** crea un token de API con los permisos ya puestos. Pégalo y elige **Desplegar**. Tarda unos 20 segundos y el ordenador queda conectado.
 2. En otro ordenador, elige **Añadir dispositivo** en este y pega en la misma página el enlace que da.
 
-En China continental, `workers.dev` no es accesible: al desplegar, indica un nombre de host de un dominio que tengas en Cloudflare. Desde la línea de comandos: `atonacht sync deploy --token-stdin < token.txt` y luego `atonacht sync pair`. También hay un botón [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost), y los detalles están en [cloud/selfhost](../../cloud/selfhost/README.md).
+En China continental, `workers.dev` no es accesible: al desplegar, indica un nombre de host de un dominio que tengas en Cloudflare. Desde la línea de comandos: `atonacht sync deploy --token-stdin < token.txt` y luego `atonacht sync pair`. También hay un botón [Deploy to Cloudflare](https://deploy.workers.cloudflare.com/?url=https://github.com/pham-noah/atonacht-revival/tree/main/cloud/selfhost), y los detalles están en [cloud/selfhost](../../cloud/selfhost/README.md).
 
 ## Rendimiento
 
@@ -170,7 +170,7 @@ Una pantalla de 120 Hz da 8.3 ms a cada fotograma. Incluso en el P95 de un docum
 
 Gracias a todas las personas que han ayudado a construir Atonacht. Los issues son bienvenidos; por ahora los preferimos a los pull requests. Cómo compilar, probar y las convenciones de código están en [CONTRIBUTING.md](../../CONTRIBUTING.md).
 
-[![Colaboradores](https://raw.githubusercontent.com/s1dashu/atonacht-md/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/s1dashu/atonacht-md/graphs/contributors)
+[![Colaboradores](https://raw.githubusercontent.com/pham-noah/atonacht-revival/contributors-assets/docs/images/contributors.svg?v=1)](https://github.com/pham-noah/atonacht-revival/graphs/contributors)
 
 ## Novedades recientes
 
@@ -200,13 +200,13 @@ Gracias a todas las personas que han ayudado a construir Atonacht. Los issues so
 - **0.1.8** (9 nov): edita archivos Markdown locales en su sitio; carpetas anidadas con arrastre y deshacer; menos memoria para imágenes; un AppImage experimental para Linux.
 - **0.1.7** (6 nov): guardado en varias ventanas y recuperación de conflictos más seguros; las exportaciones a Markdown conservan los adjuntos en línea.
 - **0.1.6** (6 nov): escritura y cambio de ventana más fluidos, tablas más anchas, ⌥ Space para notas rápidas en macOS; pegar imágenes, exportar a PDF e imprimir en Windows.
-- **0.1.5** (5 nov): pasa a llamarse Atonacht.md; gestiona varios documentos a la vez; vacía la Papelera de una vez.
+- **0.1.5** (5 nov): pasa a llamarse Atonacht; gestiona varios documentos a la vez; vacía la Papelera de una vez.
 - **0.1.4** (5 nov): actualizaciones desde la app, verificadas por firma; modo oscuro en todos los temas.
 - **0.1.3** (4 nov): texto de la barra lateral legible cuando macOS está en modo oscuro.
 - **0.1.2** (4 nov): los menús y atajos estándar de macOS; el icono del Dock vuelve a abrir una ventana.
 - **0.1.1** (3 nov): primera versión para Windows x64.
 
-Las notas completas de cada versión están en [Releases](https://github.com/s1dashu/atonacht-md/releases).
+Las notas completas de cada versión están en [Releases](https://github.com/pham-noah/atonacht-revival/releases).
 
 ## Licencia
 
@@ -219,9 +219,9 @@ Lo siguiente no está cubierto por la licencia MIT y debe sustituirse en los for
 
 ## Star History
 
-<a href="https://www.star-history.com/#s1dashu/atonacht-md&type=date">
+<a href="https://www.star-history.com/#pham-noah/atonacht-revival&type=date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date&theme=dark" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=s1dashu/atonacht-md&type=date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date&theme=dark" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pham-noah/atonacht-revival&type=date" />
   </picture>
 </a>

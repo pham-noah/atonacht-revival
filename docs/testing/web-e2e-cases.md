@@ -1,4 +1,4 @@
-# 网页版（app.atonacht.md）端到端测试用例
+# 网页版（pham-noah/atonacht-revival）端到端测试用例
 
 2026-12-05 起草。执行：ego lite。
 - 只看不改的用例：正式环境，用你的账号。
@@ -119,7 +119,7 @@
 
 2026-12-05 凌晨，ego lite（taskSpace 32，视口 1398×905），build `eaab330eb077`（正式和 staging 是同一个 build）。截图都在 `/private/tmp/claude-501/s/448908605560/scratchpad/e2e/`。
 
-**环境偏差**：正式环境 app.atonacht.md 在 ego lite 里**没有登录**（打开就是「Atonacht 指南 + 登录」，`/v1/me` 401）。没有替用户做 Google 登录，所以原定在正式环境做的只读用例改在 staging 测试账号上做：`webreal@example.com`（Han Meimei + Atonacht Notes，726 个文件 / 434 MB）和 `e2e-web@example.com`（为 D 组用 API 建了一个云端文件夹「E2E 网页」，留在 staging 上没删）。
+**环境偏差**：正式环境 pham-noah/atonacht-revival 在 ego lite 里**没有登录**（打开就是「Atonacht 指南 + 登录」，`/v1/me` 401）。没有替用户做 Google 登录，所以原定在正式环境做的只读用例改在 staging 测试账号上做：`webreal@example.com`（Han Meimei + Atonacht Notes，726 个文件 / 434 MB）和 `e2e-web@example.com`（为 D 组用 API 建了一个云端文件夹「E2E 网页」，留在 staging 上没删）。
 
 ### A 加载、登录、退出
 - A1 通过：清空 staging 站点数据后打开，12 秒内出现 Atonacht 指南和左下角「登录」，没卡骨架屏（stg-A1-12s.png）。正式环境未登录状态同样如此（prod-01-open.png）。
@@ -149,7 +149,7 @@
 - C6 未测：staging 测试库里没有 Mermaid 代码块（库里的指南是旧版），正式环境没登录。
 - C7 通过：数据表 Sources 副本能看，能滚到第 40 行（stg-C7-db.png、stg-C7-scroll.png）。
 - C8 失败（部分）：画板能打开，缩放从 55% 到 105% 都正常；但 Broad Street 画板里的**图片全是灰色占位块**，等 15 秒以上也没加载出来（stg-C8-board2.png、stg-C8-open-later.png）。需要在桌面端对照这几张图是否存在。
-- C9 通过：Markdown 文件「Atonacht.md 里的 Markdown」显示正常（stg-C9-*.png）。
+- C9 通过：Markdown 文件「Atonacht 里的 Markdown」显示正常（stg-C9-*.png）。
 - C10 通过：标题、链接里的文档图标显示正确。
 - C11 通过：点「下一篇：画板：图表与草图」能跳过去（stg-C11-C8.png）。
 - C12 通过（粗测）：长指南带多张图，连续滚动没有白屏。
@@ -173,7 +173,7 @@
 - F1 通过（附注）：九个设置页都能打开，没有报错。网页上没意义却仍然显示的项：外观 › 窗口背景（毛玻璃）；网络与隐私 › 自动检查更新；关于 › 软件更新「检查更新」；快捷键里的 关闭窗口 ⌘W、新建笔记窗口 ⇧⌘N；文档右键菜单的「在新窗口中打开」「在文件管理器中显示」。
 - F2 通过（staging）：深色、正文字号「大」刷新后都保留（stg-F2F3-reload.png），测完已改回浅色和标准。
 - F3 通过：停在回收站或 设置 › 外观 时刷新，还在原处；返回会回到之前的文档或文件夹（stg-F3-*.png）。
-- F4 失败：「N 处改动待确认」**不属实**，是假冲突。webreal 全新下载后马上显示 Han Meimei「1 处改动待确认」、Atonacht Notes「2 处」（stg-F4-webreal.png）。OPFS 里的冲突记录（`atonacht/tmp/atonacht-md/roots/<lib>/conflicts/…json`）全部是 `.atonacht/format.json`：网页端给 format.json 生成了新的 `id`，和服务器上的不一样，于是记了一条冲突，还把新 id 传了上去。用 e2e-web 复现：第一次全新登录产生 1 条冲突，本地 id 是 6205…（服务器原来是 2fdc…）；清空后第二次登录，本地 id 还是 6205…，也没有冲突，说明服务器上的 format.json 已经被网页端改掉了。用户在正式环境看到的「N 处改动待确认」很可能就是这个原因（正式环境没登录，没有直接核对）。
+- F4 失败：「N 处改动待确认」**不属实**，是假冲突。webreal 全新下载后马上显示 Han Meimei「1 处改动待确认」、Atonacht Notes「2 处」（stg-F4-webreal.png）。OPFS 里的冲突记录（`atonacht/tmp/atonacht/roots/<lib>/conflicts/…json`）全部是 `.atonacht/format.json`：网页端给 format.json 生成了新的 `id`，和服务器上的不一样，于是记了一条冲突，还把新 id 传了上去。用 e2e-web 复现：第一次全新登录产生 1 条冲突，本地 id 是 6205…（服务器原来是 2fdc…）；清空后第二次登录，本地 id 还是 6205…，也没有冲突，说明服务器上的 format.json 已经被网页端改掉了。用户在正式环境看到的「N 处改动待确认」很可能就是这个原因（正式环境没登录，没有直接核对）。
 - F5 通过：设备列表里有「这个浏览器」和别的设备。附注：每次测试登录都会新增一条「Chrome on macOS」，旧的不会自动清掉。
 - F6 通过：导出后约 5 秒打包完成，下载到「Atonacht export 2026-12-04.zip」（17 个文件、8 KB，内容正确）。附注：文件名里的日期按 UTC 算（本地当时已经是 12-05）；刷新设置页后「下载」按钮消失，又变回「导出」，尽管导出 24 小时内有效。
 - F7 未测：只能在正式环境做（只看不点恢复），而正式环境没登录。
@@ -206,13 +206,13 @@
 
 ## 第二轮（merge/0.2.2 @8cff2224，staging）
 
-2026-12-05 凌晨 03:20–04:10（UTC 12-04 19:20–20:10），ego lite（taskSpace 33，视口 1410×883）。staging 上的 build：wasm `atonacht_md_bg.0c5a36bdf479`、js `atonacht_md.4c1f1cac2d50`。截图在 `/private/tmp/claude-501/s/448908605560/scratchpad/r2/`（下面只写文件名）。
+2026-12-05 凌晨 03:20–04:10（UTC 12-04 19:20–20:10），ego lite（taskSpace 33，视口 1410×883）。staging 上的 build：wasm `atonacht_bg.0c5a36bdf479`、js `atonacht.4c1f1cac2d50`。截图在 `/private/tmp/claude-501/s/448908605560/scratchpad/r2/`（下面只写文件名）。
 
 **账号和做法**
 - `webreal@example.com`（第一轮留下的 Han Meimei + Atonacht Notes，726 个文件 / 434 MB）：只读用例、退出登录（A5/A6）、H1。
 - `e2e-web-r2-1@example.com`：全新账号，在网页上用「新建文件夹…」建了云端文件夹「E2E 网页二轮」，D、E 组都在这里做。
 - `e2e-web-r2-2@example.com`：桌面端先建库再在网页全新下载，验 F4；再从桌面「全部退出」验 A9。
-- 桌面端用 merge-022 编的 `atonacht` CLI 代替（临时 `ATONACHT_HOME` + `ATONACHT_FOLDERS`，`ATONACHT_CLOUD_API=https://staging.api.atonacht.md`，`ATONACHT_CLOUD_TEST_SECRET`/`ATONACHT_CLOUD_TEST_EMAIL` 测试登录，不碰钥匙串）。
+- 桌面端用 merge-022 编的 `atonacht` CLI 代替（临时 `ATONACHT_HOME` + `ATONACHT_FOLDERS`，`ATONACHT_CLOUD_API=https://staging.api.atonacht.example`，`ATONACHT_CLOUD_TEST_SECRET`/`ATONACHT_CLOUD_TEST_EMAIL` 测试登录，不碰钥匙串）。
 - 测试登录的 token 格式是 `test:<密钥>:<邮箱>`（密钥在前；写成 `test:<邮箱>:<密钥>` 会跳到 `/?error=google`）。
 - 图片/附件：选择器用 `waitForFileChooser`；粘贴和拖入用页面里合成的 `paste` / `drop` 事件（带 `DataTransfer` 里的 `File`），不是真人操作，位置相关的结论要真人再确认一次。
 
@@ -244,7 +244,7 @@
 - C6 **失败**：在网页上新建 Mermaid 代码块（`graph TD` / `A[Web] --> B[Cloud]`），图能画出来，但**两个节点框里都没有文字**，框也很窄（C6-mermaid-web.png、D1-reload.png）。看代码：`src/mermaid.rs` 用 GPUI 的 svg 渲染器量字宽、画字，网页版的 resvg 字体库里大概没有字体，所以宽度量成 0、文字画不出来。需要在桌面端对照一下同一段确认只是网页的问题。
 - C7 通过：数据表正常显示；本轮没在数据表里试 ⌘J。
 - C8 通过：「Atonacht Notes › Han Meimei › Maps & Cities」里的 Broad Street 画板，三张图都加载出来（C8-board-qn.png）。第一轮的灰块出在 webreal 的顶层文件夹「Han Meimei」：画板引用 `.assets/0ace8a6c-snow-…png` 等，这个库的 `.assets` 里本来就没有这三张图（只在 Atonacht Notes/.assets 里有），是测试数据的问题，不是网页的问题。附注：文件夹卡片的缩略图里，画板的图片总是灰块，图在的时候也一样（sb4.png）。
-- C9 通过：「Atonacht.md 里的 Markdown」正常（C6-doc.png）。
+- C9 通过：「Atonacht 里的 Markdown」正常（C6-doc.png）。
 - C10 通过。
 - C11、C12 通过。
 
@@ -296,7 +296,7 @@
 - H1：webreal 全新下载（OPFS 合计 1021 个文件、457.5 MB），**约 232 秒**，平均约 **2.0 MB/s**（第一轮 274 秒、1.6 MB/s）。前 20 秒左右主要落小文件，之后大文件稳定下载。
 - H2：已下载后刷新，约 1 秒出现侧边栏和卡片，同步转圈在后台（H2-1000.png）。
 - H3 部分：页面 JS 堆 used 13 MB / total 42 MB；wasm 和 worker 内存拿不到。
-- H4 通过：这次打开 staging 时第一次加载的还是旧 build（`atonacht_md_bg.868b61c583b4.wasm`），刷新一次就换成新 build（`0c5a36bdf479`），之后不再变。
+- H4 通过：这次打开 staging 时第一次加载的还是旧 build（`atonacht_bg.868b61c583b4.wasm`），刷新一次就换成新 build（`0c5a36bdf479`），之后不再变。
 
 ### I 异常
 - I1 未测：同 D8。
@@ -325,13 +325,13 @@
 
 2026-12-05 04:55–07:00（本地），ego lite（taskSpace 36，视口 1410×883）。截图在 `/private/tmp/claude-501/s/448908605560/scratchpad/r3/`（下面只写文件名），B1 的桌面截图在 `…/scratchpad/b1/run*/`。
 
-**build**：本轮开始时第一次打开 staging 拿到的是 wasm `9a9c7efbb6d1`（fix/web-ui-r2 那次部署），测试中途 staging 换成 merge-022 @8b85be15：wasm `atonacht_md_bg.4b2abbd0cada`、js `atonacht_md.b6ae6e5711a4`、sync-worker `f89a16ab12c3`、SW BUILD `ad77b195b0f2`。D 组和 I 组在新 build 上重测过，下面的结论都以新 build 为准。
+**build**：本轮开始时第一次打开 staging 拿到的是 wasm `9a9c7efbb6d1`（fix/web-ui-r2 那次部署），测试中途 staging 换成 merge-022 @8b85be15：wasm `atonacht_bg.4b2abbd0cada`、js `atonacht.b6ae6e5711a4`、sync-worker `f89a16ab12c3`、SW BUILD `ad77b195b0f2`。D 组和 I 组在新 build 上重测过，下面的结论都以新 build 为准。
 
 **账号和做法**
 - `webreal@example.com`：只读用例（C 组、B4）、A4/A6/A8/A10、H1。
 - `e2e-web-r3-1@example.com`：全新账号，网页上建云端文件夹「E2E 网页三轮」，D、E 组和 I 组在这里做；CLI 克隆到临时目录。
 - `e2e-web-r3-2@example.com`：CLI 先建库「h2」再在网页全新下载（F4），再 `atonacht sync logout --everywhere`（A9），F7 也在这个账号上做。
-- 桌面端用 merge-022 编的 `atonacht` CLI（临时 `ATONACHT_HOME` / `ATONACHT_CLOUD_HOME` / `ATONACHT_FOLDERS`，`ATONACHT_CLOUD_API=https://staging.api.atonacht.md`，测试登录）；B1 用同一提交的 devtools 版 `atonacht_md` 走 harness（临时库，窗口停在屏幕外缘，脚本以 quit 结束，跑完无残留进程）。
+- 桌面端用 merge-022 编的 `atonacht` CLI（临时 `ATONACHT_HOME` / `ATONACHT_CLOUD_HOME` / `ATONACHT_FOLDERS`，`ATONACHT_CLOUD_API=https://staging.api.atonacht.example`，测试登录）；B1 用同一提交的 devtools 版 `atonacht` 走 harness（临时库，窗口停在屏幕外缘，脚本以 quit 结束，跑完无残留进程）。
 - **离线和 5xx 的做法（D8、I1、I3）**：ego 的网络模拟和 CDP 会话都管不到同步 worker，所以在 worker 自己的 realm 里用 `Runtime.evaluate` 替换 `XMLHttpRequest` / `WebSocket`：离线时 XHR 抛 `NetworkError`、WebSocket 连不上；5xx 时 XHR 不发出、直接返回假的 503/500。I1 在 `Page.reload` 后抢在新 worker 发出第一个 `/v1` 请求前注入（约 43 ms 内，worker 的 resource timing 为空可证）。页面本身同时设 `Network.emulateNetworkConditions` 离线。
 - 拖入用 CDP `Input.dispatchDragEvent`（带真实文件路径），落点准确；第二轮的合成 `drop` 事件 offsetX 会减半，结论不可靠。
 
@@ -379,7 +379,7 @@
 - C8 通过：Atonacht Notes › Han Meimei › Blue 的「Blue — Board」图片全部加载（C8-qn-blue.png）；Ctrl+滚轮缩放 121% / 10% 正常（C8-blue-zoom*.png）。文件夹卡片和文件夹页里画板缩略图的图片也显示了（C8-thumb-*.png，第二轮的灰块已修）。顶层「Han Meimei」库里的画板仍是灰块，是测试数据缺 `.assets`（该库 `.assets` 为空），不算问题。
 - C9 通过：「Markdown 示例」正常（C9.png）。
 - C10 通过：标题、链接里的文档图标正确。
-- C11 通过：点「Snow's Broad Street Map, Revisited」链接能跳过去（C11-after.png）。附注：那篇 md 里的图片显示「文件不存在 /Users/me/Documents/Atonacht.md/…」，是测试数据里写死了本机绝对路径，不是网页问题。
+- C11 通过：点「Snow's Broad Street Map, Revisited」链接能跳过去（C11-after.png）。附注：那篇 md 里的图片显示「文件不存在 /Users/me/Documents/Atonacht/…」，是测试数据里写死了本机绝对路径，不是网页问题。
 - C12 通过：长指南连续快速滚动没有白屏，5 秒内 rAF 最长间隔 21 ms（C12b-*.png）。
 
 ### D 编辑与同步（e2e-web-r3-1）
@@ -445,7 +445,7 @@
 
 2026-12-05 07:00–07:50（本地），ego lite（taskSpace 38，视口 1410×883，后台）。截图在 `/private/tmp/claude-501/s/448908605560/scratchpad/r4/`（下面只写文件名）。
 
-**build**：第一次打开拿到的是 Service Worker 缓存的旧 build（wasm `37e7936c118a`、worker `e29e6af80586`，H4 的老现象），第二次加载起是 67ff881b：wasm `atonacht_md_bg.86c949004a05`、js `atonacht_md.6aaedefdc490`、sync-worker `c2d8f692218a`。C5b 在旧 build 上跑过一遍，最后在新 build 上重跑，结论以新 build 为准。
+**build**：第一次打开拿到的是 Service Worker 缓存的旧 build（wasm `37e7936c118a`、worker `e29e6af80586`，H4 的老现象），第二次加载起是 67ff881b：wasm `atonacht_bg.86c949004a05`、js `atonacht.6aaedefdc490`、sync-worker `c2d8f692218a`。C5b 在旧 build 上跑过一遍，最后在新 build 上重跑，结论以新 build 为准。
 
 **账号和做法**
 - 开始时浏览器里还登着修复会话的 `e2e-r3-fix-1`，「R3 测试」显示「1 处改动待确认」。退出前先读了 OPFS 里的记录（见文末「冲突调查」）。
@@ -508,7 +508,7 @@
 - F3 ★ 通过：停在回收站时刷新，还在回收站（F3-reload-trash.png）；打开「段落」后约 0.25 秒就刷新，还是「段落」（F3-quick-doc.png）；设置里点 ←，回到之前的文档（F7-opened.png）。
 - F4 通过：「已同步 · 刚刚」；冲突实验前没有冲突记录。实验之后显示「3 处改动待确认」，这是下面说的 bug，不是 F4 的问题。
 - F5 **失败（一个浏览器一个设备只修好一半）**。设备列表本身正常，只有一个「Chrome on macOS」和 CLI。但库里的网页设备目录：
-  - 账号菜单 › 退出登录，再登录：`.atonacht/meta/` 多了一个设备目录（69ec32d7 → 又多了 3b93f2a0）；OPFS 里的 `atonacht/tmp/atonacht-md/device.json` 换了新 id。
+  - 账号菜单 › 退出登录，再登录：`.atonacht/meta/` 多了一个设备目录（69ec32d7 → 又多了 3b93f2a0）；OPFS 里的 `atonacht/tmp/atonacht/device.json` 换了新 id。
   - A9 对话框里点「清除」，再登录：又换了新 id（3b93f2a0 → 9cb39529）。
   - 只有「别处退出、这里没有未上传改动」这一种，id 保留了（9cb39529 不变）。
   - 原因：9d4d0945 只改了 worker 的 `forget()`（`web/sync-worker.js` 的 `clearExcept`，保留 device.json）。页面自己的退出（账号菜单、设置 › 同步 › 退出登录、「这个浏览器」那一行的退出，以及 A9 的「清除」）走的是 `src/cloud/web.rs` 的 `forget_here()`：它先 `terminate()` worker，再由 `clear_copies()` 把整个 OPFS `atonacht/` 递归删掉，device.json 也一起删了。worker 的 `forget()` 只在 `expired()` 且没有未上传文件时才会走到。
@@ -533,7 +533,7 @@
 
 **结论：会，是真 bug。** 条件是：提交（`POST /v1/libraries/<id>/commit`）已经在服务器上生效，但浏览器收到的是 5xx（或连接在响应前断了），**而且**在下一轮同步前又改了同一个文件。
 
-**修复会话留下的那条记录**（e2e-r3-fix-1，「R3 测试」）：`atonacht/tmp/atonacht-md/roots/l_ttjnjreaqwzg3gy5frcekyfvzy/conflicts/64dfa9c7d6280ebc/1796424121629.json`。`path` 是 `.atonacht/meta/36918dbc-…/2f.json`（这个浏览器自己的元数据分片），`theirs_device` 是「Chrome on macOS」（就是它自己），`regions` 为空（整文件）。`theirs` 是同一分片的早先版本（断网笔记.xml 的 modified）。
+**修复会话留下的那条记录**（e2e-r3-fix-1，「R3 测试」）：`atonacht/tmp/atonacht/roots/l_ttjnjreaqwzg3gy5frcekyfvzy/conflicts/64dfa9c7d6280ebc/1796424121629.json`。`path` 是 `.atonacht/meta/36918dbc-…/2f.json`（这个浏览器自己的元数据分片），`theirs_device` 是「Chrome on macOS」（就是它自己），`regions` 为空（整文件）。`theirs` 是同一分片的早先版本（断网笔记.xml 的 modified）。
 
 **实验**（e2e-web-r4-1，「段落.xml」，CDP Fetch 只拦本页 worker）：
 
@@ -564,7 +564,7 @@
 
 ### 第四轮新发现
 1. **5xx 后的假冲突**（见上，真 bug）。复现：网页打开一篇文档打字 → 用 CDP `Fetch.enable({patterns:[{urlPattern:"*/v1/libraries/*/commit", requestStage:"Response"}]})`，把第一次 commit 的 200 换成 502 → 5 秒内在同一段再打几个字 → 停止拦截 → 约 10 秒后出现「这一段在 <本浏览器> 上也改过」，设置 › 同步 显示「2 处改动待确认」。如果打字改的是别的段落，只会留下一条处理不掉的元数据分片记录。
-2. **一个浏览器一个设备只修了「别处退出」这一条路**（F5）。页面自己的退出和 A9 的「清除」走 `forget_here()` → `clear_copies()`，删掉了整个 `atonacht/`，device.json 也没了，每退出、登录一次就多一个网页设备目录。修法：`clear_copies()` 也保留 `atonacht/tmp/atonacht-md/device.json`，或者改成走 worker 的 `clearExcept`。
+2. **一个浏览器一个设备只修了「别处退出」这一条路**（F5）。页面自己的退出和 A9 的「清除」走 `forget_here()` → `clear_copies()`，删掉了整个 `atonacht/`，device.json 也没了，每退出、登录一次就多一个网页设备目录。修法：`clear_copies()` 也保留 `atonacht/tmp/atonacht/device.json`，或者改成走 worker 的 `clearExcept`。
 3. 空文件夹刷新后从网页侧栏消失（OPFS 里目录还在）。之后回收站里原属那个文件夹的文档，「位置」显示顶层文件夹名，「恢复至原位置」也恢复到顶层（B5、D5）。
 4. 设置 › 同步 的「云端的其他文件夹」「最近从云端删除」不会自己刷新，要刷新整个页面才出现（F7）。
 5. CLI：`logout --everywhere` 之后再 `atonacht sync now`，提示「`atonacht sync on E2E 网页四轮` turns it on」。照着做会**新建一个同名库**，而不是重新连回原来的库（应该提示 `--join <库 id>`）。本轮因此在 r4-1 下多出一个重复库 `l_braoytrxfxsvdy2bozlda7obn4`，导出 zip 里显示成「E2E 网页四轮 (2)」，没有删。
@@ -575,7 +575,7 @@
 
 2026-12-05 08:30–10:50（本地），ego lite（taskSpace 40，视口 1410×883，后台）。截图在 `/private/tmp/claude-501/s/448908605560/scratchpad/r5/`（下面只写文件名），脚本在 `scratchpad/r5tools/`（fault.mjs、exp.mjs、exp4.mjs、x6.mjs、runexp.sh）。
 
-**build**：第一次打开仍是 SW 缓存的旧 build（wasm `ad97c4ed97f7`、worker `94a2f5056739`），刷新一次后是 64379561：wasm `atonacht_md_bg.4cde59738573`、js `atonacht_md.3eb186885bda`、sync-worker `2900f4bdab07`，和线上 index / sw.js（BUILD `55a3280cd988`）一致。
+**build**：第一次打开仍是 SW 缓存的旧 build（wasm `ad97c4ed97f7`、worker `94a2f5056739`），刷新一次后是 64379561：wasm `atonacht_bg.4cde59738573`、js `atonacht.3eb186885bda`、sync-worker `2900f4bdab07`，和线上 index / sw.js（BUILD `55a3280cd988`）一致。
 
 **账号和做法**
 - `e2e-web-r5-1@example.com`：CLI 先建库「E2E 网页五轮」（段落.xml、美人鱼.xml、子文件夹/子文档.xml）上传，网页全新登录后下载。D、E、F 组和假冲突实验在这里做；另在网页上新建「R5 云端新建」测 D1–D4、D6、D9、D10。
@@ -683,7 +683,7 @@
 ### 失败与复现
 
 1. **网页不会丢掉旧的「自己和自己冲突」的记录**（第四轮修复项之一，网页上没生效）。
-   - 复现：用 `e2e-web-r4-1` 登录。往 OPFS `atonacht/tmp/atonacht-md/roots/l_rxelmnua23c6ntqipvksfvsr3q/conflicts/<sha1(path)前 16 位>/<时间>.json` 放三条记录：
+   - 复现：用 `e2e-web-r4-1` 登录。往 OPFS `atonacht/tmp/atonacht/roots/l_rxelmnua23c6ntqipvksfvsr3q/conflicts/<sha1(path)前 16 位>/<时间>.json` 放三条记录：
      - (a) `path` = `.atonacht/meta/ff463cc2-…/2f.json`（本浏览器自己的分片，不带 `theirs_device_id`）；
      - (b) `path` = `段落.xml`，`theirs_device_id` = `ff463cc2-…`（本浏览器自己）；
      - (c) 对照：`美人鱼.xml`，`theirs_device_id` 是别的设备。
@@ -709,7 +709,7 @@
 
 ### 复测（修复后）
 
-2026-12-05 11:00–11:30（本地），staging 版本 7b966cfe（merge-022 未提交的改动），ego lite（taskSpace 41，后台）。加载到的是新 build：wasm `atonacht_md_bg.a39c432aa59a`、js `atonacht_md.28c0aeb36e58`，和线上 index 一致；sync-worker 仍是 `2900f4bdab07`。注入前确认浏览器里只有本轮一个 staging worker。截图在 `scratchpad/r5/`（RT1-*、A6-t*-grid.png）。
+2026-12-05 11:00–11:30（本地），staging 版本 7b966cfe（merge-022 未提交的改动），ego lite（taskSpace 41，后台）。加载到的是新 build：wasm `atonacht_bg.a39c432aa59a`、js `atonacht.28c0aeb36e58`，和线上 index 一致；sync-worker 仍是 `2900f4bdab07`。注入前确认浏览器里只有本轮一个 staging worker。截图在 `scratchpad/r5/`（RT1-*、A6-t*-grid.png）。
 
 | 项 | 结果 | 说明 |
 |---|---|---|
@@ -725,7 +725,7 @@
 | 退出后 3–5 秒登录另一个账号 | **通过（4/4）** | 从「Atonacht 指南」状态登录 `e2e-web-r5-1`。在第 2、3、4 秒退出（下载中，OPFS 已有 17 个文件），以及第 40 秒退出（下载完，221 个文件）。退出后分别等 3、4、5、4 秒，用 `/auth/test` 登录 `e2e-web-r4-1`，不刷新。5、15、30 秒时 `atonacht/Cloud/` 都只有「E2E 网页四轮」「E2E 网页四轮 (2)」，config 里的用户是 r4-1，界面是 r4-1 的文件夹，没有 r5-1 的内容。附注：4 次在登录 r4-1 那一刻，`atonacht/Cloud` 都已经不存在了（退出时就清掉了），所以没有触发到 boot 里新加的「清掉不知归属的副本」那条分支。上次的残留这次没能复现 |
 | A6 回归 | **通过（2/2）** | webreal 下载到第 12 秒（287 个文件）、第 18 秒（339 个文件）时退出，2 秒内回到「Atonacht 指南 + 登录」。5、15、25 秒时 `atonacht/Cloud` 都已不存在，`atonacht.shell` 是未登录状态 |
 
-**A2（Google 登录）**：2026-12-05，总控用 ego lite 在 staging 上做（用户的 Google 账号，Google 那边本来就登录着，不用输密码），**通过**。未登录页点「登录」，跳到 accounts.google.com 选账号，选完回到 https://staging.app.atonacht.md/，左下角显示账号名和邮箱。`/v1/libraries` 只有一个云端文件夹「笔记」（format 6，1 个文件），侧边栏也只列出「笔记」，和接口一致。刷新后还是登录状态，也没再出现「Atonacht 指南 · 只在这台电脑上」（顺带复核了 A3）。测完账号保持登录。
+**A2（Google 登录）**：2026-12-05，总控用 ego lite 在 staging 上做（用户的 Google 账号，Google 那边本来就登录着，不用输密码），**通过**。未登录页点「登录」，跳到 accounts.google.com 选账号，选完回到 https://staging.pham-noah/atonacht-revival/，左下角显示账号名和邮箱。`/v1/libraries` 只有一个云端文件夹「笔记」（format 6，1 个文件），侧边栏也只列出「笔记」，和接口一致。刷新后还是登录状态，也没再出现「Atonacht 指南 · 只在这台电脑上」（顺带复核了 A3）。测完账号保持登录。
 
 **网页版最终结果：61 条全部通过（61/61）。**
 
@@ -734,7 +734,7 @@
 **现象**：用户的「Han Meimei」在网页上很多图片显示「文件不存在」。这个文件夹在「Atonacht Notes」里面，又单独开了云同步。
 
 **根因有两处**：
-1. 它的 118 处图片引用都是旧库位置的绝对路径（`/Users/me/Documents/Atonacht.md/.assets/…`，11-15 导入时写的，之后库改名成了 Atonacht Notes）。图片本身只在外层的 `Atonacht Notes/.assets` 里。桌面靠 `library_tops` 往上找到外层库，所以显示正常。但单独同步时外层的图片没跟着上云，云端库里一张图都没有。
+1. 它的 118 处图片引用都是旧库位置的绝对路径（`/Users/me/Documents/Atonacht/.assets/…`，11-15 导入时写的，之后库改名成了 Atonacht Notes）。图片本身只在外层的 `Atonacht Notes/.assets` 里。桌面靠 `library_tops` 往上找到外层库，所以显示正常。但单独同步时外层的图片没跟着上云，云端库里一张图都没有。
 2. 网页上图片是 lazy 的：字节留在 OPFS 里，要显示时才读。`in_assets` 用 `fs_exists` 判断有没有这张图，对 lazy 文件返回 false，所以就算图片已经下载，旧绝对路径也找不到它。
 
 **修法**（用户定：只在云端补齐，本机一个文件都不加）：

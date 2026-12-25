@@ -5,10 +5,10 @@ index 5f4d22313e2d2a851626f7c185edf6201bc0f0f9..6ebef802be964fc58c6e551954d32e8f
 --- a/crates/gpui/src/platform.rs
 +++ b/crates/gpui/src/platform.rs
 @@ -2823,6 +2823,10 @@ pub struct TextInputConfiguration {
-     /// quiet.md: the field takes digits only (a sign-in code): software keyboards show their
+     /// atonacht: the field takes digits only (a sign-in code): software keyboards show their
      /// number pad (iOS `UIKeyboardType::NumberPad`, Android `TYPE_CLASS_NUMBER`).
      pub numeric: bool,
-+    /// quiet.md: the field takes an email address: software keyboards show their email layout
++    /// atonacht: the field takes an email address: software keyboards show their email layout
 +    /// (iOS `UIKeyboardType::EmailAddress`, Android `TYPE_TEXT_VARIATION_EMAIL_ADDRESS`, where a
 +    /// Chinese input method types `.` rather than `。`).
 +    pub email: bool,
@@ -22,7 +22,7 @@ index 65a2ef31b6da7d1f0af3920b5f88a54c66f44b63..5f294d0713606cc840105e49237f2a9e
 @@ -262,7 +262,7 @@ define_class!(
      unsafe impl UITextInputTraits for TextInputView {
          #[unsafe(method(keyboardType))]
-         // quiet.md: a digits-only field gets the number pad
+         // atonacht: a digits-only field gets the number pad
 -        fn keyboard_type(&self) -> UIKeyboardType { if self.ivars().configuration.borrow().numeric { UIKeyboardType::NumberPad } else { UIKeyboardType::Default } }
 +        fn keyboard_type(&self) -> UIKeyboardType { let c = self.ivars().configuration.borrow(); if c.numeric { UIKeyboardType::NumberPad } else if c.email { UIKeyboardType::EmailAddress } else { UIKeyboardType::Default } }
          #[unsafe(method(autocorrectionType))]

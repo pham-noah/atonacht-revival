@@ -788,7 +788,7 @@ mod tests {
             "index out of bounds: the len is 3 but the index is 7"
         );
         assert_eq!(
-            location("/Users/me/atonacht-md/src/board/mod.rs", 12, 5),
+            location("/Users/me/atonacht/src/board/mod.rs", 12, 5),
             "src/board/mod.rs:12:5"
         );
         assert_eq!(

@@ -12,9 +12,9 @@ Atonacht 的 Android 版还在测试，暂时不在 Google Play 上。装法是�
 
 1. 在手机浏览器里打开下面的地址，下载安装包：
 
-   **https://download.atonacht.md/latest/atonacht-md-android-arm64.apk**
+   **https://github.com/pham-noah/atonacht-revival/releases/latest/download/atonacht-android-arm64.apk**
 
-   文件名是 `atonacht-md-<版本号>-android-arm64.apk`，大小见发布说明。
+   文件名是 `atonacht-<版本号>-android-arm64.apk`，大小见发布说明。
 2. 下载完成后，在通知栏或浏览器的下载列表里点这个文件。
 3. 第一次安装时，系统会提示「出于安全考虑，你的手机不允许安装来自此来源的未知应用」：
    1. 点「设置」；
@@ -28,12 +28,12 @@ Atonacht 的 Android 版还在测试，暂时不在 Google Play 上。装法是�
 
 ## 核对安装包（可选）
 
-每个安装包旁边都有同名的 `.sha256` 文件（校验和）和 `.minisig` 文件（签名），在 `https://download.atonacht.md/v<版本号>/` 下，和电脑版的核对方式相同。
+每个安装包旁边都有同名的 `.sha256` 文件（校验和）和 `.minisig` 文件（签名），在 `https://github.com/pham-noah/atonacht-revival/releases/download/v<版本号>/` 下，和电脑版的核对方式相同。
 
 用电脑核对签名证书：
 
 ```sh
-apksigner verify --print-certs atonacht-md-<版本号>-android-arm64.apk
+apksigner verify --print-certs atonacht-<版本号>-android-arm64.apk
 ```
 
 证书的 SHA-1 应为：
@@ -63,4 +63,4 @@ apksigner verify --print-certs atonacht-md-<版本号>-android-arm64.apk
 - **提示「安装包无效」或「解析包时出现问题」**：安装包没下载完整，重新下载。
 - **提示「与已安装的应用冲突」**：手机上装过别处来源的同名测试包，先卸载它再装。
 - **中文输入法打出字母**：请把输入法和版本告诉我们。
-- **其他问题**：到 [GitHub Issues](https://github.com/s1dashu/atonacht-md/issues) 反馈，写上手机型号和 Android 版本。
+- **其他问题**：到 [GitHub Issues](https://github.com/pham-noah/atonacht-revival/issues) 反馈，写上手机型号和 Android 版本。

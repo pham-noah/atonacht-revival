@@ -10,7 +10,7 @@ The standing performance lane's first measurement: the same harness, the same ma
 | Machine | Apple M5 Pro (Mac17,9; 15 cores), 48 GiB, macOS 27.2.1, APFS |
 | Display | The built-in display, 1800 × 1169 pt at 2× (120 Hz). Four displays were attached; test windows sat at the outer (left) edge of the leftmost one. |
 | Window | 1280 × 800 pt, light theme, English interface, the app not activated |
-| v0.2.1 | The shipped arm64 binary from `atonacht-md-0.2.1-macos-arm64.zip` (tag `v0.2.1` = `a3a866c4`) |
+| v0.2.1 | The shipped arm64 binary from `atonacht-0.2.1-macos-arm64.zip` (tag `v0.2.1` = `a3a866c4`) |
 | v0.1.14 | Built from tag `v0.1.14` (`6c262388`) with the shipped profile, `MACOSX_DEPLOYMENT_TARGET=13.0 cargo build --profile dist --locked`, as `scripts/release.sh` does (no 0.1.14 package was on this machine). A v0.2.1 built the same way launched within 1% of the shipped binary: median first frame 469 ms against 473 ms, six warm runs each. |
 | Bundles | Both binaries in copies of the shipped 0.2.1 bundle, each with its own bundle id and an ad-hoc signature (`mkbundle.sh`) |
 | Runs | 5 per scenario (3 for the 100 MB file). Warm scenarios add one launch before them that is not counted. All of 0.1.14's runs first, then all of 0.2.1's. |

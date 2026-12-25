@@ -29,7 +29,7 @@
 
 - **文档库在哪：** 和应用一样，是这台电脑上应用打开的全部顶层文件夹，也就是主页（唯一的根）下的文件夹，见 [workspaces.md](workspaces.md)。CLI 用 core 的 `TopFolders::entries()` 读同一份 `folders.json`（设了 `ATONACHT_HOME` 就只有那一个文件夹，测试用 `ATONACHT_FOLDERS` 指向临时的列表），顺序也一样；只有 `atonacht folders add|remove` 写它（见下面「和应用联动」）。每个顶层文件夹用 `Store::open_for_tools` 打开：文件夹不在了就标为不可用，不会新建；崩溃留下的副本留给应用恢复。
 - **路径从主页算起**（用户 2026-11-24 定：只有主页是根，顶层文件夹就是普通文件夹，所以没有专门挑顶层文件夹的参数）：
-  - 路径第一段是顶层文件夹名（不分大小写），如 `Atonacht.md/工作/周报`；也接受磁盘上的绝对路径。CLI 输出的所有路径都是这种从主页算起的路径。
+  - 路径第一段是顶层文件夹名（不分大小写），如 `Atonacht/工作/周报`；也接受磁盘上的绝对路径。CLI 输出的所有路径都是这种从主页算起的路径。
   - `atonacht ls` 不带参数列出主页下的顶层文件夹：名字、磁盘位置、key、文档数，或打不开的原因（`--json` 里 `top: true`）。`atonacht ls -r` 列出全部。增删顶层文件夹用 `atonacht folders add|remove`。
   - 两个顶层文件夹重名：第一段报 `ambiguous`，列出两边的磁盘路径和 key；用 key 当第一段就能指定。
   - 只有一个文档的路径或标题，可以不带顶层文件夹；多个文档同名报 `ambiguous`，列出各自从主页算起的路径。按 id 直接定位（id 跨文件夹唯一，W14）。
@@ -61,7 +61,7 @@
   - `atonacht run`：沙箱，60 秒超时，512MB 内存。整个脚本是一次事务。
   - 脚本的 `lib` API 和命令一一对应。
 - **给 Agent：**
-  - 配套 skill 在仓库根的 `skills/atonacht-md/`（`SKILL.md` 加 `references/guide.md`），用社区通用的 skills CLI 安装：`npx skills add s1dashu/atonacht-md`（Claude Code 装到 `~/.claude/skills/`，Codex 装到 `~/.agents/skills/`）。`references/guide.md` 也编进二进制，`atonacht guide` 输出它，是唯一来源；原来的 `atonacht skill install` 删掉了。SKILL.md 先教 Agent 检查和安装 CLI（见下面「分发」），再教用法，不提 MCP。只有一个 skill，不按功能拆分：触发描述覆盖「笔记、笔记库、周报、待办」等说法，正文是核心用法和在别人库里干活的规矩（先读后写、少改多加、批量改先 dry-run、写完告诉用户改了哪些路径、改错用 history 撤销）。
+  - 配套 skill 在仓库根的 `skills/atonacht/`（`SKILL.md` 加 `references/guide.md`），用社区通用的 skills CLI 安装：`npx skills add pham-noah/atonacht-revival`（Claude Code 装到 `~/.claude/skills/`，Codex 装到 `~/.agents/skills/`）。`references/guide.md` 也编进二进制，`atonacht guide` 输出它，是唯一来源；原来的 `atonacht skill install` 删掉了。SKILL.md 先教 Agent 检查和安装 CLI（见下面「分发」），再教用法，不提 MCP。只有一个 skill，不按功能拆分：触发描述覆盖「笔记、笔记库、周报、待办」等说法，正文是核心用法和在别人库里干活的规矩（先读后写、少改多加、批量改先 dry-run、写完告诉用户改了哪些路径、改错用 history 撤销）。
   - `atonacht guide`（完整指南，`atonacht skill` 是它的别名）和 `atonacht help CMD`
   - `atonacht mcp`（两个工具）
 - **和应用共存：**
@@ -84,7 +84,7 @@
 | `mcp.rs` | MCP 服务 |
 | `app_control.rs` | 和应用联动：`folders`、`open` |
 | `help.rs` | 每个命令的帮助 |
-| 仓库根 `skills/atonacht-md/` | 配套 skill；`references/guide.md` 即 `atonacht guide` 的指南，编进二进制 |
+| 仓库根 `skills/atonacht/` | 配套 skill；`references/guide.md` 即 `atonacht guide` 的指南，编进二进制 |
 | `usage.rs` | 匿名用量统计 |
 
 测试在 `crates/cli/tests/cli.rs`，数据表的在 `crates/cli/tests/tables.rs`，和界面对齐的那批命令在 `crates/cli/tests/parity.rs`（每个命令至少一个用临时文档库的测试）。
@@ -110,13 +110,13 @@
 - **应用端**（`local_files.rs`）：macOS 的 `on_open_urls`，Windows / Linux 的命令行参数，都进 `Incoming`；等窗口列完文件夹再处理链接（`Workspace::open_link`）。文档按 id 找（跨文件夹唯一），`try_open` 打开后用 `block_ref::locate` 找块：位置上的块指纹对得上就用它，否则用全文唯一同指纹的块（块被挪过），再找不到就打开文档并提示「找不到那个块」。找到的块滚到可见（`scroll_to_block`）并进入块选中（`select_block`），和反向链接跳转同一套。块的 ref 规则从 CLI 挪进了 core 的 `block_ref.rs`，两边共用。
 - **注册 scheme：**
   - macOS：只有 `scripts/release.sh` 生成的正式包在 Info.plist 里声明 `CFBundleURLTypes`（`atonachtmd`）。`scripts/preview.sh` 的预览包不声明（2026-11-27 定）：预览包和正式包同时存在时，链接只会交给正式版，`atonacht open` 不会把用户带到一个开发版上。实测（LaunchServices 里注册两个按这两份 Info.plist 做的空壳包，问 `NSWorkspace URLsForApplicationsToOpenURL`）：候选只有正式包；换成改之前的预览 plist，两个都是候选。旧的预览包重新跑一次 `preview.sh` 就会被重新注册，不再认领 `atonachtmd`。
-  - Windows：`packaging/windows/atonacht-md.iss` 在 `HKA\Software\Classes\atonachtmd` 下注册 `URL Protocol`，命令是 `"atonacht_md.exe" "%1"`，卸载时删除。验证：装好后在 PowerShell 跑 `Start-Process 'atonacht://open?view=trash'`，或 `atonacht open --trash`，应用应打开回收站；`reg query HKCU\Software\Classes\atonachtmd\shell\open\command`（全局安装时是 HKLM）能看到命令。
+  - Windows：`packaging/windows/atonacht.iss` 在 `HKA\Software\Classes\atonachtmd` 下注册 `URL Protocol`，命令是 `"atonacht.exe" "%1"`，卸载时删除。验证：装好后在 PowerShell 跑 `Start-Process 'atonacht://open?view=trash'`，或 `atonacht open --trash`，应用应打开回收站；`reg query HKCU\Software\Classes\atonachtmd\shell\open\command`（全局安装时是 HKLM）能看到命令。
   - Linux：`.desktop` 的 `MimeType` 加 `x-scheme-handler/atonachtmd`，`Exec` 改成 `%U`（文件以 `file://` 链接传入，`Incoming::from_args` 也接受）。验证：装好 .desktop 后 `xdg-mime query default x-scheme-handler/atonachtmd` 应返回 `com.phamnoah.atonacht.desktop`（没有就 `xdg-mime default com.phamnoah.atonacht.desktop x-scheme-handler/atonachtmd`），再 `xdg-open 'atonacht://open?view=trash'`。AppImage 要由 appimaged 之类的工具把 .desktop 装进系统才会注册。
   - **开发时在 macOS 上手动测 URL scheme：**
     - 只测应用怎么处理链接、不经过系统：harness 脚本里的 `url atonacht://…` 步骤（`tools/harness/README.md`），和系统转交走同一个 `Workspace::open_link`。`atonacht open … --dry-run` 打印出 CLI 生成的链接。
     - 连系统转交一起测（推荐，用测试文档库）：`ATONACHT_HOME=<临时目录> scripts/preview.sh` 起预览包，然后临时给它加上 scheme 并注册：
       ```sh
-      app="dist-preview/Atonacht.md Preview.app"; pb=/usr/libexec/PlistBuddy; ls=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
+      app="dist-preview/Atonacht Preview.app"; pb=/usr/libexec/PlistBuddy; ls=/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
       $pb -c 'Add :CFBundleURLTypes array' -c 'Add :CFBundleURLTypes:0 dict' -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes array' -c 'Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string atonachtmd' "$app/Contents/Info.plist"
       codesign --force --sign - "$app"; $ls -f "$app"
       atonacht open --trash        # 或 open 'atonacht://open?view=trash'
@@ -256,9 +256,9 @@ atonacht comment delete DOC ID [--reply RID]
 
 `atonacht` 随应用一起发版，不单独发包。各平台怎么拿到（`help.rs` 总帮助末尾、skill 开头「`atonacht` 在不在」一节和这里保持一致）：
 
-- **macOS：** `.app` 里的 `Contents/MacOS/atonacht`（`release.sh` 一起签名、公证）。应用「设置 › Agent › 安装命令行工具」软链到 `~/.local/bin/atonacht`（另行实现），也可以自己 `ln -s`。官方 Homebrew cask `atonacht-md`（homebrew-cask 仓库，2026-12-04 收录）有 `binary "#{appdir}/Atonacht.app/Contents/MacOS/atonacht"`，`brew install --cask atonacht-md` 时直接进 PATH。cask 的版本由 Homebrew 的自动更新机器人跟进，仓库里不再放 cask。
-- **Windows：** `package-windows.ps1` 把 `atonacht.exe` 和 `atonacht_md.exe` 一起放进安装包（签名时一起签）。安装包有一个默认勾选的任务「Add the atonacht command to PATH」：只改当前用户的 PATH（`HKCU\Environment`），已有就不重复加，取消勾选重装或卸载时去掉，`ChangesEnvironment=yes` 通知正在运行的程序。`self-test-windows.ps1` 检查装好后 `atonacht.exe version` 能跑、PATH 里有安装目录，卸载后没有。
-- **Linux：** tar 包里是 `bin/atonacht`。AppImage 也带 `usr/bin/atonacht`：以名为 `atonacht` 的软链接调用（`ln -s …/atonacht-md-*.AppImage ~/.local/bin/atonacht`；AppImage 运行时把调用名放进 `ARGV0`），或 `atonacht-md-*.AppImage --cli ARGS`，由 `AppRun` 转给 `atonacht`；`package-appimage.sh` 打包后两种都验证。
+- **macOS：** `.app` 里的 `Contents/MacOS/atonacht`（`release.sh` 一起签名、公证）。应用「设置 › Agent › 安装命令行工具」软链到 `~/.local/bin/atonacht`（另行实现），也可以自己 `ln -s`。官方 Homebrew cask `atonacht`（homebrew-cask 仓库，2026-12-04 收录）有 `binary "#{appdir}/Atonacht.app/Contents/MacOS/atonacht"`，`brew install --cask atonacht` 时直接进 PATH。cask 的版本由 Homebrew 的自动更新机器人跟进，仓库里不再放 cask。
+- **Windows：** `package-windows.ps1` 把 `atonacht.exe` 和 `atonacht.exe` 一起放进安装包（签名时一起签）。安装包有一个默认勾选的任务「Add the atonacht command to PATH」：只改当前用户的 PATH（`HKCU\Environment`），已有就不重复加，取消勾选重装或卸载时去掉，`ChangesEnvironment=yes` 通知正在运行的程序。`self-test-windows.ps1` 检查装好后 `atonacht.exe version` 能跑、PATH 里有安装目录，卸载后没有。
+- **Linux：** tar 包里是 `bin/atonacht`。AppImage 也带 `usr/bin/atonacht`：以名为 `atonacht` 的软链接调用（`ln -s …/atonacht-*.AppImage ~/.local/bin/atonacht`；AppImage 运行时把调用名放进 `ARGV0`），或 `atonacht-*.AppImage --cli ARGS`，由 `AppRun` 转给 `atonacht`；`package-appimage.sh` 打包后两种都验证。
 
 ## 数据表
 
@@ -314,7 +314,7 @@ CLI 能做应用里数据表的大部分事：读视图、按条件查、改字�
 
 ## 用量统计
 
-用来回答：每天多少人在用 CLI、用了多少次、用哪些命令。数据进 stats.atonacht.md 看板的 CLI 版块。
+用来回答：每天多少人在用 CLI、用了多少次、用哪些命令。数据进 stats.atonacht.example 看板的 CLI 版块。
 
 **记什么：**
 - 每台电脑一个随机 id，加 atonacht 版本和系统。
@@ -322,8 +322,8 @@ CLI 能做应用里数据表的大部分事：读视图、按条件查、改字�
 - 不记文档、标题、路径、参数，不存 IP。
 
 **怎么发：**
-- 每次运行只在本地计数（`<数据目录>/atonacht-md/cli-usage.json`）。
-- 已经结束的日子，至多每小时一次，由后台的 `atonacht __send-usage` 用系统 `curl` 发到 `POST telemetry.atonacht.md/v1/cli`，不拖慢命令本身。
+- 每次运行只在本地计数（`<数据目录>/atonacht/cli-usage.json`）。
+- 已经结束的日子，至多每小时一次，由后台的 `atonacht __send-usage` 用系统 `curl` 发到 `POST telemetry.atonacht/v1/cli`，不拖慢命令本身。
 - 服务端是 `services/stats` Worker：存进 `cli_reports`，每天 00:30 UTC 汇总成 `cli.*` 指标。
 
 **默认开启**（用户 2026-11-22 定的）：

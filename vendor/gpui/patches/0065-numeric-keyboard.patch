@@ -8,7 +8,7 @@ index ece1732be93b8c0bf9d33483514bca1cfe048206..8ae1c9cf0a320121d0fef51e1253b0cf
      pub suggestions: bool,
      /// The action advertised on a software keyboard's confirm ("enter") key.
      pub input_action: TextInputAction,
-+    /// quiet.md: the field takes digits only (a sign-in code): software keyboards show their
++    /// atonacht: the field takes digits only (a sign-in code): software keyboards show their
 +    /// number pad (iOS `UIKeyboardType::NumberPad`, Android `TYPE_CLASS_NUMBER`).
 +    pub numeric: bool,
  }
@@ -23,7 +23,7 @@ index cf72a35a405b48e62e5c6e222b68a492ad0ad917..7eea67dea0264969960c797c15fbf6cd
      unsafe impl UITextInputTraits for TextInputView {
          #[unsafe(method(keyboardType))]
 -        fn keyboard_type(&self) -> UIKeyboardType { UIKeyboardType::Default }
-+        // quiet.md: a digits-only field gets the number pad
++        // atonacht: a digits-only field gets the number pad
 +        fn keyboard_type(&self) -> UIKeyboardType { if self.ivars().configuration.borrow().numeric { UIKeyboardType::NumberPad } else { UIKeyboardType::Default } }
          #[unsafe(method(autocorrectionType))]
          fn autocorrection_type(&self) -> UITextAutocorrectionType {

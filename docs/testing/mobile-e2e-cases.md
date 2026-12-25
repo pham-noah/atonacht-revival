@@ -6,10 +6,10 @@
 
 - 模拟器只用 iPhone 17 Pro 和 iPad Pro 13 寸，覆盖安装（`packaging/ios/simulator.sh <UDID>`），不 uninstall、不 erase、不重置钥匙串。
 - 真机用 iPhone 17 Pro Max，装 TestFlight 包或 `device.sh` 开发包，覆盖安装。
-- 会新建、编辑、删除的自动化用例：staging，用 `test:` 测试登录，不碰真实云端文件夹。编译时设 `ATONACHT_CLOUD_API=https://staging.api.atonacht.md`，启动时带上 `ATONACHT_CLOUD_TEST_SECRET` 和 `ATONACHT_CLOUD_TEST_EMAIL`，再用临时的 `ATONACHT_HOME`。
+- 会新建、编辑、删除的自动化用例：staging，用 `test:` 测试登录，不碰真实云端文件夹。编译时设 `ATONACHT_CLOUD_API=https://staging.api.atonacht.example`，启动时带上 `ATONACHT_CLOUD_TEST_SECRET` 和 `ATONACHT_CLOUD_TEST_EMAIL`，再用临时的 `ATONACHT_HOME`。
 - 只看不改的手测：正式环境，用你的账号。
 - 跨端用例：正式环境，只在专门建的「E2E 测试」云端文件夹里做，测完删掉。
-- 不碰 `~/Documents/Atonacht.md`。
+- 不碰 `~/Documents/Atonacht`。
 
 每条记「通过 / 失败（现象 + 截图）/ 未测（原因）」，结果写在文末「执行记录」。
 标「★」的是已经碰到过的问题，回归必测；标「真机」的只能在真机上测，模拟器上没有对应的系统能力或签名。
@@ -105,7 +105,7 @@
 |---|---|---|
 | F1 | 手机新建 / 修改 → 桌面 | 桌面几秒内收到 |
 | F2 | 桌面修改 → 手机 | 手机实时出现 |
-| F3 | 手机修改 → 网页 app.atonacht.md | 网页实时出现 |
+| F3 | 手机修改 → 网页 pham-noah/atonacht-revival | 网页实时出现 |
 | F4 | 网页修改 → 手机 | 手机实时出现 |
 | F5 | 手机删除 → 桌面 | 桌面进回收站 |
 
@@ -135,7 +135,7 @@
 | # | 场景 | 期望 |
 |---|---|---|
 | I1 | TestFlight 里的版本号 | 0.2.x（build = 提交数），「测试内容」写了本次重点 |
-| I2 真机 | TestFlight 包连正式环境 | 登录的是 api.atonacht.md（设置 › 同步 里能看出） |
+| I2 真机 | TestFlight 包连正式环境 | 登录的是 api.atonacht（设置 › 同步 里能看出） |
 | I3 真机 | TestFlight 包的 Apple 登录 | 能登录（开发通配描述文件做不到，只能在这里测） |
 | I4 | 正式包里没有桌面 Google 密钥 | `strings` 查不到，只有 iOS 客户端 ID |
 | I5 | 出口合规 | 上传后不再问加密问题 |
@@ -160,7 +160,7 @@
 |---|---|---|
 | A1 | 通过 | |
 | A2 | 部分 | 浅色通过；深色未测 |
-| A7 | 通过 | 测试账号要用 `@example.com`（staging 白名单只放行这个域）；`@test.atonacht.md` 被拒 |
+| A7 | 通过 | 测试账号要用 `@example.com`（staging 白名单只放行这个域）；`@test.atonacht.example` 被拒 |
 | A8 ★ | 通过 | 覆盖安装后仍登录，文件还在 |
 | A11 | **失败 → 合并后修** | 拒收时页面直接显示英文原文 `not signed in or not allowed: Atonacht sync is in a closed beta…`，中文界面里很突兀，而且 Apple 登录也写成「Google account」。云同步分支的桌面端已经单独处理了 `CLOSED_BETA`，合进 `merge/0.2.2` 后手机登录页照它本地化 |
 | B2 | 通过 | 抽屉开合 |

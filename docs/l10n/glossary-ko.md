@@ -30,7 +30,7 @@ This glossary fixes how Atonacht's interface is translated into Korean (`src/l10
 
 | 中文 | English | 한국어 | Note |
 |---|---|---|---|
-| Atonacht | Atonacht | Atonacht | Never "Atonacht.md". Pronounced 콰이어트, so vowel-final particles: Atonacht는 / Atonacht가 / Atonacht를 / Atonacht로 / Atonacht와 |
+| Atonacht | Atonacht | Atonacht | Never "Atonacht". Pronounced 콰이어트, so vowel-final particles: Atonacht는 / Atonacht가 / Atonacht를 / Atonacht로 / Atonacht와 |
 | atonacht（命令行） | atonacht | atonacht | CLI name stays lowercase; 명령줄 도구 atonacht |
 
 ## Core concepts

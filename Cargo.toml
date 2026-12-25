@@ -1,11 +1,11 @@
 [package]
 name = "atonacht"
-version = "0.1.5"
+version = "0.1.6"
 edition = "2024"
 description = "A fast, local-first rich text notes app for macOS and Windows, drawn with GPUI and compatible with Feishu DocxXML"
 license = "MIT"
 readme = "README.md"
-authors = ["s1dashu"]
+authors = ["pham-noah"]
 keywords = ["notes", "markdown", "editor", "gpui", "local-first"]
 categories = ["text-editors"]
 
@@ -117,6 +117,9 @@ gpui_platform_windows = "=0.3.0"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-registry = "0.5"
+# HyperGlass (rustyfiles' window glass) for an add-on whose look.json asks for `glass`:
+# docs/addons.md names this crate as the way an add-on draws glass, pinned to a commit of main.
+rf-glass = { git = "https://github.com/gelenmedya/rustyfiles", rev = "b7372f630a46fa4335c4a0a73269862591a70566" }
 # PDF and printing (printing.rs): WebView2, on the same `windows` as GPUI.
 webview2-com = "0.38"
 # Files opened while Atonacht runs go to the running copy through a named pipe (single_instance.rs).

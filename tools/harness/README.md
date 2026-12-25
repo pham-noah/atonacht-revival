@@ -6,18 +6,18 @@ Use `FDL_SCRIPT` to drive a window and take screenshots with a line-oriented scr
 cargo build --release --features devtools   # Production builds omit the script driver
 python3 tools/harness/run.py tools/harness/examples/scroll.txt            # Uses lib_clean and writes to /tmp/fdl-run
 python3 tools/harness/run.py my.txt /path/to/lib /tmp/my-run              # Custom input library and output directory
-FDL_BIN=/other/atonacht_md python3 tools/harness/run.py my.txt
+FDL_BIN=/other/atonacht python3 tools/harness/run.py my.txt
 ```
 
 - Screenshots go to `<work_dir>/<name>.png`. An offscreen `shot` draws the transparent sidebar on the window background, as in fullscreen, without the desktop or system glass. Use `deskshot` to capture the actual glass. Comparing against an older binary with a black sidebar will show sidebar differences.
 - Logs go to `<work_dir>/log`. Run `grep -a bench log` for benchmark results.
 - `lib_clean/` contains a review document covering all block styles and several example images.
-- Run `swift winid.swift` to list on-screen atonacht_md window IDs for system screenshots.
+- Run `swift winid.swift` to list on-screen atonacht window IDs for system screenshots.
 
 ## Screenshot regression checks
 
 ```sh
-python3 tools/harness/compare.py tools/harness/examples/menus.txt <old-binary> target/release/atonacht_md
+python3 tools/harness/compare.py tools/harness/examples/menus.txt <old-binary> target/release/atonacht
 ```
 
 - The comparison runs the same script against both binaries and compares every screenshot pixel by pixel. It reports the number and bounds of changed pixels and writes differences to `/tmp/fdl-compare/diff-<name>.png`.
@@ -175,9 +175,9 @@ Write one command per line. Lines beginning with `#` are comments. See the top o
 - `FDL_FRAMES` logs every frame (`devtools: frame-time <s since launch> draw <ms> gap <ms> minstr <M>`: the draw from the root's render to its last paint, and the millions of instructions the process retired meanwhile, which unlike the time do not depend on the core or the machine's load) and main-thread work over 1 ms in the places that run between frames (`devtools: busy <what> at <s> <ms>`: window activation, the 2 s checks, the picture sweep, a card preview built, the entries sorted). `wait` then draws a frame every 8 ms as a 120 Hz display link would during an animation, leaving the main thread free in between (unlike `FDL_ANIMATE`), and logs the whole `Window::draw` (`whole-draw`). It also keeps App Nap off, which otherwise holds a scripted window's timers back by tens of ms. The lines are written out after each `wait`, not as each frame ends. `tools/perf/gen_gallery.py` makes a folder of photo albums to hover.
 - `FDL_ANIMATE` makes `wait` draw a frame every 16 ms (and record each one), the main thread spinning in between. Animations ask the system for their frames, which it throttles for an inactive window and stops while the screen is locked, and timers fall behind with the display asleep; set it to record or shoot animations.
 - `ATONACHT_FONT_URL`, `ATONACHT_FONT_DIR` and `ATONACHT_TRIAL_FONTS` are passed through: downloadable fonts (the board's Xiaolai, document fonts) are fetched from that folder into that cache, a compiled-in Xiaolai is ignored, and the trial fonts are listed (docs/FONTS.md). `python3 tools/harness/board_font.py` checks the board's font and its download note, `python3 tools/harness/doc_fonts.py` the document font list (`--compare` shoots an article in every font).
-- `ATONACHT_UPDATE_URL` is passed through: the updater reads that folder instead of download.atonacht.md. To test forced updates see docs/UPDATES.md. Downloads land in `~/Library/Caches/com.phamnoah.atonacht` of the `HOME` the app sees.
+- `ATONACHT_UPDATE_URL` is passed through: the updater reads that folder instead of github.com/pham-noah/atonacht-revival/releases. To test forced updates see docs/UPDATES.md. Downloads land in `~/Library/Caches/com.phamnoah.atonacht` of the `HOME` the app sees.
 - `FDL_TREE_WRITE_DELAY=<ms>` holds every background write of the tree (a sidebar drop, 重命名) back that long, so a script can act while it is on its way.
-- `ATONACHT_COMPONENTS=1` opens only the 组件库 panel (`src/gallery/`, the same as `atonacht_md --components`): no main window and no library; the script plays in the panel.
+- `ATONACHT_COMPONENTS=1` opens only the 组件库 panel (`src/gallery/`, the same as `atonacht --components`): no main window and no library; the script plays in the panel.
 
 A click on something that has just appeared (a confirmation dialog, a menu) can miss when the window has not drawn since: its hit areas are still the previous frame's, and the press goes to whatever was there before. Move onto it first and wait a moment, then click (`move 790 445`, `wait 500`, `click 795 449`).
 
@@ -187,7 +187,7 @@ The harness runs on a computer someone may be using.
 
 - Leave the real ⌘C/⌘V clipboard alone. Use `key cmd-v` only after `clip`.
 - Avoid stealing focus. Never use `activate`. By default the harness moves the window offscreen to render it.
-- Leave nothing running. A script quits the app when it ends (unless `FDL_KEEP_OPEN`); a launcher that kills a hung app or starts several must check afterwards that none of its own `atonacht_md` processes are left.
+- Leave nothing running. A script quits the app when it ends (unless `FDL_KEEP_OPEN`); a launcher that kills a hung app or starts several must check afterwards that none of its own `atonacht` processes are left.
 - Do not click Show in Finder in a folder's ⋯ under Settings › Sync, or Open in Finder in the home or folder More menu.
 - Do not click links, Web Search or link-opening buttons that launch a browser. Avoid Print (system print panel), Quick Look and `qlmanage -p`.
 - Do not use the `open` command. Use `pick a|b` when a script needs to select files.
@@ -195,7 +195,7 @@ The harness runs on a computer someone may be using.
 
 ## Release self-test
 
-Shipped builds have no script driver, so a release is checked by scenarios compiled into the app (`src/selftest.rs`). `atonacht_md --self-test <empty dir> [report.json]` takes no script and accepts no other input. It creates a library in `<dir>/文档库 Library` and starts the app twice from the same executable, with `ATONACHT_HOME` set to that library. It never opens `~/Documents/Atonacht.md`. Each launch goes through normal startup, including the GPU, window, fonts and assets, but skips onboarding, the global shortcut and focus stealing, as scripted runs do. It runs its scenarios in-process, then quits through the app's own quit path. Scenarios check library files and app state, not pixels, and between steps they wait on a condition instead of a fixed delay.
+Shipped builds have no script driver, so a release is checked by scenarios compiled into the app (`src/selftest.rs`). `atonacht --self-test <empty dir> [report.json]` takes no script and accepts no other input. It creates a library in `<dir>/文档库 Library` and starts the app twice from the same executable, with `ATONACHT_HOME` set to that library. It never opens `~/Documents/Atonacht`. Each launch goes through normal startup, including the GPU, window, fonts and assets, but skips onboarding, the global shortcut and focus stealing, as scripted runs do. It runs its scenarios in-process, then quits through the app's own quit path. Scenarios check library files and app state, not pixels, and between steps they wait on a condition instead of a fixed delay.
 
 - **Launch 1:** seeding the Getting Started guides into an empty library (the window must render something other than a blank frame), a new document that is typed into and saved automatically, Copy as Markdown through the clipboard (the clipboard is restored afterwards), search in Latin and CJK, importing a Markdown file and a folder, moving to the trash and restoring, opening a new board, and checking for updates against a local server (`127.0.0.1`, never the internet). The update manifest must validate and the package must download. The release key must reject the package because it is signed with a throwaway key, which does verify it.
 - **Launch 2:** the document from launch 1 reopens with its text, and the library has not been seeded again.
@@ -203,9 +203,9 @@ Shipped builds have no script driver, so a release is checked by scenarios compi
 The report records each scenario's result and time in milliseconds. A failed scenario's entry gives the error and the path to `failed-<scenario>.png`, an offscreen render of the window. A crash or hang fails the scenario that was running. Its entry includes the panic from `<dir>/logs/atonacht.log`. A launch counts as hung after `ATONACHT_SELF_TEST_TIMEOUT` seconds (default 180). The command exits with 0 when every scenario passes, 1 when one fails, and 2 for usage errors. A full run takes about 2 seconds.
 
 ```sh
-cargo build --release && target/release/atonacht_md --self-test "$(mktemp -d)/run"   # Development build
-scripts/self-test-macos.sh dist-release.*/atonacht-md-<version>-macos-arm64.zip       # A package: unzipped into a path with spaces and CJK
-scripts/self-test-windows.ps1 -Installer atonacht-md-<version>-windows-x64-setup.exe  # Installs silently, runs, uninstalls
+cargo build --release && target/release/atonacht --self-test "$(mktemp -d)/run"   # Development build
+scripts/self-test-macos.sh dist-release.*/atonacht-<version>-macos-arm64.zip       # A package: unzipped into a path with spaces and CJK
+scripts/self-test-windows.ps1 -Installer atonacht-<version>-windows-x64-setup.exe  # Installs silently, runs, uninstalls
 ```
 
 CI runs the macOS script on both packages, with Intel under Rosetta. It runs the Windows script on the installer, installing into a temporary folder whose path contains spaces and CJK. Both jobs upload `self-test/` (reports, logs and screenshots, without the library) as `self-test-macos` / `self-test-windows`. For a release, run the macOS script on each signed, notarized zip from `scripts/release.sh` before uploading it. A package signed with a team identity must also pass `spctl` (Gatekeeper).

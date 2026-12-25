@@ -1984,7 +1984,7 @@ fn failure(lib: &Path, args: &[&str]) -> (Option<i32>, String) {
 fn writes_that_change_nothing_fail() {
     let lib = library(&[(
         "Plan",
-        "# Goals\nShip **the CLI** with [docs](https://atonacht.md) and `atonacht-cli run`.\n\n## Tasks\n- [x] parse arguments\n\n## Tasks\n- [ ] measure",
+        "# Goals\nShip **the CLI** with [docs](https://github.com/pham-noah/atonacht-revival) and `atonacht-cli run`.\n\n## Tasks\n- [x] parse arguments\n\n## Tasks\n- [ ] measure",
     )]);
     let rev = json(&lib, &["outline", "Plan"])["rev"]
         .as_str()
@@ -2043,7 +2043,7 @@ fn writes_that_change_nothing_fail() {
 fn replace_text_matches_text_as_it_reads() {
     let lib = library(&[(
         "Plan",
-        "Ship **the CLI** with [docs](https://atonacht.md) and `atonacht-cli run`.",
+        "Ship **the CLI** with [docs](https://github.com/pham-noah/atonacht-revival) and `atonacht-cli run`.",
     )]);
     // styled text matches as plain text, and keeps its style
     assert_eq!(
@@ -2063,7 +2063,7 @@ fn replace_text_matches_text_as_it_reads() {
     );
     assert_eq!(
         ok(&lib, &["read", "Plan"]).trim(),
-        "Ship **the tool** with [guides](https://atonacht.md) and `atonacht call`."
+        "Ship **the tool** with [guides](https://github.com/pham-noah/atonacht-revival) and `atonacht call`."
     );
     // Markdown marks in FIND: matched as the text, with a note on stderr
     let o = atonacht(&lib, &["replace-text", "Plan", "**the tool**", "the app"]);
@@ -2072,7 +2072,7 @@ fn replace_text_matches_text_as_it_reads() {
     assert!(String::from_utf8_lossy(&o.stdout).contains("rev "));
     assert_eq!(
         ok(&lib, &["read", "Plan"]).trim(),
-        "Ship **the app** with [guides](https://atonacht.md) and `atonacht call`."
+        "Ship **the app** with [guides](https://github.com/pham-noah/atonacht-revival) and `atonacht call`."
     );
     let j = json(&lib, &["replace-text", "Plan", "_guides_", "notes"]);
     assert!(

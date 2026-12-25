@@ -1,0 +1,18 @@
+atonacht: topmost DirectComposition target so HyperGlass can sit behind the scene
+
+diff --git a/crates/gpui_renderer_d3d11/src/directx_renderer.rs b/crates/gpui_renderer_d3d11/src/directx_renderer.rs
+index 3769c2bd..58ddb57a 100644
+--- a/crates/gpui_renderer_d3d11/src/directx_renderer.rs
++++ b/crates/gpui_renderer_d3d11/src/directx_renderer.rs
+@@ -1102,7 +1102,10 @@ impl DirectXRenderPipelines {
+ impl DirectComposition {
+     pub fn new(dxgi_device: &IDXGIDevice, hwnd: HWND) -> Result<Self> {
+         let comp_device = get_comp_device(dxgi_device)?;
+-        let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, false) }?;
++        // atonacht: topmost, so a second DirectComposition target can sit behind this one:
++        // HyperGlass (rf-glass) creates its own with topmost = false on the same window and
++        // DirectComposition refuses a second target unless the first is topmost.
++        let comp_target = unsafe { comp_device.CreateTargetForHwnd(hwnd, true) }?;
+         let comp_visual = unsafe { comp_device.CreateVisual() }?;
+ 
+         Ok(Self {

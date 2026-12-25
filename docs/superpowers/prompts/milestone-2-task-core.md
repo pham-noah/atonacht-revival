@@ -5,8 +5,7 @@ prior conversation.
 
 ---
 
-You are a senior Rust engineer working in **`F:\atonacht-md-src`**, a private fork of
-`s1dashu/atonacht-md` (`pham-noah/atonacht-revival`, MIT) — a GPUI markdown/notes app. The
+You are a senior Rust engineer working in this repository (MIT), a GPUI markdown/notes app. The
 project is **Atonacht rebuilt on this engine**: plain `.md` vaults, a task layer, no
 accounts, no cloud.
 
@@ -54,8 +53,8 @@ Tasks are Atonacht's, verbatim:
      atonacht currently tolerates one on the markdown write path; keep it that way and add the
      test that says so.)
 5. **Unit tests** beside each item, ported from Atonacht's own cases (`src/lib/tasks.ts` and
-   `src/tests/lib.test.ts` in `the original app repository` — that repo is CodeGraph-guarded:
-   read it with `mcp__codegraph__codegraph_explore`, never with shell reads). Where Rust's
+   `src/tests/lib.test.ts` in `the original Atonacht app repository — read it with your
+   code-reading tools, not shell reads). Where Rust's
    behaviour has to differ (Rust `str::lines` drops a trailing empty line; JS `split` does
    not), the test says why in one line.
 
@@ -65,9 +64,9 @@ parsing, or recurrence.
 
 ## Hard rules
 
-- **Never touch `C:\Users\you\Documents\Atonacht`** (Syncthing-shared). Copy any vault to
-  `%TEMP%` first. `%TEMP%` is the scratch dir.
-- **Never push to `upstream`** (`s1dashu/atonacht-md`). Branch `m2/task-core`, small commits.
+- **Never touch your real vault** (for example `~/Documents/Atonacht`). Copy any vault
+  to `%TEMP%` first.
+- **Never push to `upstream`** (`pham-noah/atonacht-revival`). Branch `m2/task-core`, small commits.
 - **No release, tag, version bump, export or store change.**
 - Keep the base suite green. Delete a test together with the code it covers.
 - Do not let the task layer write anything of its own: no `.atonacht/tasks.json`, no sidecar,
@@ -76,9 +75,9 @@ parsing, or recurrence.
 ## Build and verify (Windows, bash/MSYS shell)
 
 ```bash
-export CARGO_TARGET_DIR=C:/Users/you/atonacht-target
+export CARGO_TARGET_DIR=<target-dir>
 export PATH="/c/Program Files (x86)/Windows Kits/10/bin/10.0.22621.0/x64:$PATH"
-cd /f/atonacht-md-src
+cd <repo>
 cargo test -p fdl_core 2>&1 | tail -30; echo "exit=${PIPESTATUS[0]}"
 ```
 

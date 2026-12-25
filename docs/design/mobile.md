@@ -203,7 +203,7 @@ iOS 本身不需要新的同步机制：**iCloud 云盘把文件夹同步过来�
 - 全局设置（偏好、主题、快捷键、界面状态）不放在任何文件夹里，存在本机，iOS 上就是 App 沙盒。跨设备同步设置由 sync.md 的 D5 决定。
 - 桌面上指向其他顶层文件夹的跨文件夹链接，在 iOS 上会变成断链。所以顶层文件夹方案第一步不允许新建跨文件夹链接；以后允许时也只写相对路径，并给出提示。断链分两种状态（顶层文件夹方案已采纳）：目标解析后不落在任何已打开的文件夹里，提示"这篇文档在没有打开的文件夹里"；落在已打开的文件夹里、但文件不存在，才提示"已删除或移走"。
 - `folders.json` 每项是 `{name, path, bookmark, added}`。iOS 上只认 `bookmark`，每次启动重新解析；书签失效就把这个顶层文件夹当成不可用，侧栏显示灰色，并提供"重新查找"。
-- workspaces.md 决策 W17：引导页里"新建文件夹"在 Mac 上的默认位置，推荐登录 iCloud 时用这个容器。**它和本稿 6.2 的推荐都取决于第 7 节第 3 天的容器验证**；验证通过之前，默认位置维持 `~/Documents/Atonacht.md`。
+- workspaces.md 决策 W17：引导页里"新建文件夹"在 Mac 上的默认位置，推荐登录 iCloud 时用这个容器。**它和本稿 6.2 的推荐都取决于第 7 节第 3 天的容器验证**；验证通过之前，默认位置维持 `~/Documents/Atonacht`。
 
 ### 6.3 分发
 
@@ -299,6 +299,6 @@ iOS 改为只用官方云同步（cloud-sync.md），不再走第 6 节的 iClou
   - 实时通道的 TLS 用 rustls + ring。
 - **App 容器换路径**：iOS 重装或更新时会给数据容器换一个新路径。folders.json、library.json 和云同步配置里记下的绝对路径，读取时由 `fdl_core::paths::rehome` 换到这次的 `HOME` 下。
 - **加入云端文件夹**：下载进来的文件夹里，Atonacht 会先写好自己的 `.atonacht/format.json`。首次同步时这个文件以云端为准（`engine.rs` 的 `FORMAT_FILE`），不算冲突。
-- **模拟器**：`CARGO_BUILD_JOBS=6 packaging/ios/simulator.sh <UDID>`，默认连正式环境 `api.atonacht.md`（手测都用正式环境）。
-  - 自动化端到端才加 `ATONACHT_CLOUD_API=https://staging.api.atonacht.md`，再带上 `ATONACHT_CLOUD_TEST_SECRET` 和 `ATONACHT_CLOUD_TEST_EMAIL`，走 staging 的测试登录，不弹 Google。
+- **模拟器**：`CARGO_BUILD_JOBS=6 packaging/ios/simulator.sh <UDID>`，默认连正式环境 `api.atonacht`（手测都用正式环境）。
+  - 自动化端到端才加 `ATONACHT_CLOUD_API=https://staging.api.atonacht.example`，再带上 `ATONACHT_CLOUD_TEST_SECRET` 和 `ATONACHT_CLOUD_TEST_EMAIL`，走 staging 的测试登录，不弹 Google。
   - Google 的桌面密钥从钥匙串的 `atonacht-google-desktop-secret` 读，编进 App。

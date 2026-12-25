@@ -1,5 +1,5 @@
 #!/bin/bash
-# Upload release packages to the download.atonacht.md R2 bucket: an immutable copy under v<version>/ and the
+# Upload release packages to the github.com/pham-noah/atonacht-revival/releases R2 bucket: an immutable copy under v<version>/ and the
 # fixed latest/ link the site and README point at; v<version>/ (the package and its .minisig) is also what Settings › Changelog's
 # rollback downloads, so release folders stay. Pass any of the packages (Android's APK, Windows' portable ZIP and the .deb too), e.g. a Mac's DMG and ZIP and the installer:
 #   scripts/publish-downloads.sh dist-release.XXXX/atonacht-0.1.2-macos-arm64.{dmg,zip} dist/windows/signed/atonacht-0.1.2-windows-x64-setup.exe
@@ -21,7 +21,7 @@ export PYTHONIOENCODING=utf-8
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 bucket=atonacht-downloads
-host=https://download.atonacht.md
+host=https://github.com/pham-noah/atonacht-revival/releases
 wrangler=${WRANGLER:-npx -y wrangler@4}
 key=${MINISIGN_KEY:-$HOME/.minisign/atonacht.key}
 pub=packaging/update-key.pub
@@ -130,7 +130,7 @@ for file in "$@"; do
     atonacht_*_amd64.deb) platform=; latest=atonacht_amd64.deb; type=application/vnd.debian.binary-package ;;
     *) echo "Unrecognised package name: $name" >&2; exit 1 ;;
   esac
-  case "$name" in atonacht-md_*) version=${name#atonacht-md_}; version=${version%%_*} ;; *) version=${name#atonacht-}; version=${version%%-*} ;; esac
+  case "$name" in atonacht_*) version=${name#atonacht_}; version=${version%%_*} ;; *) version=${name#atonacht-}; version=${version%%-*} ;; esac
   [ "$version" = "$expected" ] || { echo "$name is $version but Cargo.toml says $expected" >&2; exit 1; }
   [ -f "$file" ] || { echo "Missing $file" >&2; exit 1; }
   # Refuse a package that does not match the checksum written next to it by the build scripts.

@@ -1,19 +1,18 @@
 # atonacht-revival — design
 
-2026-12-08 · status: awaiting approval · base: atonacht-md `51eccf4b` (MIT)
+2026-12-08 · status: awaiting approval · base: atonacht `51eccf4b` (MIT)
 
 ## Intent
 
-Atonacht's brain in atonacht-md's body. Atonacht's value is its **task layer on plain
+Atonacht's brain in atonacht's body. Atonacht's value is its **task layer on plain
 markdown**: checkboxes that carry `@due`, `@done`, `@repeat`, priority and tags in the
 text, indexed across the vault, feeding Today, a calendar, weekly reviews and a kanban
-derived from `@status`. atonacht-md's value is its **engine and its look**: a GPUI text
+derived from `@status`. atonacht's value is its **engine and its look**: a GPUI text
 engine with version history, boards, tables, search, a CLI, and a UI the maintainer prefers.
 
-So: take atonacht-md, make `.md` the only document format, delete the account/cloud
-machinery, and rebuild Atonacht's task semantics as a native layer. The result opens
-the maintainer's existing vault (`C:\Users\you\Documents\Atonacht`) in place, keeps Syncthing and
-GitHub as the sync story, and needs no server.
+So: take atonacht, make `.md` the only document format, delete the account/cloud
+machinery, and rebuild Atonacht's task semantics as a native layer. The result opens an
+existing vault in place, keeps the folder as it is on disk, and needs no server.
 
 ## The contract (non-negotiable)
 
@@ -24,7 +23,7 @@ GitHub as the sync story, and needs no server.
    derived — the task index, backlinks, the full-text index, view state — is a cache that
    can be deleted and rebuilt from the vault.
 4. **Files stay diffable and mergeable**: no reflow on save, no frontmatter injection,
-   line-level write fidelity. atonacht-md already meets this on `.md` (measured: toggling a
+   line-level write fidelity. atonacht already meets this on `.md` (measured: toggling a
    checkbox changed `- [ ]` → `- [x]` and one other byte only).
 
 ## What we keep, what we delete (measured on the base)
@@ -175,7 +174,7 @@ atonacht's whiteboards cover v1, and the vault has none today).
   Atonacht's `src/lib` cases (its 4,989 LOC of jsdom UI tests do not port; the logic ones
   do, as Rust tests).
 - **Round-trip fuzz** on markdown: parse → serialise → byte compare, over a corpus that
-  includes the 15-file test vault used to validate atonacht-md.
+  includes the 15-file test vault used to validate atonacht.
 - Golden tests: the real vault opens; a checkbox toggle changes exactly one line; a
   quick add writes exactly one line.
 - Keep the base's suite green; deletions delete their tests with them.

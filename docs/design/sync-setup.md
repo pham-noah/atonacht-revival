@@ -14,7 +14,7 @@ GitHub 同步用它来实现「登录 GitHub」：用户在浏览器里确认一
 
 | 字段 | 填什么 | 说明 |
 |---|---|---|
-| GitHub App name | `Atonacht.md` | 全 GitHub 唯一，被占用就用 `Atonacht.md Sync`。这个名字会出现在用户的授权页上 |
+| GitHub App name | `Atonacht` | 全 GitHub 唯一，被占用就用 `Atonacht Sync`。这个名字会出现在用户的授权页上 |
 | Description | `Sync your Atonacht notes with a GitHub repository.` | 授权页上显示 |
 | Homepage URL | 官网地址 | 必填 |
 | **Callback URL** | **留空** | 我们用设备码登录，不走浏览器回调 |

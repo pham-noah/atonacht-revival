@@ -23,7 +23,7 @@ The Chinese key (Simplified) is the source. English is a reference only. Where t
 | Numbers / dates | Use 年 月 日 with spaces around numbers in prose (`{vy} 年 {vm} 月`). Compact templates stay as the source has them: `{mo}月{d}日`. Weekdays are 週一…週日. "This/next week" is 本週 / 下週. |
 | Measure words | 份 for 文件, 篇 for 筆記, 個 for 檔案 / 資料夾 / 項目, 筆 for 記錄 (database records). |
 | Keep verbatim | Placeholders (`{}`, `{n}`, `{p}`…), plural syntax, `#`, ⌘⇧⌥⌃, Ctrl+Shift+M, Esc / Enter / Backspace, file names and commands (`atonacht`, `.atonacht`, `.gitignore`, `.assets`), Markdown, CSV, DocxXML, YAML front matter, Mermaid, LaTeX, PDF, Agent, Skill, CLI. |
-| Product name | **Atonacht**. The CLI is lowercase `atonacht`. Don't write Atonacht.md. |
+| Product name | **Atonacht**. The CLI is lowercase `atonacht`. Don't write Atonacht. |
 
 ## Core concepts
 

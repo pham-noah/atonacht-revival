@@ -71,8 +71,8 @@
 | Worker `atonacht-sync-buttontest`，连同 4 个 DO 命名空间 `atonacht-sync-buttontest_*` | `wrangler delete` | API 查不到，网址 404 |
 | D1 `atonacht-sync-buttontest` | `wrangler d1 delete` | D1 列表和测试前一致 |
 | 用户 API 令牌 `atonacht-sync-buttontest build token` | 控制台 My Profile › API Tokens › Delete | 已删 |
-| GitHub 仓库 `s1dashu/atonacht-sync-buttontest` | GitHub 设置页删除 | 已删 |
-| `s1dashu/atonacht-md` 的临时分支 `atonacht-sync-buttontest` | `git push origin --delete` | 已删 |
+| GitHub 仓库 `pham-noah/atonacht-revival-sync-buttontest` | GitHub 设置页删除 | 已删 |
+| `pham-noah/atonacht-revival` 的临时分支 `atonacht-sync-buttontest` | `git push origin --delete` | 已删 |
 | GitHub App「Cloudflare Workers and Pages」的安装和授权 | GitHub Settings › Applications › Uninstall；Authorized GitHub Apps › Revoke | 都已移除 |
 
 R2 桶列表和测试前一致（按钮没建 R2）。别的 Worker、D1、R2、DNS 都没动。

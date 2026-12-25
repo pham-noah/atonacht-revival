@@ -44,7 +44,7 @@ def run_case(name, filename, content, paste_text, plain=False):
     env = dict(os.environ, FDL_NOBLINK="1")
     subprocess.run([sys.executable, str(here / "run.py"), str(script), str(source), str(out)],
                    env=env, check=True, timeout=90)
-    left = subprocess.run(["pgrep", "-fl", "atonacht_md"], capture_output=True, text=True).stdout
+    left = subprocess.run(["pgrep", "-fl", "atonacht"], capture_output=True, text=True).stdout
     assert str(out / "lib") not in left, f"still running: {left}"
     log = (out / "log").read_text(errors="replace")
     carets = [(float(y), float(h)) for y, h in re.findall(r"devtools: caret (-?[\d.]+) of ([\d.]+)", log)]

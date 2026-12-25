@@ -5,13 +5,13 @@
 - 不需要 Atonacht 账号，也不用 Google 登录；
 - 文件只经过你自己的 Cloudflare 账号；
 - 免费计划就够用，不用绑卡；
-- 功能和官方云同步一样：实时同步、手机、网页版（app.atonacht.md）都能用。
+- 功能和官方云同步一样：实时同步、手机、网页版（pham-noah/atonacht-revival）都能用。
 
 最省事的是方式一，点一个按钮，全程不用敲命令。另外三种方式适合已经装好 Atonacht、习惯用 Agent 或命令行的人。
 
 ## 方式一：一键部署（推荐）
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/s1dashu/atonacht-md/tree/main/cloud/selfhost)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/pham-noah/atonacht-revival/tree/main/cloud/selfhost)
 
 需要准备：一个 Cloudflare 账号（没有就用邮箱免费注册），一个 GitHub 或 GitLab 账号。
 
@@ -74,7 +74,7 @@ atonacht sync deploy --wrangler
 
 - 服务器的密钥是唯一的入口。设备只在连接时用它换一次自己的登录，之后可以在 设置 › 同步 里单独移除某台设备。
 - 点「更换密钥」会换一把新密钥，已经连上的设备不受影响。
-- 默认只允许网页版 `https://app.atonacht.md` 从浏览器访问你的服务器。
+- 默认只允许网页版 `https://github.com/pham-noah/atonacht-revival` 从浏览器访问你的服务器。
 - 端到端加密跟着设备走：自部署的服务器默认允许（`opt-in`），设备加密了的文件夹，服务器（和你的 Cloudflare 账号）只存密文。想关掉就给 Worker 设变量 `E2EE=off`，想让新文件夹默认加密就设 `E2EE=default`。
 - 所有设备都断开了、连接链接也没存：在电脑上的 Atonacht 里打开「设置 › 同步 › 自己的服务器」，粘贴服务器地址（比如 `https://atonacht-sync.你的名字.workers.dev`），点「用 Cloudflare 找回…」，在打开的 Cloudflare 页面登录部署它的账号、复制令牌，Atonacht 会生成一把新钥匙并连上，同时显示新的连接链接。命令行：`atonacht sync recover https://atonacht-sync.你的名字.workers.dev --token-stdin`。手动做法：在 Cloudflare 给 Worker 设一个新的 `ATONACHT_KEY`，再在 D1 数据库 `atonacht-sync` 的控制台里运行 `DELETE FROM selfhost WHERE k = 'key_hash'`。
 

@@ -48,11 +48,40 @@ pub(crate) fn windows_build() -> Option<u32> {
 }
 
 pub fn window_background() -> WindowBackgroundAppearance {
+    // An add-on follows rustyfiles' look.json (addon_look): the window material is the file's,
+    // and HyperGlass starts as Acrylic until the glass engine reports it is up.
+    if let Some(m) = crate::addon_look::material() {
+        use crate::addon_look::Material::*;
+        return match m {
+            Mica => WindowBackgroundAppearance::MicaBackdrop,
+            MicaAlt => WindowBackgroundAppearance::MicaAltBackdrop,
+            Acrylic => WindowBackgroundAppearance::Blurred,
+            // HyperGlass is drawn behind the window by `addon_glass`; until the engine has
+            // drawn, the window has Mica (rustyfiles opens glass windows so), or Acrylic
+            // where Mica does not exist.
+            Glass if crate::theme::windows_build().unwrap_or(0) >= crate::addon_look::MATERIALS_BUILD => {
+                WindowBackgroundAppearance::MicaBackdrop
+            }
+            Glass => WindowBackgroundAppearance::Blurred,
+            Solid => WindowBackgroundAppearance::Opaque,
+        };
+    }
     if glass() {
         WindowBackgroundAppearance::Blurred
     } else {
         WindowBackgroundAppearance::Opaque
     }
+}
+
+/// The palette `look.json` brought, when one is active.
+fn look_palette() -> Option<crate::addon_look::Palette> {
+    crate::addon_look::palette()
+}
+
+/// rustyfiles' accent while a look is active: the primary colour, the caret, selections and
+/// every accent wash draw in it.
+fn accent() -> Option<Hsla> {
+    crate::addon_look::accent()
 }
 
 static DARK: AtomicBool = AtomicBool::new(false);
@@ -379,6 +408,9 @@ pub fn c(hex: u32) -> Hsla {
 /// segment): `light` in the light look; in dark mode a step lighter than the
 /// page, as raised surfaces are.
 pub fn raised(light: Hsla) -> Hsla {
+    if let Some(c) = look_palette().and_then(|p| p.card) {
+        return c;
+    }
     if dark() {
         rgbaf(0x2c, 0x2c, 0x2e, 1.)
     } else {
@@ -531,10 +563,16 @@ pub struct Theme;
 
 impl Theme {
     pub fn text() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text) {
+            return c;
+        }
         c(craft::N900)
     }
     /// Secondary text: dates, meta, captions of controls. Dark: shadcn's `muted-foreground`.
     pub fn text_caption() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text_secondary) {
+            return c;
+        }
         if dark() {
             crate::design::color::muted_foreground()
         } else {
@@ -542,6 +580,9 @@ impl Theme {
         }
     }
     pub fn text_placeholder() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text_tertiary) {
+            return c;
+        }
         c(craft::N500)
     }
     /// Empty-block hints: placeholders are text at ~25%.
@@ -550,10 +591,16 @@ impl Theme {
     }
     /// Dark mode: 40%, as 30% of the light ink on a raised surface fades out (GitHub #319).
     pub fn text_disabled() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text_tertiary) {
+            return c;
+        }
         ca(craft::N900, if dark() { 0.4 } else { 0.3 })
     }
     /// Toolbar glyphs.
     pub fn text_code() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text) {
+            return c;
+        }
         c(craft::N800)
     }
     /// The link colour: the content accent (#0087FF) blended half-way to the
@@ -566,57 +613,105 @@ impl Theme {
         lift(mix(0x0087ff, craft::N900, 0.65), 4.5)
     }
     pub fn primary() -> Hsla {
+        if let Some(c) = accent() {
+            return c;
+        }
         c(craft::B500)
     }
     pub fn primary_500() -> Hsla {
+        if let Some(c) = accent() {
+            return c;
+        }
         c(craft::B500)
     }
     pub fn primary_fill_1() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.12) {
+            return c;
+        }
         c(craft::B50)
     }
     /// The note: white page.
     pub fn bg_body() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.card) {
+            return c;
+        }
         c(craft::N00)
     }
     /// Light fills inside the note (code blocks, atonacht cards).
     pub fn bg_overlay() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.card) {
+            return c;
+        }
         c(craft::N100)
     }
     pub fn line_divider() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.divider) {
+            return c;
+        }
         ca(craft::N1000, 0.06)
     }
     pub fn line_border() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.border) {
+            return c;
+        }
         ca(craft::N1000, 0.08)
     }
     /// The 0.5pt edge of a folder page's document card, and the ring around it under the pointer.
     pub fn line_sheet() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.border) {
+            return c;
+        }
         ca(craft::N1000, 0.14)
     }
     pub fn ring_sheet() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.border) {
+            return c;
+        }
         ca(craft::N1000, 0.07)
     }
     pub fn fill_hover() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.hover) {
+            return c;
+        }
         ca(craft::N1000, 0.045)
     }
     pub fn fill_hover_strong() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.hover) {
+            return c;
+        }
         ca(craft::N1000, 0.06)
     }
     pub fn fill_pressed() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.pressed) {
+            return c;
+        }
         ca(craft::N1000, 0.09)
     }
     pub fn fill_turninto_active() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.12) {
+            return c;
+        }
         c(craft::B100)
     }
     /// Text selection: the accent, light.
     pub fn selection() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.selection) {
+            return c;
+        }
         ca(craft::B500, 0.24)
     }
     /// A block whose handle menu is open.
     pub fn block_hover() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.08) {
+            return c;
+        }
         ca(craft::B500, 0.08)
     }
     /// Selected blocks.
     pub fn block_selected() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.14) {
+            return c;
+        }
         ca(craft::B500, 0.14)
     }
     pub fn handle_active() -> Hsla {
@@ -629,9 +724,15 @@ impl Theme {
         c(craft::N300)
     }
     pub fn size_cell_active() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.22) {
+            return c;
+        }
         c(craft::B300)
     }
     pub fn size_cell_disabled() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.1) {
+            return c;
+        }
         c(craft::B100)
     }
     /// Hairline drawn inside colour swatches (and the "none" swatch).
@@ -651,6 +752,9 @@ impl Theme {
     }
     /// Ring of a code block / callout whose handle menu is open.
     pub fn code_hover_ring() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.35) {
+            return c;
+        }
         ca(craft::B500, 0.35)
     }
     /// The focus decoration: a rounded bar in the text colour.
@@ -659,9 +763,15 @@ impl Theme {
     }
     /// The caret is the accent, 2pt wide.
     pub fn caret() -> Hsla {
+        if let Some(c) = accent() {
+            return c;
+        }
         c(craft::B500)
     }
     pub fn pinned() -> Hsla {
+        if let Some(c) = accent() {
+            return c;
+        }
         c(craft::B500)
     }
     /// Table header row / column fill.
@@ -676,6 +786,9 @@ impl Theme {
         c(craft::N350)
     }
     pub fn table_bar_selected() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.14) {
+            return c;
+        }
         c(craft::B200)
     }
     pub fn danger_bar() -> Hsla {
@@ -685,6 +798,9 @@ impl Theme {
         c(craft::R50)
     }
     pub fn danger() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.danger) {
+            return c;
+        }
         c(craft::R500)
     }
     /// 拼写检查's wavy line under a misspelled word: red, as macOS and Word draw it.
@@ -702,6 +818,25 @@ impl Theme {
     pub fn window() -> Hsla {
         // 外观 › 窗口背景: an opaque window keeps a moving desktop from showing
         // through the sidebar (which some people find distracting).
+        if let Some(look) = crate::addon_look::active() {
+            // look.json's window wash: over the material it keeps the alpha rustyfiles
+            // wrote; on a solid or Black window (and full screen) it is laid on its ground.
+            if let Some(p) = look_palette() {
+                let solid = matches!(look.material, crate::addon_look::Material::Solid)
+                    || crate::settings::prefs().opaque_window
+                    || fullscreen();
+                if let Some(w) = if solid {
+                    crate::addon_look::solid_window(&p, look.black, look.dark)
+                } else {
+                    p.window.or(p.sidebar)
+                } {
+                    return w;
+                }
+            }
+            if look.black {
+                return rgbaf(0, 0, 0, 1.);
+            }
+        }
         if crate::settings::prefs().opaque_window || fullscreen() {
             return ca(craft::WINDOW, 1.);
         }
@@ -720,6 +855,9 @@ impl Theme {
     /// Sidebar row label: text at 85%; dark: shadcn's `sidebar-foreground` (`foreground`), the
     /// adapted ink at 85% read faint on the dark glass (2026-11-26).
     pub fn sidebar_text() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text.or(p.text_secondary)) {
+            return c;
+        }
         if dark() {
             crate::design::color::foreground()
         } else {
@@ -728,6 +866,9 @@ impl Theme {
     }
     /// A selected or receiving sidebar row's label: the text; dark: `sidebar-foreground` as every row.
     pub fn sidebar_text_on() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.text) {
+            return c;
+        }
         if dark() {
             crate::design::color::foreground()
         } else {
@@ -735,10 +876,16 @@ impl Theme {
         }
     }
     pub fn sidebar_hover() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.hover) {
+            return c;
+        }
         ca(craft::N1000, 0.045)
     }
     /// Selected sidebar row (measured #DEDEDF).
     pub fn sidebar_selected() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.selection) {
+            return c;
+        }
         ca(craft::N1000, 0.072)
     }
     /// Dragging in the sidebar: the receiving folder's wash, the
@@ -751,9 +898,15 @@ impl Theme {
     }
     /// Renaming in the sidebar: the field's thin edge and the soft focus glow around it.
     pub fn sidebar_field_edge() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.6) {
+            return c;
+        }
         ca(craft::B500, 0.6)
     }
     pub fn sidebar_field_ring() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(0.16) {
+            return c;
+        }
         ca(craft::B500, 0.16)
     }
     pub fn sidebar_landed() -> Hsla {
@@ -809,12 +962,21 @@ impl Theme {
     /// commented text so the two stay apart, deeper under the selected thread's, solid in the line
     /// beneath and the picked card's bar (blue chosen over 飞书's yellow, 12-08).
     pub fn comment_bg() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(if dark() { 0.16 } else { 0.12 }) {
+            return c;
+        }
         ca(craft::B500, if dark() { 0.16 } else { 0.12 })
     }
     pub fn comment_bg_active() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(if dark() { 0.26 } else { 0.2 }) {
+            return c;
+        }
         ca(craft::B500, if dark() { 0.26 } else { 0.2 })
     }
     pub fn comment_line() -> Hsla {
+        if let Some(c) = crate::addon_look::accent_alpha(if dark() { 0.8 } else { 0.9 }) {
+            return c;
+        }
         ca(craft::B500, if dark() { 0.8 } else { 0.9 })
     }
     pub fn code_chip_border() -> Hsla {
@@ -843,10 +1005,16 @@ impl Theme {
     }
     /// The old accent menu highlight; kept as a theme token, menus now hover with `fill_hover`.
     pub fn menu_highlight() -> Hsla {
+        if let Some(c) = accent() {
+            return c;
+        }
         c(craft::B500)
     }
     /// Menus / popovers body (quick-entry & native menus).
     pub fn popover_bg() -> Hsla {
+        if let Some(c) = look_palette().and_then(|p| p.card) {
+            return c;
+        }
         c(0xfafafa)
     }
     /// Dotted separator: dots at half the text colour.
@@ -870,6 +1038,11 @@ pub fn ui_font() -> f32 {
     if crate::design::touch() {
         return crate::phone::text(17.);
     }
+    // rustyfiles' text size (look.json `text_percent`, percent of its usual size) scales the
+    // interface by the same amount around Atonacht's 13pt.
+    if let Some(pct) = crate::addon_look::text_percent() {
+        return 13. * pct / 100.;
+    }
     match crate::settings::prefs().ui_font.as_str() {
         "small" => 12.,
         "large" => 15.,
@@ -892,6 +1065,10 @@ pub fn set_ui_family(family: &str) {
 }
 
 pub fn ui_family() -> &'static str {
+    // look.json's interface font wins over 外观 › 界面字体 while the file is there.
+    if let Some(f) = crate::addon_look::font() {
+        return f;
+    }
     UI_FAMILY.read().unwrap().unwrap_or(SYSTEM_FONT)
 }
 
@@ -1017,7 +1194,7 @@ pub fn callout_border_swatch(name: &str) -> Option<Hsla> {
 
 /// The sidebar is 273pt wide plus its 7pt inset; the sunken
 /// sidebar keeps that footprint.
-/// A phone-sized pane (iOS, Android, or a phone's browser at app.atonacht.md): the page drops its wide
+/// A phone-sized pane (iOS, Android, or the web client): the page drops its wide
 /// margins, the sidebar is a drawer, settings go list then page. Desktop windows never count, however
 /// narrow; a browser window does, as a phone's browser is one (the web client follows the native app).
 pub fn compact(width: f32) -> bool {
@@ -1031,7 +1208,7 @@ pub const SIDEBAR_MIN_CONTENT: f32 = 540.0;
 /// Left inset of the header controls that sit beside the macOS traffic lights.
 // On PC, 12pt padding + 4pt margin + half the 28pt button aligns with the sidebar icon at 30pt.
 // The web demo is framed as a macOS window, its traffic lights drawn by the page; the web client
-// (app.atonacht.md) fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
+// fills the browser tab and an agent's side panel (`window.ATONACHT_EMBED`) frames
 // none, so there its controls sit at the left as on Windows.
 /// Whether the window has traffic lights at its top left (macOS).
 pub fn traffic_lights() -> bool {

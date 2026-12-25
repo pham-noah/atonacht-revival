@@ -25,7 +25,7 @@ here = Path(__file__).resolve().parent
 repo = here.parent.parent
 secret = os.environ.get("ATONACHT_CLOUD_TEST_SECRET")
 if not secret: sys.exit("ATONACHT_CLOUD_TEST_SECRET is needed (staging's test sign-in)")
-API = os.environ.get("ATONACHT_CLOUD_API", "https://staging.api.atonacht.md")
+API = os.environ.get("ATONACHT_CLOUD_API", "https://staging.api.atonacht.example")
 PREFS = json.dumps({"appearance": "light", "english": True, "language": "en", "seen_version": "9.9.9", "auto_update": False, "quick_hotkey": False})
 app = os.environ.get("FDL_BIN") or str(repo / "target" / "release" / "atonacht")
 cli = str(Path(app).with_name("atonacht"))
@@ -40,7 +40,7 @@ def atonacht(env, *args):
 
 def case(name):
     work = scratch_dir(f"atonacht-cloud-twins-{name}-").resolve()
-    email = f"twins-{uuid.uuid4().hex[:10]}@test.atonacht.md"
+    email = f"twins-{uuid.uuid4().hex[:10]}@test.atonacht.example"
     common = {"PATH": "/usr/bin:/bin", "ATONACHT_CLOUD_API": API, "ATONACHT_CLOUD_TEST_SECRET": secret, "ATONACHT_CLOUD_TEST_EMAIL": email}
     if "TMPDIR" in os.environ: common["TMPDIR"] = os.environ["TMPDIR"]
     # The first computer's 「Atonacht Notes」, in the cloud.

@@ -18,7 +18,7 @@ Reference for translating Atonacht's interface into Spanish (`src/l10n/es.rs`). 
 | Keys | *Intro* (Enter/Return), *Retroceso* (Backspace), *Esc*, *Espacio*, *Tab*. Keep ⌘⇧⌥⌃ and Ctrl+Shift+M exactly as in the source. |
 | Units | Countdown labels: *días / horas / min / seg*. Relative time: *hace {} min*, *hace {} h*. |
 | Dates | Day before month: `{d}/{mo}/{y}`, `{d}/{mo}`, `{vm}/{vy}`. Weekdays: *lun mar mié jue vie sáb dom* (short) and *lunes … domingo* (full). |
-| Product | **Atonacht** (never Atonacht.md). The CLI is `atonacht` (lowercase). Keep `.atonacht`, `.gitignore`, `.assets`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan and Obsidian as they are. |
+| Product | **Atonacht** (never Atonacht). The CLI is `atonacht` (lowercase). Keep `.atonacht`, `.gitignore`, `.assets`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan and Obsidian as they are. |
 | Length | Menu items and buttons stay short. Prefer *Activar / salir de pantalla completa* over longer paraphrases. |
 
 ## macOS menus and system terms

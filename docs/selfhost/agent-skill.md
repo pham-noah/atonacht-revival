@@ -13,7 +13,7 @@ Rules:
 - Run commands with a timeout of at least 5 minutes: the deploy waits for Cloudflare.
 
 1. **Check the tools.**
-   - Run `atonacht sync deploy --help`. If `atonacht` is missing: on macOS, Atonacht's Settings › Agent installs it, or `brew install --cask atonacht-md`. Elsewhere, see https://github.com/s1dashu/atonacht-md#work-with-agents. If the help doesn't mention `--wrangler`, this Atonacht is too old: ask me to update it.
+   - Run `atonacht sync deploy --help`. If `atonacht` is missing: on macOS, Atonacht's Settings › Agent installs it, or `brew install --cask atonacht`. Elsewhere, see https://github.com/pham-noah/atonacht-revival#work-with-agents. If the help doesn't mention `--wrangler`, this Atonacht is too old: ask me to update it.
    - Run `node -v`. You need Node.js 18 or later for `npx`; if it's missing, ask me before installing it.
 
 2. **Where am I?** Run `curl -s https://www.cloudflare.com/cdn-cgi/trace | grep '^loc='`.

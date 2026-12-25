@@ -35,7 +35,7 @@
 
 ### 1.1 库放在哪
 
-- **第一期**：支持用户把库放在 iCloud 云盘里的任意位置，比如 `~/Library/Mobile Documents/com~apple~CloudDocs/Atonacht.md`，或者打开了"桌面与文稿"同步的 `~/Documents/Atonacht.md`。这条路不需要额外的签名权限，现在就有用户这么用，只是不安全。
+- **第一期**：支持用户把库放在 iCloud 云盘里的任意位置，比如 `~/Library/Mobile Documents/com~apple~CloudDocs/Atonacht`，或者打开了"桌面与文稿"同步的 `~/Documents/Atonacht`。这条路不需要额外的签名权限，现在就有用户这么用，只是不安全。
 - **为 iOS 铺路**：iOS 访问 iCloud 云盘里的文件夹有两种方式：
   - 一是用户在"文件"里选一个文件夹，app 保存一个带安全作用域的书签；
   - 二是放在 app 自己的 iCloud 容器里（`iCloud~com~phamnoah~atonacht/Documents`，在"文件"App 里显示成 Atonacht 文件夹）。
@@ -87,11 +87,11 @@
 | `format.json` | `.atonacht/` | **同步** | 旧版本据此拒绝打开新格式的库 |
 | 元数据（原 `index.json`） | `.atonacht/index.json` | **拆成 `.atonacht/meta/<设备id>.json`，同步**；合并后的总视图作为缓存放本机 | 见第 3.3 节 |
 | `index.json.bak`、`*.corrupt-*` | `.atonacht/` | 本机 | 恢复用的副本，只对本机有意义 |
-| `.lock` | `.atonacht/.lock` | **挪到本机应用数据** `atonacht-md/locks/<文件夹 key>.lock` | 见第 1.6 节 |
-| `settings.json` | `.atonacht/` | **拆开**（按workspaces.md 2.1 的归类）：文件夹级的 `scroll_top`（按文档的阅读位置）、`history_limit`、`home_manual_initialized` 在 FORMAT 5 里**转进设备元数据**（阅读位置是对应文档条目的字段，另两项是保留条目 `_root` 的字段），随文件夹同步；主页视图、侧栏宽度、窗口状态挪到本机 `atonacht-md/settings/` | 一个各设备都写的 `settings.json` 会像 `index.json` 一样冲突，阅读位置又写得很频繁 |
-| `preferences.json`、`emoji.json` | 默认库的 `.atonacht/` | **挪到本机 `atonacht-md/settings/`**（W4），第一期不同步 | 所有顶层文件夹平等，应用级设置不能寄放在某个顶层文件夹里。升级时从旧库复制一份，原件留给旧版本。见 D5 |
+| `.lock` | `.atonacht/.lock` | **挪到本机应用数据** `atonacht/locks/<文件夹 key>.lock` | 见第 1.6 节 |
+| `settings.json` | `.atonacht/` | **拆开**（按workspaces.md 2.1 的归类）：文件夹级的 `scroll_top`（按文档的阅读位置）、`history_limit`、`home_manual_initialized` 在 FORMAT 5 里**转进设备元数据**（阅读位置是对应文档条目的字段，另两项是保留条目 `_root` 的字段），随文件夹同步；主页视图、侧栏宽度、窗口状态挪到本机 `atonacht/settings/` | 一个各设备都写的 `settings.json` 会像 `index.json` 一样冲突，阅读位置又写得很频繁 |
+| `preferences.json`、`emoji.json` | 默认库的 `.atonacht/` | **挪到本机 `atonacht/settings/`**（W4），第一期不同步 | 所有顶层文件夹平等，应用级设置不能寄放在某个顶层文件夹里。升级时从旧库复制一份，原件留给旧版本。见 D5 |
 | 文档主题、文档字体、自定义主题（`themes/`） | 默认库的 `.atonacht/` | **文件夹级，留在 `<文件夹>/.atonacht/`，随文件夹同步**（W21，用户 2026-11-22 定） | 和内容有关。读写只经过 `Store::root_look_at` / `save_root_look_at`（顶层文件夹第一步已做，暂存在 `.atonacht/settings.json` 的 `look` 字段）；1a 把它换成设备元数据保留条目 `_root` 的字段（后写的生效）。自定义主题是 `.atonacht/themes/` 里的普通文件，只新增、不改写（改一套主题等于存成一个新文件），所以不会冲突。以后另做文档级的自定义样式 |
-| `shortcuts.json` | 默认库的 `.atonacht/` | **挪到本机 `atonacht-md/settings/`**，第一期不同步 | 同上；Mac 和 PC 的快捷键本来就不一样 |
+| `shortcuts.json` | 默认库的 `.atonacht/` | **挪到本机 `atonacht/settings/`**，第一期不同步 | 同上；Mac 和 PC 的快捷键本来就不一样 |
 | 缩略图 | `.assets/thumbs/` | **挪到本机缓存** | 能重新生成，同步只浪费流量，还会产生冲突 |
 | 数据表文件（`.sqlite`） | `.assets/` 或库里任意位置 | **同步**，但写入方式要改，冲突按行合并 | 见第 3.5 节 |
 | SQLite 事务期间的 `-journal` 文件 | 数据表文件旁边 | 不同步（Git 忽略；iCloud 下改成先写副本再替换，见 3.5，原文件旁不再出现它） | 只在事务期间存在，被同步出去只会添乱 |
@@ -99,7 +99,7 @@
 | 回收站 | `.atonacht/trash/` | 文件同步；删除记录放进设备元数据（第 3.3 节） | 在一台设备上删了，另一台应该也在回收站里看到 |
 | 历史版本 | `.atonacht/history/` | iCloud 模式下同步（见 D4）；Git 模式下忽略（见 D3） | 文件名本来就不会撞；Git 自己有完整历史 |
 | `before-folders-4/` | `.atonacht/` | 维持现状（30 天后删除），不再新增 | 一次性的迁移备份 |
-| 同步基准快照 | 新增 | 本机应用数据 `atonacht-md/sync/<文件夹 key>/` | 每台设备各自的共同祖先，见第 3.1 节 |
+| 同步基准快照 | 新增 | 本机应用数据 `atonacht/sync/<文件夹 key>/` | 每台设备各自的共同祖先，见第 3.1 节 |
 | 关机时的恢复副本 | 本机应用数据 | 维持现状 | 已经在本机 |
 
 ### 1.6 多台设备同时开着应用时怎么处理 `.lock`
@@ -138,7 +138,7 @@
 
 **a 的做法**：
 - 本地文件夹**不是 git 工作区**（没有 `.git`）。远端是一个普通的 GitHub 仓库，用户在别处 `git clone` 下来就是同一个文件夹。
-- 本机记录：`atonacht-md/sync/<文件夹 key>/github.json` 记仓库、分支、上次同步到的 commit；基准快照（3.1）照用，存上次同步时每个文件的内容。
+- 本机记录：`atonacht/sync/<文件夹 key>/github.json` 记仓库、分支、上次同步到的 commit；基准快照（3.1）照用，存上次同步时每个文件的内容。
 - **拉取**：先查远端分支的 head 变没变；变了就用 compare 接口（`上次 commit...head`）拿改动的文件列表，逐个取内容。新设备首次下载用 tarball 接口：gzip 用现有的 `miniz_oxide` 解，tar 格式很简单，自己读，约一百行。
 - **推送**：给本地改过的文件建 blob → 以上次的 tree 为底建新 tree → 建 commit（父提交 = 远端 head）→ 更新分支，`force=false`。这期间远端被别的设备推过，接口会拒绝：先拉取、合并，再推。
 - **合并全在本机**：基准 = 基准快照里上次同步时的内容，我方 = 磁盘，对方 = 远端最新内容，调同一个 `merge3`。所以 a 不需要 git 的合并驱动（2.6 只给 c 用）。
@@ -165,7 +165,7 @@
 由应用在库根目录写一段带标记的内容。用户自己写的规则保留，只替换标记之间的部分：
 
 ```gitignore
-# >>> Atonacht.md（自动生成，请勿修改这一段）
+# >>> Atonacht（自动生成，请勿修改这一段）
 .atonacht/.lock
 .atonacht/index.json
 .atonacht/index.json.bak
@@ -179,7 +179,7 @@
 *.tmp
 .DS_Store
 Thumbs.db
-# <<< Atonacht.md
+# <<< Atonacht
 ```
 
 FORMAT 5 以后，大部分本机文件已经不在库里了，这些规则主要是兼容旧布局。
@@ -198,7 +198,7 @@ FORMAT 5 以后，大部分本机文件已经不在库里了，这些规则主�
 **第一期的 a 模式在应用内合并**（见 2.1），不需要下面这些。下面是给以后的 c 模式（本机 git 仓库）和"用户自己在终端里 `git pull`"准备的：用 Git 的**自定义合并驱动**：
 
 - `.gitattributes`（入库）里写 `*.xml merge=atonachtmd` 和 `*.md merge=atonachtmd`；
-- `.git/config`（本机，由应用写入）里写 `merge.atonachtmd.driver = "<atonacht_md 路径> --merge-driver %O %A %B %P"`。
+- `.git/config`（本机，由应用写入）里写 `merge.atonachtmd.driver = "<atonacht 路径> --merge-driver %O %A %B %P"`。
 
 这样做的好处：
 
@@ -210,7 +210,7 @@ FORMAT 5 以后，大部分本机文件已经不在库里了，这些规则主�
 - 其他二进制文件冲突时（极少见，因为 UUID 命名），两份都保留，对方的版本加后缀另存。
 - 合并方式（c 模式）：**merge commit**，不用 rebase，不改写已经推上去的提交。a 模式是线性历史（2.1）。
 
-如果系统里的 `atonacht_md` 路径变了（比如更新后应用被移动），每次启动时重写 `.git/config` 里的驱动路径。
+如果系统里的 `atonacht` 路径变了（比如更新后应用被移动），每次启动时重写 `.git/config` 里的驱动路径。
 
 ### 2.7 用户已经有自己的仓库时
 
@@ -247,7 +247,7 @@ FORMAT 5 以后，大部分本机文件已经不在库里了，这些规则主�
 
 ### 3.1 基准快照（iCloud 没有共同祖先）
 
-- 存在**本机应用数据** `atonacht-md/sync/<文件夹 key>/`，不同步，每台设备各存一份：
+- 存在**本机应用数据** `atonacht/sync/<文件夹 key>/`，不同步，每台设备各存一份：
   - `bases/<hash>`：按内容哈希存的正文，相同内容只存一份；
   - `state.json`：`{ "<NFC 相对路径>": { "hash": "<hash>", "size": 1234, "mtime": 1763800000 } }`，记的是本机最后一次**读到**或**写下**这个文件时的内容。
   - 哈希用 git 的 blob SHA-1（`sha1("blob <长度>\0" + 内容)`，即 `git hash-object` 的结果，`sync_base::blob_sha`）：和 GitHub tree 里的 blob sha 一致，GitHub 模式不用下载就能比较本地和远端的文件。
@@ -412,10 +412,10 @@ GitHub 模式（`remote::engine`，合并用 `DocMerger` 调 `merge_file`）的�
 顶层文件夹草案（workspaces.md）（`workspaces.md`）把"一个文档库"改成"侧栏上挂着的一组顶层文件夹，每个顶层文件夹一个 `Store`"。用户 2026-11-22 定了两条（W2、W4），同步这边因此简化：
 
 - **每个顶层文件夹都有自己的 `.atonacht/`**（W2）：用户打开的普通文件夹里也直接生成 `.atonacht/`，不再有"库数据放本机的干净的文件夹"。所以原来的 D17（干净的文件夹开同步前先"升级"、本机那份用什么格式）**作废**，同步这边也不再区分"同步文件 / 同步元数据"两层：元数据本来就在文件夹里，跟着文件夹走。
-- **同步按顶层文件夹开，开同步不需要额外的迁移步骤。** 每个顶层文件夹自己选同步方式（不同步 / iCloud / Git），自己的 `.atonacht/meta/<设备id>.json`、自己的基准快照目录（`atonacht-md/sync/<文件夹 key>/`）、自己的本机锁。设备 id 全局一份，所有顶层文件夹共用。D13（同一个库不能同时开 iCloud 和 Git）按顶层文件夹判断：一个顶层文件夹在 iCloud 里、另一个顶层文件夹是 git 仓库，互不影响。
+- **同步按顶层文件夹开，开同步不需要额外的迁移步骤。** 每个顶层文件夹自己选同步方式（不同步 / iCloud / Git），自己的 `.atonacht/meta/<设备id>.json`、自己的基准快照目录（`atonacht/sync/<文件夹 key>/`）、自己的本机锁。设备 id 全局一份，所有顶层文件夹共用。D13（同一个库不能同时开 iCloud 和 Git）按顶层文件夹判断：一个顶层文件夹在 iCloud 里、另一个顶层文件夹是 git 仓库，互不影响。
 - **新打开的文件夹直接按当前格式（FORMAT 5）建 `.atonacht/`**，不经过迁移。带旧格式 `.atonacht/` 的文件夹（以前的 Atonacht 库）走 FORMAT 4 → 5 迁移，先征得同意（W11）；库在同步盘上时同样先问。
 - **文件夹是 git 仓库、但没在 Atonacht 里开 Git 同步时**：`.atonacht/` 会作为未跟踪的文件出现在 `git status` 里。不自动修改 `.gitignore`；第一次打开这个仓库时给一句提示"Atonacht 的数据存在 .atonacht/ 里"，带一个「加入 .gitignore」按钮，用户点了才按 2.4 写入那一段（只忽略本机那部分，元数据照样可以提交）。开了 Git 同步就按 2.4 自动写。（和主页会话对齐，2026-11-22）
-- **全局设置挪到本机 `atonacht-md/settings/`**（W4：所有顶层文件夹地位平等，最初建的文件夹也能移除，设置不能再寄放在某个顶层文件夹里）：偏好、快捷键、主题、表情，以及主页视图、侧栏宽度、版本保留数这类应用级界面状态。按文档记的阅读位置留在各自顶层文件夹的 `.atonacht/` 里。跨设备同步设置见 D5：第一期不同步；以后的做法**不能重新引入特殊顶层文件夹**（比如"设置所在的顶层文件夹不能移除"）。
+- **全局设置挪到本机 `atonacht/settings/`**（W4：所有顶层文件夹地位平等，最初建的文件夹也能移除，设置不能再寄放在某个顶层文件夹里）：偏好、快捷键、主题、表情，以及主页视图、侧栏宽度、版本保留数这类应用级界面状态。按文档记的阅读位置留在各自顶层文件夹的 `.atonacht/` 里。跨设备同步设置见 D5：第一期不同步；以后的做法**不能重新引入特殊顶层文件夹**（比如"设置所在的顶层文件夹不能移除"）。
 - **文件夹 key**：本机 `folders.json` 里每个顶层文件夹的随机 UUID，添加顶层文件夹时生成，**改名、移动都不变**；每台设备各自生成，不写进文件夹里的文件。锁 `locks/<文件夹 key>.lock`、基准快照 `sync/<文件夹 key>/` 都用它。不用路径算出的 `library_key`，因为顶层文件夹可以在侧栏里改名（W5，改名就是改磁盘上的文件夹名），key 一变基准就丢，会触发没必要的合并。旧的解析缓存和恢复目录按 `library_key` 命名，升级时改一次名。
 - **整个顶层文件夹被改名或移动**（W5，workspaces.md 2.11）：基准快照 `state.json` 存的是文件夹内相对路径，文件夹 key 又不变，所以只要找到新位置，基准照样能用，不会触发合并。要处理的只是"找到新位置"：本机改名时主页直接更新路径；别的设备上（顶层文件夹在 iCloud 里被改名）监听会看到根目录消失，macOS 先用 bookmark 解析新位置，解析到就重新挂监听、整体比对一次；解析不到就按主页的规则显示"找不到"。Git：`.git` 跟着文件夹走，不受影响；顶层文件夹是仓库子目录时会产生一次整目录 rename，提交时用 `git add -A <旧路径> <新路径>`，pathspec 跟着更新。这一条放进 1c（监听层），不是 1d 独有。接口由主页提供（`workspace.rs`）：`relocate(key, new_path)` 更新路径并发出"顶层文件夹路径变了"事件，应用内改名也发同一个事件；`resolve_bookmark(key)` 在 macOS/iOS 上解析当前位置，失效返回"不可用"。1c 只接这一个事件。
 - **id**：顶层文件夹实现里跨文件夹的 id 不加任何前缀（应用内新建的是 UUID，跨文件夹不会撞）。会撞的只有两种：整个文件夹连同 `.atonacht/` 被复制了一份，以及 3.3 里"外部文件的 id = 相对路径的哈希"在两个顶层文件夹里遇到同一个相对路径。为了让路径哈希 id 在各设备上算得一样、又不在顶层文件夹之间撞，**路径哈希改成"库 id + 相对路径"的哈希**：每个顶层文件夹第一次建 `.atonacht/` 时生成一个库 id，写进 `.atonacht/format.json` 的 `id` 字段，随文件夹同步（顶层文件夹第一步已做：`Store::library_id()`、`renew_library_id()`，旧库打开时补上）。剩下的整夹复制，由主页的 `Store::rekey` 处理：后打开的那个顶层文件夹换一个新的库 id，并给撞号的 UUID 条目换新 id。设备元数据里存的都是这种文件夹内 id。文件夹 key（本机 `folders.json` 的 UUID）另作他用，只给本机数据命名（锁、基准快照、解析缓存），从不写进文件夹里的文件。（和主页会话对齐，2026-11-22）
@@ -485,7 +485,7 @@ Git 依赖的 1a 和 1b 都是共用的，Git 部分在 1d 进行的同时就可
 | D2 | 认证 | **第一期就做「登录 GitHub」**：GitHub App + OAuth 设备码，token 存系统钥匙串；PAT 作高级选项 |
 | D3 | Git 模式下 `.atonacht/history/` | **不上传**，GitHub 上有完整历史；以后让版本抽屉也能读 GitHub 的提交历史 |
 | D4 | iCloud 模式下 `.atonacht/history/` | **同步**（文件名不会撞，有 200MiB 上限） |
-| D5 | 设置要不要同步 | **按"文件夹自包含"拆成三类**（归类表见 workspaces.md 2.1）：**文件夹级**（元数据、回收站、历史，以及阅读位置、版本保留数等）在 `<文件夹>/.atonacht/`，随文件夹同步，原 `settings.json` 里的文件夹级字段在 FORMAT 5 转进设备元数据，每个字段后写的生效；**应用级**（偏好、快捷键、表情、主页视图、侧栏宽度、窗口状态）在本机 `atonacht-md/settings/`，第一期不同步，提供导出 / 导入；**本机·按顶层文件夹**（最近打开、解析缓存、恢复副本、锁、基准快照）在 `atonacht-md/roots/<文件夹 key>/`。文档主题、文档字体、自定义主题**归文件夹级**（W21，用户 2026-11-22 定），以后另做文档级的自定义样式 |
+| D5 | 设置要不要同步 | **按"文件夹自包含"拆成三类**（归类表见 workspaces.md 2.1）：**文件夹级**（元数据、回收站、历史，以及阅读位置、版本保留数等）在 `<文件夹>/.atonacht/`，随文件夹同步，原 `settings.json` 里的文件夹级字段在 FORMAT 5 转进设备元数据，每个字段后写的生效；**应用级**（偏好、快捷键、表情、主页视图、侧栏宽度、窗口状态）在本机 `atonacht/settings/`，第一期不同步，提供导出 / 导入；**本机·按顶层文件夹**（最近打开、解析缓存、恢复副本、锁、基准快照）在 `atonacht/roots/<文件夹 key>/`。文档主题、文档字体、自定义主题**归文件夹级**（W21，用户 2026-11-22 定），以后另做文档级的自定义样式 |
 | D6 | 第一期的冲突界面 | **冲突副本 + 横幅 + 对比**，逐块挑选放第二期 |
 | D7 | 稳定块 id | **以后做**（3.4） |
 | D8 | 重名后缀 | **改成 ` (2)`**，等 #361（#358 的修复）合并后做 |

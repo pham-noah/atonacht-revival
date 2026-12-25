@@ -1,0 +1,72 @@
+name: Add-on package
+
+# On a vX.Y.Z tag: build the Windows program from the tagged commit and attach the
+# RustyFiles add-on zip to that tag's release, as github-actions[bot]. The list entry
+# pins this zip's SHA-256 and size (docs/addons.md in gelenmedya/rustyfiles).
+#
+# A manual run (workflow_dispatch) is a dry run: the same build and zip, kept as an
+# artifact, with no tag and no release touched.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version the dry-run zip is named with (digits and dots)"
+        required: false
+        default: "0.0.1"
+
+permissions:
+  contents: write
+
+jobs:
+  addon:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: addon
+      - name: Build the commit (dist profile)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $vswhere = "${env:ProgramFiles(x86)}/Microsoft Visual Studio/Installer/vswhere.exe"
+          $vs = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$vs) { throw 'Visual Studio C++ tools were not found' }
+          Import-Module "$vs/Common7/Tools/Microsoft.VisualStudio.DevShell.dll"
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          & cargo build --profile dist --locked -p atonacht
+          if ($LASTEXITCODE -ne 0) { throw 'Windows build failed' }
+      - name: Zip atonacht.exe for the add-on list
+        shell: pwsh
+        run: |
+          $version = if ("${{ github.event_name }}" -eq "push") {
+            "${{ github.ref_name }}".TrimStart("v")
+          } else {
+            "${{ inputs.version }}"
+          }
+          python tools/package_addon.py --version $version --dir target/dist
+      - name: Keep the zip as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: addon-zip
+          path: dist/atonacht-*-x64.zip
+      - name: Attach the zip to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $version = $tag.TrimStart("v")
+          $zip = "dist/atonacht-$version-x64.zip"
+          gh release view $tag *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --title "Atonacht $version" --notes "Atonacht $version"
+          }
+          gh release upload $tag $zip --clobber
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item $zip).Length
+          Write-Host "atonacht-$version-x64.zip: $size bytes, sha256 $hash"

@@ -15,7 +15,7 @@ AppName=Atonacht
 AppVersion={#AppVersion}
 AppPublisher=Atonacht
 AppPublisherURL=https://github.com/pham-noah/atonacht-revival
-; atonacht.md before 0.2.1 (the app was Atonacht.md): an earlier install keeps its folder (UsePreviousAppDir).
+; atonacht before 0.2.1 (the app was Atonacht): an earlier install keeps its folder (UsePreviousAppDir).
 DefaultDirName={localappdata}\Programs\Atonacht
 DisableDirPage=no
 DisableProgramGroupPage=yes
@@ -71,10 +71,10 @@ Source: "{#AppSource}\web\*"; DestDir: "{app}\web"; Flags: ignoreversion recurse
 Source: "..\..\LICENSE"; DestDir: "{app}"
 Source: "..\..\THIRD_PARTY.md"; DestDir: "{app}"
 
-; The shortcuts were named Atonacht.md before 0.2.1.
+; The shortcuts were named Atonacht before 0.2.1.
 [InstallDelete]
 Type: files; Name: "{userprograms}\Atonacht.lnk"; Check: not IsStage
-Type: files; Name: "{userdesktop}\Atonacht.md.lnk"; Check: not IsStage
+Type: files; Name: "{userdesktop}\Atonacht.lnk"; Check: not IsStage
 Type: files; Name: "{userprograms}\Atonacht.lnk"; Tasks: not startmenu; Check: not IsStage
 
 [UninstallDelete]

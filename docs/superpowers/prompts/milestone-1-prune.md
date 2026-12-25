@@ -5,8 +5,7 @@ prior conversation.
 
 ---
 
-You are a senior Rust engineer working in **`F:\atonacht-md-src`**, a private fork of
-`s1dashu/atonacht-md` (`pham-noah/atonacht-revival`, base commit `51eccf4b`, MIT) — a GPUI
+You are a senior Rust engineer working in this repository (base commit `51eccf4b`, MIT), a GPUI
 markdown/notes app, 224k LOC Rust. The project is turning it into **Atonacht rebuilt on
 this engine**: plain `.md` vaults, a task layer, **no accounts, no cloud service**.
 
@@ -40,11 +39,10 @@ wiring, UI changes of any kind. Do not start them.
 
 ## Hard rules
 
-- **Never touch `C:\Users\you\Documents\Atonacht`.** For any runtime test, copy a vault to
-  `%TEMP%` first. That folder is Syncthing-shared and was already polluted once by an app
-  that auto-adopted it; the test for this milestone is that the app opens a *copy* and
-  writes back byte-identically apart from your intended edit.
-- **Never push to `upstream`** (`s1dashu/atonacht-md`). Work on a branch `m1/prune`, commit in
+- **Never touch your real vault** (for example `~/Documents/Atonacht`). For any runtime
+  test, copy a vault to `%TEMP%` first; the test for this milestone is that the app opens
+  a *copy* and writes back byte-identically apart from your intended edit.
+- **Never push to `upstream`** (`pham-noah/atonacht-revival`). Work on a branch `m1/prune`, commit in
   small logical increments, push to `origin` only if asked.
 - **No release, tag, version bump, export or store change.** None.
 - Deletions delete their tests with them; do not leave `#[ignore]`d or commented-out code.
@@ -55,11 +53,11 @@ wiring, UI changes of any kind. Do not start them.
 ## Build and verify (Windows, bash/MSYS shell)
 
 ```bash
-export CARGO_TARGET_DIR=C:/Users/you/atonacht-target
+export CARGO_TARGET_DIR=<target-dir>
 export PATH="/c/Program Files (x86)/Windows Kits/10/bin/10.0.22621.0/x64:$PATH"
-cd /f/atonacht-md-src
+cd <repo>
 
-cargo build -p atonacht_md 2>&1 | tail -20; echo "exit=${PIPESTATUS[0]}"
+cargo build -p atonacht 2>&1 | tail -20; echo "exit=${PIPESTATUS[0]}"
 export PATH="/c/Program Files (x86)/Windows Kits/10/bin/10.0.22621.0/x64:$PATH"
 cargo test -p fdl_core 2>&1 | tail -30; echo "exit=${PIPESTATUS[0]}"
 ```
@@ -76,13 +74,13 @@ cargo test -p fdl_core 2>&1 | tail -30; echo "exit=${PIPESTATUS[0]}"
 
 Report each with the actual command output:
 
-1. `cargo build -p atonacht_md` exits 0, `atonacht_md.exe` exists and is newer than your last
+1. `cargo build -p atonacht` exits 0, `atonacht.exe` exists and is newer than your last
    edit.
 2. `cargo test -p fdl_core` passes; state before/after test counts and account for every
    test removed (it should equal the tests belonging to deleted modules).
 3. `rg -i "src/cloud|remote/cloud|web-sync|signin|account" --type rust -g '!target'` returns
    nothing that is live code (a changelog or a comment is fine — say which).
-4. The app **runs**: launch `atonacht_md.exe` against a `%TEMP%` copy of a small vault, open a
+4. The app **runs**: launch `atonacht.exe` against a `%TEMP%` copy of a small vault, open a
    note, toggle one checkbox, close. Prove the file changed in exactly the intended way
    with `sha256sum` before/after and `diff -u`.
 5. `git log --oneline` shows your increments, and `git diff --stat 51eccf4b` shows net

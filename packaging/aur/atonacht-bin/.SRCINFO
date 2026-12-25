@@ -18,12 +18,12 @@ pkgbase = atonacht-bin
 	depends = xdg-utils
 	optdepends = noto-fonts-cjk: CJK fonts
 	optdepends = xdg-desktop-portal: native file picker
-	provides = atonacht-md=0.2.1
-	conflicts = atonacht-md
-	noextract = atonacht-md-0.2.1-x86_64.AppImage
+	provides = atonacht=0.2.1
+	conflicts = atonacht
+	noextract = atonacht-0.2.1-x86_64.AppImage
 	options = !strip
 	options = !debug
-	source = atonacht-md-0.2.1-x86_64.AppImage::https://github.com/s1dashu/atonacht-md/releases/download/v0.2.1/atonacht-md-0.2.1-x86_64.AppImage
+	source = atonacht-0.2.1-x86_64.AppImage::https://github.com/pham-noah/atonacht-revival/releases/download/v0.2.1/atonacht-0.2.1-x86_64.AppImage
 	sha256sums = cd48b857f1961e2b1bf7365b20bae5cac46a7d7d1021fd280f31b73cc346dd02
 
 pkgname = atonacht-bin

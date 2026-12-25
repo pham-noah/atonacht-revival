@@ -39,7 +39,7 @@ fn run() -> Result<()> {
     let root = repo_root()?;
     let vendor = root.join("vendor/zed");
     let cache = std::env::var_os("ATONACHT_ZED_DIR").map(PathBuf::from)
-        .unwrap_or_else(|| dirs_home().join(".cache/atonacht-md/zed"));
+        .unwrap_or_else(|| dirs_home().join(".cache/atonacht/zed"));
     let p = Paths { patches: vendor.join("patches"), scratch: root.join("target/vendor-sync"), vendor, cache, root };
     let mut cfg = read_config(&p.vendor.join("upstream.toml"))?;
     let flag = |name: &str| args.iter().any(|a| a == name);

@@ -158,7 +158,7 @@ impl TopFolders {
         if let Some(f) = crate::app_dirs::env_var_os("FOLDERS") {
             return PathBuf::from(f);
         }
-        crate::app_dirs::migrate_app_folder(
+        crate::app_dirs::app_folder(
             &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
         )
         .join("folders.json")
@@ -174,7 +174,7 @@ impl TopFolders {
         Some(
             crate::app_dirs::data_local()
                 .unwrap_or_else(crate::vfs::temp_dir)
-                .join("atonacht-md")
+                .join("atonacht")
                 .join("roots.json"),
         )
     }
@@ -835,7 +835,7 @@ impl TopFolders {
     /// Where the app keeps the files opened on their own while no top-level folder is open (`loose`):
     /// a library of its own beside `folders.json`, in the app's data folder.
     pub fn loose_dir() -> PathBuf {
-        crate::app_dirs::migrate_app_folder(
+        crate::app_dirs::app_folder(
             &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
         )
         .join(LOOSE_KEY)
@@ -847,7 +847,7 @@ impl TopFolders {
         if self.loose.is_none() {
             let dir = if self.fixed || cfg!(test) {
                 self.loose_tmp
-                    .insert(crate::vfs::TestDir::new("atonacht-md-loose"))
+                    .insert(crate::vfs::TestDir::new("atonacht-loose"))
                     .to_path_buf()
             } else {
                 Self::loose_dir()
@@ -1439,7 +1439,7 @@ mod tests {
     #[test]
     fn renaming_the_default_folder_moves_the_default() {
         let d = dir("follows-default");
-        let lib = d.join("Atonacht.md");
+        let lib = d.join("Atonacht");
         crate::vfs::create_dir_all(&lib).unwrap();
         assert!(
             follows_default(&lib, &lib) && follows_default(&lib.join("."), &lib),
@@ -1575,7 +1575,7 @@ mod tests {
         );
         assert_eq!(tops.list().len(), 2);
         if let Some(d) = crate::app_dirs::data_local() {
-            let _ = crate::vfs::remove_dir_all(under(&d, "atonacht-md/recovery").join(&key));
+            let _ = crate::vfs::remove_dir_all(under(&d, "atonacht/recovery").join(&key));
         }
     }
 

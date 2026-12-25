@@ -1160,7 +1160,7 @@ fn is_quote(ch: char) -> bool {
 
 /// #419: the curly quotes that belong to Chinese text, by byte offset: those
 /// right next to a Han character or Chinese punctuation, and the other one of
-/// their pair (`用“Atonacht.md”打开`: both). They take the Chinese face, the rest
+/// their pair (`用“Atonacht”打开`: both). They take the Chinese face, the rest
 /// stay Latin. A quote with no pair (an apostrophe) goes by its own neighbours.
 fn cjk_quotes(text: &str) -> Vec<usize> {
     let chars: Vec<(usize, char)> = text.char_indices().collect();
@@ -3151,8 +3151,8 @@ mod wrap_tests {
             "only where a word starts"
         );
         assert_eq!(
-            breaks("Atonacht.md를 써요"),
-            [13],
+            breaks("Atonacht를 써요"),
+            [10],
             "a particle stays on its word"
         );
         assert_eq!(breaks("ㅋㅋㅋ 좋아요"), [4]);
@@ -3362,7 +3362,7 @@ mod quote_tests {
             "a pair goes together: the closing one has only Latin around it"
         );
         assert_eq!(
-            marks("用“Atonacht.md”打开"),
+            marks("用“Atonacht”打开"),
             "^^",
             "English inside, Chinese outside"
         );
@@ -3518,7 +3518,7 @@ mod tests {
     #[core::prelude::v1::test]
     fn kept_cjk_fallbacks_shape_like_coretext() {
         use gpui::{FontRun, FontWeight, PlatformTextSystem, px};
-        let text = "他说“好”。用 Atonacht.md 打开（文件），再按「保存」：完成！";
+        let text = "他说“好”。用 Atonacht 打开（文件），再按「保存」：完成！";
         let split = text.char_indices().nth(9).unwrap().0;
         let shape = |fonts: &gpui_platform_apple::AppleTextSystem, weight, parts: usize| {
             let id = fonts

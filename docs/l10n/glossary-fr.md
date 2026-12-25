@@ -19,7 +19,7 @@ Reference for translating Atonacht's interface into French (`src/l10n/fr.rs`). N
 | Numbers / units | Space before %: *{} %*. Thousands separator: space (*2 000 × 400*). Mo, Go. Countdown units: *jours / heures / minutes / secondes*. Relative time: *il y a {} min*, *il y a {} h*, *à l’instant*. |
 | Dates | Day before month: `{d}/{mo}/{y}`, `{d}/{mo}`, `{vm}/{vy}`. Weekdays short *lun mar mer jeu ven sam dim*, full *lundi … dimanche* (lowercase). *événement* (traditional spelling). |
 | Keys | *Entrée* (Enter/Return), *Échap* (Esc), *Retour arrière* (Backspace), *Espace*, *Tab*. Keep ⌘⇧⌥⌃ and *Ctrl+Shift+M* exactly as in the source (do not localize to *Maj*). |
-| Product | **Atonacht** (never Atonacht.md). CLI `atonacht` lowercase. Keep `.atonacht`, `.gitignore`, `.assets`, `.excalidraw`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan, Obsidian, Feishu as is. Use *app* (Apple French) for "application". |
+| Product | **Atonacht** (never Atonacht). CLI `atonacht` lowercase. Keep `.atonacht`, `.gitignore`, `.assets`, `.excalidraw`, Markdown, DocxXML, CSV, YAML front matter, iCloud Drive, SiYuan, Obsidian, Feishu as is. Use *app* (Apple French) for "application". |
 | Length | Menu items and buttons stay short; prefer *Activer / quitter le mode plein écran* over paraphrase. |
 
 ## macOS menus and system terms

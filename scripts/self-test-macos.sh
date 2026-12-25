@@ -2,7 +2,7 @@
 # Release self-test of a macOS package: unpacks the zip scripts/release.sh
 # made into a fresh folder (spaces and CJK in its path, as users' have) and
 # runs the app's built-in checks (src/selftest.rs) on a temporary library.
-# Never touches the default library (~/Documents/Atonacht Notes or Atonacht.md). Usage:
+# Never touches the default library (~/Documents/Atonacht Notes or Atonacht). Usage:
 #   scripts/self-test-macos.sh <atonacht-…-macos-<arch>[-unsigned].zip> [output dir]
 # The output dir (default: a new temporary one) gets report.json, logs and,
 # for a failed scenario, its screenshot. Exit code 0: every scenario passed.
@@ -16,7 +16,7 @@ trap 'rm -rf "$place"' EXIT
 # unzip, as third-party tools do: stray `._*` entries would break the seal.
 unzip -q "$zip" -d "$place"
 # The zip keeps the bundle's name from before 0.2.1 (Atonacht.app since): older updaters look for it.
-app="$place/atonacht.md.app"
+app="$place/atonacht.app"
 codesign --verify --deep --strict "$app"
 # A notarized package also passes Gatekeeper as downloaded.
 if codesign -dv "$app" 2>&1 | grep -q '^TeamIdentifier=[A-Z0-9]'; then

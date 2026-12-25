@@ -1159,9 +1159,7 @@ struct Local {
 
 /// The default library's folder, in the user's Documents (`Store::default_in`).
 pub const DEFAULT_NAME: &str = "Atonacht";
-/// What earlier builds named it; kept as a fallback when `Atonacht` is absent.
-pub const OLD_DEFAULT_NAME: &str = "Atonacht.md";
-/// The interim name between `OLD_DEFAULT_NAME` and `DEFAULT_NAME`.
+/// What earlier builds named the default; kept as a fallback while `Atonacht` is absent.
 pub const MID_DEFAULT_NAME: &str = "Atonacht Notes";
 
 /// `library.json`: where the library is when it isn't the default.
@@ -1712,13 +1710,13 @@ fn local_base(root: &Path) -> PathBuf {
     {
         tmp.join("atonacht-local")
     } else {
-        crate::app_dirs::migrate_app_folder(
+        crate::app_dirs::app_folder(
             &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
         )
     }
 }
 
-/// This computer's application data folder (`atonacht-md/`), a temporary one
+/// This computer's application data folder (`atonacht/`), a temporary one
 /// for tests and each scripted run's home (`ATONACHT_HOME`): history, conflict records
 /// and the rest of its state live there.
 pub fn local_data_dir() -> PathBuf {
@@ -1763,7 +1761,7 @@ fn unlisted_part(p: &str) -> bool {
 fn recovery_dir_for(key: &str) -> PathBuf {
     crate::app_dirs::data_local()
         .unwrap_or_else(crate::vfs::temp_dir)
-        .join("atonacht-md/recovery")
+        .join("atonacht/recovery")
         .join(key)
 }
 
@@ -1843,7 +1841,7 @@ impl Store {
                     p.parent() == Some(Self::documents().as_path())
                         && matches!(
                             p.file_name().and_then(|n| n.to_str()),
-                            Some(OLD_DEFAULT_NAME) | Some(MID_DEFAULT_NAME)
+                            Some(MID_DEFAULT_NAME)
                         )
                         && default == Self::documents().join(DEFAULT_NAME)
                 });
@@ -1856,10 +1854,9 @@ impl Store {
     }
 
     /// Whether `root` is the place every build finds the library without
-    /// `library.json`: the default folder (`Atonacht`) or the oldest
-    /// default folder (`Atonacht.md`) in `docs`.
+    /// `library.json`: the default folder (`Atonacht`) in `docs`.
     fn needs_no_pointer(root: &Path, docs: &Path) -> bool {
-        root == docs.join(DEFAULT_NAME) || root == docs.join(OLD_DEFAULT_NAME)
+        root == docs.join(DEFAULT_NAME)
     }
 
     /// The library `library.json` names (`remembered`) when it names one, else the default.
@@ -1885,15 +1882,15 @@ impl Store {
     }
 
     /// The default library in `docs` (the user's Documents): `Atonacht`
-    /// whenever that folder is there; otherwise an earlier build's folder
-    /// (`Atonacht Notes`, then `Atonacht.md`). `Atonacht` stops losing to a
-    /// stale `Atonacht Notes`: nothing is renamed or moved.
+    /// whenever that folder is there; otherwise an earlier build's
+    /// `Atonacht Notes` folder. `Atonacht` stops losing to a stale
+    /// `Atonacht Notes`: nothing is renamed or moved.
     pub fn default_in(docs: &Path) -> PathBuf {
         let atonacht = docs.join(DEFAULT_NAME);
         if atonacht.fs_is_dir() {
             return atonacht;
         }
-        for name in [MID_DEFAULT_NAME, OLD_DEFAULT_NAME] {
+        for name in [MID_DEFAULT_NAME] {
             let old = docs.join(name);
             if old.fs_is_dir() {
                 return old;
@@ -1925,7 +1922,7 @@ impl Store {
             let _ = crate::vfs::create_dir_all(&d);
             return d;
         }
-        let d = crate::app_dirs::migrate_app_folder(
+        let d = crate::app_dirs::app_folder(
             &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
         )
         .join("settings");
@@ -2574,16 +2571,16 @@ impl Store {
 
     /// The pointer to a library outside Documents; per user, never synced.
     pub fn location_file() -> PathBuf {
-        crate::app_dirs::migrate_app_folder(
+        crate::app_dirs::app_folder(
             &crate::app_dirs::data_local().unwrap_or_else(crate::vfs::temp_dir),
         )
         .join("library.json")
     }
 
     /// Use `root` for the rest of this run, and from now on unless
-    /// `ATONACHT_HOME` says otherwise. Only `~/Documents/Atonacht` and
-    /// `~/Documents/Atonacht.md` need no pointer: every build looks there
-    /// without one, and every other place is written down, `Atonacht Notes`
+    /// `ATONACHT_HOME` says otherwise. Only `~/Documents/Atonacht` needs
+    /// no pointer: every build looks there without one, and every other
+    /// place is written down, `Atonacht Notes`
     /// too, so an installed earlier build (which reads only this file) follows a rename
     /// rather than starting an empty library where the old one was.
     pub fn remember_dir(root: PathBuf) -> Result<()> {
@@ -9345,17 +9342,11 @@ mod tests {
             docs.join("Atonacht Notes"),
             "the interim folder stays the default while Atonacht is absent"
         );
-        crate::vfs::create_dir_all(docs.join("Atonacht.md")).unwrap();
-        assert_eq!(
-            Store::default_in(&docs),
-            docs.join("Atonacht Notes"),
-            "both old folders there (no Atonacht): the interim one, newest first"
-        );
         crate::vfs::create_dir_all(docs.join("Atonacht")).unwrap();
         assert_eq!(
             Store::default_in(&docs),
             docs.join("Atonacht"),
-            "Atonacht there: it wins over stale Atonacht folders"
+            "Atonacht there: it wins over a stale Atonacht Notes folder"
         );
         let elsewhere = docs.join("Elsewhere");
         assert_eq!(
@@ -9369,7 +9360,6 @@ mod tests {
             "a pointer that isn't a place: the default"
         );
         // Earlier builds read only library.json and look in the oldest folder without it: anywhere else is written down.
-        assert!(Store::needs_no_pointer(&docs.join("Atonacht.md"), &docs));
         assert!(Store::needs_no_pointer(&docs.join("Atonacht"), &docs));
         assert!(
             !Store::needs_no_pointer(&docs.join("Atonacht Notes"), &docs)
@@ -18460,7 +18450,7 @@ mod tests {
             )
         };
         let moved = crate::vfs::temp_dir()
-            .join("elsewhere/Atonacht.md/assets/p.png")
+            .join("elsewhere/Atonacht/assets/p.png")
             .to_string_lossy()
             .into_owned();
         let d = Document {
@@ -18481,7 +18471,7 @@ mod tests {
                 // Only through `.assets/x/` once moved: the fallback must not follow it.
                 image(
                     crate::vfs::temp_dir()
-                        .join("elsewhere/Atonacht.md/assets/x/../../secret.png")
+                        .join("elsewhere/Atonacht/assets/x/../../secret.png")
                         .to_string_lossy()
                         .into_owned(),
                 ),
@@ -18609,11 +18599,11 @@ mod tests {
     fn synced_folders_are_recognised() {
         let home = dirs::home_dir().unwrap();
         assert_eq!(
-            sync_of(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Atonacht.md")),
+            sync_of(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Atonacht")),
             SyncService::ICloud
         );
         assert_eq!(
-            sync_of(&home.join("Library/CloudStorage/OneDrive-Personal/Atonacht.md")),
+            sync_of(&home.join("Library/CloudStorage/OneDrive-Personal/Atonacht")),
             SyncService::Provider("OneDrive".into())
         );
         assert_eq!(
@@ -18622,12 +18612,12 @@ mod tests {
         );
         // Which service, for Settings › Sync's note (another copy kept in step there).
         assert_eq!(
-            sync_drive(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Atonacht.md"))
+            sync_drive(&home.join("Library/Mobile Documents/com~apple~CloudDocs/Atonacht"))
                 .as_deref(),
             Some("icloud")
         );
         assert_eq!(
-            sync_drive(&home.join("Library/CloudStorage/OneDrive-Personal/Atonacht.md")).as_deref(),
+            sync_drive(&home.join("Library/CloudStorage/OneDrive-Personal/Atonacht")).as_deref(),
             Some("onedrive")
         );
         assert_eq!(
@@ -18942,7 +18932,7 @@ mod tests {
         page_at(
             &lib,
             "note.md",
-            "![](/Users/x/Atonacht.md/.assets/1a2b-Screen%20Shot%202026-11-17%20at%2010.00.png)",
+            "![](/Users/x/Atonacht/.assets/1a2b-Screen%20Shot%202026-11-17%20at%2010.00.png)",
         );
         page_at(&lib, "sub/deep.md", "![](../.assets/a&amp;b.png)");
         // One link that does not decode to UTF-8 leaves the rest decodable,
@@ -18992,7 +18982,7 @@ mod tests {
         // Text not saved yet, and a snapshot Undo can still bring back.
         let live = vec![
             ".assets/unsaved.png".to_string(),
-            "/Users/x/Atonacht.md/.assets/undone.png".to_string(),
+            "/Users/x/Atonacht/.assets/undone.png".to_string(),
         ];
         assert!(spare_assets(&lib, live).is_empty());
     }
@@ -19517,8 +19507,8 @@ mod tests {
         };
         let gone = "C:\\Users\\me\\Pictures\\别处.png";
         let old = page(
-            "C:\\Users\\me\\Documents\\Atonacht.md\\.assets\\c.png",
-            "/Users/me/Documents/Atonacht.md/.assets/p.png",
+            "C:\\Users\\me\\Documents\\Atonacht\\.assets\\c.png",
+            "/Users/me/Documents/Atonacht/.assets/p.png",
             &crate::docxml::esc_attr(&moved.to_string_lossy()),
             gone,
         );
@@ -19546,8 +19536,8 @@ mod tests {
         );
         // A board keeps its images' paths as written and reads them here too.
         for w in [
-            "C:\\Users\\me\\Documents\\Atonacht.md\\.assets\\p.png",
-            "/Users/me/Documents/Atonacht.md/.assets/p.png",
+            "C:\\Users\\me\\Documents\\Atonacht\\.assets\\p.png",
+            "/Users/me/Documents/Atonacht/.assets/p.png",
             ".assets\\p.png",
             ".assets/p.png",
         ] {

@@ -23,7 +23,7 @@ Finder, AI tools, sync drives and Git could not see the hierarchy. An AI writing
 ## Proposed layout (FORMAT 4)
 
 ```text
-Atonacht.md/
+Atonacht/
 ├── Work/
 │   ├── Weekly report.md
 │   ├── Proposal.xml

@@ -121,8 +121,15 @@ pub mod color {
     use crate::theme::dark;
     use gpui::Hsla;
 
+    /// the look.json palette while rustyfiles' look is followed (addon_look).
+    fn look() -> Option<crate::addon_look::Palette> {
+        crate::addon_look::palette()
+    }
     /// Body text, labels, header names.
     pub fn foreground() -> Hsla {
+        if let Some(c) = look().and_then(|p| p.text) {
+            return c;
+        }
         pick(N950, N50)
     }
     /// The page under everything: the note's own ground.
@@ -130,6 +137,9 @@ pub mod color {
         crate::theme::Theme::bg_body()
     }
     pub fn popover() -> Hsla {
+        if let Some(c) = look().and_then(|p| p.card) {
+            return c;
+        }
         pick(N0, N800)
     }
     pub fn card() -> Hsla {
@@ -153,6 +163,9 @@ pub mod color {
     }
     /// Captions, icons, row numbers.
     pub fn muted_foreground() -> Hsla {
+        if let Some(c) = look().and_then(|p| p.text_secondary) {
+            return c;
+        }
         pick(N500, N400)
     }
     /// Placeholders: shadcn's `muted-foreground`.
@@ -178,6 +191,9 @@ pub mod color {
     }
     /// oklch(0.577 0.245 27.325) / oklch(0.704 0.191 22.216).
     pub fn destructive() -> Hsla {
+        if let Some(c) = look().and_then(|p| p.danger) {
+            return c;
+        }
         pick(0xe7000b, 0xff6467)
     }
     /// A destructive row or button: `destructive/10`, `/20` in the dark.
@@ -211,6 +227,9 @@ pub mod color {
         hex(N0)
     }
     pub fn border() -> Hsla {
+        if let Some(c) = look().and_then(|p| p.border) {
+            return c;
+        }
         if dark() {
             alpha(hex(N0), 0.10)
         } else {
@@ -218,6 +237,9 @@ pub mod color {
         }
     }
     pub fn input() -> Hsla {
+        if let Some(c) = look().and_then(|p| p.border) {
+            return c;
+        }
         if dark() {
             alpha(hex(N0), 0.15)
         } else {
@@ -226,6 +248,9 @@ pub mod color {
     }
     /// The keyboard's and the selection's mark.
     pub fn ring() -> Hsla {
+        if let Some(c) = crate::addon_look::accent() {
+            return c;
+        }
         pick(N400, N500)
     }
 
