@@ -69,13 +69,13 @@ def main() -> int:
         "description": (
             "Atonacht keeps every note as an ordinary .md file in folders on your disk, and adds "
             "to-dos, databases, a whiteboard inside a note (.excalidraw files too), version history "
-            "and the atonacht command line tool that lets AI agents read and edit the same notes. "
-            "Any folder on the computer can be added where it sits, and a Markdown file opened on "
-            "its own is edited in place. The interface is English. What it sends over the network: "
-            "web images shown in notes (Settings > Network & Privacy turns them off), the fonts it "
-            "downloads when a whiteboard needs its Chinese, Japanese or Korean handwriting or a "
-            "document font is chosen, GitHub sync to a repository you set up, and the update "
-            "check — off while RustyFiles runs it, since RustyFiles updates it. "
+            "and the atonacht-cli command line tool that lets AI agents read and edit the same "
+            "notes. Any folder on the computer can be added where it sits, and a Markdown file "
+            "opened on its own is edited in place. The interface is English. What it sends over "
+            "the network: web images shown in notes (Settings > Network & Privacy turns them off), "
+            "the fonts it downloads when a whiteboard needs its Chinese, Japanese or Korean "
+            "handwriting or a document font is chosen, GitHub sync to a repository you set up, "
+            "and the update check (off while RustyFiles runs it, since RustyFiles updates it). "
             "Version 0.1.6 is the current release."
         ),
         "usage": (
