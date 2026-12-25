@@ -55,3 +55,11 @@ at: 2026-12-19
 approve: version-bump 0.1.5
 by: pham-noah
 at: 2026-12-19
+
+approve: refs/tags/v0.1.6
+by: pham-noah
+at: 2026-12-25
+
+approve: version-bump 0.1.6
+by: pham-noah
+at: 2026-12-25
