@@ -28,7 +28,7 @@ unicode-width = "0.2.2"
 uuid = { version = "1.28.0", features = ["v4"] }
 rustc-hash = "2.1"
 web-time = { version = "1", features = ["serde"] }
-html5ever = "0.27"
+html5ever = "0.40"
 markup5ever_rcdom = "0.3"
 miniz_oxide = "0.9"
 flate2 = "1.1"
