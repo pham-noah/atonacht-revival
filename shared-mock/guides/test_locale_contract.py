@@ -1,4 +1,7 @@
+from contextlib import closing
+import importlib.util
 import json
+import sqlite3
 from pathlib import Path
 import tempfile
 import unittest
@@ -53,6 +56,45 @@ class KoreanGuideContractTests(unittest.TestCase):
         validate_board(en, ko, "sample.excalidraw")
         with self.assertRaises(GuideValidationError):
             validate_board(en, en, "sample.excalidraw")
+
+    def test_sample_databases_reproduce_and_preserve_data(self):
+        spec = importlib.util.spec_from_file_location("tables_ko", Path(__file__).with_name("tables-ko.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        for source, target in module.TARGETS:
+            with self.subTest(source=source), tempfile.TemporaryDirectory() as directory:
+                original = module.HERE / source
+                translated = Path(directory) / target
+                module.localize(original, translated)
+                self.assertEqual(translated.read_bytes(), (module.HERE / target).read_bytes())
+                with closing(sqlite3.connect(original.resolve().as_uri() + "?mode=ro", uri=True)) as en, \
+                     closing(sqlite3.connect(translated.resolve().as_uri() + "?mode=ro", uri=True)) as ko:
+                    old_id, old = en.execute("SELECT id,name FROM _tables").fetchone()
+                    new_id, new = ko.execute("SELECT id,name FROM _tables").fetchone()
+                    self.assertEqual(old_id, new_id)
+                    cols = "id,_order,_created_at,_updated_at,_created_by,_updated_by,_auto"
+                    self.assertEqual(en.execute(f"SELECT {cols} FROM {module.quote(old)} ORDER BY id").fetchall(),
+                                     ko.execute(f"SELECT {cols} FROM {module.quote(new)} ORDER BY id").fetchall())
+                    for (fid, name, kind, opt), (kid, label, translated_kind, translated_opt) in zip(
+                        en.execute("SELECT id,name,type,options FROM _fields ORDER BY position"),
+                        ko.execute("SELECT id,name,type,options FROM _fields ORDER BY position"), strict=True):
+                        self.assertEqual((fid,kind), (kid,translated_kind))
+                        if kind in module.PROTECTED_TYPES:
+                            self.assertEqual(en.execute(f"SELECT {module.quote(name)} FROM {module.quote(old)} ORDER BY id").fetchall(),
+                                             ko.execute(f"SELECT {module.quote(label)} FROM {module.quote(new)} ORDER BY id").fetchall())
+                        original_opts, localized_opts = json.loads(opt), json.loads(translated_opt)
+                        if "options" in original_opts:
+                            self.assertEqual([(x["id"], x["color"]) for x in original_opts["options"]],
+                                             [(x["id"], x["color"]) for x in localized_opts["options"]])
+                            allowed = {x["name"] for x in localized_opts["options"]}
+                            for value, in ko.execute(f"SELECT {module.quote(label)} FROM {module.quote(new)} WHERE {module.quote(label)} IS NOT NULL"):
+                                self.assertTrue(set(json.loads(value) if kind in {"multi_select","person"} else [value]) <= allowed)
+                        if kind == "attachment":
+                            for value, in ko.execute(f"SELECT {module.quote(label)} FROM {module.quote(new)} WHERE {module.quote(label)} IS NOT NULL"):
+                                for attachment in json.loads(value):
+                                    self.assertTrue((module.HERE / "assets-ko" / attachment["path"].removeprefix(".assets/guides/")).is_file())
+                    self.assertEqual(en.execute("SELECT id,config FROM _views").fetchall(),
+                                     ko.execute("SELECT id,config FROM _views").fetchall())
 
 
 if __name__ == "__main__":

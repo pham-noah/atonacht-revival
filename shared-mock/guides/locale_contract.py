@@ -4,6 +4,7 @@ A language bundle must be complete before build.py writes any output. This
 checks structure and executable references, not the quality of prose.
 """
 from collections import Counter
+from contextlib import closing
 import json
 from pathlib import Path
 import re
@@ -71,6 +72,8 @@ def validate_xml(english, korean, name):
                 require(a.attrib[key] == old and b.attrib[key] == new, f"{name}:{path}: localized database {key} mismatch")
             elif key not in TEXT_ATTRIBUTES:
                 require(a.attrib[key] == b.attrib[key], f"{name}:{path}: {key} changed")
+        if a.tag == "whiteboard":
+            validate_board(a.text, b.text, f"{name}:{path}")
         if a.tag in CODE_TAGS:
             require(a.text == b.text, f"{name}:{path}: code or formula changed")
         for where, old, new in (("text", a.text, b.text), ("tail", a.tail, b.tail)):
@@ -99,11 +102,24 @@ def validate_board(english, korean, name):
     a, b = en["elements"], ko["elements"]
     require(Counter(e["type"] for e in a) == Counter(e["type"] for e in b), f"{name}: board element types/count changed")
     require(any(HANGUL.search(str(e.get("text", ""))) for e in b), f"{name}: board contains no Korean text")
+    for original, localized in zip(a, b, strict=True):
+        if original["type"] == "text":
+            require(HANGUL.search(localized.get("text", "")), f"{name}: untranslated board label")
+            ignored = {"text", "originalText"}
+            require({k: v for k, v in original.items() if k not in ignored} ==
+                    {k: v for k, v in localized.items() if k not in ignored},
+                    f"{name}: text geometry or bindings changed")
+        elif original["type"] == "frame" and original.get("name"):
+            require(HANGUL.search(localized.get("name", "")), f"{name}: untranslated frame label")
+            require({k: v for k, v in original.items() if k != "name"} ==
+                    {k: v for k, v in localized.items() if k != "name"}, f"{name}: frame geometry changed")
+        else:
+            require(original == localized, f"{name}: non-text element changed")
     require(en.get("files", {}).keys() == ko.get("files", {}).keys(), f"{name}: board file references changed")
 
 
 def database_signature(path):
-    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True) as db:
+    with closing(sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         require(db.execute("PRAGMA integrity_check").fetchone() == ("ok",), f"{path.name}: SQLite integrity failure")
         table_names = [row[0] for row in db.execute("SELECT DISTINCT table_name FROM _fields")]
         signature, note_links, visible = [], Counter(), []
