@@ -244,8 +244,8 @@ fn bundle_order(files: &[(&str, std::borrow::Cow<'_, [u8]>)]) -> HashMap<String,
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::borrow::Cow;
     use crate::guides::GuideLanguage;
+    use std::borrow::Cow;
 
     fn bundle(language: GuideLanguage) -> Vec<(&'static str, Cow<'static, [u8]>)> {
         crate::guides::files_for(language)
@@ -266,7 +266,11 @@ mod tests {
     /// attachments) reaching a file of its own copy, as a fresh opening reads them.
     #[test]
     fn imported_guides_link_within_their_folder() {
-        for language in [GuideLanguage::English, GuideLanguage::SimplifiedChinese, GuideLanguage::Korean] {
+        for language in [
+            GuideLanguage::English,
+            GuideLanguage::SimplifiedChinese,
+            GuideLanguage::Korean,
+        ] {
             let root = library();
             let mut s = Store::open_at(root.to_path_buf()).unwrap();
             let (mine, _) = s.create().unwrap();
@@ -308,7 +312,13 @@ mod tests {
 
     /// What `folder` holds: every guide, in the bundle's order, each link resolved
     /// inside it; pictures and attachments under `.assets/<pictures>/`.
-    fn check_folder(s: &mut Store, list: &[Entry], folder: &str, language: GuideLanguage, pictures: &str) {
+    fn check_folder(
+        s: &mut Store,
+        list: &[Entry],
+        folder: &str,
+        language: GuideLanguage,
+        pictures: &str,
+    ) {
         let rel = list
             .iter()
             .find(|e| e.id == folder)
@@ -423,7 +433,9 @@ mod tests {
         crate::vfs::create_dir_all(old.parent().unwrap()).unwrap();
         crate::vfs::write(&old, b"an older picture").unwrap();
         let mut s = Store::open_at(root.path().to_path_buf()).unwrap();
-        let a = s.import_guides(&bundle(GuideLanguage::English), "Atonacht Guide").unwrap();
+        let a = s
+            .import_guides(&bundle(GuideLanguage::English), "Atonacht Guide")
+            .unwrap();
         assert_eq!(crate::vfs::read(&old).unwrap(), b"an older picture");
         let mut s = Store::open_at(root.to_path_buf()).unwrap();
         let list = s.list();
@@ -464,7 +476,9 @@ mod tests {
         let root = library();
         let mut s = Store::open_at(root.to_path_buf()).unwrap();
         let journal = s.track_file_changes();
-        let a = s.import_guides(&bundle(GuideLanguage::English), "Atonacht Guide").unwrap();
+        let a = s
+            .import_guides(&bundle(GuideLanguage::English), "Atonacht Guide")
+            .unwrap();
         let changes = journal.take();
         assert!(
             changes.len() > 15
@@ -487,7 +501,9 @@ mod tests {
         check_folder(&mut s, &list, &a, GuideLanguage::English, "guides");
         // Imported again after an undo: other ids, the trash's left alone.
         s.apply_file_history(&changes, false).unwrap();
-        let b = s.import_guides(&bundle(GuideLanguage::English), "Atonacht Guide").unwrap();
+        let b = s
+            .import_guides(&bundle(GuideLanguage::English), "Atonacht Guide")
+            .unwrap();
         assert_ne!(a, b);
         let list = s.list();
         check_folder(&mut s, &list, &b, GuideLanguage::English, "guides");

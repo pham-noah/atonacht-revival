@@ -37,10 +37,16 @@ fn embed(source: &str, output: &str, web: bool, require_manifest: bool) {
         for (relative, absolute) in &files {
             match std::fs::metadata(absolute) {
                 Ok(meta) => writeln!(expected, "{}\t{}", relative, meta.len()).unwrap(),
-                Err(_) => { expected.clear(); break; }
+                Err(_) => {
+                    expected.clear();
+                    break;
+                }
             }
         }
-        if expected.is_empty() || !std::fs::read(root.join(".guide-language")).is_ok_and(|bytes| bytes == expected.as_bytes()) {
+        if expected.is_empty()
+            || !std::fs::read(root.join(".guide-language"))
+                .is_ok_and(|bytes| bytes == expected.as_bytes())
+        {
             files.clear();
         }
     }

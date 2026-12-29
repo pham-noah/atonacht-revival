@@ -578,7 +578,11 @@ pub fn startup_language() -> Option<String> {
     let env = std::env::var_os("RUSTYFILES_LOOK");
     let mut watch = Watch::new(resolve_path(env.as_deref(), here().as_deref()));
     watch.load().and_then(|look| look.language).or_else(|| {
-        a.lang.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+        a.lang
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
     })
 }
 

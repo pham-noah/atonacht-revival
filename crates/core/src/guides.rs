@@ -62,19 +62,29 @@ pub const ASSETS: &str = ".assets/guides/";
 
 /// Compatibility API: existing callers can still choose English or Simplified Chinese.
 pub fn files(chinese: bool) -> Vec<(&'static str, &'static [u8])> {
-    files_for(if chinese { GuideLanguage::SimplifiedChinese } else { GuideLanguage::English })
+    files_for(if chinese {
+        GuideLanguage::SimplifiedChinese
+    } else {
+        GuideLanguage::English
+    })
 }
 
 /// Localized documents plus the shared English bundle's assets.
 pub fn files_for(requested: GuideLanguage) -> Vec<(&'static str, &'static [u8])> {
     let (en, zh, ko) = bundled();
-    let en = en.iter().chain(PICTURES.get().map_or(&[][..], Vec::as_slice));
+    let en = en
+        .iter()
+        .chain(PICTURES.get().map_or(&[][..], Vec::as_slice));
     let local = match select_language(requested, !zh.is_empty(), !ko.is_empty()) {
         GuideLanguage::English => return en.copied().collect(),
         GuideLanguage::SimplifiedChinese => zh,
         GuideLanguage::Korean => ko,
     };
-    local.iter().chain(en.filter(|(n, _)| n.starts_with(".assets/"))).copied().collect()
+    local
+        .iter()
+        .chain(en.filter(|(n, _)| n.starts_with(".assets/")))
+        .copied()
+        .collect()
 }
 
 type Files = Vec<(&'static str, &'static [u8])>;
@@ -104,9 +114,10 @@ fn bundled() -> (
     &'static [(&'static str, &'static [u8])],
     &'static [(&'static str, &'static [u8])],
 ) {
-    LATE.get().map_or((FILES, zh::FILES, ko::FILES), |(en, zh, ko)| {
-        (en.as_slice(), zh.as_slice(), ko.as_slice())
-    })
+    LATE.get()
+        .map_or((FILES, zh::FILES, ko::FILES), |(en, zh, ko)| {
+            (en.as_slice(), zh.as_slice(), ko.as_slice())
+        })
 }
 
 /// The folder an import makes, by the guides' language (the app's other
@@ -128,22 +139,42 @@ pub fn folder_name_for(requested: GuideLanguage) -> &'static str {
     }
 }
 
-
 #[cfg(test)]
 mod locale_tests {
     use super::*;
 
     #[test]
     fn selection_never_uses_a_missing_localized_bundle() {
-        assert_eq!(GuideLanguage::from_code("ko-KR"), Some(GuideLanguage::Korean));
+        assert_eq!(
+            GuideLanguage::from_code("ko-KR"),
+            Some(GuideLanguage::Korean)
+        );
         assert_eq!(GuideLanguage::from_code("zh-TW"), None);
-        assert_eq!(GuideLanguage::from_code("zh"), Some(GuideLanguage::SimplifiedChinese));
+        assert_eq!(
+            GuideLanguage::from_code("zh"),
+            Some(GuideLanguage::SimplifiedChinese)
+        );
         assert_eq!(GuideLanguage::Korean.code(), "ko");
-        assert_eq!(select_language(GuideLanguage::Korean, true, false), GuideLanguage::English);
-        assert_eq!(select_language(GuideLanguage::Korean, true, true), GuideLanguage::Korean);
-        assert_eq!(select_language(GuideLanguage::SimplifiedChinese, false, true), GuideLanguage::English);
-        assert_eq!(select_language(GuideLanguage::SimplifiedChinese, true, true), GuideLanguage::SimplifiedChinese);
-        assert_eq!(select_language(GuideLanguage::English, true, true), GuideLanguage::English);
+        assert_eq!(
+            select_language(GuideLanguage::Korean, true, false),
+            GuideLanguage::English
+        );
+        assert_eq!(
+            select_language(GuideLanguage::Korean, true, true),
+            GuideLanguage::Korean
+        );
+        assert_eq!(
+            select_language(GuideLanguage::SimplifiedChinese, false, true),
+            GuideLanguage::English
+        );
+        assert_eq!(
+            select_language(GuideLanguage::SimplifiedChinese, true, true),
+            GuideLanguage::SimplifiedChinese
+        );
+        assert_eq!(
+            select_language(GuideLanguage::English, true, true),
+            GuideLanguage::English
+        );
     }
 
     #[test]
@@ -154,11 +185,26 @@ mod locale_tests {
             assert_eq!(files_for(GuideLanguage::Korean), files(false));
             assert_eq!(folder_name_for(GuideLanguage::Korean), folder_name(false));
         } else {
-            assert_eq!(available_language(GuideLanguage::Korean), GuideLanguage::Korean);
-            let expected: Vec<_> = ko::FILES.iter().chain(FILES.iter().filter(|(name, _)| name.starts_with(".assets/"))).copied().collect();
+            assert_eq!(
+                available_language(GuideLanguage::Korean),
+                GuideLanguage::Korean
+            );
+            let expected: Vec<_> = ko::FILES
+                .iter()
+                .chain(
+                    FILES
+                        .iter()
+                        .filter(|(name, _)| name.starts_with(".assets/")),
+                )
+                .copied()
+                .collect();
             assert_eq!(files_for(GuideLanguage::Korean), expected);
             assert_eq!(folder_name_for(GuideLanguage::Korean), "Atonacht 가이드");
-            assert!(files_for(GuideLanguage::Korean).iter().all(|(name, _)| *name != ".guide-language"));
+            assert!(
+                files_for(GuideLanguage::Korean)
+                    .iter()
+                    .all(|(name, _)| *name != ".guide-language")
+            );
         }
     }
 }

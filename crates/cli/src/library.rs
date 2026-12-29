@@ -666,8 +666,10 @@ impl Session {
         };
         use fdl_core::guides::{GuideLanguage, available_language, folder_name_for};
         let requested = match arg(a, "lang") {
-            Some(code) => GuideLanguage::from_code(code).ok_or_else(||
-                fail("usage", format!("no guide in {code:?}")).hint("--lang zh, --lang en or --lang ko"))?,
+            Some(code) => GuideLanguage::from_code(code).ok_or_else(|| {
+                fail("usage", format!("no guide in {code:?}"))
+                    .hint("--lang zh, --lang en or --lang ko")
+            })?,
             None => GuideLanguage::from_code(&app_language()).unwrap_or(GuideLanguage::English),
         };
         let language = available_language(requested);

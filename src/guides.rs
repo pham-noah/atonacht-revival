@@ -4,11 +4,11 @@ use fdl_core::vfs::PathExt as _;
 use std::path::Path;
 
 // The bundle is core's (`atonacht guide import` brings it too).
-use fdl_core::guides::{files_for, GuideLanguage};
 #[cfg(test)]
 use fdl_core::guides::files;
 #[cfg(test)]
 use fdl_core::guides::{FILES, zh};
+use fdl_core::guides::{GuideLanguage, files_for};
 
 /// Any entry but the lock file means an existing library, even if all
 /// documents were deleted (`.atonacht/` keeps its index); a pending directory is
@@ -38,9 +38,16 @@ pub(crate) fn seeded(root: &Path) -> std::io::Result<bool> {
 pub(crate) fn pristine(root: &Path) -> bool {
     let mut bundle: std::collections::HashMap<&str, Vec<std::borrow::Cow<'static, [u8]>>> =
         Default::default();
-    let korean = (fdl_core::guides::available_language(GuideLanguage::Korean) == GuideLanguage::Korean)
-        .then(|| import_files_for(GuideLanguage::Korean)).into_iter().flatten();
-    for (n, b) in import_files(false).into_iter().chain(import_files(true)).chain(korean) {
+    let korean = (fdl_core::guides::available_language(GuideLanguage::Korean)
+        == GuideLanguage::Korean)
+        .then(|| import_files_for(GuideLanguage::Korean))
+        .into_iter()
+        .flatten();
+    for (n, b) in import_files(false)
+        .into_iter()
+        .chain(import_files(true))
+        .chain(korean)
+    {
         bundle.entry(n).or_default().push(b)
     }
     fn walk(
@@ -247,11 +254,26 @@ const WINDOWS_TEXT_ZH: &[(&str, &str)] = &[
 const WINDOWS_TEXT_KO: &[(&str, &str)] = &[
     ("⌘ 키를 누른 채", "Ctrl 키를 누른 채"),
     ("Finder", "파일 탐색기"),
-    ("macOS에서 <code>⌘ ⌃ ⇧ 4</code>를 누르면 선택한 영역을 클립보드에 캡처합니다.", "<code>Win+Shift+S</code>를 누르면 선택한 영역을 클립보드에 캡처합니다."),
-    ("<code>⌘ ↑</code> (이동 › 상위 폴더)를 누르면 파일 탐색기처럼 문서가 속한 폴더 또는 폴더 페이지의 상위 폴더로 이동합니다. 문서에 입력하는 동안에는 <code>⌘ ↑</code>을 누르면 문서 시작 부분으로 이동합니다.", "<code>Alt+↑</code> (이동 › 상위 폴더)를 누르면 파일 탐색기처럼 문서가 속한 폴더 또는 폴더 페이지의 상위 폴더로 이동합니다."),
-    ("<code>⌘ ↑</code></p></td><td><p>상위 폴더", "<code>Alt+↑</code></p></td><td><p>상위 폴더"),
-    ("Command, Control 또는 Option을 포함하는 새 조합을 누릅니다.", "Ctrl 또는 Alt를 포함하는 새 조합을 누릅니다."),
-    ("<p>다른 앱을 사용할 때 전역 단축키로 작은 메모 창을 열 수 있습니다. 떠오른 생각을 적고 닫으면 문서와 함께 저장됩니다.</p><ul><li>전역 단축키는 처음부터 활성화되어 있습니다. <code>⌥ Space</code>. 다른 앱에서 이미 사용 중이라면 설정 › 단축키에서 다른 조합(예: <code>⌥ ⇧ Space</code>)으로 변경하거나 설정을 지워 비활성화하세요. 등록 실패 사유는 설정에 표시됩니다.</li>", "<p>메모 창은 떠오른 생각을 적는 작은 독립 창입니다. 닫으면 문서와 함께 저장됩니다.</p><ul>"),
+    (
+        "macOS에서 <code>⌘ ⌃ ⇧ 4</code>를 누르면 선택한 영역을 클립보드에 캡처합니다.",
+        "<code>Win+Shift+S</code>를 누르면 선택한 영역을 클립보드에 캡처합니다.",
+    ),
+    (
+        "<code>⌘ ↑</code> (이동 › 상위 폴더)를 누르면 파일 탐색기처럼 문서가 속한 폴더 또는 폴더 페이지의 상위 폴더로 이동합니다. 문서에 입력하는 동안에는 <code>⌘ ↑</code>을 누르면 문서 시작 부분으로 이동합니다.",
+        "<code>Alt+↑</code> (이동 › 상위 폴더)를 누르면 파일 탐색기처럼 문서가 속한 폴더 또는 폴더 페이지의 상위 폴더로 이동합니다.",
+    ),
+    (
+        "<code>⌘ ↑</code></p></td><td><p>상위 폴더",
+        "<code>Alt+↑</code></p></td><td><p>상위 폴더",
+    ),
+    (
+        "Command, Control 또는 Option을 포함하는 새 조합을 누릅니다.",
+        "Ctrl 또는 Alt를 포함하는 새 조합을 누릅니다.",
+    ),
+    (
+        "<p>다른 앱을 사용할 때 전역 단축키로 작은 메모 창을 열 수 있습니다. 떠오른 생각을 적고 닫으면 문서와 함께 저장됩니다.</p><ul><li>전역 단축키는 처음부터 활성화되어 있습니다. <code>⌥ Space</code>. 다른 앱에서 이미 사용 중이라면 설정 › 단축키에서 다른 조합(예: <code>⌥ ⇧ Space</code>)으로 변경하거나 설정을 지워 비활성화하세요. 등록 실패 사유는 설정에 표시됩니다.</li>",
+        "<p>메모 창은 떠오른 생각을 적는 작은 독립 창입니다. 닫으면 문서와 함께 저장됩니다.</p><ul>",
+    ),
 ];
 
 /// A guide document as the Windows build seeds it: Ctrl / Alt keys, no Mac-only steps.
@@ -290,9 +312,15 @@ const LINUX_TEXT: &[(&str, &str)] = &[
 ];
 
 const LINUX_TEXT_KO: &[(&str, &str)] = &[
-    ("<code>Win+Shift+S</code>를 누르면 선택한 영역을 클립보드에 캡처합니다.", "시스템 스크린샷 도구로 선택한 영역을 클립보드에 캡처할 수 있습니다."),
+    (
+        "<code>Win+Shift+S</code>를 누르면 선택한 영역을 클립보드에 캡처합니다.",
+        "시스템 스크린샷 도구로 선택한 영역을 클립보드에 캡처할 수 있습니다.",
+    ),
     ("파일 탐색기", "파일 관리자"),
-    ("<li>입력기를 사용한다면 아래의 입력기 자동 전환을 켜세요. 삽입 모드 밖에서는 영어 입력으로 전환되고 삽입 모드에서는 원래 입력기로 돌아갑니다.</li>", ""),
+    (
+        "<li>입력기를 사용한다면 아래의 입력기 자동 전환을 켜세요. 삽입 모드 밖에서는 영어 입력으로 전환되고 삽입 모드에서는 원래 입력기로 돌아갑니다.</li>",
+        "",
+    ),
 ];
 
 /// A guide document as the Linux build seeds it: `for_windows`, Windows' names made general.
@@ -319,10 +347,16 @@ fn for_system(xml: &str) -> Option<String> {
 /// English: the documents as `seed` writes them on this system.
 #[cfg(test)]
 pub fn import_files(chinese: bool) -> Vec<(&'static str, std::borrow::Cow<'static, [u8]>)> {
-    import_files_for(if chinese { GuideLanguage::SimplifiedChinese } else { GuideLanguage::English })
+    import_files_for(if chinese {
+        GuideLanguage::SimplifiedChinese
+    } else {
+        GuideLanguage::English
+    })
 }
 
-pub fn import_files_for(language: GuideLanguage) -> Vec<(&'static str, std::borrow::Cow<'static, [u8]>)> {
+pub fn import_files_for(
+    language: GuideLanguage,
+) -> Vec<(&'static str, std::borrow::Cow<'static, [u8]>)> {
     files_for(language)
         .into_iter()
         .map(|(n, b)| {
@@ -341,7 +375,14 @@ pub fn import_files_for(language: GuideLanguage) -> Vec<(&'static str, std::borr
 /// The guides into a new library at `root`, in Chinese or else English.
 #[cfg(test)]
 pub fn initialize(root: &Path, chinese: bool) -> anyhow::Result<()> {
-    initialize_for(root, if chinese { GuideLanguage::SimplifiedChinese } else { GuideLanguage::English })
+    initialize_for(
+        root,
+        if chinese {
+            GuideLanguage::SimplifiedChinese
+        } else {
+            GuideLanguage::English
+        },
+    )
 }
 
 /// Seeds only if the library has not been created. A missing locale falls back
@@ -586,7 +627,11 @@ mod tests {
     /// links resolved to the documents, names following the store's rules.
     #[core::prelude::v1::test]
     fn seeded_library_opens_with_its_folders_and_links() {
-        for language in [super::GuideLanguage::English, super::GuideLanguage::SimplifiedChinese, super::GuideLanguage::Korean] {
+        for language in [
+            super::GuideLanguage::English,
+            super::GuideLanguage::SimplifiedChinese,
+            super::GuideLanguage::Korean,
+        ] {
             seeded_library_opens(language);
         }
     }
