@@ -4,6 +4,8 @@ use fdl_core::vfs::PathExt as _;
 use std::path::Path;
 
 // The bundle is core's (`atonacht guide import` brings it too).
+use fdl_core::guides::{files_for, GuideLanguage};
+#[cfg(test)]
 use fdl_core::guides::files;
 #[cfg(test)]
 use fdl_core::guides::{FILES, zh};
@@ -36,7 +38,9 @@ pub(crate) fn seeded(root: &Path) -> std::io::Result<bool> {
 pub(crate) fn pristine(root: &Path) -> bool {
     let mut bundle: std::collections::HashMap<&str, Vec<std::borrow::Cow<'static, [u8]>>> =
         Default::default();
-    for (n, b) in import_files(false).into_iter().chain(import_files(true)) {
+    let korean = (fdl_core::guides::available_language(GuideLanguage::Korean) == GuideLanguage::Korean)
+        .then(|| import_files_for(GuideLanguage::Korean)).into_iter().flatten();
+    for (n, b) in import_files(false).into_iter().chain(import_files(true)).chain(korean) {
         bundle.entry(n).or_default().push(b)
     }
     fn walk(
@@ -296,7 +300,11 @@ fn for_system(xml: &str) -> Option<String> {
 /// The guides for 导入最新的开始指南 (`Store::import_guides`), in Chinese or else
 /// English: the documents as `seed` writes them on this system.
 pub fn import_files(chinese: bool) -> Vec<(&'static str, std::borrow::Cow<'static, [u8]>)> {
-    files(chinese)
+    import_files_for(if chinese { GuideLanguage::SimplifiedChinese } else { GuideLanguage::English })
+}
+
+pub fn import_files_for(language: GuideLanguage) -> Vec<(&'static str, std::borrow::Cow<'static, [u8]>)> {
+    files_for(language)
         .into_iter()
         .map(|(n, b)| {
             match std::str::from_utf8(b)
@@ -313,10 +321,21 @@ pub fn import_files(chinese: bool) -> Vec<(&'static str, std::borrow::Cow<'stati
 
 /// The guides into a new library at `root`, in Chinese or else English.
 pub fn initialize(root: &Path, chinese: bool) -> anyhow::Result<()> {
-    seed(root, chinese)
+    initialize_for(root, if chinese { GuideLanguage::SimplifiedChinese } else { GuideLanguage::English })
 }
 
+/// Seeds only if the library has not been created. A missing locale falls back
+/// as a whole, and a library which already exists is never reseeded.
+pub fn initialize_for(root: &Path, language: GuideLanguage) -> anyhow::Result<()> {
+    seed_for(root, language)
+}
+
+#[cfg(test)]
 fn seed(root: &Path, chinese: bool) -> anyhow::Result<()> {
+    initialize(root, chinese)
+}
+
+fn seed_for(root: &Path, language: GuideLanguage) -> anyhow::Result<()> {
     fs::create_dir_all(root)?;
     if seeded(root)? {
         return Ok(());
@@ -338,7 +357,7 @@ fn seed(root: &Path, chinese: bool) -> anyhow::Result<()> {
     fs::create_dir_all(&pending)?;
     // Stage complete files before publishing. The pending directory lets a
     // failed first launch resume without mistaking it for an existing library.
-    for (name, bytes) in files(chinese) {
+    for (name, bytes) in files_for(language) {
         let path = pending.join(name);
         fs::create_dir_all(path.parent().unwrap())?;
         match std::str::from_utf8(bytes)
@@ -491,6 +510,7 @@ mod tests {
         let first = all[0].clone();
         fdl_core::vfs::write(&first, "<title>mine</title>").unwrap();
         super::initialize(&root, false).unwrap();
+        super::initialize_for(&root, fdl_core::guides::GuideLanguage::Korean).unwrap();
         assert_eq!(
             fdl_core::vfs::read_to_string(&first).unwrap(),
             "<title>mine</title>"
@@ -508,6 +528,7 @@ mod tests {
             }
         }
         super::initialize(&root, false).unwrap();
+        super::initialize_for(&root, fdl_core::guides::GuideLanguage::Korean).unwrap();
         assert_eq!(docs(&root).len(), 0);
         fdl_core::vfs::remove_dir_all(&root).unwrap();
     }
@@ -840,6 +861,7 @@ mod tests {
             fdl_core::vfs::remove_file(p).unwrap();
         }
         super::initialize(&root, false).unwrap();
+        super::initialize_for(&root, fdl_core::guides::GuideLanguage::Korean).unwrap();
         assert_eq!(docs(&root).len(), 0);
         let _ = fdl_core::vfs::remove_dir_all(&root);
     }
