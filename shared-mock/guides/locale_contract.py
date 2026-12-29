@@ -16,6 +16,15 @@ WORDS = re.compile(r"[A-Za-z]+")
 PLACEHOLDER = re.compile(r"\{\{([^{}]+)\}\}")
 TEXT_ATTRIBUTES = {"caption", "name"}
 CODE_TAGS = {"code", "pre", "latex"}
+# Only presentation labels in the built-in Mermaid examples may change.
+MERMAID_LABELS = {'flowchart LR': {'A[Write]': 'A[글쓰기]', 'B{Ready?}': 'B{준비 완료?}', '-- Yes -->': '-- 예 -->', 'C[Publish]': 'C[게시]', '-- No -->': '-- 아니요 -->', 'D[Revise]': 'D[수정]'}, 'sequenceDiagram': {'as You': 'as 사용자', 'Open a note': '메모 열기', 'Show it': '내용 표시', 'Type': '입력하기', 'Saved after a short pause': '잠시 후 자동 저장'}, 'gantt': {'Release plan': '출시 계획', 'section Build': 'section 구현', 'Write the code': '코드 작성', 'Write the guides': '가이드 작성', 'section Ship': 'section 출시', 'Release :': '출시 :'}, 'pie title Time this week': {'Time this week': '이번 주 시간', 'Writing': '글쓰기', 'Reading': '독서', 'Tidying': '정리'}, 'mindmap': {'    Write': '    작성', 'Paragraphs': '문단', 'Tables': '표', '    Draw': '    그리기', 'Boards': '보드', 'Mermaid diagrams': 'Mermaid 다이어그램'}, 'stateDiagram-v2': {'Draft': '초안', 'Review': '검토', 'share': '공유', 'edit': '수정', 'publish': '게시'}, 'journey': {'Writing a note': '메모 작성', 'section Start': 'section 시작', 'Open the app': '앱 열기', 'Find the folder': '폴더 찾기', 'section Write': 'section 작성', 'Type:': '입력하기:', ' Me': ' 나'}, 'timeline': {'My year': '한 해', 'Spring': '봄', 'Start a diary': '일기 쓰기 시작', 'Summer': '여름', 'Sort the travel notes': '여행 메모 정리', 'Draw the route': '경로 그리기', 'Autumn': '가을', 'Write reading notes': '독서 기록 작성'}, 'quadrantChart': {'What to do first': '먼저 할 일', 'Low effort': '노력 적음', 'High effort': '노력 많음', 'Low value': '가치 낮음', 'High value': '가치 높음', 'Outline': '개요 작성', 'Rewrite': '다시 쓰기', 'Typos': '오타 수정'}, 'xychart-beta': {'Words per day': '하루 단어 수', '[Mon, Tue, Wed, Thu, Fri]': '["월", "화", "수", "목", "금"]', '"Words"': '"단어 수"'}}
+
+def localize_mermaid(code):
+    replacements = MERMAID_LABELS.get(code.splitlines()[0], {})
+    for old, new in replacements.items():
+        code = code.replace(old, new)
+    return code
+
 # Unlike shared screenshots, these assets contain text/data a reader opens.
 # A fully Korean guide must point to the localized copies.
 LOCAL_ASSETS = {
@@ -61,7 +70,8 @@ def validate_xml(english, korean, name):
     require(HANGUL.search(korean), f"{name}: contains no Korean")
     require(placeholders(english) == placeholders(korean), f"{name}: placeholder actions or references changed")
 
-    def walk(a, b, path):
+    def walk(a, b, path, mermaid=False):
+        mermaid = mermaid or (a.tag == "pre" and a.get("lang") == "mermaid")
         require(a.tag == b.tag and len(a) == len(b), f"{name}:{path}: block/inline structure changed")
         require(a.attrib.keys() == b.attrib.keys(), f"{name}:{path}: attributes changed")
         for key in a.attrib:
@@ -75,7 +85,8 @@ def validate_xml(english, korean, name):
         if a.tag == "whiteboard":
             validate_board(a.text, b.text, f"{name}:{path}")
         if a.tag in CODE_TAGS:
-            require(a.text == b.text, f"{name}:{path}: code or formula changed")
+            expected = localize_mermaid(a.text) if mermaid and a.tag == "code" and a.text else a.text
+            require(expected == b.text, f"{name}:{path}: code or formula changed")
         for where, old, new in (("text", a.text, b.text), ("tail", a.tail, b.tail)):
             # The code block's own text is checked above; its following prose is not code.
             if where == "text" and a.tag in CODE_TAGS:
@@ -85,7 +96,7 @@ def validate_xml(english, korean, name):
             require(not (old == new and len(WORDS.findall(plain)) >= 6),
                     f"{name}:{path}: unchanged English prose ({where}): {old[:80]}")
         for i, (x, y) in enumerate(zip(a, b)):
-            walk(x, y, f"{path}/{x.tag}[{i}]")
+            walk(x, y, f"{path}/{x.tag}[{i}]", mermaid)
     walk(en, ko, "")
 
 

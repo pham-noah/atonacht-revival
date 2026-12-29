@@ -572,6 +572,16 @@ pub fn args() -> Args {
 /// The watcher for the live loop, filled by `init`.
 static WATCH: std::sync::Mutex<Option<Watch>> = std::sync::Mutex::new(None);
 
+/// Read the launch language without applying the look or starting the watcher.
+pub fn startup_language() -> Option<String> {
+    let a = args();
+    let env = std::env::var_os("RUSTYFILES_LOOK");
+    let mut watch = Watch::new(resolve_path(env.as_deref(), here().as_deref()));
+    watch.load().and_then(|look| look.language).or_else(|| {
+        a.lang.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string)
+    })
+}
+
 /// Installs the look this process starts with: the file (`RUSTYFILES_LOOK` or two folders up),
 /// else the `--theme` the launcher passed. A file found is kept watching (`start_watch`).
 pub fn init() {

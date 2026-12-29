@@ -1,0 +1,51 @@
+<title>Atonacht 시작하기</title>
+<p>Atonacht는 메모를 위한 차분한 공간입니다. 계정이나 클라우드 작업 공간 없이 모든 문서를 컴퓨터의 파일로 보관합니다. 떠오른 생각을 간단히 기록하거나 제목, 목록, 표, 코드와 이미지를 활용하여 복잡한 내용을 정리하세요.</p>
+<p>이 가이드를 읽으면 약 10분 만에 기본 사용법을 익힐 수 있습니다. 가이드 자체가 Atonacht에서 작성되어, 눈에 보이는 모든 레이아웃을 직접 만들 수 있습니다. <b>자유롭게 편집하세요.</b> 읽기 전용 설명서가 아닌 실제로 작동하는 예제입니다.</p>
+<callout emoji="💡" background-color="light-blue" border-color="blue"><p>가이드를 읽으면서 직접 따라 해 보는 것이 가장 좋은 학습 방법입니다. 빈 문서에서 실험하려면 <code>⌘ N</code>을 눌러 새 문서를 만드세요.</p></callout>
+<h1>둘러보기</h1>
+<img src=".assets/guides/home.jpg" caption="폴더에서 문서를 한눈에 확인하기" align="center"/>
+<p>창은 두 부분으로 나뉩니다.</p>
+<ol><li><b>사이드바</b>에는 고정됨, 폴더 및 설정이 있습니다. <code>⌘ ⌥ B</code>를 눌러 사이드바를 숨기거나 표시하세요.</li><li><b>문서</b>는 흰색 작성 공간입니다. 상단에는 페이지 경로와 제목이, 오른쪽에는 새로 만들기, 검색, 댓글과 더 보기가 있습니다.</li></ol>
+<p>제목이 있는 문서의 왼쪽 상단에는 <b>목차</b>도 표시됩니다. 제목을 클릭하면 해당 위치로 이동하며, 스크롤할 때 현재 읽고 있는 섹션이 강조 표시됩니다.</p>
+<h1>처음 5분</h1>
+<p>다음 목록을 차례로 따라 해 보세요. 확인란을 클릭하거나 커서를 놓고 <code>⌘ Enter</code>를 눌러 완료로 표시할 수 있습니다.</p>
+<checkbox done="true">이 가이드 열기</checkbox>
+<checkbox done="false"><code>⌘ N</code>을 눌러 문서를 만들고 제목 입력하기</checkbox>
+<checkbox done="false">빈 줄에 <code>/</code>를 입력하여 할 일 삽입하기</checkbox>
+<checkbox done="false">단어를 몇 개 선택한 후 플로팅 도구 모음을 사용해 굵게 표시하기</checkbox>
+<checkbox done="false"><code>## </code>를 입력하여 줄을 제목 2로 바꾸기</checkbox>
+<checkbox done="false"><code>⌘ J</code>를 누르고 ‘표’를 검색하여 <cite type="doc" href="문서/표, 열, 코드 및 수식.xml" file-type="docx">표, 열, 코드 및 수식</cite> 열기</checkbox>
+<checkbox done="false">사이드바에서 문서를 오른쪽 클릭하여 고정하기</checkbox>
+<p>입력을 잠시 멈추면 변경 사항이 자동으로 저장됩니다. 저장에 실패하면 문서를 나가기 전에 문제를 해결할 수 있도록 상단에 오류가 표시됩니다.</p>
+<h1>세 가지 작성 방법</h1>
+<grid><column width-ratio="0.3333"><h3>슬래시 명령</h3><p>빈 줄에 <code>/</code>를 입력하여 블록을 삽입하세요. 계속 입력하여 항목을 필터링할 수 있습니다. <code>/table</code> 또는 <code>/code</code>를 입력해 보세요.</p></column><column width-ratio="0.3333"><h3>Markdown</h3><p>제목을 만들려면 <code># </code>를, 목록을 만들려면 <code>- </code>를 입력하세요. 단어를 <code>**bold**</code>처럼 감싸면 입력을 마칠 때 <b>굵게</b> 표시됩니다.</p></column><column width-ratio="0.3334"><h3>단축키</h3><p>굵게는 <code>⌘ B</code>, 제목은 <code>⌘ ⌥ 1</code>을 사용하세요. <code>⌘ /</code>를 눌러 사용 가능한 단축키를 확인할 수 있습니다.</p></column></grid>
+<h1>가이드 살펴보기</h1>
+<p>순서대로 읽거나 필요한 항목으로 바로 이동하세요. 사이드바에서는 문서, Markdown 파일, 보드, 데이터베이스, 일상 활용 폴더로 분류됩니다. Markdown 파일, 보드, 데이터베이스에는 직접 실습할 수 있는 파일도 있습니다.</p>
+<table><colgroup><col width="300"/><col width="390"/></colgroup><thead><tr><th><p>가이드</p></th><th><p>학습 내용</p></th></tr></thead><tbody>
+<tr><td><p><cite type="doc" href="문서/글쓰기： 텍스트, 목록과 콜아웃.xml" file-type="docx">글쓰기: 텍스트, 목록과 콜아웃</cite></p></td><td><p>제목, 텍스트 스타일, 색상, 링크, 목록, 할 일, 인용, 콜아웃, 리마인더 및 버튼</p></td></tr>
+<tr><td><p><cite type="doc" href="문서/표, 열, 코드 및 수식.xml" file-type="docx">표, 열, 코드 및 수식</cite></p></td><td><p>표와 캡션, 다단, 코드 블록, Mermaid 다이어그램 및 LaTeX 수식</p></td></tr>
+<tr><td><p><cite type="doc" href="문서/이미지, 파일 및 커버.xml" file-type="docx">이미지, 파일 및 커버</cite></p></td><td><p>이미지, 자르기, 첨부 파일, 문서 아이콘 및 커버</p></td></tr>
+<tr><td><p><cite type="doc" href="Markdown 파일/Atonacht의 Markdown.xml" file-type="docx">Atonacht의 Markdown</cite></p></td><td><p>Markdown 파일 원래 위치에서 편집, Obsidian 보관함 공유, Markdown 단축키, 내보내기 및 문서 변환</p></td></tr>
+<tr><td><p><cite type="doc" href="보드/보드： 다이어그램과 스케치.xml" file-type="docx">보드: 다이어그램과 스케치</cite></p></td><td><p>보드의 도형, 연결 화살표, 스티커 메모 및 스케치</p></td></tr>
+<tr><td><p><cite type="doc" href="데이터베이스/데이터베이스： 레코드, 필드 및 필터.xml" file-type="docx">데이터베이스: 레코드, 필드 및 필터</cite></p></td><td><p>필드 유형이 지정된 레코드, 필터, 정렬 및 그룹</p></td></tr>
+<tr><td><p><cite type="doc" href="일상 활용/메모 정리 및 찾기.xml" file-type="docx">메모 정리 및 찾기</cite></p></td><td><p>폴더, 정렬, 고정, 백링크, 이전/다음, 검색, 읽기 모드, 집중 모드 및 휴지통</p></td></tr>
+<tr><td><p><cite type="doc" href="일상 활용/가져오기, 내보내기 및 백업.xml" file-type="docx">가져오기, 내보내기 및 백업</cite></p></td><td><p>다른 앱에서 가져오기, 내보내기, 인쇄, 백업 및 문서 이동</p></td></tr>
+<tr><td><p><cite type="doc" href="일상 활용/나에게 맞게 설정하기： 테마와 단축키.xml" file-type="docx">나에게 맞게 설정하기: 테마와 단축키</cite></p></td><td><p>테마, 사용자 지정 CSS, 단축키, 빠른 메모, Vim 모드, 소프트웨어 업데이트 및 인터페이스 언어</p></td></tr>
+</tbody></table>
+<p>Atonacht의 새 버전에는 업데이트된 가이드가 포함될 수 있습니다. 설정 › 정보에서 가이드 다시 가져오기를 선택하면 새 폴더에 최신 가이드가 추가됩니다. 현재 가이드와 기존 문서는 그대로 유지됩니다.</p>
+<h1>기억해 두면 좋은 단축키</h1>
+<table><colgroup><col width="210"/><col width="480"/></colgroup><tbody>
+<tr><td><p><code>⌘ N</code> / <code>⌘ J</code></p></td><td><p>문서 만들기 / 문서 검색</p></td></tr>
+<tr><td><p><code>/</code> / <code>⌘ F</code></p></td><td><p>블록 삽입 / 현재 문서에서 찾기</p></td></tr>
+<tr><td><p><code>⌘ B</code> / <code>⌘ I</code> / <code>⌘ U</code></p></td><td><p>굵게 / 기울임꼴 / 밑줄</p></td></tr>
+<tr><td><p><code>⌘ K</code></p></td><td><p>링크 추가 또는 편집</p></td></tr>
+<tr><td><p><code>Tab</code> / <code>⇧ Tab</code></p></td><td><p>들여쓰기 / 내어쓰기</p></td></tr>
+<tr><td><p><code>⌘ Z</code> / <code>⌘ ⇧ Z</code></p></td><td><p>실행 취소 / 실행 복귀</p></td></tr>
+<tr><td><p><code>⌘ [</code> / <code>⌘ ]</code></p></td><td><p>열었던 문서 사이에서 이전 / 다음으로 이동</p></td></tr>
+<tr><td><p><code>⌘ ⌥ B</code> / <code>⌘ /</code></p></td><td><p>사이드바 보기/숨기기 / 단축키 보기</p></td></tr>
+</tbody></table>
+<h1>문서는 사용자에게 속합니다</h1>
+<p>문서는 <code>~/Documents/Atonacht</code>에 저장됩니다. 각 문서는 제목을 파일 이름으로 사용하며, 이미지와 첨부 파일은 숨겨진 <code>.assets</code> 폴더에 보관됩니다. 사용하는 백업 도구로 전체 폴더를 백업하거나 다른 컴퓨터에 복사하세요.</p>
+<blockquote><p>로컬 메모를 작성하거나 읽는 데 네트워크 연결은 필요하지 않습니다. 원격 이미지는 불러올 때 네트워크에 액세스할 수 있으며, 설정에서 자동 다운로드를 제어할 수 있습니다.</p></blockquote>
+<p>백업과 이전 방법에 대한 자세한 내용은 <cite type="doc" href="일상 활용/가져오기, 내보내기 및 백업.xml" file-type="docx">가져오기, 내보내기 및 백업</cite>에서 확인하세요.</p>
+<hr/><p align="center">시작할 준비가 되셨나요? <cite type="doc" href="문서/글쓰기： 텍스트, 목록과 콜아웃.xml" file-type="docx">글쓰기: 텍스트, 목록과 콜아웃</cite>을(를) 여세요.</p>

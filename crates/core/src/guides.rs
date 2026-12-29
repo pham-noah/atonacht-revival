@@ -23,6 +23,25 @@ pub enum GuideLanguage {
     Korean,
 }
 
+impl GuideLanguage {
+    pub fn code(self) -> &'static str {
+        match self {
+            Self::English => "en",
+            Self::SimplifiedChinese => "zh",
+            Self::Korean => "ko",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Option<Self> {
+        match code.trim().to_ascii_lowercase().replace('_', "-").as_str() {
+            "en" => Some(Self::English),
+            "zh" => Some(Self::SimplifiedChinese),
+            "ko" | "ko-kr" => Some(Self::Korean),
+            _ => None,
+        }
+    }
+}
+
 /// An incomplete Korean guide bundle falls back as a whole; never mix
 /// English pages into a partly translated Korean library.
 pub fn available_language(requested: GuideLanguage) -> GuideLanguage {
@@ -116,6 +135,10 @@ mod locale_tests {
 
     #[test]
     fn selection_never_uses_a_missing_localized_bundle() {
+        assert_eq!(GuideLanguage::from_code("ko-KR"), Some(GuideLanguage::Korean));
+        assert_eq!(GuideLanguage::from_code("zh-TW"), None);
+        assert_eq!(GuideLanguage::from_code("zh"), Some(GuideLanguage::SimplifiedChinese));
+        assert_eq!(GuideLanguage::Korean.code(), "ko");
         assert_eq!(select_language(GuideLanguage::Korean, true, false), GuideLanguage::English);
         assert_eq!(select_language(GuideLanguage::Korean, true, true), GuideLanguage::Korean);
         assert_eq!(select_language(GuideLanguage::SimplifiedChinese, false, true), GuideLanguage::English);

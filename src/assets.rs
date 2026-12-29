@@ -88,7 +88,7 @@ pub fn set_guides(bundle: Vec<u8>) -> bool {
             .filter(|(n, _)| *n != ".late")
             .collect::<Vec<_>>()
     };
-    fdl_core::guides::set_late(take("guides/"), take("guides-zh/"));
+    fdl_core::guides::set_late_for(take("guides/"), take("guides-zh/"), take("guides-ko/"));
     let late = out
         .iter()
         .find(|(n, _)| *n == "guides/.late")

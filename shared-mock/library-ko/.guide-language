@@ -1,0 +1,38 @@
+ko-v1
+.assets/guides/atonacht-cheatsheet-ko.pdf	77982
+.assets/guides/meeting-notes-ko.md	456
+.assets/guides/reading/design-highlights-ko.md	487
+.assets/guides/tables/reading-week-ko.sqlite	28672
+.atonacht/format.json	17
+.atonacht/meta/guides/00.json	385
+.atonacht/meta/guides/02.json	416
+.atonacht/meta/guides/05.json	355
+.atonacht/meta/guides/06.json	373
+.atonacht/meta/guides/0b.json	377
+.atonacht/meta/guides/0c.json	364
+.atonacht/meta/guides/10.json	381
+.atonacht/meta/guides/12.json	392
+.atonacht/meta/guides/17.json	374
+.atonacht/meta/guides/23.json	362
+.atonacht/meta/guides/24.json	382
+.atonacht/meta/guides/29.json	355
+.atonacht/meta/guides/2e.json	383
+.atonacht/meta/guides/33.json	751
+.atonacht/meta/guides/37.json	382
+.atonacht/meta/guides/3b.json	385
+.atonacht/meta/guides/3f.json	766
+.atonacht/meta/guides/device.json	52
+Atonacht 시작하기.xml	8998
+Markdown 파일/Atonacht의 Markdown.xml	11056
+Markdown 파일/Markdown 예제.md	1076
+데이터베이스/가이드 목록.sqlite	28672
+데이터베이스/데이터베이스： 레코드, 필드 및 필터.xml	7199
+데이터베이스/독서 목록.sqlite	36864
+문서/글쓰기： 텍스트, 목록과 콜아웃.xml	21653
+문서/이미지, 파일 및 커버.xml	6194
+문서/표, 열, 코드 및 수식.xml	21757
+보드/보드： 다이어그램과 스케치.xml	11110
+보드/여행 계획.excalidraw	22367
+일상 활용/가져오기, 내보내기 및 백업.xml	12497
+일상 활용/나에게 맞게 설정하기： 테마와 단축키.xml	17578
+일상 활용/메모 정리 및 찾기.xml	17839

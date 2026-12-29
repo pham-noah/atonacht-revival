@@ -59,7 +59,7 @@ pub const HELP: &str = "atonacht-cli — read, search, edit and script a Atonach
   atonacht-cli batch [JSON|-]                   several operations as one commit
   atonacht-cli mcp                              serve these as MCP tools on stdio
   atonacht-cli guide                            the full guide for agents (script API included)
-  atonacht-cli guide import [--in FOLDER] [--lang zh|en]   the 开始指南 as a new folder
+  atonacht-cli guide import [--in FOLDER] [--lang zh|en|ko]   the 开始指南 as a new folder
   atonacht-cli help COMMAND                     one command in detail
 
 Writes take --dry-run (show the diff, write nothing) and --expect-rev REV. A
@@ -566,7 +566,7 @@ read-only (macOS: locked) for other programs. `ls --json` says `locked`.
   atonacht-cli lock 工作/合同
   atonacht-cli unlock 工作/"),
     (&["guide", "skill"], "atonacht-cli guide
-atonacht-cli guide import [--in FOLDER] [--lang zh|en]
+atonacht-cli guide import [--in FOLDER] [--lang zh|en|ko]
 
 The full guide for agents: addressing, every command, the script API,
 examples. It matches this atonacht-cli; the agent skill (npx skills add
@@ -579,7 +579,7 @@ or \"Atonacht 指南\" in Chinese, numbered when the name is taken. Nothing ther
 is overwritten; pictures the library already has under another file of the
 same name go to .assets/guides-2/ (and so on). --in picks the top-level folder
 (default: the one Atonacht first put the guide in, else the first); --lang
-the guide's language (default: Atonacht's, Chinese for 简体中文, else English).
+the guide's language (default: Atonacht's saved language, Korean for ko, Chinese for 简体中文, else English).
 
   atonacht-cli guide import --in \"Atonacht Notes\" --lang en"),
 ];

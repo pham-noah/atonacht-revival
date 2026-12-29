@@ -18,3 +18,6 @@ crates/core/tests/fixtures/siyuan/** -text
 crates/core/tests/fixtures/compat/** -text
 # Real clipboard captures, kept byte for byte: a Windows checkout must not turn their line ends into CRLF
 crates/core/tests/fixtures/paste/** -text
+
+# The generated Korean guide manifest records byte lengths, including metadata.
+shared-mock/library-ko/** -text
