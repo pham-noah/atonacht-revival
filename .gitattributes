@@ -21,3 +21,4 @@ crates/core/tests/fixtures/paste/** -text
 
 # The generated Korean guide manifest records byte lengths, including metadata.
 shared-mock/library-ko/** -text
+shared-mock/guides/assets-ko/** -text
