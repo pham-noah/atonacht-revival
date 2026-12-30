@@ -291,39 +291,7 @@ impl Workspace {
             .bg(Theme::bg_body())
             .text_color(Theme::text());
 
-        // The header: what this is, how much of it, and the field that adds one.
-        // The header is this page's title bar: holding it moves the window (no tab strip is
-        // drawn while one tab is open, so the page owes the window its drag area).
-        page = page.child(
-            div()
-                .flex_none()
-                .h(px(crate::app::HEADER_H))
-                .pl(px(16.))
-                .pr(px(16. + crate::ui::header_right_inset()))
-                .title_bar()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .border_b(px(1.))
-                .border_color(Theme::line_border())
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(crate::settings::tr("任务", "Tasks")),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(Theme::text_caption())
-                        .child(crate::localized_format!(
-                            "{} 项未完成",
-                            "{} open",
-                            groups.open()
-                        )),
-                )
-                .child(div().ml_auto().child(task_tabs(cx, View::Tasks))),
-        );
+        page = page.child(tasks_header(groups.open(), View::Tasks, None, cx));
 
         let mut list = div().id("tasks-list").flex_1().min_h_0().flex().flex_col();
 
@@ -759,52 +727,32 @@ impl Workspace {
             .flex_col()
             .bg(Theme::bg_body())
             .text_color(Theme::text());
-        page = page.child(
-            div()
-                .flex_none()
-                .h(px(crate::app::HEADER_H))
-                .pl(px(16.))
-                .pr(px(16. + crate::ui::header_right_inset()))
-                .title_bar()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .border_b(px(1.))
-                .border_color(Theme::line_border())
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(crate::settings::tr("日历", "Calendar")),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(Theme::text_caption())
-                        .child(match crate::settings::lang() {
-                            crate::settings::Lang::Ko => format!("{y}년 {m}월"),
-                            _ => format!("{month_name} {y}"),
-                        }),
-                )
-                .child(
-                    div()
-                        .ml_auto()
-                        .flex()
-                        .items_center()
-                        .gap(px(8.))
-                        .child(task_tabs(cx, View::Calendar))
-                        .child(
-                            div()
-                                .no_drag()
-                                .flex()
-                                .items_center()
-                                .gap(px(2.))
-                                .child(step_button(cx, "‹", -1))
-                                .child(step_button(cx, "›", 1)),
-                        )
-                        .child(today_button(cx)),
-                ),
-        );
+        // The month stepper sits left of the view switch, which stays where it is in every view.
+        let open = tasks::group(&t.tasks, today).open();
+        let month_label = match crate::settings::lang() {
+            crate::settings::Lang::Ko => format!("{y}년 {m}월"),
+            _ => format!("{month_name} {y}"),
+        };
+        let controls = div()
+            .no_drag()
+            .flex()
+            .items_center()
+            .gap(px(4.))
+            .min_w_0()
+            .child(
+                div()
+                    .mr(px(4.))
+                    .min_w_0()
+                    .truncate()
+                    .text_size(px(12.))
+                    .text_color(Theme::text_caption())
+                    .child(month_label),
+            )
+            .child(step_button(cx, "‹", -1))
+            .child(step_button(cx, "›", 1))
+            .child(today_button(cx))
+            .into_any_element();
+        page = page.child(tasks_header(open, View::Calendar, Some(controls), cx));
         page = page.child(div().flex_none().px(px(16.)).pt(px(12.)).child(grid));
         // The day's tasks: the date and its rows in one card, so the list belongs to the day instead of
         // floating under the grid as more page text.
@@ -900,6 +848,8 @@ impl Workspace {
         ];
         let mut lanes_row = div()
             .flex()
+            .w_full()
+            .min_w(px(920.))
             .h_full()
             .items_stretch()
             .gap(px(12.))
@@ -908,11 +858,13 @@ impl Workspace {
         let mut ix = 0usize;
         for (column, (name, bucket)) in lanes.into_iter().enumerate() {
             // A lane takes a drop: the card's `@due` moves to this lane's date, through the same
-            // store write as a tick.
+            // store write as a tick. Lanes share the width so all five fit the window; a narrow
+            // window keeps each at 168 px and scrolls sideways.
             let mut col = div()
                 .id(("board-col", column))
-                .flex_none()
-                .w(px(252.))
+                .flex_1()
+                .min_w(px(168.))
+                .max_w(px(360.))
                 .h_full()
                 .min_h_0()
                 .flex()
@@ -967,36 +919,7 @@ impl Workspace {
             .flex_col()
             .bg(Theme::bg_body())
             .text_color(Theme::text());
-        page = page.child(
-            div()
-                .flex_none()
-                .h(px(crate::app::HEADER_H))
-                .pl(px(16.))
-                .pr(px(16. + crate::ui::header_right_inset()))
-                .title_bar()
-                .flex()
-                .items_center()
-                .gap(px(10.))
-                .border_b(px(1.))
-                .border_color(Theme::line_border())
-                .child(
-                    div()
-                        .text_size(px(15.))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(crate::settings::tr("看板", "Board")),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.))
-                        .text_color(Theme::text_caption())
-                        .child(crate::localized_format!(
-                            "{} 项未完成",
-                            "{} open",
-                            groups.open()
-                        )),
-                )
-                .child(div().ml_auto().child(task_tabs(cx, View::Board))),
-        );
+        page = page.child(tasks_header(groups.open(), View::Board, None, cx));
         page.child(board).into_any_element()
     }
 
@@ -1041,6 +964,46 @@ impl Workspace {
     }
 }
 
+/// The Tasks header, drawn the same in every view: name, how much is open, and the
+/// List · Calendar · Board switch in the right corner. `controls` sits left of the switch, for
+/// the calendar's month stepper — the switch itself never moves between views.
+fn tasks_header(
+    open: usize,
+    active: View,
+    controls: Option<AnyElement>,
+    cx: &mut Context<Workspace>,
+) -> Div {
+    let mut right = div().ml_auto().flex().items_center().gap(px(8.)).min_w_0();
+    if let Some(controls) = controls {
+        right = right.child(controls);
+    }
+    right = right.child(task_tabs(cx, active));
+    div()
+        .flex_none()
+        .h(px(crate::app::HEADER_H))
+        .pl(px(16.))
+        .pr(px(16. + crate::ui::header_right_inset()))
+        .title_bar()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .border_b(px(1.))
+        .border_color(Theme::line_border())
+        .child(
+            div()
+                .text_size(px(15.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(crate::settings::tr("任务", "Tasks")),
+        )
+        .child(
+            div()
+                .text_size(px(12.))
+                .text_color(Theme::text_caption())
+                .child(crate::localized_format!("{} 项未完成", "{} open", open)),
+        )
+        .child(right)
+}
+
 /// List · Calendar · Board: one dataset in three layouts, switched in the page header the way
 /// RustyFiles switches views — no sidebar rows of their own.
 fn task_tabs(cx: &mut Context<Workspace>, active: View) -> AnyElement {
@@ -1074,6 +1037,8 @@ fn task_tabs(cx: &mut Context<Workspace>, active: View) -> AnyElement {
                 .relative()
                 .h(px(22.))
                 .px(px(10.))
+                .min_w(px(58.))
+                .justify_center()
                 .rounded(px(6.))
                 .flex()
                 .items_center()
