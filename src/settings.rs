@@ -4607,6 +4607,11 @@ impl Workspace {
                     .child(div().pt(px(6.)).child(self.settings_search_field()))
                     .child(div().pt(px(8.)).child(list)),
             )
+            // A running Pomodoro keeps its countdown here too, in 设置's sidebar.
+            .child(div().flex_1().min_h_0())
+            .children(
+                crate::pomodoro::chip(cx).map(|c| div().px(px(sb::SB_X)).pb(px(10.)).child(c)),
+            )
             .into_any_element()
     }
 

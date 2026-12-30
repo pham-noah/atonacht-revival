@@ -432,6 +432,141 @@ pub fn start(cx: &mut App) {
     .detach();
 }
 
+/// The sidebar's always-there timer: shown while a session is under way (running, paused part
+/// way, or between rounds), so the countdown stays in view in every view and page. The time
+/// opens the Pomodoro page; the round button plays/pauses; 跳过 skips. `None` while idle keeps
+/// the sidebar quiet until the timer is used.
+pub(crate) fn chip(cx: &mut Context<crate::app::Workspace>) -> Option<AnyElement> {
+    let s = snapshot();
+    if !(s.running || s.left_ms < s.total_ms || s.round > 0) {
+        return None;
+    }
+    let accent = match s.phase {
+        Phase::Focus => Theme::primary(),
+        Phase::Short => crate::design::color::warning(),
+        Phase::Long => Theme::primary_500(),
+    };
+    let icon = if s.running {
+        "pause-filled"
+    } else {
+        "play-filled"
+    };
+    let left = s.left_ms.clamp(0, s.total_ms.max(1));
+    let progress = 1. - left as f32 / s.total_ms.max(1) as f32;
+    let face = div()
+        .id("pomodoro-chip-open")
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .flex_col()
+        .gap(px(1.))
+        .cursor_pointer()
+        .on_click(cx.listener(|w, _, _, cx| {
+            w.show_view(crate::app::View::Pomodoro, cx);
+        }))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(div().flex_none().size(px(7.)).rounded(px(4.)).bg(accent))
+                .child(
+                    div()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(10.5))
+                        .text_color(Theme::text_caption())
+                        .child(s.phase.label()),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .text_size(px(20.))
+                        .line_height(px(22.))
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .child(clock(s.left_ms)),
+                )
+                .when(s.rounds > 1, |d| {
+                    d.child(
+                        div()
+                            .text_size(px(10.))
+                            .text_color(Theme::text_caption())
+                            .child(format!("{}/{}", s.round, s.rounds)),
+                    )
+                }),
+        )
+        .children(crate::devtools::anchor_probe("pomodoro-chip-open"));
+    let toggle = div()
+        .id("pomodoro-chip-toggle")
+        .relative()
+        .flex_none()
+        .size(px(26.))
+        .rounded(px(8.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .bg(accent)
+        .hover(|s| s.opacity(0.88))
+        .on_click(cx.listener(|_, _, _, cx| {
+            toggle(cx);
+            cx.notify();
+        }))
+        .child(crate::design::icon(icon, 13., Theme::bg_body()))
+        .children(crate::devtools::anchor_probe("pomodoro-chip-toggle"));
+    let skip = div()
+        .id("pomodoro-chip-skip")
+        .relative()
+        .flex_none()
+        .h(px(24.))
+        .px(px(6.))
+        .rounded(px(7.))
+        .flex()
+        .items_center()
+        .cursor_pointer()
+        .text_size(px(10.5))
+        .text_color(Theme::text_caption())
+        .bg(Theme::bg_overlay())
+        .hover(|s| s.text_color(Theme::text()))
+        .on_click(cx.listener(|_, _, _, cx| {
+            skip(cx);
+            cx.notify();
+        }))
+        .child(tr("跳过", "Skip"))
+        .children(crate::devtools::anchor_probe("pomodoro-chip-skip"));
+    Some(
+        div()
+            .id("pomodoro-chip")
+            .w_full()
+            .flex()
+            .flex_col()
+            .gap(px(7.))
+            .px(px(10.))
+            .py(px(8.))
+            .rounded(px(11.))
+            .border_1()
+            .border_color(Theme::line_border())
+            .bg(Theme::bg_body())
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.))
+                    .child(face)
+                    .child(toggle)
+                    .child(skip),
+            )
+            .child(Progress::new(progress).w_full())
+            .into_any_element(),
+    )
+}
+
 impl Workspace {
     /// 番茄钟: the countdown, its controls and the lengths, one centered column.
     pub(crate) fn render_pomodoro(&mut self, cx: &mut Context<Self>) -> AnyElement {

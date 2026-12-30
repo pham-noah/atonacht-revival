@@ -10,7 +10,7 @@ use crate::design::{Button, ButtonSize};
 use crate::input::{TextField, TextFieldEvent};
 use crate::shared_store::SharedStore;
 use crate::theme::Theme;
-use crate::ui::TitleBarExt;
+use crate::ui::{TipExt, TitleBarExt};
 use fdl_core::dates::{DAY_NAMES, Date, MONTHS};
 use fdl_core::tasks::{self, Priority, RepeatFrom, Task};
 use fdl_core::time::days_in_month;
@@ -19,6 +19,49 @@ use gpui::prelude::*;
 use gpui::*;
 use std::path::PathBuf;
 use std::rc::Rc;
+
+/// Which lane a card is put in: one of the five date buckets, or a category someone made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum LaneId {
+    Date(usize),
+    Category(String),
+}
+
+/// A category name as the note token `@status(…)` can hold it: one line, no parentheses.
+fn lane_name(s: &str) -> String {
+    s.replace(['(', ')', '\n', '\r', '\t'], " ")
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The categories someone made on the Board. They live in `<settings>/board_lanes.json` so an
+/// empty category is still there for the next card; which card sits in one is in the note itself
+/// (`@status(name)` on the task line), so it syncs and travels with the file.
+fn lanes_path() -> PathBuf {
+    crate::store::Store::settings_dir().join("board_lanes.json")
+}
+
+fn load_lanes() -> Vec<String> {
+    let mut out: Vec<String> = std::fs::read(lanes_path())
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Vec<String>>(&b).ok())
+        .unwrap_or_default()
+        .into_iter()
+        .map(|n| lane_name(&n))
+        .filter(|n| !n.is_empty())
+        .collect();
+    out.dedup();
+    out
+}
+
+fn save_lanes(lanes: &[String]) {
+    let root = crate::store::Store::settings_dir();
+    let _ = std::fs::create_dir_all(&root);
+    if let Ok(b) = serde_json::to_vec(lanes) {
+        let _ = std::fs::write(lanes_path(), b);
+    }
+}
 
 /// What one scan found, and what the page needs of it.
 pub struct Tasks {
@@ -30,8 +73,12 @@ pub struct Tasks {
     pub adding: Entity<TextField>,
     /// 看板: the lane whose "Add a card" composer is open (None: every lane shows its button),
     /// and the field it types into.
-    board_add: Option<usize>,
+    board_add: Option<LaneId>,
     board_field: Entity<TextField>,
+    /// 看板: the categories someone made, the composer that names a new one, and the field.
+    lanes: Vec<String>,
+    cat_add: bool,
+    cat_field: Entity<TextField>,
     /// The note paths, in the order the folders list them, so a row's caption can
     /// say which note it came from without opening the file again.
     roots: Rc<Vec<PathBuf>>,
@@ -47,6 +94,11 @@ impl Tasks {
             cx.new(|cx| TextField::new(crate::settings::tr("添加任务…", "Add a task…"), cx));
         let board_field = cx.new(|cx| {
             let mut f = TextField::new(crate::settings::tr("添加卡片…", "Add a card…"), cx);
+            f.placeholder_color = Theme::text_disabled();
+            f
+        });
+        let cat_field = cx.new(|cx| {
+            let mut f = TextField::new(crate::settings::tr("分类名称…", "Category name…"), cx);
             f.placeholder_color = Theme::text_disabled();
             f
         });
@@ -72,6 +124,16 @@ impl Tasks {
                     _ => {}
                 },
             ),
+            // The new-category composer: Enter makes the lane, Escape closes it.
+            cx.subscribe_in(
+                &cat_field,
+                window,
+                |w, _, ev: &TextFieldEvent, _, cx| match ev {
+                    TextFieldEvent::Submit => w.board_cat_commit(cx),
+                    TextFieldEvent::Cancel => w.board_cat_cancel(cx),
+                    _ => {}
+                },
+            ),
         ];
         let mut this = Self {
             tasks: Rc::new(vec![]),
@@ -81,6 +143,9 @@ impl Tasks {
             adding,
             board_add: None,
             board_field,
+            lanes: load_lanes(),
+            cat_add: false,
+            cat_field,
             roots: Rc::new(vec![]),
             month: None,
             day: None,
@@ -158,17 +223,27 @@ impl Tasks {
             return;
         }
         self.adding.update(cx, |f, cx| f.set_text("", cx));
-        self.write_new_task(&text, None, cx);
+        self.write_new_task(&text, None, None, cx);
     }
 
     /// One new task in today's note, under `## Plan` (or at the end when the note has no such
-    /// heading): the text, plus `@due` when a board lane asked for a date. A note that does not
-    /// exist yet is made from the vault's template, through the store, like any other.
-    fn write_new_task(&mut self, text: &str, due: Option<&str>, cx: &mut Context<Workspace>) {
-        let line = match due {
-            Some(d) => format!("{text} @due({d})"),
-            None => text.to_string(),
-        };
+    /// heading): the text, plus `@due` when a board lane asked for a date and `@status` when a
+    /// category lane asked for one. A note that does not exist yet is made from the vault's
+    /// template, through the store, like any other.
+    fn write_new_task(
+        &mut self,
+        text: &str,
+        due: Option<&str>,
+        status: Option<&str>,
+        cx: &mut Context<Workspace>,
+    ) {
+        let mut line = text.to_string();
+        if let Some(d) = due {
+            line.push_str(&format!(" @due({d})"));
+        }
+        if let Some(s) = status {
+            line.push_str(&format!(" @status({s})"));
+        }
         let today = Date::today();
         let dir = fdl_core::daily::DEFAULT_DIR;
         let rel = fdl_core::daily::path(dir, today);
@@ -187,11 +262,16 @@ impl Tasks {
         cx.notify();
     }
 
-    /// Add a card from a lane's composer: the lane's date rides on the line as `@due`, the same
-    /// date a card dropped on that lane takes.
-    fn add_card(&mut self, column: usize, text: &str, cx: &mut Context<Workspace>) {
-        let due = column_due(column, Date::today());
-        self.write_new_task(text, due.as_deref(), cx);
+    /// Add a card from a lane's composer: a date lane rides on the line as `@due`, a category
+    /// lane as `@status(name)` — the same tokens a card dropped on that lane takes.
+    fn add_card(&mut self, lane: &LaneId, text: &str, cx: &mut Context<Workspace>) {
+        match lane {
+            LaneId::Date(column) => {
+                let due = column_due(*column, Date::today());
+                self.write_new_task(text, due.as_deref(), None, cx);
+            }
+            LaneId::Category(name) => self.write_new_task(text, None, Some(name), cx),
+        }
     }
 }
 
@@ -511,29 +591,51 @@ fn month_name_ar(m: u32) -> &'static str {
 /// it. Both are made of the same parts — hairline rows, atonacht captions, the
 /// window's own colours — so they read as pages of this app, not widgets.
 impl Workspace {
-    /// A card dropped on `column`: give the task the date that column stands
-    /// for — overdue is yesterday, today is today, this week tomorrow, later a
-    /// week out — and take `@due` away for "no date". A task already in that
-    /// column stays where it is. Everything else on the line is written back
-    /// as it was, through the store, like a tick.
+    /// A card dropped on a lane: a date lane gives the task that lane's date — overdue is
+    /// yesterday, today is today, this week tomorrow, later a week out, and "no date" takes
+    /// `@due` away — and takes it out of whatever category it was in; a category lane sets
+    /// `@status(name)` and leaves the date alone. A task already in that lane stays where it
+    /// is. Everything else on the line is written back as it was, through the store, like a
+    /// tick.
     fn reschedule(
         &mut self,
         path: &str,
         line: usize,
         due: Option<&str>,
-        column: usize,
+        status: Option<&str>,
+        lane: LaneId,
         cx: &mut Context<Self>,
     ) {
-        let Some(wanted) = column_date(column, due.and_then(Date::parse), Date::today()) else {
-            return;
+        let today = Date::today();
+        let edit = match &lane {
+            LaneId::Date(column) => {
+                let in_column = column_date(*column, due.and_then(Date::parse), today);
+                if in_column.is_none() && status.is_none() {
+                    return;
+                }
+                match in_column {
+                    Some(wanted) => tasks::TaskEdit {
+                        due: Some(wanted),
+                        status: Some(None),
+                        ..Default::default()
+                    },
+                    None => tasks::TaskEdit {
+                        status: Some(None),
+                        ..Default::default()
+                    },
+                }
+            }
+            LaneId::Category(name) => {
+                if status == Some(name.as_str()) {
+                    return;
+                }
+                tasks::TaskEdit {
+                    status: Some(Some(name.clone())),
+                    ..Default::default()
+                }
+            }
         };
-        let (path, edit) = (
-            path.to_string(),
-            tasks::TaskEdit {
-                due: Some(wanted),
-                ..Default::default()
-            },
-        );
+        let path = path.to_string();
         let outcome = crate::tasks_page::write(cx, &path, move |store, id| {
             store.edit_task(id, line, &edit).map(|_| ())
         })
@@ -838,35 +940,107 @@ impl Workspace {
         let Some(t) = self.task_state(window, cx) else {
             return div().into_any_element();
         };
-        let groups = tasks::group(&t.tasks, today);
-        let lanes: [(&str, &Vec<Task>); 5] = [
+        let all: Vec<Task> = t.tasks.iter().cloned().collect();
+        let board_add = t.board_add.clone();
+        let cat_add = t.cat_add;
+        let board_field = t.board_field.clone();
+        let cat_field = t.cat_field.clone();
+        let mut cats = t.lanes.clone();
+
+        // Cards without a category fill the five date lanes; `@status(name)` puts a card in its
+        // own category lane instead, whatever its date. A saved category shows while empty.
+        let category_of = |task: &Task| {
+            task.status
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        };
+        let plain: Vec<Task> = all
+            .iter()
+            .filter(|x| !x.done && !x.title.trim().is_empty() && category_of(x).is_none())
+            .cloned()
+            .collect();
+        let open = all
+            .iter()
+            .filter(|x| !x.done && !x.title.trim().is_empty())
+            .count();
+        let groups = tasks::group(&plain, today);
+        for x in all.iter() {
+            if let Some(name) = category_of(x)
+                && !cats.contains(&name)
+            {
+                cats.push(name);
+            }
+        }
+        let date_lanes: [(&'static str, &Vec<Task>); 5] = [
             (crate::settings::tr("逾期", "Overdue"), &groups.overdue),
             (crate::settings::tr("今天", "Today"), &groups.today),
             (crate::settings::tr("本周", "This week"), &groups.week),
             (crate::settings::tr("以后", "Later"), &groups.later),
             (crate::settings::tr("无日期", "No date"), &groups.no_date),
         ];
+        let mut lanes: Vec<(LaneId, String, Vec<Task>)> = date_lanes
+            .into_iter()
+            .enumerate()
+            .map(|(column, (name, bucket))| {
+                (LaneId::Date(column), name.to_string(), bucket.clone())
+            })
+            .collect();
+        for name in cats {
+            let cards: Vec<Task> = all
+                .iter()
+                .filter(|x| {
+                    !x.done
+                        && !x.title.trim().is_empty()
+                        && category_of(x).as_deref() == Some(name.as_str())
+                })
+                .cloned()
+                .collect();
+            lanes.push((LaneId::Category(name.clone()), name, cards));
+        }
+
+        // The row must be at least as wide as its lanes' minimums, or the sideways scroller
+        // sees no overflow and cannot reach a lane past the window's right edge.
+        let tail_w = if cat_add { 220. } else { 38. };
+        let min_row = px(32. + lanes.len() as f32 * 168. + tail_w + lanes.len() as f32 * 12.);
         let mut lanes_row = div()
             .flex()
             .w_full()
-            .min_w(px(920.))
-            .h_full()
-            .items_stretch()
+            .min_w(min_row)
+            .items_start()
             .gap(px(12.))
             .px(px(16.))
             .py(px(12.));
         let mut ix = 0usize;
-        for (column, (name, bucket)) in lanes.into_iter().enumerate() {
-            // A lane takes a drop: the card's `@due` moves to this lane's date, through the same
-            // store write as a tick. Lanes share the width so all five fit the window; a narrow
-            // window keeps each at 168 px and scrolls sideways.
+        for (i, (id, name, bucket)) in lanes.into_iter().enumerate() {
+            // A lane takes a drop: the card's `@due` or `@status` moves to this lane, through
+            // the same store write as a tick. Lanes share the width so five fit the window; a
+            // narrow window keeps each at 168 px and scrolls sideways. Each lane is only as tall
+            // as its cards: the page scrolls down when they run past the window.
+            let deleting = match &id {
+                LaneId::Category(n) => Some(n.clone()),
+                LaneId::Date(_) => None,
+            };
+            let dot = match &id {
+                LaneId::Date(0) => Theme::danger(),
+                LaneId::Date(1) => Theme::primary(),
+                LaneId::Date(2) => crate::design::color::warning(),
+                LaneId::Date(3) => Theme::text_caption(),
+                LaneId::Date(_) => Theme::line_sheet(),
+                LaneId::Category(_) => [
+                    Theme::primary(),
+                    crate::design::color::warning(),
+                    Theme::danger(),
+                    Theme::primary_500(),
+                ][i % 4],
+            };
+            let drop_lane = id.clone();
             let mut col = div()
-                .id(("board-col", column))
+                .id(("board-col", i))
                 .flex_1()
                 .min_w(px(168.))
                 .max_w(px(360.))
-                .h_full()
-                .min_h_0()
                 .flex()
                 .flex_col()
                 .gap(px(8.))
@@ -877,40 +1051,60 @@ impl Workspace {
                 .bg(Theme::bg_overlay())
                 .drag_over::<DraggedTask>(|s, _, _, _| s.border_color(Theme::primary()))
                 .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| {
-                    w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)
+                    w.reschedule(
+                        &d.path,
+                        d.line,
+                        d.due.as_deref(),
+                        d.status.as_deref(),
+                        drop_lane.clone(),
+                        cx,
+                    )
                 }))
-                .child(lane_head(name, column, bucket.len()));
+                .child(lane_head(
+                    &name,
+                    dot,
+                    bucket.len(),
+                    deleting.map(|n| delete_cat_button(cx, n)),
+                ));
             let mut cards = div()
-                .id(("board-col-cards", column))
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
+                .id(("board-col-cards", i))
                 .flex()
                 .flex_col()
                 .gap(px(8.))
                 .pb(px(2.));
-            for task in bucket {
-                cards = cards.child(board_card(cx, task, ix, column));
+            for task in &bucket {
+                cards = cards.child(board_card(cx, task, ix, id.clone()));
                 ix += 1;
             }
             if bucket.is_empty() {
                 cards = cards.child(drop_pad());
             }
             col = col.child(cards);
-            col = if t.board_add == Some(column) {
-                col.child(board_composer(cx, &t.board_field))
+            col = if board_add.as_ref() == Some(&id) {
+                col.child(board_composer(cx, &board_field))
             } else {
-                col.child(board_add_button(cx, column))
+                col.child(board_add_button(cx, i, id.clone()))
             };
             lanes_row = lanes_row.child(col);
         }
-        // Sideways scroll: a narrow window scrolls to the next lane instead of clipping it.
+        lanes_row = lanes_row.child(if cat_add {
+            board_category_composer(cx, &cat_field)
+        } else {
+            board_add_category_button(cx)
+        });
+        // The lanes keep their own height; sideways scrolls when the window is narrower than
+        // the row, and the whole board scrolls down when the cards run past the window.
         let board = div()
             .id("board-scroll")
             .flex_1()
             .min_h_0()
-            .overflow_x_scroll()
-            .child(lanes_row);
+            .overflow_y_scroll()
+            .child(
+                div()
+                    .id("board-scroll-x")
+                    .overflow_x_scroll()
+                    .child(lanes_row),
+            );
 
         let mut page = div()
             .w_full()
@@ -919,14 +1113,15 @@ impl Workspace {
             .flex_col()
             .bg(Theme::bg_body())
             .text_color(Theme::text());
-        page = page.child(tasks_header(groups.open(), View::Board, None, cx));
+        page = page.child(tasks_header(open, View::Board, None, cx));
         page.child(board).into_any_element()
     }
 
     /// Open a lane's composer and put the keyboard in it.
-    fn board_open_add(&mut self, column: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn board_open_add(&mut self, lane: LaneId, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(t) = self.tasks.as_mut() {
-            t.board_add = Some(column);
+            t.board_add = Some(lane);
+            t.cat_add = false;
             t.board_field.update(cx, |f, cx| f.set_text("", cx));
             let focus = t.board_field.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
@@ -942,13 +1137,13 @@ impl Workspace {
         cx.notify();
     }
 
-    /// Enter or 添加 in a lane's composer: the text becomes a card in today's note, dated for
-    /// the lane, and the composer stays open for the next one.
+    /// Enter or 添加 in a lane's composer: the text becomes a card in today's note, dated or
+    /// categorised for the lane, and the composer stays open for the next one.
     fn board_commit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(t) = self.tasks.as_mut() else {
             return;
         };
-        let Some(column) = t.board_add else {
+        let Some(lane) = t.board_add.clone() else {
             return;
         };
         let text = t.board_field.read(cx).text.trim().to_string();
@@ -956,11 +1151,93 @@ impl Workspace {
             return;
         }
         t.board_field.update(cx, |f, cx| f.set_text("", cx));
-        t.add_card(column, &text, cx);
+        t.add_card(&lane, &text, cx);
         if let Some(t) = self.tasks.as_mut() {
             let focus = t.board_field.read(cx).focus_handle(cx);
             window.focus(&focus, cx);
         }
+    }
+
+    /// Open the new-category composer at the end of the lanes.
+    fn board_open_cat(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(t) = self.tasks.as_mut() {
+            t.cat_add = true;
+            t.board_add = None;
+            t.cat_field.update(cx, |f, cx| f.set_text("", cx));
+            let focus = t.cat_field.read(cx).focus_handle(cx);
+            window.focus(&focus, cx);
+        }
+        cx.notify();
+    }
+
+    fn board_cat_cancel(&mut self, cx: &mut Context<Self>) {
+        if let Some(t) = self.tasks.as_mut() {
+            t.cat_add = false;
+            t.cat_field.update(cx, |f, cx| f.set_text("", cx));
+        }
+        cx.notify();
+    }
+
+    /// Enter or 添加 in the new-category composer: the name becomes a lane, saved so an empty
+    /// category is still there for the next card.
+    fn board_cat_commit(&mut self, cx: &mut Context<Self>) {
+        let Some(t) = self.tasks.as_mut() else {
+            return;
+        };
+        let name = lane_name(&t.cat_field.read(cx).text);
+        if name.is_empty() {
+            return;
+        }
+        t.cat_field.update(cx, |f, cx| f.set_text("", cx));
+        if !t.lanes.contains(&name) {
+            t.lanes.push(name);
+            save_lanes(&t.lanes);
+        }
+        t.cat_add = false;
+        cx.notify();
+    }
+
+    /// The × on a category lane: the category is forgotten and its cards go back to their date
+    /// lanes. The tasks themselves stay in their notes.
+    fn board_delete_cat(&mut self, name: String, cx: &mut Context<Self>) {
+        let Some(t) = self.tasks.as_mut() else {
+            return;
+        };
+        let category_of = |task: &Task| {
+            task.status
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        };
+        let cards: Vec<(String, usize)> = t
+            .tasks
+            .iter()
+            .filter(|x| category_of(x).as_deref() == Some(name.as_str()))
+            .map(|x| (x.path.clone(), x.line))
+            .collect();
+        t.lanes.retain(|n| n != &name);
+        save_lanes(&t.lanes);
+        let edit = tasks::TaskEdit {
+            status: Some(None),
+            ..Default::default()
+        };
+        let mut error = None;
+        for (path, line) in cards {
+            let edit = edit.clone();
+            if let Err(e) = crate::tasks_page::write(cx, &path, move |store, id| {
+                store.edit_task(id, line, &edit).map(|_| ())
+            }) {
+                error = Some(format!("{e}"));
+            }
+        }
+        if let Some(t) = self.tasks.as_mut() {
+            if error.is_some() {
+                t.error = error;
+            }
+            t.rescan(cx);
+        }
+        cx.notify();
     }
 }
 
@@ -1061,15 +1338,9 @@ fn task_tabs(cx: &mut Context<Workspace>, active: View) -> AnyElement {
     bar.into_any_element()
 }
 
-/// A lane's header: a dot in the lane's colour, its name, and how many cards it holds.
-fn lane_head(name: &'static str, column: usize, count: usize) -> AnyElement {
-    let dot = match column {
-        0 => Theme::danger(),
-        1 => Theme::primary(),
-        2 => crate::design::color::warning(),
-        3 => Theme::text_caption(),
-        _ => Theme::line_sheet(),
-    };
+/// A lane's header: a dot in the lane's colour, its name, how many cards it holds, and the ×
+/// that deletes a category lane.
+fn lane_head(name: &str, dot: Hsla, count: usize, delete: Option<AnyElement>) -> AnyElement {
     div()
         .flex_none()
         .flex()
@@ -1080,9 +1351,11 @@ fn lane_head(name: &'static str, column: usize, count: usize) -> AnyElement {
         .child(div().flex_none().size(px(8.)).rounded(px(4.)).bg(dot))
         .child(
             div()
+                .min_w_0()
+                .truncate()
                 .text_size(px(12.))
                 .font_weight(FontWeight::SEMIBOLD)
-                .child(name),
+                .child(name.to_string()),
         )
         .child(
             div()
@@ -1101,6 +1374,29 @@ fn lane_head(name: &'static str, column: usize, count: usize) -> AnyElement {
                 .text_color(Theme::text_caption())
                 .child(format!("{count}")),
         )
+        .children(delete)
+        .into_any_element()
+}
+
+/// The × on a category lane.
+fn delete_cat_button(cx: &mut Context<Workspace>, name: String) -> AnyElement {
+    let probe = format!("board-cat-del-{name}");
+    div()
+        .id(SharedString::from(format!("board-cat-del-{name}")))
+        .relative()
+        .flex_none()
+        .size(px(18.))
+        .rounded(px(5.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .cursor_pointer()
+        .hover(|s| s.bg(Theme::bg_body()))
+        .on_click(
+            cx.listener(move |w, _: &gpui::ClickEvent, _, cx| w.board_delete_cat(name.clone(), cx)),
+        )
+        .child(crate::design::icon("x", 12., Theme::text_caption()))
+        .children(crate::devtools::anchor_probe(probe))
         .into_any_element()
 }
 
@@ -1122,16 +1418,21 @@ fn drop_pad() -> AnyElement {
 }
 
 /// "Add a card" at the foot of a lane: a quiet row that opens the composer.
-fn board_add_button(cx: &mut Context<Workspace>, column: usize) -> AnyElement {
-    let probe = [
-        "board-add-overdue",
-        "board-add-today",
-        "board-add-week",
-        "board-add-later",
-        "board-add-none",
-    ][column.min(4)];
+fn board_add_button(cx: &mut Context<Workspace>, index: usize, lane: LaneId) -> AnyElement {
+    let probe = match &lane {
+        LaneId::Date(c) => [
+            "board-add-overdue",
+            "board-add-today",
+            "board-add-week",
+            "board-add-later",
+            "board-add-none",
+        ][(*c).min(4)]
+        .to_string(),
+        LaneId::Category(n) => format!("board-add-cat-{n}"),
+    };
+    let _ = index;
     div()
-        .id(("board-add", column))
+        .id(("board-add", index))
         .relative()
         .flex_none()
         .h(px(30.))
@@ -1144,10 +1445,88 @@ fn board_add_button(cx: &mut Context<Workspace>, column: usize) -> AnyElement {
         .text_size(px(12.))
         .text_color(Theme::text_caption())
         .hover(|s| s.bg(Theme::bg_body()).text_color(Theme::text()))
-        .on_click(cx.listener(move |w, _, window, cx| w.board_open_add(column, window, cx)))
+        .on_click(cx.listener(move |w, _, window, cx| w.board_open_add(lane.clone(), window, cx)))
         .child(crate::design::icon("plus", 14., Theme::text_caption()))
         .child(crate::settings::tr("添加卡片", "Add a card"))
         .children(crate::devtools::anchor_probe(probe))
+        .into_any_element()
+}
+
+/// "Add category" at the end of the lanes: a compact tile (a lane-width button would crowd the
+/// row at five lanes) that opens the name composer.
+fn board_add_category_button(cx: &mut Context<Workspace>) -> AnyElement {
+    div()
+        .id("board-add-cat")
+        .relative()
+        .flex_none()
+        .size(px(38.))
+        .flex()
+        .items_center()
+        .justify_center()
+        .rounded(px(12.))
+        .border_1()
+        .border_color(Theme::line_border())
+        .cursor_pointer()
+        .text_color(Theme::text_caption())
+        .hover(|s| s.bg(Theme::bg_overlay()).text_color(Theme::text()))
+        .tip(crate::settings::tr("添加分类", "Add category"), None)
+        .on_click(cx.listener(|w, _, window, cx| w.board_open_cat(window, cx)))
+        .child(crate::design::icon("plus", 16., Theme::text_caption()))
+        .children(crate::devtools::anchor_probe("board-add-cat"))
+        .into_any_element()
+}
+
+/// The composer for a new category: its name, then 添加 / 取消.
+fn board_category_composer(cx: &mut Context<Workspace>, field: &Entity<TextField>) -> AnyElement {
+    div()
+        .flex_none()
+        .w(px(220.))
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .p(px(8.))
+        .rounded(px(12.))
+        .border_1()
+        .border_color(Theme::primary())
+        .bg(Theme::bg_overlay())
+        .child(
+            div()
+                .rounded(px(8.))
+                .border_1()
+                .border_color(Theme::line_border())
+                .bg(Theme::bg_body())
+                .px(px(8.))
+                .py(px(6.))
+                .child(field.clone()),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .relative()
+                        .child(
+                            Button::primary("board-cat-save")
+                                .sized(ButtonSize::Xs)
+                                .label(crate::settings::tr("添加", "Add"))
+                                .on_click(cx.listener(|w, _, _, cx| w.board_cat_commit(cx))),
+                        )
+                        .children(crate::devtools::anchor_probe("board-cat-save")),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .child(
+                            Button::ghost("board-cat-cancel")
+                                .sized(ButtonSize::Xs)
+                                .label(crate::settings::tr("取消", "Cancel"))
+                                .on_click(cx.listener(|w, _, _, cx| w.board_cat_cancel(cx))),
+                        )
+                        .children(crate::devtools::anchor_probe("board-cat-cancel")),
+                ),
+        )
         .into_any_element()
 }
 
@@ -1204,7 +1583,7 @@ fn board_composer(cx: &mut Context<Workspace>, field: &Entity<TextField>) -> Any
 /// One task as a board card: the tick square and title on top, then the card's due date,
 /// priority and repeat from the line, and the note it lives in at the foot. A click ticks it,
 /// a hold drags it to another lane.
-fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, column: usize) -> AnyElement {
+fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, lane: LaneId) -> AnyElement {
     let t2 = task.clone();
     let note = task
         .path
@@ -1214,6 +1593,7 @@ fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, column: usize
     let ghost = DraggedTask {
         title: task.title.clone(),
         due: task.due.clone(),
+        status: task.status.clone(),
         note: note.clone(),
         path: task.path.clone(),
         line: task.line,
@@ -1234,7 +1614,14 @@ fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, column: usize
         .hover(|s| s.border_color(Theme::line_sheet()))
         .drag_over::<DraggedTask>(|s, _, _, _| s.border_color(Theme::primary()))
         .on_drop(cx.listener(move |w, d: &DraggedTask, _, cx| {
-            w.reschedule(&d.path, d.line, d.due.as_deref(), column, cx)
+            w.reschedule(
+                &d.path,
+                d.line,
+                d.due.as_deref(),
+                d.status.as_deref(),
+                lane.clone(),
+                cx,
+            )
         }))
         // Hold and move: the card follows the pointer, and the lane it lands on dates it.
         // A press that does not move is a click, and a click ticks.
@@ -1430,6 +1817,8 @@ fn column_date(column: usize, due: Option<Date>, today: Date) -> Option<Option<S
 struct DraggedTask {
     title: String,
     due: Option<String>,
+    /// `@status(…)` on the line, so a drop can tell whether the card already sits in its lane.
+    status: Option<String>,
     note: String,
     /// Where the task lives, for the write a drop makes.
     path: String,
