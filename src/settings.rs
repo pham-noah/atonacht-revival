@@ -7173,6 +7173,17 @@ pub(crate) fn localize(text: &str, english: bool) -> &str {
         "这个文档库由更新版本的 Atonacht 创建，部分内容可能无法正确显示，请升级后再编辑" => {
             "These documents were created by a newer version of Atonacht. Update the app before editing them."
         }
+        "到期日" => "Due date",
+        "重复" => "Repeat",
+        "时间" => "Time",
+        "状态" => "Status",
+        "完成于" => "Done on",
+        "一周后" => "In a week",
+        "每天" => "Daily",
+        "工作日" => "Weekdays",
+        "每周" => "Weekly",
+        "每月" => "Monthly",
+        "每年" => "Yearly",
         _ => text,
     }
 }

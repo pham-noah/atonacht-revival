@@ -310,6 +310,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "Automático sigue la detección del sistema en cada párrafo; si se mezclan chino e inglés, solo se revisa el inglés.",
     ),
     ("一", "lun"),
+    ("一周后", "En una semana"),
     ("一月", "enero"),
     (
         "一次最多选择 {} 项",
@@ -854,6 +855,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ),
     ("删除选项", "Eliminar opción"),
     ("到文档开头 / 结尾", "Hasta el inicio / final del documento"),
+    ("到期日", "Fecha límite"),
     ("到行首 / 行尾", "Hasta el inicio / final de la línea"),
     (
         "到词首 / 词尾 / 上一词",
@@ -1352,6 +1354,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("安静的本地笔记应用", "app de notas local y tranquila"),
     ("宋体", "Chino con serifa"),
     ("完成", "Listo"),
+    ("完成于", "Completado el"),
     ("完成图片裁剪", "Terminar recorte de imagen"),
     (
         "完成编辑 (文本编辑器)",
@@ -1439,6 +1442,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("山峦", "Montañas"),
     ("嵌入画布数据", "Incrustar escena"),
     ("嵌入网页", "Incrustar Web"),
+    ("工作日", "Días laborables"),
     ("工具", "Herramientas"),
     ("工具锁", "Bloqueo de herramienta"),
     ("左 / 下 / 上 / 右", "Izquierda / abajo / arriba / derecha"),
@@ -2418,6 +2422,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("早于", "Es anterior a"),
     ("时", "horas"),
     ("时长", "Duraciones"),
+    ("时间", "Hora"),
     ("明天", "Mañana"),
     ("昨天", "Ayer"),
     ("昨天 {h:02}:{mi:02}", "Ayer {h:02}:{mi:02}"),
@@ -2696,6 +2701,10 @@ pub const TABLE: &[(&str, &str)] = &[
         "Cada guía está escrita con Atonacht: modifícalas sin miedo.",
     ),
     ("每个文件夹用自己的分支", "cada carpeta usa su propia rama"),
+    ("每周", "Cada semana"),
+    ("每天", "Todos los días"),
+    ("每年", "Cada año"),
+    ("每月", "Cada mes"),
     (
         "每篇文档保留的历史版本数（1–30 份）",
         "Versiones que se conservan de cada documento (1–30)",
@@ -2903,6 +2912,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("物件", "Objetos"),
     ("特大", "Muy grande"),
     ("特粗", "Muy grueso"),
+    ("状态", "Estado"),
     (
         "独立的数据库才能加笔记列",
         "Solo una base de datos independiente puede tener una columna de notas",
@@ -3776,6 +3786,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("重命名", "Renombrar"),
     ("重命名失败", "No se pudo renombrar"),
     ("重命名失败：{}", "No se pudo renombrar: {}"),
+    ("重复", "Repetir"),
     ("重复上次查找", "Repetir la última búsqueda"),
     ("重新导入", "Volver a importar"),
     ("重新打开", "Reabrir"),

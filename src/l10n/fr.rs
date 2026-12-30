@@ -316,6 +316,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "Automatique suit la détection du système pour chaque paragraphe ; dans un texte mêlant chinois et anglais, seul l’anglais est vérifié.",
     ),
     ("一", "lun"),
+    ("一周后", "Dans une semaine"),
     ("一月", "janvier"),
     (
         "一次最多选择 {} 项",
@@ -887,6 +888,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ),
     ("删除选项", "Supprimer l’option"),
     ("到文档开头 / 结尾", "Début / fin du document"),
+    ("到期日", "Échéance"),
     ("到行首 / 行尾", "Début / fin de ligne"),
     (
         "到词首 / 词尾 / 上一词",
@@ -1406,6 +1408,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("安静的本地笔记应用", "app de notes locale et discrète"),
     ("宋体", "Chinois à empattements"),
     ("完成", "Terminé"),
+    ("完成于", "Terminé le"),
     ("完成图片裁剪", "Terminer le recadrage de l’image"),
     (
         "完成编辑 (文本编辑器)",
@@ -1490,6 +1493,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("山峦", "Paysages"),
     ("嵌入画布数据", "Inclure la scène"),
     ("嵌入网页", "Intégration Web"),
+    ("工作日", "Jours ouvrés"),
     ("工具", "Outils"),
     ("工具锁", "Verrouillage de l'outil"),
     ("左 / 下 / 上 / 右", "Gauche / bas / haut / droite"),
@@ -2487,6 +2491,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("早于", "Est avant"),
     ("时", "heures"),
     ("时长", "Durées"),
+    ("时间", "Heure"),
     ("明天", "Demain"),
     ("昨天", "Hier"),
     ("昨天 {h:02}:{mi:02}", "Hier {h:02}:{mi:02}"),
@@ -2774,6 +2779,10 @@ pub const TABLE: &[(&str, &str)] = &[
         "每个文件夹用自己的分支",
         "chaque dossier a sa propre branche",
     ),
+    ("每周", "Chaque semaine"),
+    ("每天", "Tous les jours"),
+    ("每年", "Chaque année"),
+    ("每月", "Chaque mois"),
     (
         "每篇文档保留的历史版本数（1–30 份）",
         "Versions conservées pour chaque document (1–30)",
@@ -2984,6 +2993,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("物件", "Objets"),
     ("特大", "Très grande"),
     ("特粗", "Très épais"),
+    ("状态", "Statut"),
     (
         "独立的数据库才能加笔记列",
         "Seule une base de données autonome peut avoir une colonne de notes",
@@ -3878,6 +3888,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("重命名", "Renommer"),
     ("重命名失败", "Impossible de renommer"),
     ("重命名失败：{}", "Impossible de renommer : {}"),
+    ("重复", "Répéter"),
     ("重复上次查找", "Répéter la dernière recherche"),
     ("重新导入", "Réimporter"),
     ("重新打开", "Rouvrir"),

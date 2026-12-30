@@ -55,6 +55,11 @@ fn load_lanes() -> Vec<String> {
     out
 }
 
+/// Every category someone has saved on the Board (including empty ones).
+pub(crate) fn saved_lanes() -> Vec<String> {
+    load_lanes()
+}
+
 fn save_lanes(lanes: &[String]) {
     let root = crate::store::Store::settings_dir();
     let _ = std::fs::create_dir_all(&root);

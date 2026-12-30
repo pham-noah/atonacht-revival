@@ -307,6 +307,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "Otomatik, her paragraf için sistemin dil algılamasını izler; Çince ve İngilizce karışık metinde yalnızca İngilizce denetlenir.",
     ),
     ("一", "Pzt"),
+    ("一周后", "Bir hafta sonra"),
     ("一月", "Ocak"),
     (
         "一次最多选择 {} 项",
@@ -839,6 +840,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ),
     ("删除选项", "Seçeneği sil"),
     ("到文档开头 / 结尾", "Belge başına / sonuna"),
+    ("到期日", "Bitiş tarihi"),
     ("到行首 / 行尾", "Satır başına / sonuna"),
     (
         "到词首 / 词尾 / 上一词",
@@ -1325,6 +1327,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("安静的本地笔记应用", "sessiz, yerel bir not uygulamasıdır"),
     ("宋体", "Çince tırnaklı"),
     ("完成", "Bitti"),
+    ("完成于", "Tamamlanma"),
     ("完成图片裁剪", "Görsel kırpmayı bitir"),
     (
         "完成编辑 (文本编辑器)",
@@ -1406,6 +1409,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("山峦", "Dağlar"),
     ("嵌入画布数据", "Sahneyi göm"),
     ("嵌入网页", "Web Yerleştirme"),
+    ("工作日", "Hafta içi"),
     ("工具", "Araçlar"),
     ("工具锁", "Aracı kilitle"),
     ("左 / 下 / 上 / 右", "Sol / aşağı / yukarı / sağ"),
@@ -2316,6 +2320,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("早于", "Şundan önce"),
     ("时", "saat"),
     ("时长", "Süreler"),
+    ("时间", "Saat"),
     ("明天", "Yarın"),
     ("昨天", "Dün"),
     ("昨天 {h:02}:{mi:02}", "Dün {h:02}:{mi:02}"),
@@ -2576,6 +2581,10 @@ pub const TABLE: &[(&str, &str)] = &[
         "Her rehber Atonacht ile yazılmıştır: dilediğiniz gibi düzenleyin.",
     ),
     ("每个文件夹用自己的分支", "her klasör kendi dalını kullanır"),
+    ("每周", "Her hafta"),
+    ("每天", "Her gün"),
+    ("每年", "Her yıl"),
+    ("每月", "Her ay"),
     (
         "每篇文档保留的历史版本数（1–30 份）",
         "Her belge için saklanan sürüm sayısı (1–30)",
@@ -2774,6 +2783,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("物件", "Nesneler"),
     ("特大", "Çok büyük"),
     ("特粗", "Çok kalın"),
+    ("状态", "Durum"),
     (
         "独立的数据库才能加笔记列",
         "Not sütunu yalnızca bağımsız bir veritabanına eklenebilir",
@@ -3629,6 +3639,7 @@ pub const TABLE: &[(&str, &str)] = &[
     ("重命名", "Yeniden Adlandır"),
     ("重命名失败", "Yeniden adlandırılamadı"),
     ("重命名失败：{}", "Yeniden adlandırılamadı: {}"),
+    ("重复", "Tekrar"),
     ("重复上次查找", "Son bulmayı yinele"),
     ("重新导入", "Yeniden içe aktar"),
     ("重新打开", "Yeniden aç"),

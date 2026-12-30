@@ -122,6 +122,129 @@ pub struct Mention {
     pub selected: usize,
 }
 
+/// One @ suggestion: a document to mention, or a task token with its value filled in.
+#[derive(Clone, Debug)]
+pub(super) enum MentionItem {
+    Doc(DocRef),
+    Token(TaskToken),
+}
+
+/// A task token row in the @ panel: `@due(2026-12-31)`, `@repeat(weekly)`, `@at(18:00)`,
+/// `@status(doing)`, `@done(2026-12-31)`. `open` rows are only the opener `@due(` — picking
+/// one keeps the panel open on its values.
+#[derive(Clone, Debug, PartialEq)]
+pub(super) struct TaskToken {
+    pub label: String,
+    pub token: String,
+    pub hint: String,
+    pub glyph: &'static str,
+    pub open: bool,
+}
+
+/// Task-token suggestions for an @ query, for the note line's `@due`, `@repeat`, `@at`,
+/// `@status` and `@done`. Empty until the query names one of them (a prefix like `d` or the
+/// token itself with `(` and part of a value), so a plain `@` stays the document list.
+pub(super) fn task_tokens(q: &str, today: fdl_core::dates::Date) -> Vec<TaskToken> {
+    let ql = q.trim().to_lowercase();
+    if ql.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::new();
+    for (name, glyph, title) in [
+        ("due", "calendar", crate::settings::text("到期日")),
+        ("repeat", "rotate-ccw-square", crate::settings::text("重复")),
+        ("at", "timer", crate::settings::text("时间")),
+        ("status", "circle-check", crate::settings::text("状态")),
+        ("done", "check", crate::settings::text("完成于")),
+    ] {
+        let is_opener = ql.len() < name.len() && name.starts_with(&ql);
+        let has_values = ql.starts_with(name);
+        if !is_opener && !has_values {
+            continue;
+        }
+        if is_opener {
+            out.push(TaskToken {
+                label: title.to_string(),
+                token: format!("@{name}("),
+                hint: format!("@{name}(…)"),
+                glyph,
+                open: true,
+            });
+            continue;
+        }
+        let rest = ql[name.len()..]
+            .trim_start_matches('(')
+            .trim_end_matches(')')
+            .trim()
+            .to_string();
+        let mut push = |label: &str, value: &str| {
+            if !rest.is_empty()
+                && !label.to_lowercase().contains(&rest)
+                && !value.to_lowercase().contains(&rest)
+            {
+                return;
+            }
+            out.push(TaskToken {
+                label: format!("{title} · {label}"),
+                token: format!("@{name}({value})"),
+                hint: format!("@{name}({value})"),
+                glyph,
+                open: false,
+            });
+        };
+        match name {
+            "due" => {
+                for (label, days) in [
+                    (crate::settings::text("今天"), 0i64),
+                    (crate::settings::text("明天"), 1),
+                    (crate::settings::text("一周后"), 7),
+                ] {
+                    let d = today.add_days(days).to_string();
+                    push(label, &d);
+                }
+            }
+            "done" => {
+                let d = today.to_string();
+                push(crate::settings::text("今天"), &d);
+            }
+            "repeat" => {
+                for (label, rule) in [
+                    (crate::settings::text("每天"), "daily"),
+                    (crate::settings::text("工作日"), "weekdays"),
+                    (crate::settings::text("每周"), "weekly"),
+                    (crate::settings::text("每月"), "monthly"),
+                    (crate::settings::text("每年"), "yearly"),
+                ] {
+                    push(label, rule);
+                }
+            }
+            "at" => {
+                for t in ["09:00", "12:00", "18:00", "21:00"] {
+                    push(t, t);
+                }
+            }
+            "status" => {
+                let mut seen: Vec<String> = Vec::new();
+                for n in crate::tasks_page::saved_lanes() {
+                    if !seen.contains(&n) {
+                        seen.push(n);
+                    }
+                }
+                for n in ["doing", "waiting"] {
+                    if !seen.iter().any(|s| s == n) {
+                        seen.push(n.to_string());
+                    }
+                }
+                for n in seen {
+                    push(&n, &n);
+                }
+            }
+            _ => {}
+        }
+    }
+    out
+}
+
 const INIT_RENDER: usize = 10;
 /// The reference list sits in the page with crisp corners: the box at 5,
 /// hover backgrounds inside it at 4.
@@ -145,6 +268,19 @@ fn glyph_tile(glyph: &str, size: f32) -> Div {
         .items_center()
         .justify_center()
         .child(crate::ui::icon(glyph, size * 0.625, Theme::bg_body()))
+}
+
+/// A task token's glyph on the accent tile in the @ panel (`calendar`, `timer`…).
+fn token_tile(glyph: &str, size: f32) -> Div {
+    div()
+        .flex_none()
+        .size(px(size))
+        .rounded(px(size / 5.))
+        .bg(Theme::primary_500())
+        .flex()
+        .items_center()
+        .justify_center()
+        .child(icon(glyph, size * 0.625, Theme::bg_body()))
 }
 
 /// A document's glyph in the @ panels, as the sidebar draws it: its emoji, else the grey
@@ -315,9 +451,16 @@ impl Editor {
             .to_string()
     }
 
-    /// Matching documents: the most recently opened first, or title matches.
-    fn mention_results(&self) -> Vec<DocRef> {
-        self.doc_matches(&self.mention_query())
+    /// Suggestions for the @ query: task tokens first when the query names one (`@due…`,
+    /// `@repeat…`, `@at…`, `@status…`, `@done…`), then matching documents.
+    fn mention_results(&self) -> Vec<MentionItem> {
+        let q = self.mention_query();
+        let mut out: Vec<MentionItem> = task_tokens(&q, fdl_core::dates::Date::today())
+            .into_iter()
+            .map(MentionItem::Token)
+            .collect();
+        out.extend(self.doc_matches(&q).into_iter().map(MentionItem::Doc));
+        out
     }
 
     /// Documents for an @ query (the panel here and in a comment's box).
@@ -384,13 +527,42 @@ impl Editor {
         }
         if enter {
             match results.get(m.selected) {
-                Some(d) => self.pick_mention(d.clone(), window, cx),
+                Some(MentionItem::Doc(d)) => self.pick_mention(d.clone(), window, cx),
+                Some(MentionItem::Token(t)) => self.pick_task_token(t.clone(), window, cx),
                 None => self.mention = None,
             }
             cx.notify();
             return true;
         }
         false
+    }
+
+    /// A picked task token: the typed `@query` becomes `@due(2026-12-31)` and the panel
+    /// closes — or, for an opener like `@repeat(`, the panel stays open on its values.
+    fn pick_task_token(&mut self, t: TaskToken, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(m) = self.mention.take() else { return };
+        let head = self.core.sel.head;
+        if head.block != m.block {
+            return;
+        }
+        let end = head.offset.max(m.trigger);
+        self.core.sel = Selection {
+            anchor: Pos::new(m.block, m.trigger),
+            head,
+        };
+        self.core
+            .replace_in_block(m.block, m.trigger..end, &t.token);
+        self.core.sel = Selection::caret(Pos::new(m.block, m.trigger + t.token.len()));
+        if t.open {
+            self.mention = Some(Mention {
+                block: m.block,
+                trigger: m.trigger,
+                start: m.trigger + 1,
+                selected: 0,
+            });
+            self.mention_scroll.set_offset(Point::default());
+        }
+        self.changed(window, cx);
     }
 
     fn pick_mention(&mut self, d: DocRef, window: &mut Window, cx: &mut Context<Self>) {
@@ -451,7 +623,66 @@ impl Editor {
                     ))),
             );
         }
-        for (k, d) in results.into_iter().enumerate() {
+        for (k, item) in results.into_iter().enumerate() {
+            let d = match item {
+                MentionItem::Doc(d) => d,
+                MentionItem::Token(t) => {
+                    let label = t.label.clone();
+                    let hint = t.hint.clone();
+                    let pick = t.clone();
+                    list = list.child(
+                        MenuItem::new(("mention", k))
+                            .selected(k == m.selected)
+                            .leading(token_tile(t.glyph, 16.))
+                            .on_mouse_move(cx.listener(move |e, _: &MouseMoveEvent, _, cx| {
+                                if let Some(m) = &mut e.mention
+                                    && m.selected != k
+                                {
+                                    m.selected = k;
+                                    cx.notify();
+                                }
+                            }))
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |e, _: &MouseDownEvent, window, cx| {
+                                    cx.stop_propagation();
+                                    e.pick_task_token(pick.clone(), window, cx);
+                                }),
+                            )
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.))
+                                    .child(
+                                        div()
+                                            .min_w_0()
+                                            .flex_shrink_0()
+                                            .max_w(px(140.))
+                                            .text_size(px(13.))
+                                            .line_height(px(20.))
+                                            .text_color(Theme::text())
+                                            .truncate()
+                                            .child(ui_text(label)),
+                                    )
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .min_w_0()
+                                            .flex()
+                                            .justify_end()
+                                            .text_size(px(12.))
+                                            .line_height(px(20.))
+                                            .text_color(crate::design::color::muted_foreground())
+                                            .child(div().min_w_0().truncate().child(ui_text(hint))),
+                                    ),
+                            ),
+                    );
+                    continue;
+                }
+            };
             let title = display_title(&d.title).to_string();
             let mut runs = vec![];
             let lower = title.to_lowercase();
@@ -972,5 +1203,31 @@ mod tests {
         assert_eq!(Tab::shown(Some(Tab::Children), 0, 2, 1), Some(Tab::Back));
         assert_eq!(Tab::shown(Some(Tab::Children), 0, 0, 1), Some(Tab::Refs));
         assert_eq!(Tab::shown(Some(Tab::Children), 0, 0, 0), None);
+    }
+
+    /// `@d` offers the `@due(` and `@done(` openers; `@due(` lists today, tomorrow and a week
+    /// out; `@repeat(we` narrows to weekdays and weekly; a plain `@` offers no token.
+    #[core::prelude::v1::test]
+    fn task_tokens_cover_due_and_repeat() {
+        let today = fdl_core::dates::Date::new(2026, 12, 31);
+        assert!(super::task_tokens("", today).is_empty());
+        let d = super::task_tokens("d", today);
+        assert_eq!(
+            d.iter().map(|t| t.token.as_str()).collect::<Vec<_>>(),
+            vec!["@due(", "@done("]
+        );
+        assert!(d.iter().all(|t| t.open));
+        let due = super::task_tokens("due(", today);
+        assert_eq!(
+            due.iter().map(|t| t.token.as_str()).collect::<Vec<_>>(),
+            vec!["@due(2026-12-31)", "@due(2027-01-01)", "@due(2027-01-07)"]
+        );
+        let rep = super::task_tokens("repeat(we", today);
+        assert_eq!(
+            rep.iter().map(|t| t.token.as_str()).collect::<Vec<_>>(),
+            vec!["@repeat(weekdays)", "@repeat(weekly)"]
+        );
+        assert_eq!(super::task_tokens("repeat", today).len(), 5);
+        assert!(super::task_tokens("zzz", today).is_empty());
     }
 }
