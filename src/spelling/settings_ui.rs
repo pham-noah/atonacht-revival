@@ -132,20 +132,21 @@ impl Workspace {
             );
         }
         let p = prefs();
+        let on = p.spell_on();
         let mut rows = vec![
             row(tr("输入时检查拼写", "Check spelling while typing"),
                 // a phone has no right click: a long press opens the same menu (Editor::on_long_press)
                 Some(if cfg!(mobile) { tr("拼错的单词下面画红色波浪线，长按选正确的拼写，或者学习、忽略它。中文、代码、链接、公式、标签和文件名不检查。", "Misspelled words get a red wavy underline; press and hold one to pick the right spelling, learn it or ignore it. Chinese, code, links, formulas, tags and file names aren’t checked.") }
                     else { tr("拼错的单词下面画红色波浪线，右键选正确的拼写，或者学习、忽略它。中文、代码、链接、公式、标签和文件名不检查。", "Misspelled words get a red wavy underline; right-click one to pick the right spelling, learn it or ignore it. Chinese, code, links, formulas, tags and file names aren’t checked.") }.into()),
-                switch("pref-spell", p.spell_check).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.spell_check = !p.spell_check, cx)))).into_any_element(),
+                switch("pref-spell", on).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.spell_check = Some(!p.spell_on()), cx)))).into_any_element(),
         ];
-        if super::grammar_available() && p.spell_check {
+        if super::grammar_available() && on {
             rows.push(row(tr("检查语法", "Check grammar"), Some(tr("语法问题下面画绿色波浪线，右键查看说明和建议。", "Grammar issues get a green wavy underline; right-click one for what’s wrong and suggestions.").into()),
                 switch("pref-grammar", p.grammar_check).on_click(cx.listener(|w, _, _, cx| w.set_pref(|p| p.grammar_check = !p.grammar_check, cx)))).into_any_element());
         }
         let choices = super::language_choices();
         // one choice (Android: the system's spell checker settings pick it) is no choice
-        if p.spell_check && choices.len() > 1 {
+        if on && choices.len() > 1 {
             let sel = choices
                 .iter()
                 .position(|(v, _)| *v == p.spell_lang)

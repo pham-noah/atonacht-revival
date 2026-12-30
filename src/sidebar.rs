@@ -105,7 +105,7 @@ pub(crate) fn footer_row(
                     .items_center()
                     .justify_center()
                     .mr(px(9.))
-                    .child(icon(glyph, ROW_ICON, Theme::icon())),
+                    .child(crate::design::icon(glyph, ROW_ICON, Theme::icon())),
             )
             .child(label),
         ROW_R,
@@ -517,6 +517,15 @@ impl Workspace {
                         crate::settings::tr("任务", "Tasks"),
                     )
                     .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Tasks, cx))),
+                ))
+                .child(footer_slot(
+                    // Pomodoro: focus blocks and their breaks, one timer for the app.
+                    footer_row(
+                        "ft-pomodoro",
+                        "timer",
+                        crate::settings::tr("番茄钟", "Pomodoro"),
+                    )
+                    .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Pomodoro, cx))),
                 ))
                 .child(footer_slot(
                     footer_row(

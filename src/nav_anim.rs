@@ -113,6 +113,7 @@ pub enum Place {
     Tasks,
     Calendar,
     Board,
+    Pomodoro,
     Settings,
 }
 
@@ -124,6 +125,7 @@ pub fn place_of(view: View) -> Place {
         View::Tasks => Place::Tasks,
         View::Calendar => Place::Calendar,
         View::Board => Place::Board,
+        View::Pomodoro => Place::Pomodoro,
         View::Settings => Place::Settings,
     }
 }
