@@ -816,16 +816,13 @@ mod tests {
 
     #[test]
     fn the_path_comes_from_the_environment_or_two_folders_up() {
-        let env = resolve_path(
-            Some(OsStr::new(r"C:\x\look.json")),
-            Some(Path::new(r"C:\addons\atonacht\0.2.0")),
-        );
-        assert_eq!(env.unwrap(), PathBuf::from(r"C:\x\look.json"));
-        let exe = Path::new(r"C:\addons\atonacht\0.2.0");
-        assert_eq!(
-            resolve_path(None, Some(exe)).unwrap(),
-            PathBuf::from(r"C:\addons\look.json")
-        );
+        #[cfg(windows)]
+        let (env_path, exe, up) = (r"C:\x\look.json", r"C:\addons\atonacht\0.2.0", r"C:\addons\look.json");
+        #[cfg(not(windows))]
+        let (env_path, exe, up) = ("/x/look.json", "/addons/atonacht/0.2.0", "/addons/look.json");
+        let env = resolve_path(Some(OsStr::new(env_path)), Some(Path::new(exe)));
+        assert_eq!(env.unwrap(), PathBuf::from(env_path));
+        assert_eq!(resolve_path(None, Some(Path::new(exe))).unwrap(), PathBuf::from(up));
         assert_eq!(resolve_path(None, None), None);
     }
 
