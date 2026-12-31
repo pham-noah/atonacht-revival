@@ -472,6 +472,8 @@ pub enum View {
     /// The same tasks as a month, and as columns.
     Calendar,
     Board,
+    /// 番茄钟: focus blocks and their breaks.
+    Pomodoro,
     Settings,
 }
 
@@ -632,6 +634,10 @@ pub struct Workspace {
         std::rc::Rc<std::cell::RefCell<std::collections::HashMap<&'static str, Bounds<Pixels>>>>,
     /// 快捷键's filter field.
     pub settings_filter: Entity<TextField>,
+    /// 设置's search field (its sidebar and phone index) and the row a result jumped to, washed
+    /// while its page draws.
+    pub settings_search: Entity<TextField>,
+    pub settings_highlight: Option<String>,
     /// 设置 › 快速笔记's 子文件夹 and 名称格式, saved as they are typed.
     pub quick_path_field: Entity<TextField>,
     pub quick_name_field: Entity<TextField>,
@@ -957,6 +963,11 @@ impl Workspace {
             f.placeholder_color = Theme::text_disabled();
             f
         });
+        let settings_search = cx.new(|cx| {
+            let mut f = TextField::new(crate::settings::tr("搜索设置", "Search settings"), cx);
+            f.placeholder_color = Theme::text_disabled();
+            f
+        });
         let quick_field = |placeholder: &'static str, text: &str, cx: &mut Context<Self>| {
             cx.new(|cx| {
                 let mut f = TextField::new(placeholder, cx);
@@ -998,6 +1009,19 @@ impl Workspace {
                     cx.notify();
                 }
             }),
+            cx.subscribe_in(
+                &settings_search,
+                window,
+                |w, f, ev: &TextFieldEvent, window, cx| match ev {
+                    TextFieldEvent::Changed => cx.notify(),
+                    TextFieldEvent::Submit => w.open_first_setting_hit(window, cx),
+                    TextFieldEvent::Cancel => {
+                        f.update(cx, |f, cx| f.set_text("", cx));
+                        cx.notify();
+                    }
+                    _ => {}
+                },
+            ),
             cx.subscribe(&quick_path_field, |w, f, ev: &TextFieldEvent, cx| {
                 if matches!(ev, TextFieldEvent::Changed) {
                     let t = f.read(cx).text.clone();
@@ -1219,6 +1243,8 @@ impl Workspace {
         crate::disk_poll::start(cx);
         // 日期提醒: one look for all windows, each reminder posted once.
         crate::reminders::start(cx);
+        // 番茄钟: one timer for all windows, its page reads it.
+        crate::pomodoro::start(cx);
         let settings = store.settings();
         let (sidebar_open, sidebar_width) = if quick {
             crate::quick_note::new_window_sidebar(
@@ -1265,6 +1291,8 @@ impl Workspace {
             font_menu: None,
             font_anchors: Default::default(),
             settings_filter,
+            settings_search,
+            settings_highlight: None,
             quick_path_field,
             quick_name_field,
             runs: std::collections::HashMap::new(),
@@ -4324,6 +4352,7 @@ impl Workspace {
             View::Tasks => self.render_tasks(window, cx),
             View::Calendar => self.render_calendar(window, cx),
             View::Board => self.render_board(window, cx),
+            View::Pomodoro => self.render_pomodoro(cx),
             View::Settings => self.render_settings(window, cx),
         }
     }
@@ -5202,10 +5231,11 @@ impl Render for Workspace {
                 cx.stop_propagation();
                 return;
             }
-            // Esc leaves 设置 (unless its filter field has the caret).
+            // Esc leaves 设置 (unless its filter or search field has the caret).
             if ev.keystroke.key == "escape"
                 && w.view == View::Settings
                 && !w.settings_filter.read(cx).is_focused(window)
+                && !w.settings_search.read(cx).is_focused(window)
             {
                 w.close_settings(cx);
                 cx.stop_propagation();

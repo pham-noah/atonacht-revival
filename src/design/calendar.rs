@@ -148,6 +148,7 @@ impl RenderOnce for Calendar {
         let trw = ["Pa", "Pt", "Sa", "Ça", "Pe", "Cu", "Ct"];
         let vi = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
         let zt = ["日", "一", "二", "三", "四", "五", "六"];
+        let ru = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
         let mut grid =
             div()
                 .mt(px(16.))
@@ -173,6 +174,7 @@ impl RenderOnce for Calendar {
                             crate::settings::Lang::Tr => trw[(i + shift) % 7],
                             crate::settings::Lang::Vi => vi[(i + shift) % 7],
                             crate::settings::Lang::ZhTw => zt[(i + shift) % 7],
+                            crate::settings::Lang::Ru => ru[(i + shift) % 7],
                         })
                 })));
         for w in 0..6 {

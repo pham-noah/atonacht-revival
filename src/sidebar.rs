@@ -105,7 +105,7 @@ pub(crate) fn footer_row(
                     .items_center()
                     .justify_center()
                     .mr(px(9.))
-                    .child(icon(glyph, ROW_ICON, Theme::icon())),
+                    .child(crate::design::icon(glyph, ROW_ICON, Theme::icon())),
             )
             .child(label),
         ROW_R,
@@ -500,32 +500,42 @@ impl Workspace {
             .border_color(Theme::line_divider())
             // also a phone's drawer, over who is signed in: one tap to 设置 rather than two through the menu (#624)
             .when(self.batch.is_none(), |d| {
-                d.child(footer_slot(
-                    // 日记: today's note, made the first time it is asked for.
-                    footer_row(
-                        "ft-daily",
-                        "sticky-note",
-                        crate::settings::tr("日记", "Daily note"),
-                    )
-                    .on_click(cx.listener(|w, _, window, cx| w.open_daily_note(window, cx))),
-                ))
-                .child(footer_slot(
-                    // Tasks: one dataset, three views of it (List / Calendar / Board) — the hub's tabs sit in its header.
-                    footer_row(
-                        "ft-tasks",
-                        "list-todo",
-                        crate::settings::tr("任务", "Tasks"),
-                    )
-                    .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Tasks, cx))),
-                ))
-                .child(footer_slot(
-                    footer_row(
-                        "ft-settings",
-                        "settings-gear",
-                        crate::settings::tr("设置", "Settings"),
-                    )
-                    .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Settings, cx))),
-                ))
+                d.children(crate::pomodoro::chip(cx).map(footer_slot))
+                    .child(footer_slot(
+                        // 日记: today's note, made the first time it is asked for.
+                        footer_row(
+                            "ft-daily",
+                            "sticky-note",
+                            crate::settings::tr("日记", "Daily note"),
+                        )
+                        .on_click(cx.listener(|w, _, window, cx| w.open_daily_note(window, cx))),
+                    ))
+                    .child(footer_slot(
+                        // Tasks: one dataset, three views of it (List / Calendar / Board) — the hub's tabs sit in its header.
+                        footer_row(
+                            "ft-tasks",
+                            "list-todo",
+                            crate::settings::tr("任务", "Tasks"),
+                        )
+                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Tasks, cx))),
+                    ))
+                    .child(footer_slot(
+                        // Pomodoro: focus blocks and their breaks, one timer for the app.
+                        footer_row(
+                            "ft-pomodoro",
+                            "timer",
+                            crate::settings::tr("番茄钟", "Pomodoro"),
+                        )
+                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Pomodoro, cx))),
+                    ))
+                    .child(footer_slot(
+                        footer_row(
+                            "ft-settings",
+                            "settings-gear",
+                            crate::settings::tr("设置", "Settings"),
+                        )
+                        .on_click(cx.listener(|w, _, _, cx| w.show_view(View::Settings, cx))),
+                    ))
             })
             // 批量操作 toolbar: 创建副本 | 移动到 | 删除.
             .when(self.batch.is_some(), |d| {

@@ -60,6 +60,13 @@ pub struct Task {
     pub status: Option<String>,
     pub tags: Vec<String>,
     pub links: Vec<String>,
+    /// How far the line is indented (a tab counts as 4 spaces). A task indented
+    /// deeper than the one above it is one of its subtasks.
+    pub depth: u16,
+    /// The line of the nearest enclosing task, when this is a subtask. Set by
+    /// [`parse_tasks`] (which sees the whole file); [`parse_task_line`] leaves it
+    /// `None`.
+    pub parent: Option<usize>,
 }
 
 impl Task {
@@ -146,6 +153,7 @@ fn priority_of(text: &str) -> Option<Priority> {
 pub fn parse_task_line(path: &str, line: usize, raw: &str) -> Option<Task> {
     let m = task_re().captures(raw)?;
     let text = m.get(4).map_or("", |x| x.as_str()).to_string();
+    let depth = indent_width(&m[1]);
     let first = |re: &Regex| {
         re.captures(&text)
             .and_then(|c| c.get(1))
@@ -173,7 +181,17 @@ pub fn parse_task_line(path: &str, line: usize, raw: &str) -> Option<Task> {
             .map(|x| x.as_str().to_string())
             .collect(),
         text,
+        depth,
+        parent: None,
     })
+}
+
+/// Visual width of a line's leading whitespace (a tab is 4 columns).
+fn indent_width(s: &str) -> u16 {
+    s.chars()
+        .take_while(|c| *c == ' ' || *c == '\t')
+        .map(|c| if c == '\t' { 4 } else { 1 })
+        .sum()
 }
 
 /// Every task in a note, in file order. Fenced code and `- [>]` are skipped, so
@@ -181,6 +199,7 @@ pub fn parse_task_line(path: &str, line: usize, raw: &str) -> Option<Task> {
 pub fn parse_tasks(path: &str, content: &str) -> Vec<Task> {
     let mut out = Vec::new();
     let mut fenced = false;
+    let mut stack: Vec<(u16, usize)> = Vec::new();
     for (i, raw) in split_lines(content).into_iter().enumerate() {
         if fence_re().is_match(&raw) {
             fenced = !fenced;
@@ -188,11 +207,54 @@ pub fn parse_tasks(path: &str, content: &str) -> Vec<Task> {
         if fenced || dropped_re().is_match(&raw) {
             continue;
         }
-        if let Some(t) = parse_task_line(path, i, &raw) {
+        if let Some(mut t) = parse_task_line(path, i, &raw) {
+            while stack.last().is_some_and(|&(d, _)| d >= t.depth) {
+                stack.pop();
+            }
+            t.parent = stack.last().map(|&(_, line)| line);
+            stack.push((t.depth, t.line));
             out.push(t);
+            continue;
+        }
+        // A heading or a line back at the left margin ends the list; blank
+        // lines and indented continuation text (a loose list) do not.
+        if raw.trim().is_empty() {
+            continue;
+        }
+        if heading_re().is_match(&raw) || indent_width(&raw) == 0 {
+            stack.clear();
         }
     }
     out
+}
+
+/// The direct subtasks of the task on `line`, in file order.
+pub fn children(tasks: &[Task], line: usize) -> Vec<&Task> {
+    tasks.iter().filter(|t| t.parent == Some(line)).collect()
+}
+
+/// Every task under the task on `line` (its children and theirs), in file order.
+/// Stops at the next task at the root's depth or shallower, so the next round of
+/// a repeating task is not part of the round before it.
+pub fn subtree(tasks: &[Task], line: usize) -> Vec<&Task> {
+    let Some(root) = tasks.iter().find(|t| t.line == line) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for t in tasks.iter().filter(|t| t.line > root.line) {
+        if t.depth <= root.depth {
+            break;
+        }
+        out.push(t);
+    }
+    out
+}
+
+/// `(done, total)` over the subtasks of the task on `line`; `(0, 0)` when it has
+/// none.
+pub fn progress(tasks: &[Task], line: usize) -> (usize, usize) {
+    let subs = subtree(tasks, line);
+    (subs.iter().filter(|t| t.done).count(), subs.len())
 }
 
 /// Where a repeating task counts its next due date from: the old due date (the
@@ -205,49 +267,215 @@ pub enum RepeatFrom {
     Completion,
 }
 
-/// Check or uncheck one task.
+/// `l` checked with `@done(done_on)` — no change when it already is.
+fn checked_line(l: &str, done_on: Option<&str>) -> String {
+    let Some(m) = task_re().captures(l) else {
+        return l.to_string();
+    };
+    if &m[3] != " " {
+        return l.to_string();
+    }
+    let stamp = done_on.map(|d| format!(" @done({d})")).unwrap_or_default();
+    format!("{}{} [x] {}{}", &m[1], &m[2], &m[4], stamp)
+}
+
+/// `l` unchecked with any `@done(…)` removed — no change when already unchecked.
+fn unchecked_line(l: &str) -> String {
+    let Some(m) = task_re().captures(l) else {
+        return l.to_string();
+    };
+    if &m[3] == " " {
+        return l.to_string();
+    }
+    let stripped = done_re().replace(&m[4], "").to_string();
+    let collapsed = spaces_re().replace_all(&stripped, " ").to_string();
+    format!("{}{} [ ] {}", &m[1], &m[2], collapsed.trim_end())
+}
+
+/// A fresh unchecked copy of a task line for a repeating round: `@done` gone,
+/// everything else (indent, bullet, attributes, subtasks' own tokens) kept.
+fn fresh_line(l: &str) -> String {
+    let Some(m) = task_re().captures(l) else {
+        return l.to_string();
+    };
+    let stripped = done_re().replace(&m[4], "").to_string();
+    let collapsed = spaces_re().replace_all(&stripped, " ").to_string();
+    format!("{}{} [ ] {}", &m[1], &m[2], collapsed.trim_end())
+}
+
+/// The line after the last line belonging to the task on `line`: its subtasks
+/// (any depth) and indented continuation text under it. The next round of a
+/// repeating task goes here, below the block it replaces.
+fn block_end(lines: &[String], line: usize) -> usize {
+    let Some(depth) = lines
+        .get(line)
+        .and_then(|l| task_re().captures(l))
+        .map(|m| indent_width(&m[1]))
+    else {
+        return line + 1;
+    };
+    let mut end = line + 1;
+    for (i, l) in lines.iter().enumerate().skip(line + 1) {
+        if l.trim().is_empty() {
+            continue;
+        }
+        if heading_re().is_match(l) {
+            break;
+        }
+        match task_re().captures(l) {
+            Some(m) if indent_width(&m[1]) <= depth => break,
+            Some(_) => end = i + 1,
+            None if indent_width(l) <= depth => break,
+            None => end = i + 1,
+        }
+    }
+    end
+}
+
+fn parsed(lines: &[String]) -> Vec<Task> {
+    parse_tasks("", &lines.join("\n"))
+}
+
+fn direct_children(tasks: &[Task], line: usize) -> Vec<usize> {
+    tasks
+        .iter()
+        .filter(|t| t.parent == Some(line))
+        .map(|t| t.line)
+        .collect()
+}
+
+fn desc_lines(tasks: &[Task], line: usize) -> Vec<usize> {
+    subtree(tasks, line).iter().map(|t| t.line).collect()
+}
+
+/// The enclosing task lines of `line`, nearest first.
+fn ancestors(tasks: &[Task], line: usize) -> Vec<usize> {
+    let mut out = Vec::new();
+    let mut cur = line;
+    while let Some(p) = tasks.iter().find(|t| t.line == cur).and_then(|t| t.parent) {
+        out.push(p);
+        cur = p;
+    }
+    out
+}
+
+/// Check `line` (and its open subtasks) and, when it repeats, start the next
+/// round below its block: a fresh parent with fresh copies of its subtasks.
+/// The line is assumed still unchecked.
+fn complete(lines: &mut Vec<String>, line: usize, done_on: Option<&str>, repeat_from: RepeatFrom) {
+    let tasks = parsed(lines);
+    let Some(task) = tasks.iter().find(|t| t.line == line).cloned() else {
+        return;
+    };
+    let desc = desc_lines(&tasks, line);
+    for &d in &desc {
+        lines[d] = checked_line(&lines[d], done_on);
+    }
+    lines[line] = checked_line(&lines[line], done_on);
+    let (Some(rule), Some(due)) = (task.repeat.clone(), task.due.clone()) else {
+        return;
+    };
+    let from = match (repeat_from, done_on) {
+        (RepeatFrom::Completion, Some(d)) => d.to_string(),
+        _ => due,
+    };
+    let Some(next) = next_occurrence(&from, &rule) else {
+        return;
+    };
+    let parent = fresh_line(&lines[line]);
+    let parent = due_re()
+        .replace(&parent, format!("@due({next})").as_str())
+        .to_string();
+    let mut block = vec![parent];
+    for &d in &desc {
+        block.push(fresh_line(&lines[d]));
+    }
+    let at = block_end(lines, line);
+    lines.splice(at..at, block);
+}
+
+/// Check or uncheck one task, and keep its subtasks consistent with it.
 ///
-/// Checking stamps `@done(date)` when `done_on` is given, and a repeating task
-/// gets its next round inserted right below. Unchecking removes `@done` and
-/// leaves the rest of the line alone.
+/// Checking a task ticks its open subtasks too; checking the last open subtask
+/// ticks its parent, all the way up. Unchecking a task unchecks its subtasks,
+/// and unchecking a subtask unchecks the tasks above it. A repeating task gets
+/// its next round inserted below its whole block — when it has subtasks, the
+/// new round is a fresh parent with fresh copies of them — and the round that
+/// was ticked stays where it is, done.
 pub fn toggle(
     content: &str,
     line: usize,
     done_on: Option<&str>,
     repeat_from: RepeatFrom,
 ) -> String {
-    let mut lines = split_lines(content);
-    let Some(m) = lines.get(line).and_then(|l| task_re().captures(l)) else {
+    let tasks = parse_tasks("", content);
+    let Some(target) = tasks.iter().find(|t| t.line == line) else {
         return content.to_string();
     };
-    let (indent, bullet, mark, text) = (
-        m[1].to_string(),
-        m[2].to_string(),
-        m[3].to_string(),
-        m[4].to_string(),
-    );
-    if mark == " " {
-        let stamp = done_on.map(|d| format!(" @done({d})")).unwrap_or_default();
-        lines[line] = format!("{indent}{bullet} [x] {text}{stamp}");
-        let rule = repeat_re().captures(&text).map(|c| c[1].to_string());
-        let due = due_re().captures(&text).map(|c| c[1].to_string());
-        if let (Some(rule), Some(due)) = (rule, due) {
-            let from = match (repeat_from, done_on) {
-                (RepeatFrom::Completion, Some(d)) => d.to_string(),
-                _ => due,
-            };
-            if let Some(next) = next_occurrence(&from, &rule) {
-                let next_text = due_re()
-                    .replace(&text, format!("@due({next})").as_str())
-                    .to_string();
-                lines.insert(line + 1, format!("{indent}{bullet} [ ] {next_text}"));
+    let mut lines = split_lines(content);
+    let desc = desc_lines(&tasks, line);
+    let anc = ancestors(&tasks, line);
+    if target.done {
+        lines[line] = unchecked_line(&lines[line]);
+        for &d in &desc {
+            lines[d] = unchecked_line(&lines[d]);
+        }
+        for &a in &anc {
+            lines[a] = unchecked_line(&lines[a]);
+        }
+        return lines.join(eol_of(content));
+    }
+    complete(&mut lines, line, done_on, repeat_from);
+    if target.parent.is_some() {
+        // A parent completes when its last child does, and that in turn can
+        // complete the parent's parent. Repeat rounds land below the block, so
+        // the ancestor lines above it never shift.
+        loop {
+            let ts = parsed(&lines);
+            let mut progressed = false;
+            for &a in &anc {
+                let Some(parent) = ts.iter().find(|t| t.line == a) else {
+                    continue;
+                };
+                if parent.done {
+                    continue;
+                }
+                let kids = direct_children(&ts, a);
+                if kids.is_empty() {
+                    continue;
+                }
+                let all_done = kids
+                    .iter()
+                    .all(|&k| ts.iter().find(|t| t.line == k).is_some_and(|t| t.done));
+                if all_done {
+                    complete(&mut lines, a, done_on, repeat_from);
+                    progressed = true;
+                    break;
+                }
+            }
+            if !progressed {
+                break;
             }
         }
-    } else {
-        let stripped = done_re().replace(&text, "").to_string();
-        let collapsed = spaces_re().replace_all(&stripped, " ").to_string();
-        lines[line] = format!("{indent}{bullet} [ ] {}", collapsed.trim_end());
     }
+    lines.join(eol_of(content))
+}
+
+/// Add an indented subtask to the task on `line`, after its last existing
+/// subtask (or right under it when it has none): `  - [ ] text`, one level
+/// deeper than the parent.
+pub fn add_subtask(content: &str, line: usize, text: &str) -> String {
+    let mut lines = split_lines(content);
+    let Some(m) = lines
+        .get(line)
+        .and_then(|l| task_re().captures(l))
+        .map(|m| m[1].to_string())
+    else {
+        return content.to_string();
+    };
+    let entry = format!("{m}  - [ ] {}", text.trim());
+    let at = block_end(&lines, line);
+    lines.insert(at, entry);
     lines.join(eol_of(content))
 }
 
@@ -396,9 +624,11 @@ impl Groups {
 /// not a task, so it lands in no bucket.
 pub fn group(tasks: &[Task], today: Date) -> Groups {
     let week_end = today.add_days(6);
+    // Only the top-level tasks fill the five buckets; a subtask lives with its
+    // parent, not beside it.
     let mut open: Vec<&Task> = tasks
         .iter()
-        .filter(|t| !t.done && !t.title.trim().is_empty())
+        .filter(|t| !t.done && t.parent.is_none() && !t.title.trim().is_empty())
         .collect();
     // Undated tasks sort after every dated one, the way an empty `@due` would.
     open.sort_by_key(|t| t.due.clone().unwrap_or_else(|| "9".to_string()));
@@ -418,8 +648,8 @@ pub fn group(tasks: &[Task], today: Date) -> Groups {
 #[cfg(test)]
 mod tests {
     use super::{
-        Priority, RepeatFrom, TaskEdit, add, edit, group, parse_task_line, parse_tasks, remove,
-        set_mark, toggle,
+        Priority, RepeatFrom, TaskEdit, add, add_subtask, children, edit, group, parse_task_line,
+        parse_tasks, progress, remove, set_mark, subtree, toggle,
     };
     use crate::dates::Date;
 
@@ -800,5 +1030,120 @@ mod tests {
             before.len() + " @done(2026-12-08)".len(),
             "the checkbox keeps its width; only the stamp is new"
         );
+    }
+
+    const TREE: &str = "- [ ] Ship 1.0 @due(2027-01-10) @repeat(weekly)\n  - [ ] Write notes\n  - [ ] Tag it\n    - [ ] Sign it\n- [ ] Other\n";
+
+    #[test]
+    fn indentation_makes_a_tree() {
+        let ts = parse_tasks("a.md", TREE);
+        assert_eq!(ts.len(), 5);
+        assert_eq!(ts[0].parent, None);
+        assert_eq!(ts[1].parent, Some(0));
+        assert_eq!(ts[2].parent, Some(0));
+        assert_eq!(ts[3].parent, Some(2), "deeper under its own parent");
+        assert_eq!(ts[4].parent, None, "back at the left margin");
+        assert_eq!(children(&ts, 0).len(), 2);
+        assert_eq!(subtree(&ts, 0).len(), 3);
+        assert_eq!(progress(&ts, 0), (0, 3));
+        // A heading or a left-margin line ends the tree.
+        let loose = "- [ ] A\n\n  - [ ] B\n\npara\n  - [ ] C\n# Next\n  - [ ] D\n";
+        let ts = parse_tasks("a.md", loose);
+        assert_eq!(ts[1].parent, Some(0), "blank line keeps a loose list");
+        assert_eq!(ts[2].parent, None, "a left-margin line ends the list");
+        assert_eq!(ts[3].parent, None, "a heading ends the list");
+    }
+
+    #[test]
+    fn buckets_hold_only_top_level_tasks() {
+        let ts = parse_tasks("a.md", TREE);
+        let g = group(&ts, Date::new(2027, 1, 1));
+        assert_eq!(
+            g.open(),
+            2,
+            "the parent and the other task, not its subtasks"
+        );
+    }
+
+    #[test]
+    fn ticking_a_parent_ticks_its_subtasks() {
+        let after = toggle(TREE, 0, Some("2026-12-31"), RepeatFrom::Due);
+        let lines: Vec<&str> = after.lines().collect();
+        assert!(lines[0].starts_with("- [x] Ship 1.0") && lines[0].ends_with("@done(2026-12-31)"));
+        assert!(lines[1].starts_with("  - [x] Write notes"));
+        assert!(lines[2].starts_with("  - [x] Tag it"));
+        assert!(lines[3].starts_with("    - [x] Sign it"));
+        // The repeating round is a fresh parent with fresh subtasks, below the done block.
+        assert!(lines[4].starts_with("- [ ] Ship 1.0 @due(2027-01-17) @repeat(weekly)"));
+        assert!(lines[5].starts_with("  - [ ] Write notes"));
+        assert!(lines[6].starts_with("  - [ ] Tag it"));
+        assert!(lines[7].starts_with("    - [ ] Sign it"));
+        assert!(
+            lines[8].starts_with("- [ ] Other"),
+            "unrelated task untouched"
+        );
+    }
+
+    #[test]
+    fn the_last_subtask_completes_its_parent_and_unticking_reverses_it() {
+        let once = toggle(TREE, 1, Some("2026-12-31"), RepeatFrom::Due);
+        assert!(
+            once.lines()
+                .nth(1)
+                .unwrap()
+                .starts_with("  - [x] Write notes")
+        );
+        assert!(
+            once.lines().next().unwrap().contains("[ ] Ship 1.0"),
+            "one child open, parent stays open"
+        );
+        // Tick the other two: ticking the parent's second child also ticks its
+        // own grandchild, and the parent completes and starts its next round.
+        let two = toggle(&once, 2, Some("2026-12-31"), RepeatFrom::Due);
+        let lines: Vec<&str> = two.lines().collect();
+        assert!(
+            lines[0].starts_with("- [x] Ship 1.0") && lines[0].ends_with("@done(2026-12-31)"),
+            "the last subtask completes the parent: {lines:?}"
+        );
+        assert!(
+            lines[3].starts_with("    - [x] Sign it"),
+            "the grandchild ticked with its parent child"
+        );
+        assert!(
+            lines[4].starts_with("- [ ] Ship 1.0 @due(2027-01-17)"),
+            "the repeat starts its next round below the done block"
+        );
+        assert!(lines[5].starts_with("  - [ ] Write notes"));
+        // Unticking a child takes the parent back out of done; the new round is
+        // not part of the old one.
+        let back = toggle(&two, 2, Some("2026-12-31"), RepeatFrom::Due);
+        let b: Vec<&str> = back.lines().collect();
+        assert!(b[0].starts_with("- [ ] Ship 1.0"), "parent unchecked");
+        assert!(b[2].starts_with("  - [ ] Tag it"));
+        assert!(
+            b[4].starts_with("- [ ] Ship 1.0 @due(2027-01-17)"),
+            "next round untouched"
+        );
+        // Unticking a done parent unchecks everything under it.
+        let opened = toggle(&two, 0, None, RepeatFrom::Due);
+        let o: Vec<&str> = opened.lines().collect();
+        assert!(
+            (0..4).all(|i| !o[i].contains("[x]")),
+            "the done block is unchecked"
+        );
+        assert!(
+            o[4].starts_with("- [ ] Ship 1.0 @due(2027-01-17)"),
+            "the next round is not touched"
+        );
+    }
+
+    #[test]
+    fn add_subtask_lands_below_the_existing_ones() {
+        let one = add_subtask(TREE, 0, "Pack box");
+        let lines: Vec<&str> = one.lines().collect();
+        assert_eq!(lines[4], "  - [ ] Pack box", "after Sign it, before Other");
+        assert_eq!(lines[5], "- [ ] Other");
+        let bare = add_subtask("- [ ] Solo\n- [ ] Next\n", 0, "Step");
+        assert_eq!(bare, "- [ ] Solo\n  - [ ] Step\n- [ ] Next\n");
     }
 }

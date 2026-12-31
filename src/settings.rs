@@ -53,7 +53,8 @@ pub(crate) fn set_base(feishu: bool) {
     FEISHU.store(feishu, Ordering::Relaxed);
 }
 /// 界面语言: English (`en`), Korean (`ko`), Arabic (`ar`), Spanish (`es`), French (`fr`),
-/// Japanese (`ja`), Turkish (`tr`), Vietnamese (`vi`) and Traditional Chinese (`zh-TW`).
+/// Japanese (`ja`), Turkish (`tr`), Vietnamese (`vi`), Traditional Chinese (`zh-TW`) and
+/// Russian (`ru`).
 /// A saved preference index outside `ALL` falls back to English in `lang()`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
@@ -66,10 +67,11 @@ pub enum Lang {
     Tr,
     Vi,
     ZhTw,
+    Ru,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 9] = [
+    pub const ALL: [Lang; 10] = [
         Lang::En,
         Lang::Ko,
         Lang::Ar,
@@ -79,6 +81,7 @@ impl Lang {
         Lang::Tr,
         Lang::Vi,
         Lang::ZhTw,
+        Lang::Ru,
     ];
     /// The `language` preference value.
     pub fn code(self) -> &'static str {
@@ -92,6 +95,7 @@ impl Lang {
             Lang::Tr => "tr",
             Lang::Vi => "vi",
             Lang::ZhTw => "zh-TW",
+            Lang::Ru => "ru",
         }
     }
 }
@@ -443,12 +447,13 @@ pub struct Preferences {
     /// Vim 编辑模式 › 自动切换输入法: outside Insert the system input method steps aside
     /// (macOS, Windows). On by default (the struct's `serde(default)`).
     pub vim_ime: bool,
-    /// 拼写和语法 › 输入时检查拼写 (src/spelling/): misspelled words get a red wavy line. Off until
-    /// turned on (the user's call, 2026-12-12: pages full of red lines). Kept under a key of its own,
-    /// `check_spelling`: 0.2.4 to 0.2.10 wrote `spell_check: true` on every save without anyone
-    /// choosing it, so that key is no longer read.
-    #[serde(rename = "check_spelling")]
-    pub spell_check: bool,
+    /// 拼写和语法 › 输入时检查拼写 (src/spelling/): misspelled words get a red wavy line. On by
+    /// default: None (never touched) is on, Some(false) is off. Saved as `check_spelling_on`;
+    /// `check_spelling` is left unread, since every save wrote it, so an older file cannot say
+    /// whether its `false` was chosen or only the old default (and 0.2.4 to 0.2.10 wrote
+    /// `spell_check: true` on every save without anyone choosing it).
+    #[serde(rename = "check_spelling_on")]
+    pub spell_check: Option<bool>,
     /// 拼写和语法 › 检查语法 (macOS): grammar issues get a green one. Off by default, as TextEdit's
     /// 同时检查语法 is.
     pub grammar_check: bool,
@@ -502,6 +507,12 @@ pub struct Preferences {
     pub board_top_picks: std::collections::BTreeMap<String, Vec<String>>,
     /// 画板 › 偏好设置 and the other switches upstream keeps per browser (`src/board/prefs.rs`).
     pub board: crate::board::prefs::BoardPrefs,
+    /// 番茄钟: focus and break lengths in minutes, and how many focus blocks come before a long
+    /// break (`src/pomodoro.rs`).
+    pub pomodoro_focus: u32,
+    pub pomodoro_short: u32,
+    pub pomodoro_long: u32,
+    pub pomodoro_rounds: u32,
 }
 
 /// The most colours of one's own the panels remember.
@@ -672,7 +683,7 @@ impl Default for Preferences {
             link_schemes: vec![],
             vim: false,
             vim_ime: true,
-            spell_check: false,
+            spell_check: None,
             grammar_check: false,
             spell_lang: String::new(),
             doc_info: false,
@@ -693,6 +704,10 @@ impl Default for Preferences {
             color_presets: vec![],
             board_top_picks: Default::default(),
             board: Default::default(),
+            pomodoro_focus: 25,
+            pomodoro_short: 5,
+            pomodoro_long: 15,
+            pomodoro_rounds: 4,
             comment_author: String::new(),
             remind: true,
             remind_time: String::new(),
@@ -710,6 +725,10 @@ impl Default for Preferences {
 }
 
 impl Preferences {
+    /// 输入时检查拼写: on unless turned off.
+    pub fn spell_on(&self) -> bool {
+        self.spell_check.unwrap_or(true)
+    }
     pub fn theme_id(&self) -> String {
         if !self.theme.is_empty() {
             self.theme.clone()
@@ -910,7 +929,7 @@ fn apply(p: Preferences) {
     PAGE_WIDTH.store(page_width_of(&p.page_width), Ordering::Relaxed);
     VIM.store(p.vim, Ordering::Relaxed);
     VIM_IME.store(p.vim_ime, Ordering::Relaxed);
-    SPELL_CHECK.store(p.spell_check, Ordering::Relaxed);
+    SPELL_CHECK.store(p.spell_on(), Ordering::Relaxed);
     GRAMMAR_CHECK.store(p.grammar_check, Ordering::Relaxed);
     *SPELL_LANG.write().unwrap_or_else(|e| e.into_inner()) = p.spell_lang.clone();
     // Before the themes are read (startup) the base comes from `feishu`.
@@ -1188,8 +1207,8 @@ pub(crate) fn reread(this: &mut Workspace, cx: &mut Context<Workspace>) {
     {
         ed.update(cx, |e, cx| e.vim_pref_changed(cx));
     }
-    if (p.spell_check, p.grammar_check, &p.spell_lang)
-        != (old.spell_check, old.grammar_check, &old.spell_lang)
+    if (p.spell_on(), p.grammar_check, &p.spell_lang)
+        != (old.spell_on(), old.grammar_check, &old.spell_lang)
     {
         crate::spelling::bump();
     }
@@ -1365,6 +1384,559 @@ const NAV: [Option<Page>; 11] = [
     Some(Page::About),
 ];
 
+/// One setting the search in 设置 can find: the page it lives on, its row label as a `tr` pair
+/// (so the result reads, and highlights its row, in the interface language), and other words it
+/// is looked up by — lowercase, matched as substrings beside the labels, and the zh label is
+/// matched by 拼音 too.
+pub struct Found {
+    pub page: Page,
+    pub zh: &'static str,
+    pub en: &'static str,
+    words: &'static str,
+}
+
+/// Every settings row, in the order the pages show them: headings and descriptions say the same
+/// in `words` so a plain word finds its row.
+pub(crate) const FOUND: &[Found] = &[
+    // General › Profile
+    Found {
+        page: Page::General,
+        zh: "头像",
+        en: "Picture",
+        words: "avatar profile picture photo",
+    },
+    Found {
+        page: Page::General,
+        zh: "昵称",
+        en: "Name",
+        words: "name profile username author",
+    },
+    // General › Basics
+    Found {
+        page: Page::General,
+        zh: "界面语言",
+        en: "Language",
+        words: "language locale interface english korean arabic spanish french japanese turkish vietnamese chinese",
+    },
+    Found {
+        page: Page::General,
+        zh: "启动时打开",
+        en: "On launch",
+        words: "startup start launch open document folder last",
+    },
+    Found {
+        page: Page::General,
+        zh: "关闭窗口后在系统托盘中继续运行",
+        en: "Keep running in the system tray when windows close",
+        words: "tray background close window minimize run",
+    },
+    Found {
+        page: Page::General,
+        zh: "登录时启动 Atonacht",
+        en: "Open Atonacht at login",
+        words: "autostart login startup boot",
+    },
+    // General › Links and search
+    Found {
+        page: Page::General,
+        zh: "打开链接",
+        en: "Open links",
+        words: "browser link links url http",
+    },
+    Found {
+        page: Page::General,
+        zh: "网页搜索",
+        en: "Web search",
+        words: "web search engine google baidu bing duckduckgo",
+    },
+    // Appearance › Interface
+    Found {
+        page: Page::Appearance,
+        zh: "界面字体",
+        en: "Interface font",
+        words: "font ui interface family typeface",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "界面字号",
+        en: "Interface size",
+        words: "font size interface ui scale",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "外观",
+        en: "Appearance",
+        words: "appearance look style light dark theme mode",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "动画",
+        en: "Animation",
+        words: "animation motion smooth transition",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "页面切换",
+        en: "Page transitions",
+        words: "page transitions animation navigation slide",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "表情样式",
+        en: "Emoji style",
+        words: "emoji style fluent system",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "窗口背景",
+        en: "Window background",
+        words: "window background opaque transparency material",
+    },
+    // Appearance › Document
+    Found {
+        page: Page::Appearance,
+        zh: "文档字体",
+        en: "Document font",
+        words: "font document doc text family typeface",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "代码字体",
+        en: "Code font",
+        words: "font code mono monospace programming",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "第二字体",
+        en: "Fallback font",
+        words: "fallback font missing glyph symbols",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "正文字号",
+        en: "Text size",
+        words: "font size text body document",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "行高",
+        en: "Line height",
+        words: "line height spacing leading",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "段间距",
+        en: "Paragraph spacing",
+        words: "paragraph spacing gap margin",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "默认页宽",
+        en: "Default page width",
+        words: "page width wide full layout",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "标题",
+        en: "Title",
+        words: "title heading size hidden",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "文档信息",
+        en: "Document info",
+        words: "document info created modified date metadata",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "文档属性",
+        en: "Document properties",
+        words: "document properties front matter metadata",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "文档大纲",
+        en: "Outline",
+        words: "outline toc headings sidebar left right",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "文档主题",
+        en: "Document theme",
+        words: "theme color style craft feishu notion obsidian",
+    },
+    Found {
+        page: Page::Appearance,
+        zh: "主题 CSS",
+        en: "Theme CSS",
+        words: "theme css stylesheet",
+    },
+    // Editing › Spelling and grammar
+    Found {
+        page: Page::Editing,
+        zh: "拼写和语法",
+        en: "Spelling and grammar",
+        words: "spell spelling grammar checker dictionary proofread",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "输入时检查拼写",
+        en: "Check spelling while typing",
+        words: "spell spelling check dictionary proofread wavy",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "检查语法",
+        en: "Check grammar",
+        words: "grammar check proofread",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "语言",
+        en: "Language",
+        words: "spelling language dictionary english",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "自定义词典",
+        en: "Custom dictionary",
+        words: "dictionary word words learned spelling",
+    },
+    // Editing › New / Editing
+    Found {
+        page: Page::Editing,
+        zh: "快捷新建默认类型",
+        en: "Quick new (⌘N)",
+        words: "quick new default type document markdown",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "退格键回到标题",
+        en: "Backspace returns to title",
+        words: "backspace title delete merge",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "中英文之间自动加空格",
+        en: "Space between Chinese and English",
+        words: "cjk spacing space chinese english",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "Markdown 快捷输入",
+        en: "Markdown shortcuts",
+        words: "markdown shortcuts syntax autoformat",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "自动配对括号和引号",
+        en: "Auto-pair brackets and quotes",
+        words: "bracket quote pair auto parens",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "智能标点",
+        en: "Smart punctuation",
+        words: "smart punctuation quotes dash ellipsis",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "输入算式得出结果",
+        en: "Work out sums",
+        words: "calc calculator sum math equation",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "插入菜单样式",
+        en: "Insert menu style",
+        words: "insert menu style tiles list",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "Vim 编辑模式",
+        en: "Vim mode",
+        words: "vim mode editor keys keybindings",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "自动切换输入法",
+        en: "Switch input method automatically",
+        words: "vim ime input method keyboard",
+    },
+    // Editing › Quick notes
+    Found {
+        page: Page::Editing,
+        zh: "快速笔记保存到",
+        en: "Quick notes go to",
+        words: "quick notes folder save capture",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "子文件夹",
+        en: "Subfolder",
+        words: "subfolder quick notes path",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "名称格式",
+        en: "Name format",
+        words: "quick note name format date title",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "关闭时删除空白笔记",
+        en: "Remove empty notes on close",
+        words: "quick note empty delete close blank",
+    },
+    // Editing › Code blocks
+    Found {
+        page: Page::Editing,
+        zh: "代码块自动换行",
+        en: "Wrap code blocks",
+        words: "code wrap line block",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "代码缩进",
+        en: "Code indent",
+        words: "code indent tab spaces",
+    },
+    // Editing › Paste
+    Found {
+        page: Page::Editing,
+        zh: "粘贴其他应用的内容",
+        en: "Pasting from other apps",
+        words: "paste plain text format clipboard",
+    },
+    // Editing › Printing and PDF
+    Found {
+        page: Page::Editing,
+        zh: "页码",
+        en: "Page numbers",
+        words: "page numbers print pdf footer",
+    },
+    // Editing › Focused writing
+    Found {
+        page: Page::Editing,
+        zh: "平滑光标",
+        en: "Smooth caret",
+        words: "caret cursor animation smooth",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "打字机模式",
+        en: "Typewriter mode",
+        words: "typewriter mode scroll caret center",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "段落聚焦",
+        en: "Paragraph focus",
+        words: "paragraph focus dim fade",
+    },
+    // Editing › Pictures
+    Found {
+        page: Page::Editing,
+        zh: "插入图片的默认宽度",
+        en: "Width of new pictures",
+        words: "image picture width size photo insert",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "插入图片的对齐方式",
+        en: "Alignment of new pictures",
+        words: "image picture align alignment center left photo",
+    },
+    // Editing › Comments
+    Found {
+        page: Page::Editing,
+        zh: "评论栏",
+        en: "Comments pane",
+        words: "comments pane panel margin annotate",
+    },
+    // Editing › Version history
+    Found {
+        page: Page::Editing,
+        zh: "保留份数",
+        en: "Versions kept",
+        words: "versions history snapshots kept limit",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "保存本机历史版本",
+        en: "Keep versions on this computer",
+        words: "versions history snapshots keep save",
+    },
+    Found {
+        page: Page::Editing,
+        zh: "清除本机历史版本",
+        en: "Clear versions on this computer",
+        words: "versions history snapshots clear delete",
+    },
+    // Reminders
+    Found {
+        page: Page::Reminders,
+        zh: "任务提醒",
+        en: "Task reminders",
+        words: "task reminders notify notifications due",
+    },
+    Found {
+        page: Page::Reminders,
+        zh: "提醒时间",
+        en: "Reminder time",
+        words: "reminder time hour when clock",
+    },
+    Found {
+        page: Page::Reminders,
+        zh: "提前一天",
+        en: "The day before",
+        words: "day before reminder early advance",
+    },
+    Found {
+        page: Page::Reminders,
+        zh: "免打扰",
+        en: "Do not disturb",
+        words: "do not disturb quiet hours dnd",
+    },
+    // Sync
+    Found {
+        page: Page::Sync,
+        zh: "还没有文件夹",
+        en: "No folders yet",
+        words: "folders sync add folder choose",
+    },
+    Found {
+        page: Page::Sync,
+        zh: "仓库",
+        en: "Repository",
+        words: "sync repository repo github remote",
+    },
+    Found {
+        page: Page::Sync,
+        zh: "分支",
+        en: "Branch",
+        words: "sync branch git",
+    },
+    Found {
+        page: Page::Sync,
+        zh: "GitHub",
+        en: "GitHub",
+        words: "github sign in account token sync",
+    },
+    Found {
+        page: Page::Sync,
+        zh: "自己同步",
+        en: "Sync by itself",
+        words: "sync automatic auto background upload",
+    },
+    // Network & Privacy
+    Found {
+        page: Page::Privacy,
+        zh: "自动下载网络图片",
+        en: "Download web images",
+        words: "images download remote network privacy pictures",
+    },
+    Found {
+        page: Page::Privacy,
+        zh: "自动检查更新",
+        en: "Check for updates automatically",
+        words: "update check automatic upgrade",
+    },
+    Found {
+        page: Page::Privacy,
+        zh: "匿名使用统计",
+        en: "Anonymous usage statistics",
+        words: "usage statistics anonymous telemetry counters cli",
+    },
+    // Shortcuts
+    Found {
+        page: Page::Shortcuts,
+        zh: "快捷键",
+        en: "Keyboard shortcuts",
+        words: "keys shortcuts hotkeys keybindings rebind",
+    },
+    // Agent
+    Found {
+        page: Page::Agents,
+        zh: "安装 Skill",
+        en: "Install the skill",
+        words: "agent skill install ai claude codex",
+    },
+    Found {
+        page: Page::Agents,
+        zh: "让 Agent 帮你安装",
+        en: "Let your agent set it up",
+        words: "agent install setup prompt",
+    },
+    Found {
+        page: Page::Agents,
+        zh: "安装命令行工具",
+        en: "Install Command",
+        words: "agent cli command line install path",
+    },
+    Found {
+        page: Page::Agents,
+        zh: "改动记录",
+        en: "Change history",
+        words: "agent git change history undo folder",
+    },
+    // About
+    Found {
+        page: Page::About,
+        zh: "开始指南",
+        en: "Getting started",
+        words: "guide getting started tour welcome",
+    },
+    Found {
+        page: Page::About,
+        zh: "官网",
+        en: "Website",
+        words: "website site homepage web",
+    },
+    Found {
+        page: Page::About,
+        zh: "项目主页",
+        en: "Project page",
+        words: "project page github source repository",
+    },
+];
+
+/// The rows of 编辑 › 拼写和语法 that only exist where the system has no spell checker (the web
+/// build): `spelling::settings_ui::rows` draws this one instead of the switches there.
+const FOUND_NO_SPELLER: &[Found] = &[Found {
+    page: Page::Editing,
+    zh: "拼写检查",
+    en: "Spell checking",
+    words: "spell spelling checker dictionary",
+}];
+
+/// The settings matching `q`, in catalogue order: every whitespace-separated token has to match
+/// one of the labels or the words (or the 拼音 of the zh label). Empty for an empty query.
+pub fn search_settings(q: &str) -> Vec<(Page, &'static str)> {
+    let tokens: Vec<String> = q.split_whitespace().map(|t| t.to_lowercase()).collect();
+    if tokens.is_empty() {
+        return Vec::new();
+    }
+    let no_speller: &[Found] = if crate::spelling::available() {
+        &[]
+    } else {
+        FOUND_NO_SPELLER
+    };
+    FOUND
+        .iter()
+        .chain(no_speller)
+        .filter(|e| tokens.iter().all(|t| found_by(e, t)))
+        .map(|e| (e.page, tr(e.zh, e.en)))
+        .collect()
+}
+
+fn found_by(e: &Found, t: &str) -> bool {
+    e.zh.to_lowercase().contains(t)
+        || e.en.to_lowercase().contains(t)
+        || e.words.contains(t)
+        || fdl_core::spell::matches(e.zh, t)
+}
+
 // ---- controls (switch on the accent, 30pt buttons, grouped rows)
 
 const COLUMN_W: f32 = 640.;
@@ -1395,18 +1967,53 @@ pub(crate) fn group(
 }
 
 pub(crate) fn caption(t: &'static str) -> Div {
-    div()
+    let lit = LIT.with(|l| l.borrow().as_deref() == Some(t));
+    let d = div()
         .px(px(4.))
         .text_size(px(theme::ui_font()))
         .line_height(px(theme::ui_font() + 5.))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(Theme::sidebar_section())
-        .child(t)
+        .when(lit, |d| {
+            d.rounded(px(crate::design::R)).bg(Theme::primary_fill_1())
+        });
+    let d = if lit { lit_probe(d, t) } else { d };
+    d.child(t)
 }
 
 thread_local! {
     /// The settings page being drawn is a phone's (`render_settings`): a field's or a choice's row stacks.
     static NARROW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// The row a settings search jumped to, while `render_settings` builds the page: `row` washes it.
+    static LIT: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+    /// Where that row was painted last frame: its title and its top in window coordinates, so
+    /// the page can scroll so the row is in view a frame after it is first drawn.
+    static LIT_AT: std::cell::RefCell<Option<(String, f32)>> = const { std::cell::RefCell::new(None) };
+    /// The scroll to the row happened: no more scrolling while it stays washed.
+    static LIT_SCROLLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// A lit row or caption: `relative` and a paint probe that leaves the control's top in `LIT_AT`.
+fn lit_probe(div: Div, title: &str) -> Div {
+    let title = title.to_string();
+    div.relative().child(
+        gpui::canvas(
+            move |b, _, _| {
+                LIT_AT.with(|at| {
+                    *at.borrow_mut() = Some((title.clone(), f32::from(b.origin.y)));
+                });
+            },
+            |_, _, _, _| {},
+        )
+        .absolute()
+        .inset_0(),
+    )
+}
+
+/// Forget the last hit's probe and scroll: a new search result starts over.
+fn reset_lit_scroll() {
+    LIT_SCROLLED.set(false);
+    LIT_AT.with(|a| *a.borrow_mut() = None);
 }
 
 /// A setting's control, as `row` lays it out on a phone: a field, a dropdown or a segmented choice
@@ -1469,13 +2076,23 @@ pub(crate) fn row(
     desc: Option<SharedString>,
     control: impl RowControl,
 ) -> Div {
+    let title: SharedString = title.into();
     let stack = NARROW.get() && control.stacks();
     let control = if stack {
         control.fill()
     } else {
         control.into_any_element()
     };
-    div().w_full().child(
+    // The row a search jumped to wears the accent wash for a moment (`render_settings`).
+    let lit = LIT.with(|l| l.borrow().as_deref() == Some(title.as_ref()));
+    let mut r = div().w_full();
+    if lit {
+        r = lit_probe(
+            r.rounded(px(crate::design::R)).bg(Theme::primary_fill_1()),
+            title.as_ref(),
+        );
+    }
+    r.child(
         crate::design::Item::new(title)
             .description(desc)
             .stacked(stack)
@@ -1652,7 +2269,7 @@ fn class_order(lang: Lang) -> [crate::font_classes::Class; 8] {
         Lang::Ko | Lang::Ja | Lang::ZhTw => {
             [Hei, Song, Kai, Yuan, Mono, LatinSerif, LatinSans, Other]
         }
-        Lang::En | Lang::Ar | Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi => {
+        Lang::En | Lang::Ar | Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi | Lang::Ru => {
             [LatinSans, LatinSerif, Mono, Hei, Song, Kai, Yuan, Other]
         }
     }
@@ -1748,7 +2365,7 @@ fn rank(i: &crate::font_classes::Info, lang: Lang) -> u8 {
                 2
             }
         }
-        Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi => {
+        Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi | Lang::Ru => {
             if i.latin {
                 0
             } else {
@@ -2085,7 +2702,7 @@ thread_local! {
 }
 
 /// A segmented control, each segment `(id, i)`.
-fn segmented(
+pub(crate) fn segmented(
     id: &'static str,
     labels: &[&'static str],
     selected: usize,
@@ -3655,6 +4272,19 @@ impl Workspace {
         if p.close_to_tray != old.close_to_tray {
             crate::tray::sync();
         }
+        if (
+            p.pomodoro_focus,
+            p.pomodoro_short,
+            p.pomodoro_long,
+            p.pomodoro_rounds,
+        ) != (
+            old.pomodoro_focus,
+            old.pomodoro_short,
+            old.pomodoro_long,
+            old.pomodoro_rounds,
+        ) {
+            crate::pomodoro::replan();
+        }
         if p.doc_family != old.doc_family {
             crate::fonts::probe(&p.doc_family, cx);
         }
@@ -3672,8 +4302,8 @@ impl Workspace {
         {
             ed.update(cx, |e, cx| e.vim_pref_changed(cx));
         }
-        let spelling_changed = (p.spell_check, p.grammar_check, &p.spell_lang)
-            != (old.spell_check, old.grammar_check, &old.spell_lang);
+        let spelling_changed = (p.spell_on(), p.grammar_check, &p.spell_lang)
+            != (old.spell_on(), old.grammar_check, &old.spell_lang);
         if spelling_changed {
             crate::spelling::bump();
         }
@@ -3763,12 +4393,123 @@ impl Workspace {
         }
         self.settings_page = page;
         self.settings_index = false;
+        self.settings_highlight = None;
         self.theme_menu = None;
 
         self.pref_menu = None;
         self.settings_scroll.set_offset(point(px(0.), px(0.)));
         self.shortcut_error = None;
         cx.notify();
+    }
+
+    /// The search field at the top of 设置's list (the sidebar on a desktop, the index on a phone).
+    fn settings_search_field(&self) -> crate::design::Field {
+        crate::design::Field::new("settings-search")
+            .sized(crate::design::FieldSize::Sm)
+            .relative()
+            .w_full()
+            .child(crate::design::icon(
+                "search",
+                14.,
+                crate::design::color::muted_foreground(),
+            ))
+            .child(div().flex_1().min_w_0().child(self.settings_search.clone()))
+            .children(crate::devtools::anchor_probe("settings-search"))
+    }
+
+    /// What the search found, as rows: the setting over the page it lives on. A click opens the
+    /// page and washes the row.
+    fn settings_hits(&self, hits: Vec<(Page, &'static str)>, cx: &mut Context<Self>) -> AnyElement {
+        if hits.is_empty() {
+            return div()
+                .px(px(6.))
+                .py(px(8.))
+                .text_size(px(12.))
+                .text_color(Theme::sidebar_section())
+                .child(tr("没有匹配的设置", "No matching settings"))
+                .into_any_element();
+        }
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(2.))
+            .children(hits.into_iter().enumerate().map(|(i, (page, title))| {
+                div()
+                    .id(("settings-hit", i))
+                    .min_h(px(40.))
+                    .px(px(6.))
+                    .py(px(4.))
+                    .rounded(px(sb::ROW_R))
+                    .flex()
+                    .flex_col()
+                    .justify_center()
+                    .cursor_pointer()
+                    .hover(|s| s.bg(Theme::sidebar_hover()))
+                    .child(
+                        div()
+                            .text_size(px(theme::ui_font()))
+                            .line_height(px(theme::ui_font() + 7.))
+                            .text_color(Theme::sidebar_text())
+                            .child(title),
+                    )
+                    .child(
+                        div()
+                            .text_size(px(11.))
+                            .text_color(Theme::sidebar_section())
+                            .child(page.title()),
+                    )
+                    .on_click(cx.listener(move |w, _, window, cx| {
+                        w.open_setting_hit(page, title, window, cx)
+                    }))
+            }))
+            .into_any_element()
+    }
+
+    /// A search result picked: open its page, wash the row it names, empty the field, and put
+    /// the keyboard back on the page so Esc leaves 设置 again.
+    fn open_setting_hit(
+        &mut self,
+        page: Page,
+        title: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.settings_search.update(cx, |f, cx| f.set_text("", cx));
+        self.open_settings(page, cx);
+        self.settings_highlight = Some(title.to_string());
+        reset_lit_scroll();
+        window.blur(cx);
+        // The wash points at the row; it lets go by itself after a moment. One frame in, the
+        // row has been drawn where it landed (`LIT_AT`), and a repaint then scrolls it into
+        // view — the wash is already on, so the page does not jump before the scroll.
+        cx.spawn(async move |this, cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(120))
+                .await;
+            let _ = this.update(cx, |w, cx| {
+                if w.settings_highlight.is_some() {
+                    cx.notify();
+                }
+            });
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(2480))
+                .await;
+            let _ = this.update(cx, |w, cx| {
+                if w.settings_highlight.take().is_some() {
+                    cx.notify();
+                }
+            });
+        })
+        .detach();
+        cx.notify();
+    }
+
+    /// Enter in the search field: the first result opens.
+    pub(crate) fn open_first_setting_hit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let q = self.settings_search.read(cx).text.trim().to_string();
+        if let Some((page, title)) = search_settings(&q).into_iter().next() {
+            self.open_setting_hit(page, title, window, cx);
+        }
     }
 
     pub(crate) fn render_settings_sidebar(
@@ -3828,6 +4569,23 @@ impl Workspace {
                 None => w.show_view(View::Trash, cx),
             }))
         };
+        let query = self.settings_search.read(cx).text.trim().to_string();
+        let hits = search_settings(&query);
+        let list: AnyElement = if query.is_empty() {
+            crate::design::focus::Roving::new(
+                "settings-nav",
+                div().flex().flex_col().gap(px(sb::ROW_GAP)).children(
+                    NAV.iter()
+                        .filter(|p| !(cfg!(mobile) && **p == Some(Page::Agents)))
+                        .map(|p| nav_row(*p, cx))
+                        .collect::<Vec<_>>(),
+                ),
+            )
+            .picks()
+            .into_any_element()
+        } else {
+            self.settings_hits(hits, cx)
+        };
         div()
             .w(px(self.sidebar_w(window)))
             .h_full()
@@ -3873,18 +4631,15 @@ impl Workspace {
                                     .child(tr("设置", "Settings")),
                             ),
                     )
-                    .child(
-                        crate::design::focus::Roving::new(
-                            "settings-nav",
-                            div().flex().flex_col().gap(px(sb::ROW_GAP)).children(
-                                NAV.iter()
-                                    .filter(|p| !(cfg!(mobile) && **p == Some(Page::Agents)))
-                                    .map(|p| nav_row(*p, cx))
-                                    .collect::<Vec<_>>(),
-                            ),
-                        )
-                        .picks(),
-                    ),
+                    // Find a setting by name: while the field says something the list is what
+                    // it found (each row names its page); empty, the nav is back.
+                    .child(div().pt(px(6.)).child(self.settings_search_field()))
+                    .child(div().pt(px(8.)).child(list)),
+            )
+            // A running Pomodoro keeps its countdown here too, in 设置's sidebar.
+            .child(div().flex_1().min_h_0())
+            .children(
+                crate::pomodoro::chip(cx).map(|c| div().px(px(sb::SB_X)).pb(px(10.)).child(c)),
             )
             .into_any_element()
     }
@@ -4053,6 +4808,19 @@ impl Workspace {
             item(Some(Page::Changelog), cx),
             item(Some(Page::About), cx),
         ];
+        let query = self.settings_search.read(cx).text.trim().to_string();
+        let hits = search_settings(&query);
+        let list: AnyElement = if query.is_empty() {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(24.))
+                .child(card(main))
+                .child(card(more))
+                .into_any_element()
+        } else {
+            self.settings_hits(hits, cx)
+        };
         div()
             .flex_1()
             .min_w_0()
@@ -4097,8 +4865,8 @@ impl Workspace {
                                     .font_weight(FontWeight::BOLD)
                                     .child(tr("设置", "Settings")),
                             )
-                            .child(card(main))
-                            .child(card(more)),
+                            .child(self.settings_search_field().into_any_element())
+                            .child(list),
                     ),
             )
             .into_any_element()
@@ -4112,6 +4880,26 @@ impl Workspace {
             return self.render_settings_index(cx);
         }
         let page = self.settings_page;
+        // A search hit: once its row has been drawn, scroll so the row sits near the top of the
+        // page (the page opens at the top otherwise).
+        if let Some(want) = self.settings_highlight.as_deref() {
+            let at = LIT_AT.with(|a| a.borrow().clone());
+            if let Some((title, y)) = at
+                && title == want
+                && !LIT_SCROLLED.replace(true)
+            {
+                // The row was drawn at `y` in the page's own tall coordinates; the viewport
+                // starts at `top`. Scroll (negative offset) so the row sits 16 px below it.
+                let top = self.settings_scroll.bounds().origin.y;
+                let target = px(-(y - f32::from(top) - 16.))
+                    .max(-self.settings_scroll.max_offset().y)
+                    .min(px(0.));
+                self.settings_scroll.set_offset(point(px(0.), target));
+            }
+        } else {
+            reset_lit_scroll();
+        }
+        LIT.with(|l| *l.borrow_mut() = self.settings_highlight.clone());
         let body = match page {
             Page::General => self.general_page(cx),
             Page::Appearance => self.appearance_page(cx),
@@ -4124,6 +4912,7 @@ impl Workspace {
             Page::Changelog => self.changelog_page(cx),
             Page::About => self.about_page(cx),
         };
+        LIT.with(|l| l.borrow_mut().take());
         // A phone's bar takes the page's title over as it scrolls under it, with a hairline below, as
         // its folder pages' bar does (#624: the title was cut in half under the bar instead).
         let title = page.title();
@@ -4335,10 +5124,11 @@ impl Workspace {
                                 "Türkçe",
                                 "Tiếng Việt",
                                 "繁體中文",
+                                "Русский",
                             ],
                             sel,
                             |w, i, cx| {
-                                let next = ["", "en", "ko", "ar", "es", "fr", "ja", "tr", "vi", "zh-TW"][i];
+                                let next = ["", "en", "ko", "ar", "es", "fr", "ja", "tr", "vi", "zh-TW", "ru"][i];
                                 w.set_pref(|p| p.set_lang_pref(next), cx);
                             },
                             cx,
@@ -6413,6 +7203,17 @@ pub(crate) fn localize(text: &str, english: bool) -> &str {
         "这个文档库由更新版本的 Atonacht 创建，部分内容可能无法正确显示，请升级后再编辑" => {
             "These documents were created by a newer version of Atonacht. Update the app before editing them."
         }
+        "到期日" => "Due date",
+        "重复" => "Repeat",
+        "时间" => "Time",
+        "状态" => "Status",
+        "完成于" => "Done on",
+        "一周后" => "In a week",
+        "每天" => "Daily",
+        "工作日" => "Weekdays",
+        "每周" => "Weekly",
+        "每月" => "Monthly",
+        "每年" => "Yearly",
         _ => text,
     }
 }
@@ -6735,6 +7536,8 @@ mod preference_tests {
             (r#"{"english":true,"language":"tr"}"#, Lang::Tr),
             (r#"{"english":true,"language":"vi"}"#, Lang::Vi),
             (r#"{"english":true,"language":"zh-TW"}"#, Lang::ZhTw),
+            (r#"{"english":true,"language":"ru"}"#, Lang::Ru),
+            (r#"{"english":true,"language":"ru-RU"}"#, Lang::Ru),
             (r#"{"english":true,"language":"zh-CN"}"#, Lang::En),
             (r#"{"english":true,"language":"xx"}"#, Lang::En),
         ] {
@@ -6775,6 +7578,8 @@ mod preference_tests {
             ("es-ES", Some(Lang::Es)),
             ("ja-JP", Some(Lang::Ja)),
             ("vi-VN", Some(Lang::Vi)),
+            ("ru-RU", Some(Lang::Ru)),
+            ("ru_RU.UTF-8", Some(Lang::Ru)),
             ("C.UTF-8", None),
         ] {
             assert_eq!(lang_for_locale(tag), expected, "{tag}");
@@ -6814,28 +7619,81 @@ mod tests {
             .collect()
     }
 
-    /// Spell checking is off until turned on, also for settings from 0.2.4–0.2.10, which wrote
-    /// `spell_check: true` on every save; turned on, it stays on.
+    /// The settings search: by label, by a word from the description, by 拼音, and multi-word,
+    /// each result naming its page.
     #[core::prelude::v1::test]
-    fn spell_checking_is_off_until_turned_on() {
-        assert!(!Preferences::default().spell_check);
-        let old: Preferences =
-            serde_json::from_str(r#"{"spell_check":true,"grammar_check":false}"#).unwrap();
-        assert!(!old.spell_check);
-        let on = Preferences {
-            spell_check: true,
+    fn settings_search_finds_a_setting_by_label_word_and_pinyin() {
+        let titles = |q: &str| -> Vec<&'static str> {
+            super::search_settings(q)
+                .into_iter()
+                .map(|(_, t)| t)
+                .collect()
+        };
+        assert!(titles("").is_empty());
+        assert!(titles("spelling").contains(&"Check spelling while typing"));
+        assert!(titles("tray").contains(&"Keep running in the system tray when windows close"));
+        assert!(titles("zhuti").contains(&"Document theme"), "拼音 of 主题");
+        assert!(titles("page numbers").contains(&"Page numbers"));
+        assert!(titles("nothinglikethis").is_empty());
+        let hit = super::search_settings("page numbers");
+        assert_eq!(hit[0], (super::Page::Editing, "Page numbers"));
+    }
+
+    /// Every titled row in Settings' pages is in the search catalogue: the sources that build
+    /// rows are scanned for a tr-pair row title and each label has to be a catalogue entry.
+    #[core::prelude::v1::test]
+    fn the_search_catalogue_names_every_settings_row() {
+        let spell = include_str!("spelling/settings_ui.rs");
+        let profile = include_str!("profile_ui.rs");
+        // (settings.rs holds the catalogue itself too; its `row(tr(` calls are the rows.)
+        let this = include_str!("settings.rs");
+        let re = regex::Regex::new(r#"row\(\s*tr\(\s*"([^"]*)"\s*,\s*"([^"]*)""#).unwrap();
+        for text in [this, spell, profile] {
+            for cap in re.captures_iter(text) {
+                let (zh, en) = (&cap[1], &cap[2]);
+                // The theme sample's little table (a head row of a sample page) looks like a
+                // row's call and is not one.
+                let head = &cap.get(0).unwrap().start();
+                if text[*head..].starts_with("row(tr(\"按键\"") {
+                    continue;
+                }
+                assert!(
+                    super::FOUND
+                        .iter()
+                        .chain(super::FOUND_NO_SPELLER)
+                        .any(|e| e.zh == &*zh && e.en == &*en),
+                    "not in the settings search: {zh} / {en}"
+                );
+            }
+        }
+    }
+
+    /// Spell checking is on unless turned off: never touched is on, an older file's
+    /// `check_spelling` cannot say who turned it off so it is not read, and off stays off.
+    #[core::prelude::v1::test]
+    fn spell_checking_is_on_unless_turned_off() {
+        let fresh = Preferences::default();
+        assert!(fresh.spell_on());
+        for old in [
+            r#"{"spell_check":true,"grammar_check":false}"#,
+            r#"{"check_spelling":false,"grammar_check":false}"#,
+        ] {
+            let p: Preferences = serde_json::from_str(old).unwrap();
+            assert!(p.spell_on(), "{old}");
+        }
+        let off = Preferences {
+            spell_check: Some(false),
             ..Preferences::default()
         };
-        let saved = serde_json::to_string(&on).unwrap();
+        assert!(!off.spell_on());
+        let saved = serde_json::to_string(&off).unwrap();
         assert!(
-            saved.contains(r#""check_spelling":true"#) && !saved.contains(r#""spell_check""#),
+            saved.contains(r#""check_spelling_on":false"#)
+                && !saved.contains(r#""check_spelling""#),
             "{saved}"
         );
-        assert!(
-            serde_json::from_str::<Preferences>(&saved)
-                .unwrap()
-                .spell_check
-        );
+        let back: Preferences = serde_json::from_str(&saved).unwrap();
+        assert!(!back.spell_on());
     }
 
     /// Sections by class in the interface language's order, the downloads in

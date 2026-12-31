@@ -6727,6 +6727,26 @@ impl Store {
         Ok(true)
     }
 
+    /// Add a subtask under the task on `line` (an indented `- [ ] text` after its
+    /// last existing subtask) through the same write path as every other save.
+    pub fn add_subtask(&mut self, id: &str, line: usize, text: &str) -> Result<bool> {
+        anyhow::ensure!(self.is_markdown(id), "只有 Markdown 文档可以按文本保存");
+        let doc = self.read_doc_text(id)?;
+        if let Some(previous) = self.loaded.borrow().get(id)
+            && *previous != doc
+        {
+            anyhow::bail!(
+                "文件与编辑器内容不一致，可能已在别处修改，或有未保存的修改。请先保存或重新载入，再添加子任务"
+            );
+        }
+        let next = crate::tasks::add_subtask(&doc, line, text);
+        if next == doc {
+            return Ok(false);
+        }
+        self.save_markdown_text(id, &next)?;
+        Ok(true)
+    }
+
     /// A move rewrote the links to files in `id`'s file (`relocate`) while an
     /// editor held them as they were, and nothing else changed: take the file
     /// as the editor's baseline, and give each link as it was → as it is now,

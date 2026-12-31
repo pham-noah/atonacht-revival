@@ -76,7 +76,7 @@ The `atonacht-cli` command line tool lets an AI agent (Claude Code, Codex and ot
 
 - **Version history**: every note keeps snapshots as it saves (20 by default, up to 30). Open one to see what changed in place, restore it in one click, or give it a name.
 - **Quick notes**: on macOS, a global shortcut (`⌥ Space` by default) opens a small note window over any app.
-- **Your look**: four built-in styles: Craft, Feishu, Notion and Obsidian, each with a dark look worked out from its colours, or your own CSS ([docs/THEMES.md](docs/THEMES.md)). Choose the interface and document fonts, and the interface language (English, 한국어, العربية, Español, Français, 日本語, Türkçe, Tiếng Việt, 繁體中文, or follow the system).
+- **Your look**: four built-in styles: Craft, Feishu, Notion and Obsidian, each with a dark look worked out from its colours, or your own CSS ([docs/THEMES.md](docs/THEMES.md)). Choose the interface and document fonts, and the interface language (English, 한국어, العربية, Español, Français, 日本語, Türkçe, Tiếng Việt, 繁體中文, Русский, or follow the system).
 - **Your keys**: press `⌘ /` to see every shortcut, and rebind or clear any of them. On Windows and Linux, Ctrl stands in for ⌘ and Alt for ⌥.
 - **Housekeeping**: each folder's ⋯ in Settings › Sync finds images and files no note uses any more and moves them out once you confirm.
 - **Updates**: new versions install from inside the app after their signature is verified. Automatic checks can be turned off.

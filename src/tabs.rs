@@ -175,6 +175,7 @@ fn target_of(view: View, current: &Option<String>, folder: &Option<String>) -> O
         View::Folder => folder.clone(),
         View::Trash => Some(TRASH.into()),
         View::Tasks | View::Calendar | View::Board => Some(TASKS.into()),
+        View::Pomodoro => Some(POMODORO.into()),
         View::Settings => Some(SETTINGS.into()),
         View::Default => None,
     }
@@ -198,6 +199,7 @@ fn non_settings(target: Option<String>) -> Option<String> {
 const TRASH: &str = "view:trash";
 const SETTINGS: &str = "view:settings";
 const TASKS: &str = "view:tasks";
+const POMODORO: &str = "view:pomodoro";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -769,6 +771,7 @@ impl Workspace {
         match target {
             TRASH => self.show_view(View::Trash, cx),
             SETTINGS => self.show_view(View::Settings, cx),
+            POMODORO => self.show_view(View::Pomodoro, cx),
             id if self.entries.iter().any(|e| e.id == id) => {
                 self.try_open(id, window, cx);
             }
@@ -1708,6 +1711,7 @@ impl Workspace {
             }
             (View::Calendar, _) => (tr("日历", "Calendar").into(), Glyph::Icon("calendar")),
             (View::Board, _) => (tr("看板", "Board").into(), Glyph::Icon("board")),
+            (View::Pomodoro, _) => (tr("番茄钟", "Pomodoro").into(), Glyph::Icon("timer")),
             (View::Default, Some(SETTINGS)) | (View::Settings, _) => {
                 (tr("设置", "Settings").into(), Glyph::Icon("settings-gear"))
             }

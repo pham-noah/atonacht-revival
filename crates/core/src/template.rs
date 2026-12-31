@@ -25,6 +25,7 @@ pub const FOLDER_NAMES: &[&str] = &[
     "Şablonlar",
     "Mẫu",
     "القوالب",
+    "Шаблоны",
 ];
 
 pub fn is_folder_name(name: &str) -> bool {
@@ -208,6 +209,7 @@ mod tests {
             " Templates ",
             "テンプレート",
             "modèles",
+            "шаблоны",
         ] {
             assert!(is_folder_name(n), "{n}");
         }

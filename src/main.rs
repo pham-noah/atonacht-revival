@@ -132,6 +132,7 @@ mod page_keys;
 mod phone;
 mod phone_nav;
 mod pin_drag;
+mod pomodoro;
 mod printing;
 mod profile;
 mod profile_ui;
