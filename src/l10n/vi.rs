@@ -2671,6 +2671,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("添加卡片", "Thêm thẻ"),
     ("添加卡片…", "Thêm thẻ…"),
     ("添加图标", "Thêm biểu tượng"),
+    ("添加子任务", "Thêm tác vụ con"),
+    ("添加子任务…", "Thêm tác vụ con…"),
     ("添加封面", "Thêm ảnh bìa"),
     ("添加属性", "Thêm thuộc tính"),
     ("添加成员", "Thêm thành viên"),

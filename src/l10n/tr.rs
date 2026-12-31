@@ -2674,6 +2674,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("添加卡片", "Kart ekle"),
     ("添加卡片…", "Kart ekle…"),
     ("添加图标", "Simge Ekle"),
+    ("添加子任务", "Alt görev ekle"),
+    ("添加子任务…", "Alt görev ekle…"),
     ("添加封面", "Kapak Ekle"),
     ("添加属性", "Özellik ekle"),
     ("添加成员", "Üye ekle"),

@@ -84,6 +84,12 @@ pub struct Tasks {
     lanes: Vec<String>,
     cat_add: bool,
     cat_field: Entity<TextField>,
+    /// 子任务: the parent whose add-subtask composer is open (its note and line) and the
+    /// field it types into.
+    sub_add: Option<(String, usize)>,
+    sub_field: Entity<TextField>,
+    /// 看板: cards whose subtask checklist is unfolded.
+    open_cards: std::collections::HashSet<(String, usize)>,
     /// The note paths, in the order the folders list them, so a row's caption can
     /// say which note it came from without opening the file again.
     roots: Rc<Vec<PathBuf>>,
@@ -104,6 +110,11 @@ impl Tasks {
         });
         let cat_field = cx.new(|cx| {
             let mut f = TextField::new(crate::settings::tr("分类名称…", "Category name…"), cx);
+            f.placeholder_color = Theme::text_disabled();
+            f
+        });
+        let sub_field = cx.new(|cx| {
+            let mut f = TextField::new(crate::settings::tr("添加子任务…", "Add a subtask…"), cx);
             f.placeholder_color = Theme::text_disabled();
             f
         });
@@ -139,6 +150,24 @@ impl Tasks {
                     _ => {}
                 },
             ),
+            // The add-subtask composer: Enter writes the subtask, Escape closes it.
+            cx.subscribe_in(
+                &sub_field,
+                window,
+                |w, _, ev: &TextFieldEvent, window, cx| match ev {
+                    TextFieldEvent::Submit => {
+                        if let Some(t) = w.tasks.as_mut() {
+                            t.subtask_commit(window, cx);
+                        }
+                    }
+                    TextFieldEvent::Cancel => {
+                        if let Some(t) = w.tasks.as_mut() {
+                            t.subtask_cancel(cx);
+                        }
+                    }
+                    _ => {}
+                },
+            ),
         ];
         let mut this = Self {
             tasks: Rc::new(vec![]),
@@ -151,6 +180,9 @@ impl Tasks {
             lanes: load_lanes(),
             cat_add: false,
             cat_field,
+            sub_add: None,
+            sub_field,
+            open_cards: std::collections::HashSet::new(),
             roots: Rc::new(vec![]),
             month: None,
             day: None,
@@ -278,6 +310,58 @@ impl Tasks {
             LaneId::Category(name) => self.write_new_task(text, None, Some(name), cx),
         }
     }
+
+    /// Open the add-subtask composer under a parent task and put the keyboard in it.
+    fn subtask_open(
+        &mut self,
+        path: String,
+        line: usize,
+        window: &mut Window,
+        cx: &mut Context<Workspace>,
+    ) {
+        self.sub_add = Some((path, line));
+        self.sub_field.update(cx, |f, cx| f.set_text("", cx));
+        let focus = self.sub_field.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    fn subtask_cancel(&mut self, cx: &mut Context<Workspace>) {
+        self.sub_add = None;
+        self.sub_field.update(cx, |f, cx| f.set_text("", cx));
+        cx.notify();
+    }
+
+    /// Enter or 添加 in the add-subtask composer: one indented line lands after the
+    /// parent's existing subtasks, and the composer stays open for the next one.
+    fn subtask_commit(&mut self, window: &mut Window, cx: &mut Context<Workspace>) {
+        let Some((path, line)) = self.sub_add.clone() else {
+            return;
+        };
+        let text = self.sub_field.read(cx).text.trim().to_string();
+        if text.is_empty() {
+            return;
+        }
+        self.sub_field.update(cx, |f, cx| f.set_text("", cx));
+        let result = crate::tasks_page::write(cx, &path, move |store, id| {
+            store.add_subtask(id, line, &text).map(|_| ())
+        });
+        if let Err(e) = result {
+            self.error = Some(format!("{e}"));
+        }
+        self.rescan(cx);
+        let focus = self.sub_field.read(cx).focus_handle(cx);
+        window.focus(&focus, cx);
+        cx.notify();
+    }
+
+    /// Fold or unfold a board card's subtask checklist.
+    fn toggle_card_subs(&mut self, key: (String, usize), cx: &mut Context<Workspace>) {
+        if !self.open_cards.remove(&key) {
+            self.open_cards.insert(key);
+        }
+        cx.notify();
+    }
 }
 
 /// `f` on the store that owns `path`, with that file open: the write every task
@@ -366,7 +450,10 @@ impl Workspace {
             return div().into_any_element();
         };
         let today = Date::today();
+        let all: Vec<Task> = t.tasks.iter().cloned().collect();
         let groups = tasks::group(&t.tasks, today);
+        let sub_add = t.sub_add.clone();
+        let sub_field = t.sub_field.clone();
 
         let mut page = div()
             .w_full()
@@ -473,65 +560,24 @@ impl Workspace {
             for task in tasks {
                 let ix = rows;
                 rows += 1;
-                let t2 = task.clone();
-                let due = task
-                    .due
-                    .as_ref()
-                    .filter(|d| !d.is_empty())
-                    .map(|d| short_date(d));
-                let mut row = div()
-                    .id(("tasks-row", ix))
-                    .flex_none()
-                    .h(px(36.))
-                    .px(px(16.))
-                    .flex()
-                    .items_center()
-                    .gap(px(10.))
-                    .border_t(px(1.))
-                    .border_color(Theme::line_divider())
-                    .cursor_pointer()
-                    .hover(|s| s.bg(Theme::bg_overlay()))
-                    .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
-                        if let Some(t) = w.tasks.as_mut() {
-                            t.tick(&t2, cx);
-                        }
-                    }))
-                    .child(
-                        div()
-                            .flex_none()
-                            .size(px(16.))
-                            .rounded(px(4.))
-                            .border_1()
-                            .border_color(Theme::line_sheet()),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .truncate()
-                            .text_size(px(13.))
-                            .child(task.title.clone()),
-                    );
-                if let Some(r) = &task.repeat {
-                    row = row.child(
-                        div()
-                            .flex_none()
-                            .text_size(px(11.))
-                            .text_color(Theme::text_caption())
-                            .child(r.clone()),
-                    );
+                let prog = tasks::progress(&all, task.line);
+                let progress = (prog.1 > 0).then_some(prog);
+                list = list.child(task_list_row(cx, task, ix, 0, progress, true));
+                // The add-subtask composer sits right under its parent, above the children.
+                if sub_add.as_ref() == Some(&(task.path.clone(), task.line)) {
+                    list = list.child(subtask_composer(cx, &sub_field, 0));
                 }
-                if let Some(d) = due {
-                    row = row.child(
-                        div()
-                            .flex_none()
-                            .text_size(px(11.))
-                            .text_color(Theme::text_caption())
-                            .child(d),
-                    );
+                for sub in tasks::subtree(&all, task.line) {
+                    let ix = rows;
+                    rows += 1;
+                    let level = (sub.depth.saturating_sub(task.depth) as usize).max(1);
+                    let prog = tasks::progress(&all, sub.line);
+                    let progress = (prog.1 > 0).then_some(prog);
+                    list = list.child(task_list_row(cx, sub, ix, level, progress, false));
+                    if sub_add.as_ref() == Some(&(sub.path.clone(), sub.line)) {
+                        list = list.child(subtask_composer(cx, &sub_field, level));
+                    }
                 }
-                row = row.child(source_el(&task.path));
-                list = list.child(row);
             }
         }
 
@@ -674,10 +720,12 @@ impl Workspace {
         let (y, m) = t.month.unwrap_or((today.y, today.m));
         let day = t.day.unwrap_or(today);
 
-        // What falls on each day of this month, counted once.
+        // What falls on each day of this month, counted once; subtasks live under
+        // their parent, not on the calendar.
         let mut counts: std::collections::HashMap<Date, usize> = std::collections::HashMap::new();
         for task in t.tasks.iter() {
-            if let Some(d) = task.due_date()
+            if task.parent.is_none()
+                && let Some(d) = task.due_date()
                 && d.y == y
                 && d.m == m
             {
@@ -687,7 +735,7 @@ impl Workspace {
         let of_day: Vec<Task> = t
             .tasks
             .iter()
-            .filter(|x| x.due_date() == Some(day))
+            .filter(|x| x.parent.is_none() && x.due_date() == Some(day))
             .cloned()
             .collect();
 
@@ -879,10 +927,13 @@ impl Workspace {
             );
         }
         for task in of_day {
+            let prog = tasks::progress(&t.tasks, task.line);
+            let progress = (prog.1 > 0).then_some(prog);
             day_list = day_list.child(task_row(
                 cx,
                 &task,
                 short_date(&task.due.clone().unwrap_or_default()),
+                progress,
             ));
         }
         page = page.child(
@@ -950,10 +1001,12 @@ impl Workspace {
         let cat_add = t.cat_add;
         let board_field = t.board_field.clone();
         let cat_field = t.cat_field.clone();
+        let open_cards = t.open_cards.clone();
         let mut cats = t.lanes.clone();
 
         // Cards without a category fill the five date lanes; `@status(name)` puts a card in its
         // own category lane instead, whatever its date. A saved category shows while empty.
+        // Subtasks are not cards: they live on their parent's card.
         let category_of = |task: &Task| {
             task.status
                 .as_deref()
@@ -963,15 +1016,23 @@ impl Workspace {
         };
         let plain: Vec<Task> = all
             .iter()
-            .filter(|x| !x.done && !x.title.trim().is_empty() && category_of(x).is_none())
+            .filter(|x| {
+                x.parent.is_none()
+                    && !x.done
+                    && !x.title.trim().is_empty()
+                    && category_of(x).is_none()
+            })
             .cloned()
             .collect();
         let open = all
             .iter()
-            .filter(|x| !x.done && !x.title.trim().is_empty())
+            .filter(|x| x.parent.is_none() && !x.done && !x.title.trim().is_empty())
             .count();
         let groups = tasks::group(&plain, today);
         for x in all.iter() {
+            if x.parent.is_some() {
+                continue;
+            }
             if let Some(name) = category_of(x)
                 && !cats.contains(&name)
             {
@@ -996,7 +1057,8 @@ impl Workspace {
             let cards: Vec<Task> = all
                 .iter()
                 .filter(|x| {
-                    !x.done
+                    x.parent.is_none()
+                        && !x.done
                         && !x.title.trim().is_empty()
                         && category_of(x).as_deref() == Some(name.as_str())
                 })
@@ -1078,7 +1140,12 @@ impl Workspace {
                 .gap(px(8.))
                 .pb(px(2.));
             for task in &bucket {
-                cards = cards.child(board_card(cx, task, ix, id.clone()));
+                let subs: Vec<Task> = tasks::subtree(&all, task.line)
+                    .into_iter()
+                    .cloned()
+                    .collect();
+                let expanded = open_cards.contains(&(task.path.clone(), task.line));
+                cards = cards.child(board_card(cx, task, ix, id.clone(), &subs, expanded));
                 ix += 1;
             }
             if bucket.is_empty() {
@@ -1588,7 +1655,14 @@ fn board_composer(cx: &mut Context<Workspace>, field: &Entity<TextField>) -> Any
 /// One task as a board card: the tick square and title on top, then the card's due date,
 /// priority and repeat from the line, and the note it lives in at the foot. A click ticks it,
 /// a hold drags it to another lane.
-fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, lane: LaneId) -> AnyElement {
+fn board_card(
+    cx: &mut Context<Workspace>,
+    task: &Task,
+    ix: usize,
+    lane: LaneId,
+    subs: &[Task],
+    expanded: bool,
+) -> AnyElement {
     let t2 = task.clone();
     let note = task
         .path
@@ -1662,6 +1736,49 @@ fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, lane: LaneId)
     let today = Date::today();
     let mut meta = div().flex().flex_wrap().items_center().gap(px(6.));
     let mut has_meta = false;
+    if !subs.is_empty() {
+        has_meta = true;
+        let done = subs.iter().filter(|s| s.done).count();
+        let total = subs.len();
+        let all_done = done == total;
+        let key = (task.path.clone(), task.line);
+        meta = meta.child(
+            div()
+                .id(("board-card-subs", ix))
+                .relative()
+                .px(px(5.))
+                .h(px(17.))
+                .rounded(px(5.))
+                .flex()
+                .items_center()
+                .gap(px(3.))
+                .cursor_pointer()
+                .when(all_done, |d| {
+                    d.bg(Theme::primary_fill_1()).text_color(Theme::primary())
+                })
+                .when(!all_done, |d| d.text_color(Theme::text_caption()))
+                .hover(|s| s.bg(Theme::bg_overlay()))
+                .on_click(cx.listener(move |w, _, _, cx| {
+                    cx.stop_propagation();
+                    if let Some(t) = w.tasks.as_mut() {
+                        t.toggle_card_subs(key.clone(), cx);
+                    }
+                }))
+                .child(crate::design::icon(
+                    "check",
+                    10.,
+                    if all_done {
+                        Theme::primary()
+                    } else {
+                        Theme::text_caption()
+                    },
+                ))
+                .child(format!("{done}/{total}"))
+                .children(crate::devtools::anchor_probe(format!(
+                    "board-card-subs-{ix}"
+                ))),
+        );
+    }
     if let Some(d) = task.due.as_ref().map(|d| short_date(d)) {
         has_meta = true;
         let over = task.due_date().is_some_and(|x| x < today);
@@ -1710,6 +1827,73 @@ fn board_card(cx: &mut Context<Workspace>, task: &Task, ix: usize, lane: LaneId)
     }
     if has_meta {
         card = card.child(meta);
+    }
+    // The unfolded checklist: subtasks tickable right on the card, indented by their depth.
+    if expanded && !subs.is_empty() {
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .gap(px(3.))
+            .pt(px(6.))
+            .border_t(px(1.))
+            .border_color(Theme::line_divider());
+        for (j, sub) in subs.iter().enumerate() {
+            let level = sub.depth.saturating_sub(task.depth).saturating_sub(1) as f32;
+            let st = sub.clone();
+            list = list.child(
+                div()
+                    .id(("board-sub-row", ix * 1000 + j))
+                    .relative()
+                    .flex()
+                    .items_center()
+                    .gap(px(6.))
+                    .pl(px(level * 10.))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |w, _, _, cx| {
+                        cx.stop_propagation();
+                        if let Some(t) = w.tasks.as_mut() {
+                            t.tick(&st, cx);
+                        }
+                    }))
+                    .child(
+                        div()
+                            .flex_none()
+                            .size(px(11.))
+                            .rounded(px(3.))
+                            .when(sub.done, |d| {
+                                d.bg(Theme::primary())
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                            })
+                            .when(!sub.done, |d| {
+                                d.border_1().border_color(Theme::line_sheet())
+                            })
+                            .when(sub.done, |d| {
+                                d.child(crate::design::icon("check", 8., Theme::bg_body()))
+                            }),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_size(px(11.))
+                            .line_height(px(15.))
+                            .text_color(if sub.done {
+                                Theme::text_caption()
+                            } else {
+                                Theme::text()
+                            })
+                            .child(sub.title.clone()),
+                    )
+                    .children(crate::devtools::anchor_probe(format!(
+                        "board-sub-{}-{j}",
+                        ix
+                    ))),
+            );
+        }
+        card = card.child(list);
     }
     card.child(
         div()
@@ -1868,11 +2052,220 @@ impl Render for DraggedTask {
     }
 }
 
-/// One task as the calendar's list shows it: the list's row, without the group
-/// captions.
-fn task_row(cx: &mut Context<Workspace>, task: &Task, due: String) -> AnyElement {
+/// One row of the list: a top-level task, or a subtask indented under its parent.
+/// A task with subtasks carries a `done/total` pill; top-level rows also carry the
+/// add-subtask `+` at the right, outside the clickable area so a click there opens
+/// the composer instead of ticking the task.
+fn task_list_row(
+    cx: &mut Context<Workspace>,
+    task: &Task,
+    ix: usize,
+    level: usize,
+    progress: Option<(usize, usize)>,
+    add_sub: bool,
+) -> AnyElement {
     let t2 = task.clone();
+    let due = task
+        .due
+        .as_ref()
+        .filter(|d| !d.is_empty())
+        .map(|d| short_date(d));
+    let box_size = if level == 0 { 16. } else { 13. };
+    let mut content = div()
+        .id(("tasks-row", ix))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap(px(10.))
+        .cursor_pointer()
+        .on_click(cx.listener(move |w, _: &gpui::ClickEvent, _, cx| {
+            if let Some(t) = w.tasks.as_mut() {
+                t.tick(&t2, cx);
+            }
+        }))
+        .child(
+            div()
+                .flex_none()
+                .size(px(box_size))
+                .rounded(px(4.))
+                .border_1()
+                .border_color(if level == 0 {
+                    Theme::line_sheet()
+                } else {
+                    Theme::line_border()
+                }),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .text_size(if level == 0 { px(13.) } else { px(12.5) })
+                .child(task.title.clone()),
+        );
+    if let Some((done, total)) = progress {
+        let all_done = done == total;
+        content = content.child(
+            div()
+                .flex_none()
+                .h(px(16.))
+                .px(px(5.))
+                .rounded(px(5.))
+                .flex()
+                .items_center()
+                .bg(if all_done {
+                    Theme::primary_fill_1()
+                } else {
+                    Theme::bg_overlay()
+                })
+                .text_size(px(10.))
+                .text_color(if all_done {
+                    Theme::primary()
+                } else {
+                    Theme::text_caption()
+                })
+                .child(format!("{done}/{total}")),
+        );
+    }
+    if let Some(r) = &task.repeat {
+        content = content.child(
+            div()
+                .flex_none()
+                .text_size(px(11.))
+                .text_color(Theme::text_caption())
+                .child(r.clone()),
+        );
+    }
+    if let Some(d) = due {
+        content = content.child(
+            div()
+                .flex_none()
+                .text_size(px(11.))
+                .text_color(Theme::text_caption())
+                .child(d),
+        );
+    }
+    if level == 0 {
+        content = content.child(source_el(&task.path));
+    }
+    let mut row = div()
+        .id(("tasks-row-block", ix))
+        .flex_none()
+        .h(px(if level == 0 { 36. } else { 32. }))
+        .pl(px(16. + level as f32 * 20.))
+        .pr(px(12.))
+        .flex()
+        .items_center()
+        .gap(px(2.))
+        .border_t(px(1.))
+        .border_color(Theme::line_divider())
+        .hover(|s| s.bg(Theme::bg_overlay()))
+        .child(content);
+    if add_sub {
+        let path = task.path.clone();
+        let line = task.line;
+        row = row.child(
+            div()
+                .id(("task-sub-add", ix))
+                .relative()
+                .flex_none()
+                .size(px(24.))
+                .rounded(px(5.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(|s| s.bg(Theme::bg_body()))
+                .on_click(cx.listener(move |w, _: &gpui::ClickEvent, window, cx| {
+                    if let Some(t) = w.tasks.as_mut() {
+                        t.subtask_open(path.clone(), line, window, cx);
+                    }
+                }))
+                .tip(crate::settings::tr("添加子任务", "Add a subtask"), None)
+                .child(crate::design::icon("plus", 13., Theme::text_caption()))
+                .children(crate::devtools::anchor_probe(format!("task-sub-add-{ix}"))),
+        );
+    }
+    row.into_any_element()
+}
+
+/// The add-subtask composer: a field indented under its parent, then 添加 / 取消.
+fn subtask_composer(
+    cx: &mut Context<Workspace>,
+    field: &Entity<TextField>,
+    level: usize,
+) -> AnyElement {
     div()
+        .id("subtask-composer")
+        .relative()
+        .flex_none()
+        .pl(px(16. + (level + 1) as f32 * 20.))
+        .pr(px(16.))
+        .py(px(6.))
+        .flex()
+        .flex_col()
+        .gap(px(6.))
+        .child(
+            div()
+                .rounded(px(7.))
+                .border_1()
+                .border_color(Theme::line_border())
+                .bg(Theme::bg_overlay())
+                .px(px(9.))
+                .py(px(5.))
+                .child(field.clone()),
+        )
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .relative()
+                        .child(
+                            Button::primary("subtask-save")
+                                .sized(ButtonSize::Xs)
+                                .label(crate::settings::tr("添加", "Add"))
+                                .on_click(cx.listener(|w, _, window, cx| {
+                                    if let Some(t) = w.tasks.as_mut() {
+                                        t.subtask_commit(window, cx);
+                                    }
+                                })),
+                        )
+                        .children(crate::devtools::anchor_probe("subtask-save")),
+                )
+                .child(
+                    div()
+                        .relative()
+                        .child(
+                            Button::ghost("subtask-cancel")
+                                .sized(ButtonSize::Xs)
+                                .label(crate::settings::tr("取消", "Cancel"))
+                                .on_click(cx.listener(|w, _, _, cx| {
+                                    if let Some(t) = w.tasks.as_mut() {
+                                        t.subtask_cancel(cx);
+                                    }
+                                })),
+                        )
+                        .children(crate::devtools::anchor_probe("subtask-cancel")),
+                ),
+        )
+        .children(crate::devtools::anchor_probe("subtask-composer"))
+        .into_any_element()
+}
+
+/// One task as the calendar's list shows it: the list's row, without the group
+/// captions. A task with subtasks carries its `done/total` pill.
+fn task_row(
+    cx: &mut Context<Workspace>,
+    task: &Task,
+    due: String,
+    progress: Option<(usize, usize)>,
+) -> AnyElement {
+    let t2 = task.clone();
+    let mut row = div()
         .id(("tasks-cal-row", t2.line + t2.path.len() * 1000))
         .flex_none()
         .h(px(36.))
@@ -1904,16 +2297,40 @@ fn task_row(cx: &mut Context<Workspace>, task: &Task, due: String) -> AnyElement
                 .truncate()
                 .text_size(px(13.))
                 .child(task.title.clone()),
-        )
-        .child(
+        );
+    if let Some((done, total)) = progress {
+        let all_done = done == total;
+        row = row.child(
             div()
                 .flex_none()
-                .text_size(px(11.))
-                .text_color(Theme::text_caption())
-                .child(due),
-        )
-        .child(source_el(&task.path))
-        .into_any_element()
+                .h(px(16.))
+                .px(px(5.))
+                .rounded(px(5.))
+                .flex()
+                .items_center()
+                .bg(if all_done {
+                    Theme::primary_fill_1()
+                } else {
+                    Theme::bg_overlay()
+                })
+                .text_size(px(10.))
+                .text_color(if all_done {
+                    Theme::primary()
+                } else {
+                    Theme::text_caption()
+                })
+                .child(format!("{done}/{total}")),
+        );
+    }
+    row.child(
+        div()
+            .flex_none()
+            .text_size(px(11.))
+            .text_color(Theme::text_caption())
+            .child(due),
+    )
+    .child(source_el(&task.path))
+    .into_any_element()
 }
 
 /// A month step: `‹` back, `›` on. Crossing a year rolls the month with it.

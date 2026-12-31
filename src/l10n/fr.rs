@@ -2881,6 +2881,8 @@ pub const TABLE: &[(&str, &str)] = &[
     ("添加卡片", "Ajouter une carte"),
     ("添加卡片…", "Ajouter une carte…"),
     ("添加图标", "Ajouter une icône"),
+    ("添加子任务", "Ajouter une sous-tâche"),
+    ("添加子任务…", "Ajouter une sous-tâche…"),
     ("添加封面", "Ajouter une couverture"),
     ("添加属性", "Ajouter une propriété"),
     ("添加成员", "Ajouter un membre"),
