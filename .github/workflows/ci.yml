@@ -436,7 +436,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y zsh
           rustup target add aarch64-linux-android
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006" "platforms;android-37.0" "build-tools;37.0.0" > /dev/null
 
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         if: steps.filter.outputs.skip != 'true'
@@ -463,7 +463,7 @@ jobs:
         run: |
           cd packaging/android && ./gradlew --no-daemon -q assembleDebug
           f=app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME"/build-tools/36.0.0/zipalign -c -P 16 4 $f
+          "$ANDROID_HOME"/build-tools/37.0.0/zipalign -c -P 16 4 $f
           ls -l $f
 
       - name: Upload APK

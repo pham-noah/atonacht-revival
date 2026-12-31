@@ -14,7 +14,7 @@ val versionCodeValue = maxOf(versionNumber, 2_003_001)
 
 android {
     namespace = "com.phamnoah.atonacht"
-    compileSdk = 36
+    compileSdk = 37
     ndkVersion = "27.1.12297006"
     defaultConfig {
         applicationId = "com.phamnoah.atonacht"
