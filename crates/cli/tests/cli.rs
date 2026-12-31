@@ -1699,10 +1699,15 @@ fn guide_import_makes_a_folder_of_its_own() {
     let dry = json(&lib, &["guide", "import", "--lang", "en", "--dry-run"]);
     assert_eq!(dry["committed"], false);
     assert!(!lib.join("Atonacht Guide").exists());
+    let dry_ko = json(&lib, &["guide", "import", "--lang", "ko", "--dry-run"]);
+    assert_eq!(dry_ko["committed"], false);
+    assert!(!lib.join("Atonacht 가이드").exists());
     for (lang, name) in [
         ("en", "Atonacht Guide"),
         ("zh", "Atonacht 指南"),
         ("en", "Atonacht Guide (2)"),
+        ("ko", "Atonacht 가이드"),
+        ("ko-KR", "Atonacht 가이드 (2)"),
     ] {
         let v = json(&lib, &["guide", "import", "--lang", lang]);
         assert_eq!(v["changes"][0]["path"], name, "{v}");
@@ -1711,6 +1716,7 @@ fn guide_import_makes_a_folder_of_its_own() {
     let ls = ok(&lib, &["ls"]);
     assert!(ls.contains("Plan") && ls.contains("Atonacht 指南/"), "{ls}");
     assert!(ok(&lib, &["ls", "Atonacht Guide (2)"]).contains("Welcome to Atonacht"));
+    assert!(ok(&lib, &["ls", "Atonacht 가이드 (2)"]).contains("Atonacht 시작하기"));
     let check = json(&lib, &["check"]);
     assert_eq!(check["issues"].as_array().map_or(0, Vec::len), 0, "{check}");
     assert!(

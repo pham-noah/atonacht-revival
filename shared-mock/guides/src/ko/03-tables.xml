@@ -1,0 +1,206 @@
+<title>표, 열, 코드 및 수식</title>
+<p>표는 같은 기준으로 여러 항목을 비교하고 열은 서로 독립적인 아이디어를 나란히 배치합니다. 코드 블록은 문법 강조와 줄 번호로 스크립트를 읽기 쉽게 표시하고, Mermaid는 몇 줄의 텍스트를 다이어그램으로 바꾸며 LaTeX 수식은 글과 자연스럽게 어울립니다.</p>
+<h1>표</h1><h2>표 삽입</h2><p>슬래시 메뉴에서 표를 선택하고 격자에서 최대 9×9 크기를 선택하세요. <code>⌘ ⌥ A</code>을 누르면 3×3 표를 바로 삽입합니다. Markdown, 웹페이지, Feishu에서 붙여넣은 표도 편집 가능한 표로 바뀝니다.</p>
+<h2>프로젝트 한눈에 보기</h2><p>이 예제는 머리글 셀, 병합된 행, 배경색, 정렬, 할 일 및 목록을 조합합니다.</p>
+<table><colgroup><col width="130" /><col width="130" /><col width="150" /><col width="280" /></colgroup><thead><tr><th background-color="light-gray"><p>단계</p></th><th background-color="light-gray"><p>담당자</p></th><th background-color="light-gray"><p>상태</p></th><th background-color="light-gray"><p>결과물</p></th></tr></thead><tbody>
+<tr><td rowspan="2" vertical-align="middle"><p><b>설계</b></p></td><td><p>알렉스</p></td><td background-color="light-green"><p>완료</p></td><td><checkbox done="true">상호작용 설계</checkbox><checkbox done="true">시각 디자인 지침</checkbox></td></tr>
+<tr><td><p>조던</p></td><td background-color="light-yellow"><p>진행 중</p></td><td><checkbox done="true">아이콘</checkbox><checkbox done="false">일러스트레이션</checkbox></td></tr>
+<tr><td><p><b>구현</b></p></td><td><p>샘</p></td><td background-color="light-blue"><p>예정됨</p></td><td><ul><li>고객 검토: 11월 18일</li><li>서비스 검토: 11월 20일</li></ul></td></tr>
+<tr><td><p><b>출시</b></p></td><td colspan="2" background-color="light-gray"><p align="center">이전 단계 완료 대기 중</p></td><td><p>출시 노트 및 스크린샷</p></td></tr>
+</tbody></table>
+<h2>선택 및 정리</h2><ul><li><b>셀 선택:</b> 한 셀에서 다른 셀로 드래그하여 직사각형 범위를 선택합니다.</li><li><b>행 또는 열 선택:</b> 회색 핸들을 클릭합니다. Shift를 누르면 선택 범위가 확장됩니다.</li><li><b>행 또는 열 삽입:</b> 핸들 사이에 마우스를 올리고 더하기 버튼을 클릭합니다.</li><li><b>채우기:</b> 단일 셀(셀에서 Esc 누르기) 또는 여러 셀을 선택한 후 오른쪽 아래 모서리의 작은 사각형을 아래, 위, 왼쪽 또는 오른쪽으로 끌어 보세요. 숫자, ‘1장’처럼 번호가 붙은 텍스트, 요일, 월은 순서대로 증가하고 다른 값은 그대로 복사됩니다. 드래그를 놓은 후 옆에 나타나는 버튼으로 셀 복사와 연속 데이터 채우기를 전환합니다.</li><li><b>순서 변경:</b> 행이나 열을 선택한 후 드래그합니다.</li><li><b>크기 조정:</b> 열 경계선을 드래그합니다. 블록 메뉴에서 열 너비를 균등하게 분배할 수도 있습니다.</li><li><b>삭제:</b> 행이나 열을 선택하고 도구 모음의 삭제 기능을 사용합니다.</li><li><b>줄 바꿈:</b> 셀을 마우스 오른쪽 버튼으로 클릭하고 줄 바꿈을 끄면 해당 열 또는 선택한 열이 한 줄로 표시됩니다. 잘린 텍스트에 마우스를 올리면 전체를 읽을 수 있습니다.</li></ul>
+<h2>셀 도구 모음</h2><table><colgroup><col width="210" /><col width="480" /></colgroup><tbody>
+<tr><td><p>병합 및 분할</p></td><td><p>직사각형 선택 영역을 한 셀로 병합하거나 이전에 병합한 셀을 분할합니다.</p></td></tr><tr><td><p>배경</p></td><td><p>셀 색상으로 그룹이나 상태를 표시합니다.</p></td></tr><tr><td><p>정렬</p></td><td><p>왼쪽, 가운데 또는 오른쪽 정렬하며 내용의 세로 위치를 위, 가운데 또는 아래로 지정합니다.</p></td></tr><tr><td><p>텍스트 스타일</p></td><td><p>선택한 셀에 굵게, 기울임꼴, 밑줄, 취소선, 코드 또는 글자색을 적용합니다.</p></td></tr>
+</tbody></table>
+<h2>머리글 행 및 열</h2><p>표 블록 메뉴에서 머리글 행을 켜면 첫 행에 서식을 지정하고 긴 표를 스크롤할 때도 표시합니다. 머리글 열은 비교 표의 첫 열에 서식을 지정합니다.</p>
+<table><colgroup><col width="180" /><col width="170" /><col width="170" /><col width="170" /></colgroup><thead><tr><th><p /></th><th><p>선택지 A</p></th><th><p>선택지 B</p></th><th><p>선택지 C</p></th></tr></thead><tbody>
+<tr><th><p>예산</p></th><td><p>$12,000</p></td><td background-color="light-green"><p><b>$8,000</b></p></td><td><p>$15,000</p></td></tr><tr><th><p>기간</p></th><td><p>6주</p></td><td background-color="light-green"><p><b>4주</b></p></td><td><p>8주</p></td></tr><tr><th><p>위험도</p></th><td background-color="light-yellow"><p>보통</p></td><td><p>낮음</p></td><td background-color="light-red"><p>높음</p></td></tr><tr><th><p>유연성</p></th><td><p>좋음</p></td><td><p>제한적</p></td><td><p>매우 좋음</p></td></tr>
+</tbody></table>
+<h2>표 캡션</h2><p>표 위에는 한 줄 캡션을 넣을 수 있습니다. 표 메뉴(왼쪽 핸들)를 열고 캡션 추가를 선택한 후 입력하세요. 표 내부를 클릭하는 것만으로는 캡션이 추가되지 않습니다. 캡션에는 수식도 넣을 수 있습니다. LaTeX를 <code>$</code>로 감싸면 캡션에서 벗어날 때 수식으로 표시되고 다시 클릭하면 원래 코드가 표시됩니다. 캡션에서 Enter를 누르면 첫 셀로 이동하고 Esc를 누르면 표 전체가 선택됩니다.</p>
+<table caption="원의 면적 $S = \pi r^2$"><colgroup><col width="200" /><col width="200" /></colgroup><thead><tr><th><p>반지름 <latex>r</latex></p></th><th><p>면적 <latex>S</latex></p></th></tr></thead><tbody>
+<tr><td><p>1</p></td><td><p>3.14</p></td></tr><tr><td><p>2</p></td><td><p>12.57</p></td></tr><tr><td><p>3</p></td><td><p>28.27</p></td></tr>
+</tbody></table>
+<p>캡션이 없는 표는 위에 별도 공간을 차지하지 않습니다. Markdown으로 내보내면 캡션이 표 위의 줄에 기록됩니다.</p>
+<h2>셀 내부</h2><p>셀에는 문단, 제목, 목록, 할 일, 코드 및 수식을 넣을 수 있습니다. Enter로 셀 내부에 다른 문단을 추가합니다.</p>
+<table><colgroup><col width="345" /><col width="345" /></colgroup><tbody><tr><td><pre lang="bash"><code>git switch -c feature/table
+git push -u origin HEAD</code></pre></td><td><p>코드 블록은 명령 참고 자료에 유용합니다.</p></td></tr><tr><td><p>면적: <latex>S = \pi r^2</latex></p><p>둘레: <latex>C = 2\pi r</latex></p></td><td><p>수식을 텍스트와 여러 문단에 섞어 사용할 수 있습니다.</p></td></tr></tbody></table>
+<callout emoji="💡" background-color="light-blue" border-color="blue"><p><code>|</code> 구분 기호로 작성한 Markdown 표를 붙여넣으면 표가 생성됩니다. 초기 열 너비는 내용에 맞춰 짧은 열은 좁고 긴 텍스트가 있는 열은 넓게 표시됩니다. 열 경계를 드래그해 크기를 바꿀 수 있습니다. Markdown 내보내기도 같은 형식으로 표를 작성합니다.</p></callout>
+<h1>열</h1><p>슬래시 메뉴에서 열을 선택하고 한 개부터 다섯 개까지 고르세요. 각 열은 다른 블록이 들어갈 수 있는 독립 영역입니다.</p>
+<h2>두 열로 비교하기</h2><grid><column width-ratio="0.5"><callout emoji="👍" background-color="light-green" border-color="green"><p><b>장점</b></p><ul><li>오프라인에서도 사용할 수 있는 로컬 파일</li><li>직접 백업할 수 있는 문서</li><li>네이티브 글쓰기 인터페이스</li></ul></callout></column><column width-ratio="0.5"><callout emoji="🤔" background-color="light-orange" border-color="orange"><p><b>고려할 점</b></p><ul><li>컴퓨터 간 동기화에는 계정 필요</li><li>백업은 직접 관리해야 함</li><li>실시간 공동 편집 미지원</li></ul></callout></column></grid>
+<h2>세 열로 작업 흐름 정리하기</h2><grid><column width-ratio="0.3333"><h3>기록</h3><p><code>⌘ ⇧ N</code>으로 새 메모 창을 열고 아이디어를 작성합니다.</p></column><column width-ratio="0.3333"><h3>정리</h3><p>관련 페이지를 묶고 중요한 문서와 유용한 참고 자료를 고정합니다.</p></column><column width-ratio="0.3334"><h3>다시 살펴보기</h3><p><code>⌘ J</code>으로 검색하고 백링크를 따라 관련 메모를 찾습니다.</p></column></grid>
+<h2>너비 조정</h2><p>열 사이 간격을 드래그합니다. 너비는 같은 분할이나 간단한 비율에 자연스럽게 맞춰집니다.</p>
+<grid><column width-ratio="0.3"><p><b>프로젝트</b></p><p><b>기간</b></p><p><b>목표</b></p></column><column width-ratio="0.7"><p>Atonacht</p><p>2026년 10~12월</p><p>메모를 직접 관리할 수 있는 차분하고 안정적인 글쓰기 도구</p></column></grid>
+<h2>열 추가 또는 제거</h2><ul><li>열 사이에 마우스를 올리고 더하기 버튼을 클릭하여 최대 10개까지 추가할 수 있습니다.</li><li>열의 모든 내용을 삭제하면 열이 제거됩니다. 하나만 남으면 일반 블록 레이아웃으로 돌아갑니다.</li></ul>
+<h1>인라인 코드</h1><p>명령, 파일명, 함수 이름에는 인라인 코드를 사용하세요. 예: <code>brew install ripgrep</code> 또는 <code>~/.zshrc</code>. 입력 중 백틱으로 감싸거나 텍스트를 선택하고 <code>⌘ ⌃ C</code>을 누르세요.</p>
+<h1>코드 블록</h1><h2>블록 삽입</h2><ul><li>줄 시작에 백틱 세 개를 입력한 후 공백이나 Enter를 누르세요. <code>```python</code>와 같이 언어를 함께 입력하면 즉시 해당 언어가 선택됩니다.</li><li>슬래시 메뉴에서 코드 블록을 선택하거나 <code>⌘ ⌥ C</code>을 누르세요.</li><li>블록 메뉴로 기존 문단을 코드로 변환하세요.</li></ul>
+<p>코드 블록 안에서는 Tab이 공백 네 개를 삽입하고 Shift+Tab은 들여쓰기를 줄이며 Enter는 새 줄을 시작합니다. Markdown 서식이 비활성화되며 붙여넣은 내용은 일반 텍스트로 처리됩니다.</p>
+<h2>언어 및 문법 강조</h2><p>코드 블록에 마우스를 올려 언어를 선택하세요. 검색 가능한 선택기에서 70개 이상의 언어를 지원합니다.</p>
+<pre lang="python" caption="fetch_weather.py"><code>import json
+from urllib.request import urlopen
+
+def fetch_weather(city: str) -&gt; dict:
+    """Example client; replace the placeholder API before running."""
+    url = f"https://api.example.com/weather?city={city}"
+    with urlopen(url, timeout=5) as response:
+        return json.load(response)
+
+if __name__ == "__main__":
+    print(fetch_weather("London")["temp"], "°C")</code></pre>
+<pre lang="typescript" caption="useDebounce.ts"><code>import { useEffect, useState } from "react";
+
+// Update only after the input has been atonacht for delay milliseconds.
+export function useDebounce&lt;T&gt;(value: T, delay = 300): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() =&gt; {
+    const id = setTimeout(() =&gt; setDebounced(value), delay);
+    return () =&gt; clearTimeout(id);
+  }, [value, delay]);
+  return debounced;
+}</code></pre>
+<pre lang="rust" caption="word_count.rs"><code>use std::collections::HashMap;
+
+/// Count each word, ignoring capitalization.
+fn word_count(text: &amp;str) -&gt; HashMap&lt;String, usize&gt; {
+    let mut counts = HashMap::new();
+    for word in text.split_whitespace() {
+        *counts.entry(word.to_lowercase()).or_insert(0) += 1;
+    }
+    counts
+}</code></pre>
+<pre lang="sql" caption="월간 활성 사용자"><code>SELECT date_trunc('month', visited_at) AS month,
+       COUNT(DISTINCT user_id)         AS mau
+FROM   visits
+WHERE  visited_at &gt;= '2026-01-01'
+GROUP  BY 1
+ORDER  BY 1;</code></pre>
+<pre lang="json" caption="settings.json"><code>{
+  "sidebar_width": 284,
+  "window_size": [1280, 800],
+  "quick_note_size": [640, 800]
+}</code></pre>
+<pre lang="bash" caption="문서 백업"><code># Create a dated archive of your documents.
+cd ~/Documents
+tar -czf "Atonacht-$(date +%F).tar.gz" "Atonacht"</code></pre>
+<h2>이름과 줄 바꿈</h2><p>코드 블록 위의 캡션을 클릭해 파일명이나 유용한 설명을 붙이세요. 긴 줄은 기본적으로 가로 스크롤됩니다. 스크롤하지 않고 읽으려면 블록의 줄 바꿈 기능을 켭니다.</p>
+<pre lang="plaintext" caption="오류 로그 예제" wrap="true"><code>2026-11-01 09:42:17.381 ERROR [save] No space left on device. The document remains unsaved; free some space and save again.</code></pre>
+<h2>복사 및 접기</h2><ul><li>복사 버튼은 줄 번호를 제외한 코드 블록 전체를 복사합니다.</li><li>왼쪽 삼각형으로 긴 블록을 접습니다.</li><li>문서 테마가 줄 번호 표시를 결정합니다. Craft, Feishu, Obsidian은 줄 번호를 표시하고 Notion은 표시하지 않습니다.</li></ul>
+<h1>Mermaid 다이어그램</h1><p>Mermaid는 몇 줄의 텍스트로 다이어그램을 표현합니다. 코드 블록 언어를 Mermaid로 설정하거나(줄 시작에 <code>```mermaid</code>과 공백을 입력) Atonacht에서 코드를 다이어그램으로 그리도록 할 수 있습니다. 다이어그램은 텍스트를 바꿔 수정하므로 상자를 드래그하거나 화살표를 맞출 필요가 없습니다.</p>
+<pre lang="mermaid"><code>flowchart LR
+  A[글쓰기] --&gt; B{준비 완료?}
+  B -- 예 --&gt; C[게시]
+  B -- 아니요 --&gt; D[수정] --&gt; B</code></pre>
+<h2>다이어그램 편집</h2><ul><li>다이어그램을 클릭해 편집하세요. 커서가 블록 안에 있을 때 그림 위에 코드가 표시되며 입력 내용에 따라 그림도 갱신됩니다.</li><li>블록 도구 모음의 다이어그램 숨기기를 선택하면 코드가 계속 표시되고 다이어그램 표시를 선택하면 그림이 복원됩니다.</li><li>코드에 오류가 있으면 블록에 줄과 문자 위치를 나타내는 간단한 안내가 표시됩니다.</li><li>좁은 창에서는 넓은 흐름도가 위에서 아래 방향으로 전환됩니다.</li><li>Markdown 파일에서 Mermaid는 다른 편집기로 읽을 수 있는 일반 코드 블록입니다. {{doc:markdown}} 참고.</li></ul>
+<h2>13가지 유형</h2><p>코드의 첫 줄에서 그릴 유형을 지정합니다.</p>
+<table><colgroup><col width="230" /><col width="460" /></colgroup><thead><tr><th><p>다이어그램</p></th><th><p>첫 줄</p></th></tr></thead><tbody>
+<tr><td><p>흐름도</p></td><td><p><code>flowchart LR</code> (왼쪽에서 오른쪽) 또는 <code>flowchart TD</code> (위에서 아래)</p></td></tr>
+<tr><td><p>시퀀스 다이어그램</p></td><td><p><code>sequenceDiagram</code></p></td></tr>
+<tr><td><p>클래스 다이어그램</p></td><td><p><code>classDiagram</code></p></td></tr>
+<tr><td><p>상태 다이어그램</p></td><td><p><code>stateDiagram-v2</code></p></td></tr>
+<tr><td><p>개체 관계 다이어그램</p></td><td><p><code>erDiagram</code></p></td></tr>
+<tr><td><p>간트 차트</p></td><td><p><code>gantt</code></p></td></tr>
+<tr><td><p>원형 차트</p></td><td><p><code>pie</code></p></td></tr>
+<tr><td><p>마인드맵</p></td><td><p><code>mindmap</code></p></td></tr>
+<tr><td><p>사용자 여정</p></td><td><p><code>journey</code></p></td></tr>
+<tr><td><p>타임라인</p></td><td><p><code>timeline</code></p></td></tr>
+<tr><td><p>Git 그래프</p></td><td><p><code>gitGraph</code></p></td></tr>
+<tr><td><p>사분면 차트</p></td><td><p><code>quadrantChart</code></p></td></tr>
+<tr><td><p>XY 차트(막대 및 선)</p></td><td><p><code>xychart-beta</code></p></td></tr>
+</tbody></table>
+<p>새 다이어그램을 그리려면 가장 비슷한 예제를 복사하고 텍스트를 바꾸세요.</p>
+<h2>가장 자주 사용하는 유형</h2><h3>시퀀스 다이어그램</h3><p>누가 무엇을 누구에게 어떤 순서로 전달하는지 나타냅니다.</p>
+<pre lang="mermaid"><code>sequenceDiagram
+  participant U as 사용자
+  participant Q as Atonacht
+  U-&gt;&gt;Q: 메모 열기
+  Q--&gt;&gt;U: 내용 표시
+  U-&gt;&gt;Q: 입력하기
+  Note over U,Q: 잠시 후 자동 저장</code></pre>
+<h3>간트 차트</h3><p>계획의 각 부분이 언제 시작하고 며칠 동안 진행되는지 나타냅니다.</p>
+<pre lang="mermaid"><code>gantt
+  title 출시 계획
+  dateFormat YYYY-MM-DD
+  section 구현
+  코드 작성 :a1, 2026-12-01, 5d
+  가이드 작성 :after a1, 3d
+  section 출시
+  출시 :2026-12-10, 2d</code></pre>
+<h3>원형 차트</h3><p>각 부분의 크기를 나타냅니다.</p>
+<pre lang="mermaid"><code>pie title 이번 주 시간
+  "글쓰기" : 45
+  "독서" : 30
+  "정리" : 25</code></pre>
+<h3>마인드맵</h3><p>들여쓰기로 수준을 지정합니다. 오른쪽으로 한 칸 더 이동하면 하위 수준이 됩니다.</p>
+<pre lang="mermaid"><code>mindmap
+  root((Atonacht))
+    작성
+      문단
+      표
+    그리기
+      보드
+      Mermaid 다이어그램</code></pre>
+<h2 folded="true">나머지 여덟 가지 예제</h2><h3>클래스 다이어그램</h3>
+<pre lang="mermaid"><code>classDiagram
+  class Note {
+    +String title
+    +save() void
+  }
+  Note &lt;|-- Page
+  Note &lt;|-- Board</code></pre>
+<h3>상태 다이어그램</h3>
+<pre lang="mermaid"><code>stateDiagram-v2
+  [*] --&gt; 초안
+  초안 --&gt; 검토 : 공유
+  검토 --&gt; 초안 : 수정
+  검토 --&gt; [*] : 게시</code></pre>
+<h3>개체 관계 다이어그램</h3>
+<pre lang="mermaid"><code>erDiagram
+  FOLDER ||--o{ PAGE : contains
+  PAGE {
+    string title
+    date modified
+  }</code></pre>
+<h3>사용자 여정</h3>
+<pre lang="mermaid"><code>journey
+  title 메모 작성
+  section 시작
+    앱 열기: 5: 나
+    폴더 찾기: 3: 나
+  section 작성
+    입력하기: 5: 나</code></pre>
+<h3>타임라인</h3>
+<pre lang="mermaid"><code>timeline
+  title 한 해
+  봄 : 일기 쓰기 시작
+  여름 : 여행 메모 정리 : 경로 그리기
+  가을 : 독서 기록 작성</code></pre>
+<h3>Git 그래프</h3>
+<pre lang="mermaid"><code>gitGraph
+  commit
+  branch draft
+  commit
+  commit
+  checkout main
+  merge draft
+  commit</code></pre>
+<h3>사분면 차트</h3>
+<pre lang="mermaid"><code>quadrantChart
+  title 먼저 할 일
+  x-axis 노력 적음 --&gt; 노력 많음
+  y-axis 가치 낮음 --&gt; 가치 높음
+  개요 작성: [0.3, 0.8]
+  다시 쓰기: [0.8, 0.7]
+  오타 수정: [0.2, 0.3]</code></pre>
+<h3>XY 차트</h3>
+<pre lang="mermaid"><code>xychart-beta
+  title "하루 단어 수"
+  x-axis ["월", "화", "수", "목", "금"]
+  y-axis "단어 수" 0 --&gt; 2000
+  bar [800, 1200, 600, 1500, 1800]
+  line [700, 1000, 900, 1300, 1600]</code></pre>
+<h1>수식</h1><h2>수식 삽입</h2><p>달러 기호 사이에 LaTeX를 입력하세요. <code>$a^2+b^2=c^2$</code>는 <latex>a^2+b^2=c^2</latex>로 변환됩니다. 닫는 달러 기호를 입력하면 변환되며 이중 달러 구분 기호도 사용할 수 있습니다.</p><p>슬래시 메뉴에서 수식을 선택할 수도 있습니다. Esc를 눌러 편집을 마치세요. 기존 수식을 클릭하면 다시 편집할 수 있으며 잘못된 입력은 문서를 손상시키지 않고 표시됩니다.</p>
+<h2>일반적인 예제</h2><table><colgroup><col width="300" /><col width="390" /></colgroup><thead><tr><th><p>결과</p></th><th><p>LaTeX</p></th></tr></thead><tbody>
+<tr><td><p><latex>\frac{a}{b} + \sqrt{x}</latex></p></td><td><p><code>\frac{a}{b} + \sqrt{x}</code></p></td></tr><tr><td><p><latex>x_1, x_2, \ldots, x_n</latex></p></td><td><p><code>x_1, x_2, \ldots, x_n</code></p></td></tr><tr><td><p><latex>\sum_{i=1}^{n} i = \frac{n(n+1)}{2}</latex></p></td><td><p><code>\sum_{i=1}^{n} i = \frac{n(n+1)}{2}</code></p></td></tr><tr><td><p><latex>\int_0^1 x^2 \, dx = \frac{1}{3}</latex></p></td><td><p><code>\int_0^1 x^2 \, dx = \frac{1}{3}</code></p></td></tr><tr><td><p><latex>\lim_{x \to 0} \frac{\sin x}{x} = 1</latex></p></td><td><p><code>\lim_{x \to 0} \frac{\sin x}{x} = 1</code></p></td></tr><tr><td><p><latex>\alpha, \beta, \gamma, \Delta, \Omega</latex></p></td><td><p><code>\alpha, \beta, \gamma, \Delta, \Omega</code></p></td></tr><tr><td><p><latex>A = \begin{pmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{pmatrix}</latex></p></td><td><p><code>\begin{pmatrix} 1 &amp; 2 \\ 3 &amp; 4 \end{pmatrix}</code></p></td></tr><tr><td><p><latex>f(x) = \begin{cases} x &amp; x \ge 0 \\ -x &amp; x &lt; 0 \end{cases}</latex></p></td><td><p><code>\begin{cases} x &amp; x \ge 0 \\ -x &amp; x &lt; 0 \end{cases}</code></p></td></tr>
+</tbody></table>
+<h2>글에 수식 사용하기</h2><p>이차 방정식 <latex>ax^2 + bx + c = 0</latex>의 해는 <latex>x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}</latex>입니다. <latex>\Delta = b^2 - 4ac &lt; 0</latex>일 때 실수 해가 없습니다.</p><p>수식을 별도의 줄에 표시하려면 가운데 정렬된 문단에 넣으세요.</p><p align="center"><latex>e^{i\pi} + 1 = 0</latex></p><p align="center"><latex>\mathbb{E}[X] = \sum_x x \, P(X=x)</latex></p>
+<callout emoji="📐" background-color="light-purple" border-color="purple"><p>Markdown 내보내기는 수식을 <code>$…$</code> 형식으로 유지하여 LaTeX를 지원하는 다른 편집기에서도 사용할 수 있도록 합니다.</p></callout>
+<hr /><p>다음: {{doc:media}}.</p>

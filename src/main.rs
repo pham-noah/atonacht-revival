@@ -479,10 +479,10 @@ fn main() {
             || selftest::active()
             || (cfg!(feature = "devtools") && std::env::var_os("FDL_SEED").is_some()));
     let first = local && !existed && !scripted && !fixed;
-    let chinese = false;
+    let guide_language = settings::initial_guide_language();
     let opening = std::thread::spawn(move || {
         let mut failed = None;
-        if seed && let Err(err) = guides::initialize(&root, chinese) {
+        if seed && let Err(err) = guides::initialize_for(&root, guide_language) {
             // First launch refused in Documents (#660: Windows' 受控文件夹访问, an antivirus) opens anyway and
             // asks where else (`Confirm::LibraryFailed`); nothing is written down, so the next launch tries again.
             if !first {

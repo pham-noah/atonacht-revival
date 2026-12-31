@@ -761,7 +761,14 @@ impl Preferences {
 /// Resolve the active interface language: `look.json` / `--lang` overrides the saved preference.
 fn effective_lang(p: &Preferences) -> Lang {
     #[cfg(not(test))]
-    if let Some(raw) = crate::addon_look::language() {
+    let requested = crate::addon_look::language();
+    #[cfg(test)]
+    let requested: Option<String> = None;
+    effective_lang_with(p, requested.as_deref())
+}
+
+fn effective_lang_with(p: &Preferences, requested: Option<&str>) -> Lang {
+    if let Some(raw) = requested {
         let trimmed = raw.trim();
         if trimmed.eq_ignore_ascii_case("system") || trimmed.eq_ignore_ascii_case("auto") {
             return system_lang();
@@ -769,6 +776,24 @@ fn effective_lang(p: &Preferences) -> Lang {
         return lang_for_locale(trimmed).unwrap_or(Lang::En);
     }
     p.lang()
+}
+
+/// The desktop's opening thread runs before init_app. Use the same preference and
+/// launcher override without applying settings, installing hooks or starting watchers.
+pub(crate) fn initial_guide_language() -> fdl_core::guides::GuideLanguage {
+    let p = fdl_core::vfs::read(path())
+        .ok()
+        .and_then(|b| serde_json::from_slice::<Preferences>(&b).ok())
+        .unwrap_or_default();
+    let requested = crate::addon_look::startup_language();
+    guide_language_for(effective_lang_with(&p, requested.as_deref()))
+}
+
+pub(crate) fn guide_language_for(lang: Lang) -> fdl_core::guides::GuideLanguage {
+    match lang {
+        Lang::Ko => fdl_core::guides::GuideLanguage::Korean,
+        _ => fdl_core::guides::GuideLanguage::English,
+    }
 }
 
 fn apply_lang(active_lang: Lang) {

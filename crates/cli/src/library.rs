@@ -634,7 +634,7 @@ fn keep_times(store: &mut Store, id: &str, src: &Path) {
 impl Session {
     /// `atonacht-cli guide import`: this build's 开始指南 as a new folder (numbered when the name is
     /// taken) at the top of the top-level folder `--in` names, else the one Atonacht first put
-    /// them in (the default library), else the first; in `--lang zh|en`, else Atonacht's language.
+    /// them in (the default library), else the first; in `--lang zh|en|ko`, else Atonacht's language.
     pub(crate) fn guide_import(&mut self, a: &Value) -> R<Value> {
         let top = match arg(a, "folder") {
             Some(spec) => match self.landing(Some(spec))? {
@@ -664,31 +664,22 @@ impl Session {
                 }
             }
         };
-        let chinese = match arg(a, "lang") {
-            Some("zh") => true,
-            Some("en") => false,
-            Some(l) => {
-                return Err(
-                    fail("usage", format!("no guide in {l:?}")).hint("--lang zh or --lang en")
-                );
-            }
-            None => app_language_is_chinese(),
+        use fdl_core::guides::{GuideLanguage, available_language, folder_name_for};
+        let requested = match arg(a, "lang") {
+            Some(code) => GuideLanguage::from_code(code).ok_or_else(|| {
+                fail("usage", format!("no guide in {code:?}"))
+                    .hint("--lang zh, --lang en or --lang ko")
+            })?,
+            None => GuideLanguage::from_code(&app_language()).unwrap_or(GuideLanguage::English),
         };
-        let name = fdl_core::guides::folder_name(chinese);
+        let language = available_language(requested);
+        let name = folder_name_for(language);
         self.pending.push(Pending::ImportGuides {
             top: top.clone(),
-            chinese,
+            language,
         });
-        Ok(
-            json!({ "path": self.full_path(&top, name), "guide": if chinese { "zh" } else { "en" } }),
-        )
+        Ok(json!({ "path": self.full_path(&top, name), "guide": language.code() }))
     }
-}
-
-/// Atonacht's interface language is 简体中文 (its preferences, as the app reads them):
-/// the guide it would import is the Chinese one.
-fn app_language_is_chinese() -> bool {
-    app_language() == "zh"
 }
 
 /// Atonacht's interface language's code (`settings::Lang::code`), from its preferences as the app

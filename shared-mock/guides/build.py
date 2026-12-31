@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the 开始指南 sample library from shared-mock/guides/src.
 
-usage: python3 shared-mock/guides/build.py [--lang zh] <out_library_dir>
+usage: python3 shared-mock/guides/build.py [--lang en|zh|ko] <out_library_dir>
 
 Each file in src/ is one document (file name order = reading order): a
 DocxXML .xml, or a Markdown file, 画板 or 数据表 copied as it is (NAMED titles
@@ -34,13 +34,24 @@ from pathlib import Path
 
 here = Path(__file__).resolve().parent
 args = sys.argv[1:]
-zh = args[:2] == ["--lang", "zh"]
-if zh: args = args[2:]
+lang = "en"
+if args[:1] == ["--lang"]:
+    if len(args) < 2 or args[1] not in ("en", "zh", "ko"):
+        sys.exit(__doc__)
+    lang, args = args[1], args[2:]
+zh, ko = lang == "zh", lang == "ko"
+localized = lang != "en"
 assert len(args) == 1, __doc__
 out = Path(args[0]).resolve()
+if ko:
+    from locale_contract import GuideValidationError, validate_korean_sources
+    try:
+        validate_korean_sources(here / "src", here / "src" / "ko")
+    except (GuideValidationError, OSError, ValueError, KeyError, sqlite3.Error) as error:
+        sys.exit(str(error))
 NS = uuid.UUID("6f7c1e9a-9d0b-4a51-8c7e-2a1d3b4c5e6f")
 # The format the app writes; a new one needs its layout here first.
-FORMAT = int(re.search(r"^pub const FORMAT: u32 = (\d+);", (here.parents[1] / "crates/core/src/store.rs").read_text(), re.M).group(1))
+FORMAT = int(re.search(r"^pub const FORMAT: u32 = (\d+);", (here.parents[1] / "crates/core/src/store.rs").read_text(encoding="utf-8"), re.M).group(1))
 assert FORMAT == 6, f"store::FORMAT is {FORMAT}: teach build.py that layout (docs/FORMAT.md)"
 # The device folder in .atonacht/meta/ the app renames to this computer's id (guides.rs).
 DEVICE = "guides"
@@ -48,6 +59,8 @@ DEVICE = "guides"
 # name a folder with {{folder:key}}, so renaming one is done here.
 FOLDERS = ({"documents": "文档", "markdown-files": "Markdown 文件", "boards-folder": "画板", "data-tables-folder": "数据库", "everyday": "日常使用"} if zh else
            {"documents": "Documents", "markdown-files": "Markdown files", "boards-folder": "Boards", "data-tables-folder": "Databases", "everyday": "Everyday use"})
+if ko:
+    FOLDERS = {"documents": "문서", "markdown-files": "Markdown 파일", "boards-folder": "보드", "data-tables-folder": "데이터베이스", "everyday": "일상 활용"}
 # The top level, in order; every entry gets its place, so the sidebar and
 # Home's manual order (the default) read the same. Only Welcome is not in a folder.
 TOP = ["welcome", "documents", "markdown-files", "boards-folder", "data-tables-folder", "everyday"]
@@ -72,16 +85,18 @@ KEYS = {
 # by its file name: key -> title. Its source is copied as it is.
 NAMED = ({"md-example": "Markdown 示例", "board-trip": "规划一次旅行", "reading-list": "阅读清单", "guide-index": "指南目录"} if zh else
          {"md-example": "Markdown example", "board-trip": "Plan a trip", "reading-list": "Reading list", "guide-index": "Guide index"})
+if ko:
+    NAMED = {"md-example": "Markdown 예제", "board-trip": "여행 계획", "reading-list": "독서 목록", "guide-index": "가이드 목록"}
 # Each language's ids its own: the two sets open side by side as two top-level folders, and no
 # two top-level folders hand out one id (top_folders.rs, settle_ids). The English keep the ids
 # they always had; libraries seeded with the Chinese ones before 2026-12-03 have the English
 # ids, and the app gives one of two such folders new ids when both are open.
-def guide_id(k): return str(uuid.uuid5(NS, f"zh/{k}" if zh else k))
+def guide_id(k): return str(uuid.uuid5(NS, f"{lang}/{k}" if localized else k))
 ids = {k: guide_id(k) for k, _, _ in KEYS.values()}
 ids.update({k: guide_id(k) for k in FOLDERS})
-files = [p for p in sorted((here / "src" / ("zh" if zh else "")).iterdir()) if p.is_file() and not p.name.startswith(".")]
+files = [p for p in sorted((here / "src" / (lang if localized else "")).iterdir()) if p.is_file() and not p.name.startswith(".")]
 ext = {KEYS[p.stem][0]: p.suffix for p in files}
-srcs = {KEYS[p.stem][0]: p.read_bytes() if p.suffix == ".sqlite" else p.read_text() for p in files}
+srcs = {KEYS[p.stem][0]: p.read_bytes() if p.suffix == ".sqlite" else p.read_text(encoding="utf-8") for p in files}
 def folder(m):
     assert m.group(1) in FOLDERS, f"unknown folder {m.group(1)}"
     return FOLDERS[m.group(1)]
@@ -185,9 +200,9 @@ for k, title in FOLDERS.items():
     items[ids[k]] = {"path": file_name(title) + "/", "created": now - 3600, "modified": now}
 for i, (k, parent, pinned) in enumerate(order):
     here_dir = paths[k].rpartition("/")[0]
-    if ext[k] == ".xml": (out / paths[k]).write_text(fill(srcs[k]))
+    if ext[k] == ".xml": (out / paths[k]).write_text(fill(srcs[k]), encoding="utf-8", newline="\n")
     elif ext[k] == ".sqlite": (out / paths[k]).write_bytes(srcs[k]); fill_notes(out / paths[k])
-    else: (out / paths[k]).write_text(srcs[k])
+    else: (out / paths[k]).write_text(srcs[k], encoding="utf-8", newline="\n")
     # Reading order is written out: TOP places the top level, and a folder's
     # pages are numbered in file order.
     t = now - 60 * i
@@ -219,16 +234,22 @@ dev.mkdir(parents=True)
 # As serde_json's to_vec_pretty writes them (struct fields in order, maps
 # sorted), so the app's first clean-up finds nothing to write again.
 pretty = lambda v: json.dumps(v, ensure_ascii=False, indent=2)
-(dev / "device.json").write_text(pretty({"id": DEVICE, "name": "", "platform": ""}))
+(dev / "device.json").write_text(pretty({"id": DEVICE, "name": "", "platform": ""}), encoding="utf-8", newline="\n")
 for n, its in sorted(shards.items()):
-    (dev / f"{n:02x}.json").write_text(pretty({"v": 1, "items": {id: dict(sorted(f.items())) for id, f in sorted(its.items())}}))
+    (dev / f"{n:02x}.json").write_text(pretty({"v": 1, "items": {id: dict(sorted(f.items())) for id, f in sorted(its.items())}}), encoding="utf-8", newline="\n")
 # No id: the app gives each library its own when it seeds it.
-(out / ".atonacht" / "format.json").write_text(pretty({"format": FORMAT}))
-if zh:
+(out / ".atonacht" / "format.json").write_text(pretty({"format": FORMAT}), encoding="utf-8", newline="\n")
+if localized:
     # Images and covers come from the English library (see above).
     used = {m for x in srcs.values() if isinstance(x, str) for m in re.findall(r'(?:src|path)="assets/guides/([^"]+)"', x)}
-    missing = {m for m in used if not (here / "assets" / m).is_file()} | (covers - {c for p in (here / "src").glob("*.xml") for c in re.findall(r'cover="covers/([^"]+)"', p.read_text())})
+    missing = {m for m in used if not (here / "assets" / m).is_file() and not (ko and (here / "assets-ko" / m).is_file())} | (covers - {c for p in (here / "src").glob("*.xml") for c in re.findall(r'cover="covers/([^"]+)"', p.read_text(encoding="utf-8"))})
     assert not missing, f"not in the English guides' assets: {missing}"
+    if ko:
+        # Only a complete, successfully generated bundle gets this marker.
+        # core/build.rs excludes it from the user's library.
+        shutil.copytree(here / "assets-ko", out / ".assets" / "guides")
+        files = sorted((p.relative_to(out).as_posix(), p.stat().st_size) for p in out.rglob("*") if p.is_file())
+        (out / ".guide-language").write_text("ko-v1\n" + "".join(f"{name}\t{size}\n" for name, size in files), encoding="utf-8", newline="\n")
     print(out)
     sys.exit()
 shutil.copytree(here / "assets", out / ".assets" / "guides")

@@ -1,0 +1,84 @@
+<title>글쓰기: 텍스트, 목록과 콜아웃</title>
+<p>문서는 문단, 제목, 목록, 인용문, 콜아웃 등 블록으로 구성됩니다. 이 가이드에서는 텍스트 작성 및 구조화, 자주 사용하는 블록과 단축키를 살펴봅니다.</p>
+<h1>제목으로 글의 구조 만들기</h1>
+<p>Atonacht는 제목을 9단계까지 지원합니다. 보통 두세 단계면 충분하며 더 깊은 단계는 긴 사양서와 상세한 개요에 유용합니다.</p>
+<h2>제목 수준</h2><p>다음은 몇 가지 예입니다.</p>
+<h3>장 안의 섹션</h3><h4>더 작은 항목</h4><h5>한 단계 더 상세한 내용</h5>
+<p><code>#</code> 문자를 1~9개 입력한 다음 공백을 누르세요. <code>⌘ ⌥ 1</code>부터 <code>⌘ ⌥ 9</code>까지의 단축키도 사용할 수 있습니다. 슬래시 메뉴에는 처음 다섯 단계가 표시되며, <code>⌘ ⌥ 0</code>으로 제목을 본문 텍스트로 되돌립니다.</p>
+<table><colgroup><col width="200" /><col width="240" /><col width="250" /></colgroup><thead><tr><th><p>스타일</p></th><th><p>유형</p></th><th><p>단축키</p></th></tr></thead><tbody>
+<tr><td><p>본문 텍스트</p></td><td><p>—</p></td><td><p><code>⌘ ⌥ 0</code></p></td></tr>
+<tr><td><p>제목 1</p></td><td><p><code># </code></p></td><td><p><code>⌘ ⌥ 1</code></p></td></tr>
+<tr><td><p>제목 2</p></td><td><p><code>## </code></p></td><td><p><code>⌘ ⌥ 2</code></p></td></tr>
+<tr><td><p>제목 3</p></td><td><p><code>### </code></p></td><td><p><code>⌘ ⌥ 3</code></p></td></tr>
+<tr><td><p>제목 4~9</p></td><td><p><code>#### </code>부터 <code>######### </code></p></td><td><p><code>⌘ ⌥ 4</code>부터 <code>⌘ ⌥ 9</code></p></td></tr>
+</tbody></table>
+<p>제목은 페이지 개요에 자동으로 표시됩니다. 긴 문서에서는 개요를 먼저 작성하고 각 섹션을 채워 보세요.</p>
+<h2>번호 매기기 제목</h2><p>제목 시작에 <code>1. </code>을 입력하면 자동 번호 매기기가 활성화됩니다. 번호는 제목 계층을 따르며 섹션을 삽입하거나 이동하면 갱신됩니다.</p>
+<h3 seq="auto">조사</h3><p>이해하려는 문제에서 시작하세요.</p><h4 seq="auto">인터뷰</h4><h4 seq="auto">기존 해결책</h4><h3 seq="auto">설계</h3><p>번호는 개요에도 표시됩니다.</p>
+<h2>섹션 접기</h2><p>제목 왼쪽에 마우스를 올리고 삼각형을 클릭해 아래 섹션을 숨기거나 표시하세요. 하위 항목이 있는 문단이나 목록도 접을 수 있습니다.</p>
+<h3 folded="true">이 제목 펼치기</h3><p>접기는 표시되는 내용만 변경합니다. 삼각형을 다시 클릭하여 이 섹션을 접으세요.</p>
+<h1>텍스트 스타일</h1><p>텍스트를 선택해 서식 도구 모음을 표시하거나 단축키를 사용하세요.</p>
+<img src=".assets/guides/toolbar.jpg" caption="텍스트를 선택하면 서식 도구 모음이 표시됩니다" align="center" />
+<table><colgroup><col width="200" /><col width="210" /><col width="280" /></colgroup><thead><tr><th><p>스타일</p></th><th><p>단축키</p></th><th><p>Markdown</p></th></tr></thead><tbody>
+<tr><td><p><b>굵게</b></p></td><td><p><code>⌘ B</code></p></td><td><p><code>**text**</code></p></td></tr>
+<tr><td><p><em>기울임꼴</em></p></td><td><p><code>⌘ I</code></p></td><td><p><code>*text*</code></p></td></tr>
+<tr><td><p><u>밑줄</u></p></td><td><p><code>⌘ U</code></p></td><td><p><code>~text~</code></p></td></tr>
+<tr><td><p><del>취소선</del></p></td><td><p><code>⌘ ⇧ X</code></p></td><td><p><code>~~text~~</code></p></td></tr>
+<tr><td><p><code>Inline code</code></p></td><td><p><code>⌘ ⌃ C</code></p></td><td><p>텍스트를 백틱으로 감쌉니다</p></td></tr>
+<tr><td><p><b><em>굵은 기울임꼴</em></b></p></td><td><p><code>⌘ B</code>, 다음 <code>⌘ I</code></p></td><td><p><code>***text***</code></p></td></tr>
+</tbody></table>
+<p>스타일은 겹쳐 적용할 수 있습니다. <b><u>굵게 및 밑줄</u></b> 또는 <del><em>기울임꼴 및 취소선</em></del>. Markdown 서식은 닫는 기호를 입력할 때 적용됩니다. <code>⌘ Z</code>을 한 번 눌러 변환을 취소하고 입력한 문자를 유지할 수 있습니다.</p>
+<callout emoji="📌" background-color="light-yellow" border-color="yellow"><p><code>~text~</code>, <code>_italic_</code> 및 <code>__bold__</code>의 앞뒤에는 공백이나 줄 경계가 필요합니다. <code>file_name</code> 같은 이름이 서식으로 바뀌는 것을 방지합니다.</p></callout>
+<h1>색상 및 강조</h1><p>도구 모음의 A 버튼에서 글자색과 배경 강조색을 선택합니다. 색상을 적게 사용하고 의미를 일관되게 지정하면 독자의 이해를 돕습니다.</p>
+<h2>글자색</h2><p><span text-color="gray">회색</span>, <span text-color="red">빨간색</span>, <span text-color="orange">주황색</span>, <span text-color="yellow">노란색</span>, <span text-color="green">초록색</span>, <span text-color="blue">파란색</span> 및 <span text-color="purple">보라색</span>.</p>
+<h2>강조색</h2><p><span background-color="light-gray">연한 회색</span> <span background-color="light-red">연한 빨간색</span> <span background-color="light-orange">연한 주황색</span> <span background-color="light-yellow">연한 노란색</span> <span background-color="light-green">연한 초록색</span> <span background-color="light-blue">연한 파란색</span> <span background-color="light-purple">연한 보라색</span></p>
+<p><span background-color="medium-gray">중간 회색</span> <span background-color="gray">회색</span> <span background-color="red">빨간색</span> <span background-color="orange">주황색</span> <span background-color="yellow">노란색</span> <span background-color="green">초록색</span> <span background-color="blue">파란색</span> <span background-color="purple">보라색</span></p>
+<p>색상을 조합할 수도 있습니다. <span text-color="red" background-color="light-red">확인 필요</span> 또는 <span text-color="green" background-color="light-green">확인 및 완료</span>. <code>⌘ ⌥ H</code>을 누르면 마지막 사용 색상이 다른 선택 영역에 적용됩니다. 색상 패널의 재설정으로 색상을 제거하세요.</p>
+<h2>문단 배경</h2><p background-color="light-blue">문단 전체를 색칠하려면 블록 메뉴에서 배경색을 선택하세요. 이 문단에는 연한 파란색이 적용되어 있습니다.</p><p background-color="light-green">같은 배경색을 사용한 인접 문단은 하나의 영역처럼 표시됩니다.</p>
+<h1>링크</h1><p>텍스트를 선택하고 <code>⌘ K</code>을 눌러 <a href="https://www.apple.com/macos/">macOS 웹사이트</a>와 같은 URL을 추가하세요. 선택한 텍스트가 없다면 라벨과 URL을 모두 입력할 수 있습니다.</p><p>링크는 컴퓨터의 파일이나 폴더를 가리킬 수도 있습니다. 링크 패널의 ‘로컬 파일…’을 클릭해 고르거나 경로를 붙여넣으세요. 클릭하면 파일은 해당 앱, 폴더는 Finder에서 열립니다. 프로그램, 스크립트 및 설치 프로그램은 실행 전 확인을 요청합니다. 다른 앱에 대한 링크(예: <code>whatsapp://</code> 또는 <code>obsidian://</code>)도 작동합니다. 해당 유형을 처음 열 때 확인을 요청하며 ‘항상 허용’을 선택할 수 있습니다.</p>
+<ul><li><code>https://</code>, <code>http://</code> 또는 <code>www.</code>로 시작하는 주소를 입력한 후 공백을 누르면 링크로 변환됩니다.</li><li>링크에 마우스를 올려 편집, 제거 또는 주소 복사를 할 수 있습니다.</li><li>링크를 클릭하면 브라우저에서 열립니다.</li><li>같은 페이지의 제목으로 연결하려면 URL 필드에 <code>#</code>을 입력한 후 제목을 선택하세요. 예를 들어 <a href="#tasks">할 일</a> 링크를 클릭하면 해당 위치로 이동합니다.</li><li>메모 사이의 링크를 만들려면 <code>@</code>을 입력하세요. <cite type="doc" href="../일상 활용/메모 정리 및 찾기.xml" file-type="docx">메모 정리 및 찾기</cite> 참고.</li></ul>
+<h1>문단 레이아웃</h1><h2>새 문단과 줄 바꿈</h2><p><code>Enter</code>는 새 문단을 시작하고, <code>⇧ Enter</code>는 현재 문단 안에서 줄을 바꿉니다.<br />이 줄은 위와 같은 문단에 속합니다.</p>
+<h2>정렬</h2><p align="center">가운데 정렬: <code>⌘ ⇧ E</code>.</p><p align="right">오른쪽 정렬: <code>⌘ ⇧ R</code>.</p><p>왼쪽 정렬로 복원: <code>⌘ ⇧ L</code>. 이 기능은 블록 메뉴에도 있습니다.</p>
+<h2>들여쓰기</h2><p><code>Tab</code>을 눌러 문단을 이전 문단의 하위 문단으로 만듭니다. <code>⇧ Tab</code>을 눌러 다시 내어씁니다.<p>하위 문단입니다. 상위 문단과 함께 이동하고 접힙니다.<p>하위 문단에도 자체 하위 문단을 만들 수 있습니다.</p></p></p>
+<h1>블록을 다루는 세 가지 방법</h1><h2>슬래시 메뉴</h2><p>빈 줄에 <code>/</code>을 입력하세요. 계속 입력해 목록을 좁힌 후 방향키로 항목을 선택하고 Enter로 삽입합니다.</p>
+<img src=".assets/guides/slash.jpg" caption="슬래시를 입력하고 블록을 검색한 뒤 Enter를 누르세요" align="center" />
+<p>메뉴에는 텍스트, 제목, 목록, 할 일, 코드, 인용문, 콜아웃, 구분선, 링크, 이미지, 파일, 표, 열, 수식, 보드, 버튼, 알림, 카운트다운이 포함됩니다. <code>/table</code>, <code>/code</code>, <code>/callout</code> 또는 <code>/countdown</code>을 입력해 보세요.</p>
+<h2>블록 핸들</h2><p>블록 왼쪽에 마우스를 올리면 핸들이 표시됩니다. 클릭해 블록 메뉴를 여세요.</p>
+
+<ol><li><b>변환:</b> 문단을 다시 입력하지 않고 제목, 목록, 할 일, 인용문, 콜아웃 또는 코드 블록으로 바꿉니다.</li><li><b>들여쓰기 및 정렬:</b> 계층 구조와 가로 정렬을 조정합니다.</li><li><b>색상:</b> 블록의 글자색과 배경색을 지정합니다.</li><li><b>잘라내기, 복사 또는 삭제:</b> 블록과 하위 항목에 적용합니다.</li><li><b>아래에 추가:</b> 바로 아래에 다른 블록을 삽입합니다.</li></ol><p>빈 줄에서는 핸들이 삽입 메뉴를 여는 더하기 버튼으로 바뀝니다.</p>
+<h2>블록 이동</h2><p>핸들을 드래그해 블록을 옮기세요. 파란색 선은 목적지를 표시하며 오른쪽으로 드래그하면 이전 블록 아래에 중첩할 수 있습니다. 여러 블록을 선택해 함께 이동하거나, <code>⌃ ⇧ ↑</code> 또는 <code>⌃ ⇧ ↓</code>을 눌러 현재 블록을 한 위치씩 이동합니다.</p>
+<h1>목록</h1><h2>글머리 기호 목록</h2><p><code>- </code>을 입력하거나 <code>⌘ ⇧ 8</code>을 누르세요. <code>Tab</code> 및 <code>⇧ Tab</code>으로 중첩 수준을 변경합니다.</p>
+<ul><li>여행 짐 챙기기<ul><li>서류<ul><li>여권</li><li>여행 예약 내역</li></ul></li><li>충전기, 어댑터 및 보조 배터리</li></ul></li><li>출발일<ul><li>역에 도착할 시간을 넉넉히 잡기</li></ul></li></ul>
+<p>빈 목록 항목에서 Enter를 누르면 본문 텍스트로 돌아갑니다.</p>
+<h2>번호 매기기 목록</h2><p><code>1. </code>을 입력하거나 <code>⌘ ⇧ 7</code>을 누르세요. 번호는 자동 갱신되며 중첩 목록에는 다른 번호 스타일이 적용됩니다.</p>
+<ol><li>재료 준비<ol><li>중간보다 약간 가늘게 분쇄한 커피 15g</li><li>뜨거운 물 250ml</li></ol></li><li>물 30ml를 붓고 30초 기다리기</li><li>나머지 물을 세 번에 나눠 붓기</li></ol>
+<p>번호를 클릭하여 이전 목록을 이어가거나 새 목록을 시작하고 시작 값을 선택하세요.</p><ol><li seq="5">드리퍼를 제거하고 커피를 부드럽게 흔들기</li><li>따뜻한 컵에 붓기</li></ol>
+<h2>목록 접기</h2><p>하위 항목이 있는 목록에는 접기 삼각형이 있습니다. 다음 항목을 사용해 보세요.</p><ul><li folded="true">참고 메모<ul><li>분쇄 크기는 추출 시간을 바꿉니다.</li><li>원두 비교 시 동일한 레시피를 사용하세요.</li></ul></li></ul>
+<h1>할 일</h1><p><code>[] </code>을 입력하거나 <code>⌘ ⌥ T</code>을 누르세요. 확인란을 클릭하거나 커서가 할 일에 있을 때 <code>⌘ Enter</code>을 눌러 전환합니다.</p>
+<checkbox done="true">출시일 결정</checkbox><checkbox done="true">디자인 검토 완료</checkbox><checkbox done="false">출시 준비<checkbox done="true">출시 노트 작성</checkbox><checkbox done="false">스크린샷 캡처</checkbox><checkbox done="false">영어 문구 검토</checkbox></checkbox><checkbox done="false">업데이트 공유</checkbox>
+<p>할 일은 중첩, 색상 지정 및 이동할 수 있으며 표나 콜아웃 안에도 넣을 수 있습니다.</p>
+<h1>인용문</h1><p><code>&gt; </code>을 입력하거나 <code>⌘ ⇧ &gt;</code>을 눌러 인용문을 만듭니다. 인용문에는 여러 문단과 목록을 넣을 수 있습니다.</p>
+<blockquote><p><b>검토 회의 메모</b></p><ul><li>새 기능을 추가하기 전에 안정성을 우선하세요.</li><li>매주 금요일 그 주의 변경 사항을 검토하세요.</li></ul></blockquote>
+<h1>콜아웃</h1><p>콜아웃은 아이콘과 배경, 선택적으로 테두리를 조합한 블록입니다. 슬래시 메뉴에서 삽입하거나 기존 문단을 변환하세요.</p>
+<callout emoji="💡" background-color="light-blue" border-color="blue"><p><b>팁:</b> 독자가 놓치기 쉬운 유용한 내용을 콜아웃에 넣으세요.</p></callout>
+<callout emoji="✅" background-color="light-green" border-color="green"><p><b>완료:</b> 검토가 끝났고 다음 단계가 명확합니다.</p></callout>
+<callout emoji="⚠️" background-color="light-yellow" border-color="yellow"><p><b>기억:</b> 중요한 메모는 백업해 두세요.</p></callout>
+<callout emoji="📚" background-color="light-purple" border-color="purple"><p>메모 유형마다 일관된 색상을 선택하세요.</p></callout>
+<callout emoji="🗒️" background-color="light-gray"><p>보충 정보를 위한 깔끔한 테두리 없는 메모입니다.</p></callout>
+<p>콜아웃에 마우스를 올리고 팔레트로 글자색, 테두리색, 채우기 색상을 변경하세요. 아이콘을 클릭해 다른 이모지를 선택합니다.</p>
+<h1>구분선</h1><p><code>---</code>을 입력하거나 <code>⌘ ⌥ S</code>을 누르세요. 점선, 실선, 파선 중 어떤 구분선을 표시할지는 문서 테마가 결정합니다.</p><hr />
+<h1>대화형 블록</h1><h2>날짜 알림</h2><p>슬래시 메뉴에서 알림을 삽입하거나 <code>⌘ ⌥ W</code>을 누르세요. 예를 들어 <time expire-time="1794186000000" notify-time="1794186000000" should-notify="true">2026-11-09 10:00</time>에 검토를 예약하고 연말 마감일을 <time expire-time="1798729140000" notify-time="1798675200000" should-notify="true" is-whole-day="true">2026-12-31</time>로 지정할 수 있습니다.</p>
+<ul><li>날짜를 클릭해 편집하세요. 시간을 추가하거나 종일 일정으로 지정할 수 있습니다.</li><li>일정 시작 시 또는 미리 알림을 받도록 설정하세요. 종일 알림은 오전 9시를 사용합니다.</li><li>일주일 이내의 예정 날짜는 주황색, 지난 날짜는 빨간색, 그 이후 날짜는 파란색입니다.</li></ul>
+<callout emoji="🔔" background-color="light-yellow" border-color="yellow"><p>알림을 보내려면 Atonacht가 실행 중이어야 합니다. 앱을 종료하면 다시 실행할 때까지 알림이 중단됩니다.</p></callout>
+<h2>카운트다운</h2><p>카운트다운을 삽입한 후 연필 버튼으로 기간이나 날짜를 지정합니다. 팔레트에서 색상을 변경합니다. 예제는 새해 첫날까지 남은 시간을 표시합니다.</p>
+<countdown duration="165415" start-time="1798563786000" notify="true" color="#4E83FD" timing="date" date="2027-01-01" time="00:00"/>
+<p>카운트다운이 끝나면 앱 내 알림을 표시하도록 설정할 수 있습니다.</p>
+<h2>버튼</h2><p>버튼은 URL을 열거나 현재 문서를 복제합니다. 복제 버튼은 재사용하는 회의록 또는 일지 템플릿에 유용합니다.</p>
+<p><button action="OpenLink" src="https://www.apple.com/macos/" background-color="light-blue">macOS 살펴보기</button> <button action="DuplicatePage" background-color="light-green">이 가이드의 복사본 만들기</button></p><p>버튼에 마우스를 올리고 편집해 라벨, 색상 또는 동작을 변경하세요.</p>
+<callout emoji="⌨️" background-color="light-gray"><p><code>## </code>, <code>- </code> 및 <code>**bold**</code> 같은 Markdown 기호는 입력할 때 서식이 적용되며 중국어 입력기의 전각 기호도 지원합니다. 전체 목록은 <cite type="doc" href="../Markdown 파일/Atonacht의 Markdown.xml" file-type="docx">Atonacht의 Markdown</cite>에서 확인하세요.</p></callout>
+<h1>댓글</h1><p>텍스트를 선택하고 <code>⌘ ⌥ M</code>을 누르거나 서식 도구 모음의 댓글 버튼을 클릭하면 오른쪽 댓글 패널에 댓글을 작성할 공간이 생깁니다. 블록 메뉴와 마우스 오른쪽 버튼 메뉴에서도 이미지, 코드 블록, 보드 전체에 댓글을 달 수 있습니다. 페이지에 댓글이 있고 패널이 접혀 있으면 오른쪽 가장자리에 작은 댓글 탭이 떠 있습니다. 클릭하면 패널이 열리고 보이는 영역에 댓글이 없을 경우 첫 댓글로 이동합니다. 댓글이 없는 페이지에는 댓글 버튼이 나타나지 않습니다. 전체 문서에 댓글을 달려면 더 보기 메뉴에서 페이지에 댓글 달기를 선택하세요. 문서 끝의 페이지 댓글 아래에 입력란이 있습니다.</p>
+<ul><li>댓글이 달린 텍스트는 연한 파란색으로 강조되고 밑줄이 그어지며 해당 댓글을 선택하면 강조색이 진해집니다. 텍스트를 클릭해 오른쪽 댓글 카드를 선택하고 답글을 작성하세요.</li><li>카드는 관련 텍스트와 나란히 표시됩니다. 카드에 마우스를 올리면 ↓ ↑(다음 및 이전), 링크 버튼, 해결을 위한 ✓, 답글 및 편집과 댓글 삭제를 위한 … 버튼이 나타납니다. 카드를 마우스 오른쪽 버튼으로 클릭해도 같은 메뉴가 열립니다. 해결된 댓글은 문서의 더 보기 메뉴에 있는 댓글 기록으로 이동하며 다시 열 수 있습니다. 패널 위쪽의 » 버튼을 누르면 여백의 개수 표시로 접힙니다.</li><li>답글에 마우스를 올리면 좋아요 이모지로 반응하거나 … 메뉴에서 편집 및 삭제할 수 있습니다. 첫 답글을 삭제하면 댓글 전체가 삭제됩니다. 댓글이 달린 텍스트를 마우스 오른쪽 버튼으로 클릭해도 댓글 삭제를 선택할 수 있습니다. 알림의 실행 취소 또는 <code>⌘ Z</code>을 누르면 삭제한 댓글을 복원합니다.</li><li>빈 댓글은 다른 곳을 클릭하면 사라집니다.</li><li>댓글은 텍스트의 편집, 이동, 실행 취소, 다시 실행을 따라갑니다. 텍스트가 삭제돼도 댓글은 남습니다. 실행 취소할 수 있다는 안내와 함께 폴더의 댓글 목록에는 텍스트 삭제됨으로 표시됩니다.</li><li>폴더를 마우스 오른쪽 버튼으로 클릭해 댓글을 선택하면 문서별로 모든 댓글을 볼 수 있습니다. 하나를 클릭하면 문서가 열립니다.</li><li>댓글이 달린 텍스트에 포인터를 올리면 답글 및 해결 기능과 함께 댓글을 빠르게 볼 수 있습니다. 클릭하면 패널이 열립니다. 댓글 탭으로 열기 전까지 패널을 닫아 두려면 설정 › 편집 › 댓글 패널에서 필요할 때를 선택하세요.</li><li>댓글의 이름과 사진은 설정 › 일반 › 프로필에서 지정합니다.</li></ul>
+<p>Markdown 파일의 댓글은 라이브러리의 <code>.atonacht/comments/</code>에 저장되어 본문을 변경하지 않습니다. Codex와 Claude 같은 어시스턴트는 <code>atonacht comments</code> 명령으로 댓글을 읽고 답할 수 있습니다.</p>
+<h1>실행 취소, 복사 및 붙여넣기</h1><ul><li><code>⌘ Z</code>은 편집을 실행 취소하고, <code>⌘ ⇧ Z</code> 또는 <code>⌘ Y</code>는 다시 실행합니다. 연속 입력은 한 단계로 묶어 실행 취소합니다.</li><li>Atonacht 내에서 복사하면 스타일, 색상, 표, 이미지가 유지됩니다.</li><li>웹페이지 또는 Feishu에서 붙여넣으면 지원하는 문서 구조가 유지됩니다. Markdown 텍스트는 붙여넣을 때 변환됩니다.</li><li><code>⌘ ⇧ V</code>는 일반 텍스트로 붙여넣습니다.</li></ul>
+<h1>맞춤법 및 문법</h1><p>설정 › 편집 › 맞춤법 및 문법에서 맞춤법 검사를 켜면 잘못 쓴 단어에 빨간 물결 밑줄이 표시됩니다(macOS에서 문법은 초록색일 수 있습니다). 마우스 오른쪽 버튼을 클릭해 제안, 맞춤법 학습 또는 무시를 선택하세요. 중국어, 코드, 링크, 수식은 검사하지 않습니다. 같은 설정에서 문법 검사 또는 언어를 선택하세요.</p>
+<hr /><p>다음: <cite type="doc" href="표, 열, 코드 및 수식.xml" file-type="docx">표, 열, 코드 및 수식</cite>.</p>

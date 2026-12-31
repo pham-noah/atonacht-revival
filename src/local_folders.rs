@@ -98,7 +98,7 @@ impl Workspace {
                 extensions: None,
             })
         });
-        let chinese = false;
+        let guide_language = crate::settings::guide_language_for(crate::settings::lang());
         cx.spawn_in(window, async move |this, cx| {
             let picked = match prompt {
                 Some(p) => p.await.ok().and_then(Result::ok).flatten(),
@@ -123,7 +123,7 @@ impl Workspace {
             let at = lib.clone();
             let made = cx
                 .background_spawn(async move {
-                    crate::guides::initialize(&at, chinese)
+                    crate::guides::initialize_for(&at, guide_language)
                         .and_then(|_| crate::store::Store::remember_dir(at))
                 })
                 .await;

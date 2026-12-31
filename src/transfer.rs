@@ -1429,8 +1429,13 @@ impl Workspace {
         let Some(task_guard) = self.store.begin_file_task() else {
             return;
         };
-        let files = crate::guides::import_files(false);
-        let name = crate::settings::tr("Atonacht 指南", "Atonacht Guide");
+        let requested = crate::settings::guide_language_for(crate::settings::lang());
+        let files = crate::guides::import_files_for(requested);
+        let name = if requested == fdl_core::guides::GuideLanguage::Korean {
+            fdl_core::guides::folder_name_for(requested)
+        } else {
+            crate::settings::tr("Atonacht 指南", "Atonacht Guide")
+        };
         let task = cx.background_executor().spawn(async move {
             let journal = writer.track_file_changes();
             let done = writer.import_guides(&files, name);
