@@ -397,6 +397,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "不能移动到自身或后代文件夹中",
         "Không thể chuyển một thư mục vào chính nó hoặc thư mục con bên trong nó",
     ),
+    ("不重复", "Không lặp lại"),
     ("与上一份同行数", "Cùng số dòng với bản trước"),
     (
         "与全局快速新建快捷键冲突，请先修改全局快捷键",

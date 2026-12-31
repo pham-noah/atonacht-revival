@@ -424,6 +424,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "不能移动到自身或后代文件夹中",
         "Una carpeta no se puede mover a sí misma ni a una de sus subcarpetas",
     ),
+    ("不重复", "No repetir"),
     ("与上一份同行数", "Misma longitud"),
     (
         "与全局快速新建快捷键冲突，请先修改全局快捷键",

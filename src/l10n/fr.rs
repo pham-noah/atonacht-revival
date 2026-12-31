@@ -433,6 +433,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "不能移动到自身或后代文件夹中",
         "Un dossier ne peut pas aller dans lui-même ni dans un dossier qu’il contient",
     ),
+    ("不重复", "Ne pas répéter"),
     ("与上一份同行数", "Même nombre de lignes"),
     (
         "与全局快速新建快捷键冲突，请先修改全局快捷键",

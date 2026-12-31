@@ -12,7 +12,7 @@ use crate::shared_store::SharedStore;
 use crate::theme::Theme;
 use crate::ui::{TipExt, TitleBarExt};
 use fdl_core::dates::{DAY_NAMES, Date, MONTHS};
-use fdl_core::tasks::{self, Priority, RepeatFrom, Task};
+use fdl_core::tasks::{self, Priority, RepeatFrom, Task, TaskEdit};
 use fdl_core::time::days_in_month;
 use gpui::prelude::FluentBuilder;
 use gpui::prelude::*;
@@ -90,6 +90,8 @@ pub struct Tasks {
     sub_field: Entity<TextField>,
     /// 看板: cards whose subtask checklist is unfolded.
     open_cards: std::collections::HashSet<(String, usize)>,
+    /// 重复: the task whose repeat picker is open (its note and line).
+    repeat_pick: Option<(String, usize)>,
     /// The note paths, in the order the folders list them, so a row's caption can
     /// say which note it came from without opening the file again.
     roots: Rc<Vec<PathBuf>>,
@@ -183,6 +185,7 @@ impl Tasks {
             sub_add: None,
             sub_field,
             open_cards: std::collections::HashSet::new(),
+            repeat_pick: None,
             roots: Rc::new(vec![]),
             month: None,
             day: None,
@@ -362,6 +365,43 @@ impl Tasks {
         }
         cx.notify();
     }
+
+    /// Open or close the repeat picker under a task.
+    fn toggle_repeat_pick(&mut self, path: String, line: usize, cx: &mut Context<Workspace>) {
+        let key = (path, line);
+        if self.repeat_pick.as_ref() == Some(&key) {
+            self.repeat_pick = None;
+        } else {
+            self.repeat_pick = Some(key);
+        }
+        cx.notify();
+    }
+
+    /// Give a task a repeat rule (`None` clears it) through the store's edit path.
+    fn set_repeat(
+        &mut self,
+        path: &str,
+        line: usize,
+        rule: Option<&'static str>,
+        cx: &mut Context<Workspace>,
+    ) {
+        let edit = TaskEdit {
+            title: None,
+            due: None,
+            at: None,
+            repeat: Some(rule.map(str::to_string)),
+            status: None,
+            priority: None,
+        };
+        let result = write(cx, path, move |store, id| {
+            store.edit_task(id, line, &edit).map(|_| ())
+        });
+        if let Err(e) = result {
+            self.error = Some(format!("{e}"));
+        }
+        self.repeat_pick = None;
+        self.rescan(cx);
+    }
 }
 
 /// `f` on the store that owns `path`, with that file open: the write every task
@@ -454,6 +494,7 @@ impl Workspace {
         let groups = tasks::group(&t.tasks, today);
         let sub_add = t.sub_add.clone();
         let sub_field = t.sub_field.clone();
+        let repeat_pick = t.repeat_pick.clone();
 
         let mut page = div()
             .w_full()
@@ -563,6 +604,12 @@ impl Workspace {
                 let prog = tasks::progress(&all, task.line);
                 let progress = (prog.1 > 0).then_some(prog);
                 list = list.child(task_list_row(cx, task, ix, 0, progress, true));
+                // The repeat picker hangs under the row it belongs to.
+                if repeat_pick.as_ref() == Some(&(task.path.clone(), task.line)) {
+                    list = list.child(div().flex_none().pl(px(38.)).pr(px(16.)).pb(px(8.)).child(
+                        repeat_picker(cx, task.repeat.as_deref(), &task.path, task.line),
+                    ));
+                }
                 // The add-subtask composer sits right under its parent, above the children.
                 if sub_add.as_ref() == Some(&(task.path.clone(), task.line)) {
                     list = list.child(subtask_composer(cx, &sub_field, 0));
@@ -719,6 +766,7 @@ impl Workspace {
         };
         let (y, m) = t.month.unwrap_or((today.y, today.m));
         let day = t.day.unwrap_or(today);
+        let repeat_pick = t.repeat_pick.clone();
 
         // What falls on each day of this month, counted once; subtasks live under
         // their parent, not on the calendar.
@@ -935,6 +983,12 @@ impl Workspace {
                 short_date(&task.due.clone().unwrap_or_default()),
                 progress,
             ));
+            if repeat_pick.as_ref() == Some(&(task.path.clone(), task.line)) {
+                day_list =
+                    day_list.child(div().flex_none().pl(px(36.)).pr(px(16.)).pb(px(8.)).child(
+                        repeat_picker(cx, task.repeat.as_deref(), &task.path, task.line),
+                    ));
+            }
         }
         page = page.child(
             div()
@@ -1002,6 +1056,7 @@ impl Workspace {
         let board_field = t.board_field.clone();
         let cat_field = t.cat_field.clone();
         let open_cards = t.open_cards.clone();
+        let repeat_pick = t.repeat_pick.clone();
         let mut cats = t.lanes.clone();
 
         // Cards without a category fill the five date lanes; `@status(name)` puts a card in its
@@ -1145,7 +1200,8 @@ impl Workspace {
                     .cloned()
                     .collect();
                 let expanded = open_cards.contains(&(task.path.clone(), task.line));
-                cards = cards.child(board_card(cx, task, ix, id.clone(), &subs, expanded));
+                let pick = repeat_pick.as_ref() == Some(&(task.path.clone(), task.line));
+                cards = cards.child(board_card(cx, task, ix, id.clone(), &subs, expanded, pick));
                 ix += 1;
             }
             if bucket.is_empty() {
@@ -1662,6 +1718,7 @@ fn board_card(
     lane: LaneId,
     subs: &[Task],
     expanded: bool,
+    pick: bool,
 ) -> AnyElement {
     let t2 = task.clone();
     let note = task
@@ -1735,9 +1792,7 @@ fn board_card(
         );
     let today = Date::today();
     let mut meta = div().flex().flex_wrap().items_center().gap(px(6.));
-    let mut has_meta = false;
     if !subs.is_empty() {
-        has_meta = true;
         let done = subs.iter().filter(|s| s.done).count();
         let total = subs.len();
         let all_done = done == total;
@@ -1780,7 +1835,6 @@ fn board_card(
         );
     }
     if let Some(d) = task.due.as_ref().map(|d| short_date(d)) {
-        has_meta = true;
         let over = task.due_date().is_some_and(|x| x < today);
         meta = meta.child(
             div()
@@ -1799,7 +1853,6 @@ fn board_card(
         );
     }
     if let Some(p) = task.priority {
-        has_meta = true;
         let (label, color) = match p {
             Priority::High => (crate::settings::tr("高", "High"), Theme::danger()),
             Priority::Med => (
@@ -1817,7 +1870,6 @@ fn board_card(
         );
     }
     if let Some(r) = &task.repeat {
-        has_meta = true;
         meta = meta.child(
             div()
                 .text_size(px(10.))
@@ -1825,9 +1877,39 @@ fn board_card(
                 .child(r.clone()),
         );
     }
-    if has_meta {
-        card = card.child(meta);
-    }
+    let has_repeat = task.repeat.is_some();
+    let rep_path = task.path.clone();
+    let rep_line = task.line;
+    meta = meta.child(
+        div()
+            .id(("board-repeat", ix))
+            .relative()
+            .size(px(18.))
+            .rounded(px(4.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(Theme::bg_overlay()))
+            .on_click(cx.listener(move |w, _, _, cx| {
+                cx.stop_propagation();
+                if let Some(t) = w.tasks.as_mut() {
+                    t.toggle_repeat_pick(rep_path.clone(), rep_line, cx);
+                }
+            }))
+            .tip(crate::settings::tr("重复", "Repeat"), None)
+            .child(crate::design::icon(
+                "sync-ring",
+                12.,
+                if has_repeat {
+                    Theme::primary()
+                } else {
+                    Theme::text_caption()
+                },
+            ))
+            .children(crate::devtools::anchor_probe(format!("board-repeat-{ix}"))),
+    );
+    card = card.child(meta);
     // The unfolded checklist: subtasks tickable right on the card, indented by their depth.
     if expanded && !subs.is_empty() {
         let mut list = div()
@@ -1894,6 +1976,20 @@ fn board_card(
             );
         }
         card = card.child(list);
+    }
+    if pick {
+        card = card.child(
+            div()
+                .pt(px(6.))
+                .border_t(px(1.))
+                .border_color(Theme::line_divider())
+                .child(repeat_picker(
+                    cx,
+                    task.repeat.as_deref(),
+                    &task.path,
+                    task.line,
+                )),
+        );
     }
     card.child(
         div()
@@ -2128,6 +2224,41 @@ fn task_list_row(
                 .child(format!("{done}/{total}")),
         );
     }
+    if level == 0 {
+        let has = task.repeat.is_some();
+        let path = task.path.clone();
+        let line = task.line;
+        content = content.child(
+            div()
+                .id(("task-repeat", ix))
+                .relative()
+                .flex_none()
+                .size(px(20.))
+                .rounded(px(4.))
+                .flex()
+                .items_center()
+                .justify_center()
+                .cursor_pointer()
+                .hover(|s| s.bg(Theme::bg_overlay()))
+                .on_click(cx.listener(move |w, _, _, cx| {
+                    cx.stop_propagation();
+                    if let Some(t) = w.tasks.as_mut() {
+                        t.toggle_repeat_pick(path.clone(), line, cx);
+                    }
+                }))
+                .tip(crate::settings::tr("重复", "Repeat"), None)
+                .child(crate::design::icon(
+                    "sync-ring",
+                    12.,
+                    if has {
+                        Theme::primary()
+                    } else {
+                        Theme::text_caption()
+                    },
+                ))
+                .children(crate::devtools::anchor_probe(format!("task-repeat-{ix}"))),
+        );
+    }
     if let Some(r) = &task.repeat {
         content = content.child(
             div()
@@ -2256,6 +2387,66 @@ fn subtask_composer(
         .into_any_element()
 }
 
+/// The repeat picker: one chip per rule (`不重复` clears), the current rule lit.
+fn repeat_picker(
+    cx: &mut Context<Workspace>,
+    rule: Option<&str>,
+    path: &str,
+    line: usize,
+) -> AnyElement {
+    let rules: [(&'static str, Option<&'static str>); 6] = [
+        (crate::settings::tr("不重复", "No repeat"), None),
+        (crate::settings::tr("每天", "Daily"), Some("daily")),
+        (crate::settings::tr("工作日", "Weekdays"), Some("weekdays")),
+        (crate::settings::tr("每周", "Weekly"), Some("weekly")),
+        (crate::settings::tr("每月", "Monthly"), Some("monthly")),
+        (crate::settings::tr("每年", "Yearly"), Some("yearly")),
+    ];
+    let mut row = div()
+        .id("repeat-picker")
+        .relative()
+        .flex()
+        .flex_wrap()
+        .items_center()
+        .gap(px(6.));
+    for (label, r) in rules {
+        let on = r == rule;
+        let p = path.to_string();
+        row = row.child(
+            div()
+                .id(format!("repeat-pick-{}", r.unwrap_or("none")))
+                .relative()
+                .h(px(22.))
+                .px(px(8.))
+                .rounded(px(6.))
+                .flex()
+                .items_center()
+                .text_size(px(11.))
+                .cursor_pointer()
+                .when(on, |d| {
+                    d.bg(Theme::primary_fill_1()).text_color(Theme::primary())
+                })
+                .when(!on, |d| {
+                    d.text_color(Theme::text_caption())
+                        .hover(|s| s.bg(Theme::bg_overlay()).text_color(Theme::text()))
+                })
+                .on_click(cx.listener(move |w, _, _, cx| {
+                    cx.stop_propagation();
+                    if let Some(t) = w.tasks.as_mut() {
+                        t.set_repeat(&p, line, r, cx);
+                    }
+                }))
+                .child(label)
+                .children(crate::devtools::anchor_probe(format!(
+                    "repeat-pick-{}",
+                    r.unwrap_or("none")
+                ))),
+        );
+    }
+    row.children(crate::devtools::anchor_probe("repeat-picker"))
+        .into_any_element()
+}
+
 /// One task as the calendar's list shows it: the list's row, without the group
 /// captions. A task with subtasks carries its `done/total` pill.
 fn task_row(
@@ -2265,6 +2456,9 @@ fn task_row(
     progress: Option<(usize, usize)>,
 ) -> AnyElement {
     let t2 = task.clone();
+    let has_repeat = task.repeat.is_some();
+    let rep_path = task.path.clone();
+    let rep_line = task.line;
     let mut row = div()
         .id(("tasks-cal-row", t2.line + t2.path.len() * 1000))
         .flex_none()
@@ -2322,6 +2516,35 @@ fn task_row(
                 .child(format!("{done}/{total}")),
         );
     }
+    row = row.child(
+        div()
+            .id(("cal-repeat", rep_line))
+            .relative()
+            .flex_none()
+            .size(px(20.))
+            .rounded(px(4.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .hover(|s| s.bg(Theme::bg_overlay()))
+            .on_click(cx.listener(move |w, _, _, cx| {
+                cx.stop_propagation();
+                if let Some(t) = w.tasks.as_mut() {
+                    t.toggle_repeat_pick(rep_path.clone(), rep_line, cx);
+                }
+            }))
+            .tip(crate::settings::tr("重复", "Repeat"), None)
+            .child(crate::design::icon(
+                "sync-ring",
+                12.,
+                if has_repeat {
+                    Theme::primary()
+                } else {
+                    Theme::text_caption()
+                },
+            )),
+    );
     row.child(
         div()
             .flex_none()

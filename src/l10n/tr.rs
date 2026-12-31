@@ -421,6 +421,7 @@ pub const TABLE: &[(&str, &str)] = &[
         "不能移动到自身或后代文件夹中",
         "Bir klasör kendi içine veya içindeki bir klasöre taşınamaz",
     ),
+    ("不重复", "Tekrarlama"),
     ("与上一份同行数", "Aynı uzunluk"),
     (
         "与全局快速新建快捷键冲突，请先修改全局快捷键",
