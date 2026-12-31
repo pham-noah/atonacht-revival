@@ -659,6 +659,7 @@ fn short_date(due: &str) -> String {
                 d.short_long().split(", ").nth(1).unwrap_or(due).to_string()
             }
             crate::settings::Lang::Ar => format!("{} {}", d.d, month_name_ar(d.m)),
+            crate::settings::Lang::Ru => format!("{} {}", d.d, month_name_ru(d.m)),
             _ => {
                 let i = (d.m.clamp(1, 12) - 1) as usize;
                 format!("{} {}", d.d, crate::settings::tr(MONTHS_ZH[i], MONTHS[i]))
@@ -682,6 +683,24 @@ fn month_name_ar(m: u32) -> &'static str {
         "أكتوبر",
         "نوفمبر",
         "ديسمبر",
+    ][(m.clamp(1, 12) - 1) as usize]
+}
+
+/// The genitive a month takes after a day (`8 декабря`); the table has the nominative, for headers.
+fn month_name_ru(m: u32) -> &'static str {
+    [
+        "января",
+        "февраля",
+        "марта",
+        "апреля",
+        "мая",
+        "июня",
+        "июля",
+        "августа",
+        "сентября",
+        "октября",
+        "ноября",
+        "декабря",
     ][(m.clamp(1, 12) - 1) as usize]
 }
 
@@ -811,6 +830,7 @@ impl Workspace {
         const DAY_NAMES_TR: [&str; 7] = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
         const DAY_NAMES_VI: [&str; 7] = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"];
         const DAY_NAMES_ZT: [&str; 7] = ["一", "二", "三", "四", "五", "六", "日"];
+        const DAY_NAMES_RU: [&str; 7] = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"];
         for (i, d) in DAY_NAMES.iter().enumerate() {
             head = head.child(
                 div()
@@ -828,6 +848,7 @@ impl Workspace {
                         crate::settings::Lang::Tr => DAY_NAMES_TR[i],
                         crate::settings::Lang::Vi => DAY_NAMES_VI[i],
                         crate::settings::Lang::ZhTw => DAY_NAMES_ZT[i],
+                        crate::settings::Lang::Ru => DAY_NAMES_RU[i],
                     }),
             );
         }
@@ -1020,6 +1041,9 @@ impl Workspace {
                                     crate::settings::Lang::En => day.long(),
                                     crate::settings::Lang::Ar => {
                                         format!("{} {} {}", day.d, month_name_ar(day.m), day.y)
+                                    }
+                                    crate::settings::Lang::Ru => {
+                                        format!("{} {} {}", day.d, month_name_ru(day.m), day.y)
                                     }
                                     _ => format!("{} {} {}", day.d, month_name, day.y),
                                 }),

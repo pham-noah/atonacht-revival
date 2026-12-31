@@ -22,7 +22,7 @@ path in `RUSTYFILES_LOOK` when RustyFiles started it, otherwise `look.json` two 
   does not exist), and if the glass cannot start the window stays on Acrylic. Mica and Mica
   Alt need Windows 11 22H2; older Windows gets a solid window, which is what RustyFiles writes
   for them anyway;
-- `language` is applied to the interface: `en`, `ko`, `ar`, `es`, `fr`, `ja`, `tr`, `vi`, or
+- `language` is applied to the interface: `en`, `ko`, `ar`, `es`, `fr`, `ja`, `tr`, `vi`, `ru`, or
   `zh-TW` (also `zh-Hant`, `zh-TW`, `zh-HK`, `zh-MO`; Simplified Chinese has no table and falls
   back to English, as does any other language). `system` or `auto` follows the operating system.
   The launcher's `--lang <code>` does the same when there is no look file, and Settings ›

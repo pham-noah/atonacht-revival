@@ -53,7 +53,8 @@ pub(crate) fn set_base(feishu: bool) {
     FEISHU.store(feishu, Ordering::Relaxed);
 }
 /// 界面语言: English (`en`), Korean (`ko`), Arabic (`ar`), Spanish (`es`), French (`fr`),
-/// Japanese (`ja`), Turkish (`tr`), Vietnamese (`vi`) and Traditional Chinese (`zh-TW`).
+/// Japanese (`ja`), Turkish (`tr`), Vietnamese (`vi`), Traditional Chinese (`zh-TW`) and
+/// Russian (`ru`).
 /// A saved preference index outside `ALL` falls back to English in `lang()`.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Lang {
@@ -66,10 +67,11 @@ pub enum Lang {
     Tr,
     Vi,
     ZhTw,
+    Ru,
 }
 
 impl Lang {
-    pub const ALL: [Lang; 9] = [
+    pub const ALL: [Lang; 10] = [
         Lang::En,
         Lang::Ko,
         Lang::Ar,
@@ -79,6 +81,7 @@ impl Lang {
         Lang::Tr,
         Lang::Vi,
         Lang::ZhTw,
+        Lang::Ru,
     ];
     /// The `language` preference value.
     pub fn code(self) -> &'static str {
@@ -92,6 +95,7 @@ impl Lang {
             Lang::Tr => "tr",
             Lang::Vi => "vi",
             Lang::ZhTw => "zh-TW",
+            Lang::Ru => "ru",
         }
     }
 }
@@ -2240,7 +2244,7 @@ fn class_order(lang: Lang) -> [crate::font_classes::Class; 8] {
         Lang::Ko | Lang::Ja | Lang::ZhTw => {
             [Hei, Song, Kai, Yuan, Mono, LatinSerif, LatinSans, Other]
         }
-        Lang::En | Lang::Ar | Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi => {
+        Lang::En | Lang::Ar | Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi | Lang::Ru => {
             [LatinSans, LatinSerif, Mono, Hei, Song, Kai, Yuan, Other]
         }
     }
@@ -2336,7 +2340,7 @@ fn rank(i: &crate::font_classes::Info, lang: Lang) -> u8 {
                 2
             }
         }
-        Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi => {
+        Lang::Es | Lang::Fr | Lang::Tr | Lang::Vi | Lang::Ru => {
             if i.latin {
                 0
             } else {
@@ -5095,10 +5099,11 @@ impl Workspace {
                                 "Türkçe",
                                 "Tiếng Việt",
                                 "繁體中文",
+                                "Русский",
                             ],
                             sel,
                             |w, i, cx| {
-                                let next = ["", "en", "ko", "ar", "es", "fr", "ja", "tr", "vi", "zh-TW"][i];
+                                let next = ["", "en", "ko", "ar", "es", "fr", "ja", "tr", "vi", "zh-TW", "ru"][i];
                                 w.set_pref(|p| p.set_lang_pref(next), cx);
                             },
                             cx,
@@ -7506,6 +7511,8 @@ mod preference_tests {
             (r#"{"english":true,"language":"tr"}"#, Lang::Tr),
             (r#"{"english":true,"language":"vi"}"#, Lang::Vi),
             (r#"{"english":true,"language":"zh-TW"}"#, Lang::ZhTw),
+            (r#"{"english":true,"language":"ru"}"#, Lang::Ru),
+            (r#"{"english":true,"language":"ru-RU"}"#, Lang::Ru),
             (r#"{"english":true,"language":"zh-CN"}"#, Lang::En),
             (r#"{"english":true,"language":"xx"}"#, Lang::En),
         ] {
@@ -7546,6 +7553,8 @@ mod preference_tests {
             ("es-ES", Some(Lang::Es)),
             ("ja-JP", Some(Lang::Ja)),
             ("vi-VN", Some(Lang::Vi)),
+            ("ru-RU", Some(Lang::Ru)),
+            ("ru_RU.UTF-8", Some(Lang::Ru)),
             ("C.UTF-8", None),
         ] {
             assert_eq!(lang_for_locale(tag), expected, "{tag}");

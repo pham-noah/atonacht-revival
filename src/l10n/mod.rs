@@ -1,6 +1,6 @@
 //! Interface localization (i18n) framework: English (`en`), Korean (`ko`), Arabic (`ar`),
-//! Spanish (`es`), French (`fr`), Japanese (`ja`), Turkish (`tr`), Vietnamese (`vi`) and
-//! Traditional Chinese (`zh-TW`).
+//! Spanish (`es`), French (`fr`), Japanese (`ja`), Turkish (`tr`), Vietnamese (`vi`),
+//! Traditional Chinese (`zh-TW`) and Russian (`ru`).
 //!
 //! Translation tables live in per-language submodules (e.g. `src/l10n/ko.rs`) as
 //! UTF-8 byte-sorted static slices looked up via binary search (`O(log n)` with
@@ -19,6 +19,7 @@ pub mod es;
 pub mod fr;
 pub mod ja;
 pub mod ko;
+pub mod ru;
 pub mod tr;
 pub mod vi;
 pub mod zh_tw;
@@ -58,6 +59,7 @@ pub fn lookup(lang: Lang, key: &str) -> Option<&'static str> {
         Lang::Tr => tr::TABLE,
         Lang::Vi => vi::TABLE,
         Lang::ZhTw => zh_tw::TABLE,
+        Lang::Ru => ru::TABLE,
     };
     table
         .binary_search_by_key(&key, |(k, _)| *k)
@@ -275,7 +277,7 @@ fn plural_arm<'a>(forms: &'a str, category: &str) -> Option<&'a str> {
 }
 
 /// CLDR cardinal plural category of the number a placeholder held, for `lang`.
-fn plural_category(lang: Lang, value: &str) -> &'static str {
+pub(crate) fn plural_category(lang: Lang, value: &str) -> &'static str {
     let n: f64 = value.trim().parse().unwrap_or(-1.0);
     if n < 0.0 || n.fract() != 0.0 {
         return "other";
@@ -305,6 +307,16 @@ fn plural_category(lang: Lang, value: &str) -> &'static str {
                 "one"
             } else {
                 "other"
+            }
+        }
+        Lang::Ru => {
+            let (ten, hundred) = (n % 10, n % 100);
+            if ten == 1 && hundred != 11 {
+                "one"
+            } else if (2..=4).contains(&ten) && !(12..=14).contains(&hundred) {
+                "few"
+            } else {
+                "many"
             }
         }
         _ => {
@@ -347,6 +359,7 @@ pub fn parse_locale(locale: &str) -> Option<Lang> {
         "es" | "spa" => Some(Lang::Es),
         "fr" | "fra" | "fre" => Some(Lang::Fr),
         "ja" | "jpn" => Some(Lang::Ja),
+        "ru" | "rus" => Some(Lang::Ru),
         "tr" | "tur" => Some(Lang::Tr),
         "vi" | "vie" => Some(Lang::Vi),
         "zh" => {
@@ -378,6 +391,7 @@ pub fn system_lang() -> Lang {
             0x0a => return Lang::Es, // LANG_SPANISH
             0x0c => return Lang::Fr, // LANG_FRENCH
             0x11 => return Lang::Ja, // LANG_JAPANESE
+            0x19 => return Lang::Ru, // LANG_RUSSIAN
             0x1f => return Lang::Tr, // LANG_TURKISH
             0x2a => return Lang::Vi, // LANG_VIETNAMESE
             0x04 => {
@@ -432,7 +446,7 @@ mod tests {
         out
     }
 
-    fn tables() -> [(&'static str, Lang, &'static [(&'static str, &'static str)]); 8] {
+    fn tables() -> [(&'static str, Lang, &'static [(&'static str, &'static str)]); 9] {
         [
             ("ko", Lang::Ko, ko::TABLE),
             ("ar", Lang::Ar, ar::TABLE),
@@ -442,6 +456,7 @@ mod tests {
             ("tr", Lang::Tr, tr::TABLE),
             ("vi", Lang::Vi, vi::TABLE),
             ("zh-TW", Lang::ZhTw, zh_tw::TABLE),
+            ("ru", Lang::Ru, ru::TABLE),
         ]
     }
 
@@ -462,6 +477,33 @@ mod tests {
                 assert!(!v.is_empty(), "empty {name} translation for key: {k:?}");
                 assert_eq!(lookup(lang, k), Some(v));
             }
+        }
+    }
+
+    #[test]
+    fn tables_share_one_key_set() {
+        let keys = |table: &[(&'static str, &'static str)]| -> HashSet<&'static str> {
+            table.iter().map(|(k, _)| *k).collect()
+        };
+        let first = keys(ko::TABLE);
+        for (name, _, table) in tables() {
+            let differ: Vec<_> = keys(table).symmetric_difference(&first).copied().collect();
+            assert!(differ.is_empty(), "{name} and ko differ in {differ:?}");
+        }
+    }
+
+    #[test]
+    fn russian_values_keep_no_chinese() {
+        for &(zh, value) in ru::TABLE {
+            let han = |c: char| ('\u{4e00}'..='\u{9fff}').contains(&c);
+            assert!(!value.contains(han), "{zh:?} -> {value:?}");
+        }
+    }
+
+    #[test]
+    fn language_codes_parse_back() {
+        for lang in Lang::ALL {
+            assert_eq!(parse_locale(lang.code()), Some(lang));
         }
     }
 
@@ -518,6 +560,9 @@ mod tests {
         }
         for tag in ["ja", "ja-JP", "jpn", "ja_JP.UTF-8"] {
             assert_eq!(parse_locale(tag), Some(Lang::Ja), "{tag}");
+        }
+        for tag in ["ru", "ru-RU", "ru_RU.UTF-8", "rus"] {
+            assert_eq!(parse_locale(tag), Some(Lang::Ru), "{tag}");
         }
         for tag in ["tr", "tr-TR", "tur", "tr_TR.UTF-8"] {
             assert_eq!(parse_locale(tag), Some(Lang::Tr), "{tag}");
@@ -614,6 +659,60 @@ mod tests {
             format_template(Lang::Ko, "{} 篇", "7 篇", tpl).as_deref(),
             Some("7 مستند")
         );
+    }
+
+    #[test]
+    fn russian_plural_forms_pick_the_cldr_category() {
+        let tpl = "{|one:# документ|few:# документа|many:# документов|other:# документа}";
+        for (n, want) in [
+            ("0", "0 документов"),
+            ("1", "1 документ"),
+            ("2", "2 документа"),
+            ("4", "4 документа"),
+            ("5", "5 документов"),
+            ("11", "11 документов"),
+            ("12", "12 документов"),
+            ("14", "14 документов"),
+            ("21", "21 документ"),
+            ("22", "22 документа"),
+            ("25", "25 документов"),
+            ("101", "101 документ"),
+            ("111", "111 документов"),
+            ("112", "112 документов"),
+            ("121", "121 документ"),
+            ("1.5", "1.5 документа"),
+        ] {
+            let rendered = format!("{n} 篇");
+            assert_eq!(
+                format_template(Lang::Ru, "{} 篇", &rendered, tpl).as_deref(),
+                Some(want),
+                "{n}"
+            );
+        }
+        // A named count, from the table itself.
+        assert_eq!(
+            format_template(
+                Lang::Ru,
+                "{n} 条回复",
+                "3 条回复",
+                lookup(Lang::Ru, "{n} 条回复").unwrap()
+            )
+            .as_deref(),
+            Some("3 ответа")
+        );
+    }
+
+    /// Every count spells out all four forms, or a language's rule falls through to `other`.
+    #[test]
+    fn russian_plurals_have_every_form() {
+        for &(zh, value) in ru::TABLE {
+            for (at, _) in value.match_indices("|one:") {
+                let forms = value[at..].split('}').next().unwrap_or("");
+                for form in ["|few:", "|many:", "|other:"] {
+                    assert!(forms.contains(form), "{form} missing for {zh:?}");
+                }
+            }
+        }
     }
 
     #[test]

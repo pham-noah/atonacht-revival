@@ -323,6 +323,18 @@ pub(crate) fn panel(
                 format!("{} / {n} نتائج", f + 1)
             }
             (crate::settings::Lang::Ar, _) => format!("{n} نتائج"),
+            (crate::settings::Lang::Ru, f) => {
+                let ru = crate::settings::Lang::Ru;
+                let results = match crate::l10n::plural_category(ru, &n.to_string()) {
+                    "one" => "результат",
+                    "few" => "результата",
+                    _ => "результатов",
+                };
+                match f {
+                    Some(f) if f > -1 => format!("{} / {n} {results}", f + 1),
+                    _ => format!("{n} {results}"),
+                }
+            }
             (_, Some(f)) if f > -1 => {
                 let results = if n == 1 { "result" } else { "results" };
                 format!("{} / {n} {results}", f + 1)
