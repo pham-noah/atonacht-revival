@@ -853,32 +853,37 @@ impl Run {
 const UPDATE_VERSION: &str = "99.0.0";
 const UPDATE_PACKAGE: &[u8] = b"atonacht self-test package\n";
 /// A throwaway minisign key (not the release key) and its signatures of
-/// `UPDATE_PACKAGE` under each platform's package name for `UPDATE_VERSION`.
-const UPDATE_KEY: &str = "RWQKNGIVuJ7pq2TXK5GOdQFr/dOYg4mj2En+7f88PAUV37S/hml1DITy";
-const UPDATE_SIG: &str = "RUQKNGIVuJ7pqzj3feMPxxM2udCexkkFJd87V/CkGDZ6niV1Sn0h3uPs1V4horE8GhybxiOAL/RBgdVH2PcMaU1G0BA0FOstogM=";
-const UPDATE_GLOBAL: &[(&str, &str)] = &[
+/// `UPDATE_PACKAGE` under each platform's package name for `UPDATE_VERSION`:
+/// the package name, the signature of `UPDATE_PACKAGE`, and the global
+/// signature minisign makes over that name and signature pair.
+const UPDATE_KEY: &str = "RWQ8FMuyOCrs/OGFWqz9EkKJ55niqAq8T5rBiPqpkYx4anfcEBzNNdU/";
+const UPDATE_SIGS: &[(&str, &str, &str)] = &[
     (
         "atonacht-99.0.0-macos-arm64.zip",
-        "/QswVVu8x+HK0lYHfUbjFH7FfKxBNxlJlX+1+RebxGgaRQu4CE0z4Insk67U1v2hiLD3vjWg492v+W36p+JCBg==",
+        "RUQ8FMuyOCrs/PFiA2gCXev18KDHJIAo35EOzFZpkeYqQ3HVATj860fIozZ3z3NGOurjIQ57esosGrCU/Y/Vgp+0fU/BRJQl0g4=",
+        "EhYn7Q5TBBOi1Z7KLYZK8Gv3ZjwKmQrrFbvCiJ/V7koaUuPgsNaMwViQ6gGo3SR7UP6C+ezoAULVg+vUUyYPCA==",
     ),
     (
         "atonacht-99.0.0-macos-x86_64.zip",
-        "QMRMyDCkl2T3LKrwdHY+yF1iXjE3R73hf9TtSp49nqaSO8+jycKLtGMT0H9xe4pBa61cYdrxDvkk7YrLvA3YDw==",
+        "RUQ8FMuyOCrs/PyBY9+2dej3m7j33RrBWQh9/UhaGq+nn6wwsG0t5A7oqa+P4HmE1Qw8aa9Y+WvGKctzluVI7CjMcmMOAknMywE=",
+        "ba2XmwXlmHW+X0RaSk84fBRh0ortKKB/7eWRQJTxO118rZLrkrjDNjiPqIdN6mbn3F35Fw+sgiJBPQkxuUz4DA==",
     ),
     (
         "atonacht-99.0.0-windows-x64-setup.exe",
-        "oQlDmOZPZWs0TandDJsLv5nMaxxAEHe/iTWWAMOU+CDcp4xpk7Wzou+w6bRzgbLo9FVYejJTxg20On7uyAMOAQ==",
+        "RUQ8FMuyOCrs/OI/X/9JvifsqkLhD1DTWRvRyQSkgzruVUsXW/dW2rs1woRZAT+eAZVXhHW5BOKOWM+O+KlhBU09NbnDXtIQOQs=",
+        "LlXxCUX45+urEXZJBtxfJzkSGya8Hgh1ADwydxx5QNZ589K2zVuHL1g1dblZ0+idr0c2+vOQQWIYSy/W4CMGAg==",
     ),
     (
         "atonacht-99.0.0-x86_64.AppImage",
-        "g/puumsQmB5+1RNUBx9vHX/Nvr18F3zRZQUKwFhCjpkf4tJfE8pF40IFXqimwBG1Tlc6uN840bvopUiMFfzRAw==",
+        "RUQ8FMuyOCrs/FQ7xWOusLZ1tiQv9sQrbAmezyCDMN6rpz/qkp+bYz0oTgB9/AmDjiG6+JjYvXmDs/Zd/U+VX/Z5bt2dM9XBqQc=",
+        "xbVHgCiEPkyIonFYIVC/NJGK+7uXMXyeYUXdOmK2pF06SoE0jTvXSPglFu2PCIZGJ0xmaE5jX6ARD/ukmsQaDw==",
     ),
 ];
 
 fn update_signature(name: &str) -> Option<String> {
-    let (_, global) = UPDATE_GLOBAL.iter().find(|(n, _)| *n == name)?;
+    let (_, sig, global) = UPDATE_SIGS.iter().find(|(n, _, _)| *n == name)?;
     Some(format!(
-        "untrusted comment: signature from minisign secret key\n{UPDATE_SIG}\ntrusted comment: {name}\n{global}\n"
+        "untrusted comment: signature from minisign secret key\n{sig}\ntrusted comment: {name}\n{global}\n"
     ))
 }
 
@@ -933,4 +938,21 @@ fn serve_update(name: &str, signature: &str) -> std::io::Result<String> {
         }
     });
     Ok(base)
+}
+
+#[cfg(test)]
+mod tests {
+    /// Every platform's fixture verifies under the throwaway key and names the
+    /// package it is for.
+    #[test]
+    fn update_fixtures_verify_under_the_test_key() {
+        let key = minisign_verify::PublicKey::from_base64(super::UPDATE_KEY).unwrap();
+        for (name, _, _) in super::UPDATE_SIGS {
+            let sig = super::update_signature(name).expect("a signature for each package");
+            assert!(
+                crate::update::signed(super::UPDATE_PACKAGE, &sig, name, &key),
+                "{name}"
+            );
+        }
+    }
 }
